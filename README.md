@@ -19,12 +19,16 @@ configures only its own side, and shows the other side via Peer link.
 ## One-line install (recommended)
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/pdnczone/quantum-panel/main/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/install.sh)
 ```
 
-Then pick **7) Install Web Panel** — it builds the Go binary, installs the
-`gre-panel` systemd service and prints the panel URL + password.
-Option **8) Show Panel URL** reprints the URL anytime.
+The installer fetches the release bundle from GitHub, verifies its sha256
+(and the ed25519 signature when openssl is present), then runs the proven
+in-bundle installer: hardened `quantum-panel` systemd service, TLS cert,
+and a generated admin password stored at
+`/etc/quantum-panel/initial-admin-password` (0600 — read it, then delete
+the file). The login URL is printed at the end. For agents:
+`sudo bash install.sh --agent --server https://<panel-host>:7443 --token-file ./enroll-token`.
 
 After install, control it from SSH with:
 
