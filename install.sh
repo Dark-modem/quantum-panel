@@ -110,7 +110,8 @@ if [[ $EUID -ne 0 ]]; then
         have curl || have wget || die "cannot stage the installer for sudo (no curl/wget, unreadable \$0=$0)"
         download "$INSTALL_SH_URL" "$SELF" || die "cannot re-fetch $INSTALL_SH_URL to stage for sudo"
     fi
-    REEXEC_ARGS=("${PASSTHROUGH[@]:-}")
+    REEXEC_ARGS=()
+    if [[ ${#PASSTHROUGH[@]} -gt 0 ]]; then REEXEC_ARGS+=("${PASSTHROUGH[@]}"); fi
     if [[ $AGENT -eq 1 ]]; then REEXEC_ARGS+=("--agent"); fi
     if [[ -n "$FORCE_VERSION" ]]; then REEXEC_ARGS+=("--version" "$FORCE_VERSION"); fi
     info "not root — re-executing with sudo"
@@ -129,10 +130,14 @@ info "release ${VERSION} ($(uname -m) → linux/${ARCH}) — https://github.com/
 
 if [[ $AGENT -eq 1 ]]; then
     # install-agent.sh REQUIRES --server; fail early with the exact shape.
+    # NB: never write "${arr[@]:-}" — on an empty array the :- default yields
+    # ONE empty-string element (the bug that shipped "unknown argument: ").
     has_server=0
-    for a in "${PASSTHROUGH[@]:-}"; do
-        if [[ "$a" == "--server" ]]; then has_server=1; fi
-    done
+    if [[ ${#PASSTHROUGH[@]} -gt 0 ]]; then
+        for a in "${PASSTHROUGH[@]}"; do
+            if [[ "$a" == "--server" ]]; then has_server=1; fi
+        done
+    fi
     if [[ $has_server -ne 1 ]]; then
         die "--agent needs --server https://<panel-host>:7443[/base] (and --token-file ./enroll-token or QUANTUM_ENROLL_TOKEN)"
     fi
@@ -180,7 +185,7 @@ CHK="$(trun 10 awk -v a="$BIN_ASSET" '$2==a || $2=="*"a {print $1}' "$SUMS")"
 
 info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.sh || printf install-panel.sh)"
 if [[ $AGENT -eq 1 ]]; then
-    exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" "${PASSTHROUGH[@]}"
+    exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 else
-    exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" "${PASSTHROUGH[@]}"
+    exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 fi
