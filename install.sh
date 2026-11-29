@@ -196,5 +196,6 @@ else
     # one-liner silently quick-installed instead of showing the menu).
     MENU_ARGS=()
     if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
+    if [[ ${#MENU_ARGS[@]} -gt 0 ]]; then info "interactive menu: choose what to do next (nothing is installed without your choice)"; fi
     exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 fi
