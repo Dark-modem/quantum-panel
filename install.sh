@@ -51,11 +51,39 @@ REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 LOG_TAG="quantum-install"
 
+# Instant visual header (field feedback #2: the logo must appear IMMEDIATELY,
+# before the bundle download) + an early already-installed notice, so an
+# operator re-running the installer knows what the download is FOR.
+if [[ -t 1 ]]; then
+    printf '\e[1;96m  ┌───────────────────────────────────────────────┐\e[0m\n'
+    printf '\e[1;96m  │   QUANTUM  —  TUNNEL SYSTEM INSTALLER         │\e[0m\n'
+    printf '\e[1;96m  └───────────────────────────────────────────────┘\e[0m\n'
+    printf '\e[2m  (the full menu with the big logo opens in a moment)\e[0m\n\n'
+else
+    printf '[ %s ] quantum installer\n' "$LOG_TAG"
+fi
+
 info()  { printf '[ %s ] %s\n' "$LOG_TAG" "$*"; }
 warn()  { printf '[ %s ] %s WARN: %s\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; }
 die()   { printf '[ %s ] %s ERROR: %s\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; exit 1; }
 have()  { command -v "$1" >/dev/null 2>&1; }
 trun()  { timeout --kill-after=5 "$1" "${@:2}"; }
+
+# Dim the wrapper chatter on a real terminal so the header stays the focus.
+if [[ -t 1 ]]; then
+    info()  { printf '\e[2m[ %s ] %s\e[0m\n' "$LOG_TAG" "$*"; }
+    warn()  { printf '\e[1;33m[ %s ] %s WARN: %s\e[0m\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; }
+    die()   { printf '\e[1;31m[ %s ] %s ERROR: %s\e[0m\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; exit 1; }
+fi
+
+# Early existing-install detection (field feedback #2): the operator may be
+# re-running on an installed box — say so BEFORE the bundle download starts,
+# so the wait reads as "fetching the update for the menu", not as a stall.
+EXISTING_VER=""
+if command -v quantum-panel >/dev/null 2>&1; then
+    EXISTING_VER="$(trun 10 quantum-panel version 2>/dev/null | head -1 || true)"
+    info "existing install detected: ${EXISTING_VER:-present} — the menu offers upgrade / reinstall / uninstall"
+fi
 
 download() {
     if have curl; then trun 300 curl -fsSL --retry 2 --connect-timeout 10 "$1" -o "$2"
