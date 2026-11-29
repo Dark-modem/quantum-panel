@@ -42,6 +42,9 @@
 ###############################################################################
 set -euo pipefail
 export LC_ALL=C
+# clean slate on a real terminal (clear screen + scrollback): the MOTD and
+# previous shell noise must not share the screen with the installer.
+[[ -t 1 ]] && printf '\e[2J\e[3J\e[H' || true
 
 SCRIPT_NAME="install.sh"
 REPO="Dark-modem/quantum-panel"
