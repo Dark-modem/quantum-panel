@@ -32,7 +32,9 @@
 # Passthrough: every other flag (e.g. --port --tls-port --base-path
 # --username --password-file --generate-password, or for agents --name
 # --role --ssh-port --open --enable-firewall) goes verbatim to the inner
-# installer. Unknown flags fail there loudly.
+# installer. Unknown flags fail there loudly. For the panel, --domain FQDN
+# puts it behind a hardened nginx reverse proxy with a real ACME
+# certificate (panel binds loopback; failed issuance falls back to IP mode).
 #
 # Offline alternative: fetch quantum-bundle-<version>.zip once (verify with
 # scripts/verify-bundle.sh) and run its installers directly — no GitHub
