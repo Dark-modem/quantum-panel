@@ -189,5 +189,12 @@ info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.
 if [[ $AGENT -eq 1 ]]; then
     exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 else
-    exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    # Interactive menu: when the operator ran the one-liner with NO flags of
+    # their own and is on a real terminal, tell the inner installer to open
+    # its menu. The wrapper's own --binary/--checksum plumbing would
+    # otherwise trip the menu's flag-less gate (the alpha.2 field bug: the
+    # one-liner silently quick-installed instead of showing the menu).
+    MENU_ARGS=()
+    if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
+    exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 fi
