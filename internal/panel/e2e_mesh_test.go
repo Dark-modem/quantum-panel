@@ -384,6 +384,43 @@ func topoIDByName(t *testing.T, s *store.Store, name string) int64 {
 	return 0
 }
 
+func TestE2EPushSkipsNeverConnectedWithoutDesired(t *testing.T) {
+	f := e2eSetup(t)
+	topoID := offlineSeed(t, f, "skip-topo")
+	tunnels, err := f.s.ListTunnels(topoID)
+	if err != nil || len(tunnels) != 1 {
+		t.Fatalf("expected one tunnel: %v, err=%v", tunnels, err)
+	}
+	tunnels[0].Enabled = false
+	if err := f.s.UpdateTunnel(tunnels[0]); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name, id, skip string
+		server         int64
+	}{
+		{"unlinked", "agt_000000000001", "agent not linked", 0},
+		{"tunnelless", "agt_000000000002", "no enabled tunnels", f.iran[0]},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := f.s.UpsertAgent(store.Agent{ID: tc.id, Name: tc.name, ServerID: tc.server, Status: "offline"}); err != nil {
+				t.Fatal(err)
+			}
+			res := meshPut(t, f.client, f.srv, "POST", "/api/mesh/agents/"+tc.id+"/push", nil)
+			if res["pushed"] != false || res["queued"] == true || res["revision"] != nil || !strings.Contains(fmt.Sprint(res["skip"]), tc.skip) {
+				t.Fatalf("expected compile skip without a queued revision: %v", res)
+			}
+			if tc.server != 0 && !strings.Contains(fmt.Sprint(res["warnings"]), "still named by 1 tunnel") {
+				t.Fatalf("tunnel-less compile warning must reach the response: %v", res)
+			}
+			if v2, err := f.s.AgentV2(tc.id); err != nil || v2.DesiredV2 != "" {
+				t.Fatalf("skipped compile must not queue a document: %+v %v", v2, err)
+			}
+		})
+	}
+}
+
 func TestE2EAgentDropKeepsState(t *testing.T) {
 	f := e2eSetup(t)
 	gen := meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
@@ -395,6 +432,12 @@ func TestE2EAgentDropKeepsState(t *testing.T) {
 	}
 	ag, key := f.enrollLinkCatalog(t, "dropper", f.iran[1])
 	fa := dialFakeAgentV2(t, f.srv, ag, key)
+	// Welcome precedes the hello catalog write. Compile against the settled
+	// catalog so the offline no-change check compares the same inputs.
+	agentTestWaitFor(t, "hello catalog persisted", func() bool {
+		v2, err := f.s.AgentV2(ag)
+		return err == nil && strings.Contains(v2.EngineCatalog, `"id":"fake"`)
+	})
 	push := meshPut(t, f.client, f.srv, "POST", "/api/mesh/agents/"+ag+"/push", nil)
 	if push["pushed"] != true {
 		t.Fatalf("push: %+v", push)
@@ -409,6 +452,7 @@ func TestE2EAgentDropKeepsState(t *testing.T) {
 	// The agent DIES: socket closes. The panel must keep the mesh state and
 	// (after the staleness sweep) flip only the online flag.
 	fa.ws.Close()
+	agentTestWaitFor(t, "session removed from hub", func() bool { return !agentHubOnline(ag) })
 	agentTestWaitFor(t, "agent marked offline", func() bool {
 		_, _ = f.s.MarkStaleAgents(0)
 		a, err := f.s.GetAgent(ag)
@@ -422,16 +466,49 @@ func TestE2EAgentDropKeepsState(t *testing.T) {
 	if v2.AppliedV2 == "" {
 		t.Fatal("drop must keep the applied desired document")
 	}
-	tuns, _ := f.s.ListTunnels(topoIDByName(t, f.s, "drop-topo"))
+	topoID := topoIDByName(t, f.s, "drop-topo")
+	tuns, _ := f.s.ListTunnels(topoID)
 	if len(tuns) != 4 {
 		t.Fatalf("drop must keep topology/tunnel rows, got %d", len(tuns))
 	}
-	// The panel never invents state for the dead agent: pushing while it is
-	// offline persists the pending desired for the next connect instead.
-	push2 := meshPut(t, f.client, f.srv, "POST", "/api/mesh/agents/"+ag+"/push", nil)
-	if push2["pushed"] != false || push2["skip"] == nil {
-		t.Fatalf("offline push must be skipped with a reason: %+v", push2)
+
+	// An unchanged compile is a skip, not a queue. A changed document is
+	// durably queued with a revision, not reported as a successful send.
+	path := "/api/mesh/agents/" + ag + "/push"
+	unchanged := meshPut(t, f.client, f.srv, "POST", path, nil)
+	if unchanged["pushed"] != false || unchanged["queued"] == true || unchanged["skip"] == nil || unchanged["revision"] != nil {
+		t.Fatalf("unchanged offline push must be skipped, not queued: %v", unchanged)
 	}
+	if err := f.s.SetWeightPolicy(topoID, 0, 0, 0, 70); err != nil {
+		t.Fatal(err)
+	}
+	push2 := meshPut(t, f.client, f.srv, "POST", path, nil)
+	revision, _ := push2["revision"].(string)
+	if push2["pushed"] != false || push2["queued"] != true || !strings.Contains(fmt.Sprint(push2["skip"]), "next connect") || revision == "" || revision == d.Revision {
+		t.Fatalf("changed offline push must be queued, not delivered: %+v", push2)
+	}
+	pending, err := f.s.AgentV2(ag)
+	var queued protocol.DesiredV2
+	if err != nil || pending.AppliedV2 != v2.AppliedV2 || json.Unmarshal([]byte(pending.DesiredV2), &queued) != nil || queued.Revision != revision {
+		t.Fatalf("queued revision must be durably pending, without advancing applied state: %+v, err=%v", pending, err)
+	}
+	if entries, err := f.s.Audit(1); err != nil || len(entries) != 1 || entries[0].Action != "mesh.desired.queued" {
+		t.Fatalf("offline update must be audited as queued, got %+v (err=%v)", entries, err)
+	}
+
+	// Reconnecting delivers the same revision. The ack still clears it.
+	fa = dialFakeAgentV2(t, f.srv, ag, key)
+	rec := startHubRecorder(fa)
+	defer rec.close()
+	waitForCount(t, rec, 1, 5*time.Second)
+	if delivered := rec.last(); delivered.Revision != revision {
+		t.Fatalf("reconnect delivered revision %q, want %q", delivered.Revision, revision)
+	}
+	fa.ack(queued, true, "")
+	agentTestWaitFor(t, "queued update applied and cleared", func() bool {
+		v2, err := f.s.AgentV2(ag)
+		return err == nil && v2.DesiredV2 == "" && v2.AppliedV2 == pending.DesiredV2
+	})
 }
 
 func TestE2Ev1AgentUntouched(t *testing.T) {

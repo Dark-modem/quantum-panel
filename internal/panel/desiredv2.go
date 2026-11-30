@@ -530,18 +530,15 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 	}
 	// The live session's negotiated version wins while a session exists
 	// (the store value updates at hello time but a push can race it).
-	if v := agentHubSessionVersion(agentID); v > 0 {
-		v2state.ProtoVersion = v
+	sessionVersion := agentHubSessionVersion(agentID)
+	if sessionVersion > 0 {
+		v2state.ProtoVersion = sessionVersion
 	}
-	// Phase 13 TASK 1: an agent that has NEVER connected (last_seen == 0,
-	// proto_version still at its default) used to be refused here, which
-	// silently dropped offline pushes for fresh enrollments (the
-	// compat-matrix defect). Now: COMPILE + QUEUE — the pending document
-	// is delivered at hello if the agent negotiates v2, re-delivered
-	// after the first post-hello heartbeat if the ack was lost, and
-	// cleared ONLY on the ack (store.AckDesiredV2). A KNOWN v1 agent
-	// (connected with proto_version 1) still cannot take DesiredV2.
-	neverConnected := ag.LastSeen == 0 && agentHubSessionVersion(agentID) == 0
+	// A fresh enrollment still has the default protocol and no last_seen.
+	// Hello records v2 before the first heartbeat can set last_seen, so a
+	// returning v2 agent may also have last_seen == 0. Only fresh enrollments
+	// use the first-session queue path; known v1 agents cannot take DesiredV2.
+	neverConnected := v2state.ProtoVersion == 1 && ag.LastSeen == 0 && sessionVersion == 0
 	if v2state.ProtoVersion == 1 && !neverConnected {
 		return map[string]any{
 			"agent_id": agentID, "pushed": false,
@@ -551,6 +548,9 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 	desired, skip, warnings, err := compileDesiredV2(s, ag)
 	if err != nil {
 		return nil, err
+	}
+	if skip != "" {
+		return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, nil
 	}
 	if neverConnected {
 		// Never connected: queue only (delivery happens at hello). The
@@ -572,9 +572,6 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 			"skip":     "agent has not connected yet; desired queued for its first session",
 			"warnings": warnings}, nil
 	}
-	if skip != "" {
-		return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, nil
-	}
 	doc, err := json.Marshal(desired)
 	if err != nil {
 		return nil, err
@@ -585,21 +582,19 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 			"skip": "desired state already applied (no change since last ack)", "warnings": warnings}, nil
 	}
 	desired.Revision = newMeshRevision()
-	// Offline agents get the document QUEUED for the next connect
-	// (persisted pending, delivered by the hub at hello) and an honest
-	// pushed=false — the API must not claim a delivery that did not
-	// happen (PROTOCOL-REQUESTS R1 flow + E2E drop contract).
-	if err := agentHubDeliverDesiredV2(agentID, *desired); err != nil {
-		if errors.Is(err, errAgentSessionDead) {
-			return map[string]any{"agent_id": agentID, "pushed": false,
-				"skip": "agent offline; desired queued for the next connect", "revision": desired.Revision,
-				"warnings": warnings}, nil
-		}
+	pushed, err := agentHubDeliverDesiredV2(agentID, *desired)
+	if err != nil {
 		return nil, err
 	}
-	meshAudit(meshActor(nil), "mesh.desired.push",
-		fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
-			agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines)))
+	detail := fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
+		agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines))
+	if !pushed {
+		meshAudit(meshActor(nil), "mesh.desired.queued", detail)
+		return map[string]any{"agent_id": agentID, "pushed": false, "queued": true,
+			"skip": "agent offline; desired queued for the next connect", "revision": desired.Revision,
+			"warnings": warnings}, nil
+	}
+	meshAudit(meshActor(nil), "mesh.desired.push", detail)
 	return map[string]any{"agent_id": agentID, "pushed": true,
 		"revision": desired.Revision, "warnings": warnings}, nil
 }
@@ -770,48 +765,42 @@ func meshPendingDesiredV2(agentID string) (protocol.DesiredV2, bool) {
 	return d, true
 }
 
-// agentHubDeliverDesiredV2 persists the pending DesiredV2 and pushes it to
-// a live v2 session immediately (offline is fine: it delivers on connect).
-func agentHubDeliverDesiredV2(agentID string, d protocol.DesiredV2) error {
+// agentHubDeliverDesiredV2 persists the pending DesiredV2 and attempts a
+// live v2 send. False with no error means the document is durably queued
+// for hello/heartbeat retry, not sent. Persistence errors are returned.
+func agentHubDeliverDesiredV2(agentID string, d protocol.DesiredV2) (bool, error) {
 	s, err := MeshStore()
 	if err != nil {
 		noteStoreRetry()
-		return err
+		return false, err
 	}
 	doc, err := json.Marshal(d)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := s.SetPendingDesiredV2(agentID, string(doc)); err != nil {
-		return err
+		return false, err
 	}
 	agentHubMu.Lock()
 	conn := agentHubConns[agentID]
 	agentHubMu.Unlock()
-	if conn != nil && conn.protoV >= protocol.ProtoVersionV2 {
-		if err := conn.sendVersioned(protocol.MsgDesired, d); err != nil {
-			// The session died between the map lookup and the write (the
-			// read loop deregisters asynchronously). The document IS
-			// durably pending; drop the stale session and tell the
-			// caller the delivery did NOT happen (the push handler then
-			// reports "queued for reconnect" instead of a false claim).
-			log.Printf("[mesh] push to %s hit a dead session (will deliver on reconnect): %v", agentID, err)
-			agentHubMu.Lock()
-			if agentHubConns[agentID] == conn {
-				delete(agentHubConns, agentID)
-			}
-			agentHubMu.Unlock()
-			go conn.shutdown("dead session on push: " + err.Error())
-			return errAgentSessionDead
-		}
+	if conn == nil || conn.protoV < protocol.ProtoVersionV2 {
+		return false, nil
 	}
-	return nil
+	if err := conn.sendVersioned(protocol.MsgDesired, d); err != nil {
+		// The session died between lookup and write. Drop it, but leave
+		// the durably pending document for the next session to deliver.
+		log.Printf("[mesh] push to %s hit a dead session (will deliver on reconnect): %v", agentID, err)
+		agentHubMu.Lock()
+		if agentHubConns[agentID] == conn {
+			delete(agentHubConns, agentID)
+		}
+		agentHubMu.Unlock()
+		go conn.shutdown("dead session on push: " + err.Error())
+		return false, nil
+	}
+	return true, nil
 }
-
-// errAgentSessionDead: the hub map still held a session whose socket was
-// already gone. The desired document is durably pending; the push should
-// be reported as queued, not delivered.
-var errAgentSessionDead = errors.New("agent session died before delivery")
 
 // meshHandleAckV2 bridges an ack to the store's v2 desired state. The v1
 // registry handling in handleAck is unchanged (frozen flow); this only

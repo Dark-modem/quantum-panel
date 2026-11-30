@@ -442,20 +442,28 @@ func (s *Store) AckDesiredV2(id, revision string, ok bool, ackErr string) (bool,
 	if err != nil {
 		return false, err
 	}
-	matched := pending != "" && strings.Contains(pending, fmt.Sprintf("%q", revision))
-	if !matched {
-		return false, nil // stale or duplicate ack
+	var doc map[string]json.RawMessage
+	var pendingRevision string
+	if pending == "" || revision == "" || json.Unmarshal([]byte(pending), &doc) != nil ||
+		json.Unmarshal(doc["revision"], &pendingRevision) != nil || pendingRevision != revision {
+		return false, nil // no matching pending revision
 	}
 	ackJSON := fmt.Sprintf(`{"revision":%q,"ok":%t,"error":%q,"at":%d}`, revision, ok, ackErr, time.Now().Unix())
+	// Match the same document on write: a newer push can replace it after
+	// the read above. Only the document whose revision matched may be acked.
+	var res sql.Result
 	if ok {
-		// The acked document becomes the applied snapshot (the minimal-
-		// revision diff compares against it) and pending clears.
-		_, err = s.db.Exec(`UPDATE agents SET applied_v2 = desired_v2, desired_v2 = '', applied_revision = ?, last_ack = ?, last_error = '' WHERE id = ?`,
-			revision, ackJSON, id)
+		res, err = s.db.Exec(`UPDATE agents SET applied_v2 = desired_v2, desired_v2 = '', applied_revision = ?, last_ack = ?, last_error = ''
+			WHERE id = ? AND desired_v2 = ?`, revision, ackJSON, id, pending)
 	} else {
-		_, err = s.db.Exec(`UPDATE agents SET last_ack = ?, last_error = ? WHERE id = ?`, ackJSON, ackErr, id)
+		res, err = s.db.Exec(`UPDATE agents SET last_ack = ?, last_error = ?
+			WHERE id = ? AND desired_v2 = ?`, ackJSON, ackErr, id, pending)
 	}
-	return true, err
+	if err != nil {
+		return true, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // LinkAgentServer attaches an enrolled agent to its configured server.

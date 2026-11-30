@@ -117,8 +117,12 @@ func TestAgentV2StateAndAckFencing(t *testing.T) {
 	}
 
 	// Ack only matches the PENDING revision; stale acks are ignored.
-	if err := s.SetPendingDesiredV2("agt_x", `{"revision":"42"}`); err != nil {
+	const desired42 = `{ "revision": "4\u0032", "tunnels": [] }`
+	if err := s.SetPendingDesiredV2("agt_x", desired42); err != nil {
 		t.Fatal(err)
+	}
+	if matched, err := s.AckDesiredV2("agt_missing", "42", true, ""); matched || !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing agent: matched=%v err=%v, want false and ErrNotFound", matched, err)
 	}
 	matched, err := s.AckDesiredV2("agt_x", "41", true, "")
 	if err != nil || matched {
@@ -132,23 +136,29 @@ func TestAgentV2StateAndAckFencing(t *testing.T) {
 	if err != nil || a.AppliedRevision != "42" {
 		t.Fatalf("applied revision must advance: %+v %v", a, err)
 	}
-	v, _ = s.AgentV2("agt_x")
-	if v.DesiredV2 != "" {
-		t.Fatalf("ack must clear the pending desired, got %q", v.DesiredV2)
+	v, err = s.AgentV2("agt_x")
+	if err != nil || v.DesiredV2 != "" || v.AppliedV2 != desired42 {
+		t.Fatalf("ack must promote the full pending document and clear it: %+v %v", v, err)
+	}
+	if matched, err := s.AckDesiredV2("agt_x", "42", true, ""); matched || err != nil {
+		t.Fatalf("duplicate ack must not match: matched=%v err=%v", matched, err)
 	}
 
-	// Failed ack keeps the pending row and records the error.
-	_ = s.SetPendingDesiredV2("agt_x", `{"revision":"43"}`)
-	if matched, _ := s.AckDesiredV2("agt_x", "43", false, "engine boomed"); !matched {
-		t.Fatal("failing ack must still match the pending revision")
+	// Failed ack keeps the pending document and applied snapshot, and records the error.
+	const desired43 = `{"revision":"43"}`
+	if err := s.SetPendingDesiredV2("agt_x", desired43); err != nil {
+		t.Fatal(err)
 	}
-	a, _ = s.GetAgent("agt_x")
-	if a.AppliedRevision != "42" {
-		t.Fatalf("failed ack must not advance applied_revision: %+v", a)
+	if matched, err := s.AckDesiredV2("agt_x", "43", false, "engine boomed"); err != nil || !matched {
+		t.Fatalf("failing ack must still match the pending revision: matched=%v err=%v", matched, err)
 	}
-	v, _ = s.AgentV2("agt_x")
-	if v.DesiredV2 == "" || v.LastError != "engine boomed" {
-		t.Fatalf("failed ack must keep pending + record error: %+v", v)
+	a, err = s.GetAgent("agt_x")
+	if err != nil || a.AppliedRevision != "42" {
+		t.Fatalf("failed ack must not advance applied_revision: %+v %v", a, err)
+	}
+	v, err = s.AgentV2("agt_x")
+	if err != nil || v.DesiredV2 != desired43 || v.AppliedV2 != desired42 || v.LastError != "engine boomed" {
+		t.Fatalf("failed ack must keep pending and applied, and record error: %+v %v", v, err)
 	}
 
 	// Staleness flip keeps every other field.
@@ -162,6 +172,69 @@ func TestAgentV2StateAndAckFencing(t *testing.T) {
 	// last_seen is 0 (never seen) → NOT flipped by the staleness sweep.
 	if a.Status != "online" {
 		t.Fatalf("never-seen agents must not be marked stale: %+v", a)
+	}
+}
+
+func TestAgentV2AckRequiresTopLevelRevision(t *testing.T) {
+	s, err := OpenInMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	const id = "agt_x"
+	if err := s.UpsertAgent(Agent{ID: id, Name: "x", AppliedRevision: "40"}); err != nil {
+		t.Fatal(err)
+	}
+
+	const revision = "41"
+	for _, tc := range []struct {
+		name, pending string
+		ok            bool
+	}{
+		{"stale success", `{"revision":"42","tunnels":[{"id":"41"}]}`, true},
+		{"stale failure", `{"revision":"42","tunnels":[{"engine_params":{"revision":"41"}}]}`, false},
+		{"missing revision", `{"tunnels":[{"id":"41"}]}`, true},
+		{"non-string revision", `{"revision":41,"tunnels":[{"id":"41"}]}`, true},
+		{"partial document", `{"revision":"41"`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := s.SetPendingDesiredV2(id, tc.pending); err != nil {
+				t.Fatal(err)
+			}
+			before, err := s.AgentV2(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if matched, err := s.AckDesiredV2(id, revision, tc.ok, "test failure"); matched || err != nil {
+				t.Errorf("ack without a matching top-level revision: matched=%v err=%v", matched, err)
+			}
+			if v, err := s.AgentV2(id); err != nil || v != before {
+				t.Errorf("non-matching ack modified v2 state: got %+v err=%v, want %+v", v, err, before)
+			}
+		})
+	}
+}
+
+func TestAgentV2AckWithoutUpdatedRowIsNotMatched(t *testing.T) {
+	s, err := OpenInMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	const id = "agt_x"
+	if err := s.UpsertAgent(Agent{ID: id, Name: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPendingDesiredV2(id, `{"revision":"42"}`); err != nil {
+		t.Fatal(err)
+	}
+	// A private trigger simulates a no-op write without timing a concurrent
+	// push between the acknowledgement's read and conditional write.
+	if _, err := s.db.Exec(`CREATE TEMP TRIGGER skip_ack BEFORE UPDATE OF last_ack ON agents BEGIN SELECT RAISE(IGNORE); END`); err != nil {
+		t.Fatal(err)
+	}
+	if matched, err := s.AckDesiredV2(id, "42", true, ""); matched || err != nil {
+		t.Fatalf("an ack updating zero rows did not match: matched=%v err=%v", matched, err)
 	}
 }
 
