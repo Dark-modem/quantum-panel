@@ -39,6 +39,12 @@
 # Offline alternative: fetch quantum-bundle-<version>.zip once (verify with
 # scripts/verify-bundle.sh) and run its installers directly — no GitHub
 # needed at install time.
+#
+# The wrapper has its OWN version (SCRIPT_VERSION), independent of the panel
+# release it fetches; --script-version prints it.
+# Iran field: GitHub mirrors may be FILTERED — every probe is short-bounded,
+# and a failed fetch falls back to the STORED installer (/etc/quantum-panel/
+# install-panel.sh) so the interactive menu ALWAYS opens.
 ###############################################################################
 set -euo pipefail
 export LC_ALL=C
@@ -47,6 +53,9 @@ export LC_ALL=C
 [[ -t 1 ]] && printf '\e[2J\e[3J\e[H' || true
 
 SCRIPT_NAME="install.sh"
+# The wrapper's OWN version — independent of the panel release it fetches
+# (human order 2026-11-30). Bump on every wrapper change.
+SCRIPT_VERSION="v1.1.0"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 LOG_TAG="quantum-install"
@@ -58,9 +67,9 @@ if [[ -t 1 ]]; then
     printf '\e[1;96m  ┌───────────────────────────────────────────────┐\e[0m\n'
     printf '\e[1;96m  │   QUANTUM  —  TUNNEL SYSTEM INSTALLER         │\e[0m\n'
     printf '\e[1;96m  └───────────────────────────────────────────────┘\e[0m\n'
-    printf '\e[2m  (the full menu with the big logo opens in a moment)\e[0m\n\n'
+    printf '\e[2m  installer %s (the full menu with the big logo opens in a moment)\e[0m\n\n' "$SCRIPT_VERSION"
 else
-    printf '[ %s ] quantum installer\n' "$LOG_TAG"
+    printf '[ %s ] quantum installer %s\n' "$LOG_TAG" "$SCRIPT_VERSION"
 fi
 
 info()  { printf '[ %s ] %s\n' "$LOG_TAG" "$*"; }
@@ -86,7 +95,9 @@ if command -v quantum-panel >/dev/null 2>&1; then
 fi
 
 download() {
-    if have curl; then trun 300 curl -fsSL --retry 2 --connect-timeout 10 "$1" -o "$2"
+    # Iran field: mirrors may be FILTERED (packets dropped, not refused) —
+    # short connect timeout + a single retry so a dead mirror fails fast.
+    if have curl; then trun 300 curl -fsSL --retry 1 --connect-timeout 8 "$1" -o "$2"
     else trun 300 wget -qO "$2" "$1"; fi
 }
 
@@ -101,22 +112,26 @@ arch_tag() {
 # newest published release INCLUDING pre-releases (the /releases API lists
 # them first by creation date; the /releases/latest redirect SKIPS
 # pre-releases, so it is only the fallback once a stable exists).
+# FAST probes (human order 2026-11-30): a filtered mirror must fail in
+# seconds, never hold the menu hostage — each call is hard-bounded.
 resolve_version() {
     local out
-    if have curl || have wget; then
-        # NB: no trun here — `timeout` cannot exec a shell FUNCTION; download()
-        # already bounds its own curl/wget.
-        out="$(download "https://api.github.com/repos/${REPO}/releases?per_page=1" /dev/stdout 2>/dev/null \
+    if have curl; then
+        out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
             | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        out="$(trun 20 curl -fsSL "https://github.com/${REPO}/releases/latest" -o /dev/null -w '%{url_effective}' 2>/dev/null || true)"
+        out="$(trun 20 curl -fsSL --connect-timeout 8 "https://github.com/${REPO}/releases/latest" -o /dev/null -w '%{url_effective}' 2>/dev/null || true)"
         out="${out##*/}"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+    elif have wget; then
+        out="$(trun 25 wget -qO- "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
+            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
     fi
     return 1
 }
 
-usage() { sed -n '2,52p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,47p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
 AGENT=0 FORCE_VERSION=""
 PASSTHROUGH=()
@@ -125,6 +140,7 @@ while [[ $# -gt 0 ]]; do
         --agent)    AGENT=1; shift;;
         --version)  [[ -n "${2:-}" ]] || die "--version needs a value (e.g. v1.0.0-alpha.1)"
                     FORCE_VERSION="$2"; shift 2;;
+        --script-version) printf '%s %s\n' "$SCRIPT_NAME" "$SCRIPT_VERSION"; exit 0;;
         -h|--help)  usage; exit 0;;
         *)          PASSTHROUGH+=("$1"); shift;;
     esac
@@ -154,12 +170,14 @@ fi
 ARCH="$(arch_tag)"
 VERSION="${FORCE_VERSION:-}"
 if [[ -z "$VERSION" ]]; then
-    VERSION="$(resolve_version)" || die "cannot resolve the newest release (network? pass --version vX.Y.Z)"
+    if ! VERSION="$(resolve_version)"; then
+        warn "cannot resolve the newest release (network? mirrors filtered?) — trying the stored installer"
+        VERSION=""
+    fi
 fi
-[[ "$VERSION" =~ ^v[0-9] ]] || die "bad version: $VERSION"
-BASE="https://github.com/${REPO}/releases/download/${VERSION}"
-ZIP="quantum-bundle-${VERSION}.zip"
-info "release ${VERSION} ($(uname -m) → linux/${ARCH}) — https://github.com/${REPO}/releases/tag/${VERSION}"
+if [[ -n "$VERSION" ]]; then
+    [[ "$VERSION" =~ ^v[0-9] ]] || die "bad version: $VERSION"
+fi
 
 if [[ $AGENT -eq 1 ]]; then
     # install-agent.sh REQUIRES --server; fail early with the exact shape.
@@ -177,56 +195,83 @@ if [[ $AGENT -eq 1 ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# fetch + verify the bundle (sha256 gate; ed25519 when openssl is present)
+# fetch + verify the bundle (sha256 gate; ed25519 when openssl is present).
+# NETWORK failures return 1 (→ stored-installer fallback, menu still opens);
+# VERIFICATION failures stay FATAL — a bad hash/signature is never "offline".
 # ---------------------------------------------------------------------------
-TMP="$(mktemp -d -t quantum-install.XXXXXX)"
-info "downloading $ZIP"
-download "$BASE/$ZIP" "$TMP/$ZIP" || die "download failed: $ZIP"
-download "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || die "download failed: SHA256SUMS (refusing an unverified bundle)"
-WANT="$(trun 10 awk -v a="$ZIP" '$2==a || $2=="*"a {print $1}' "$TMP/SHA256SUMS")"
-[[ -n "$WANT" ]] || die "SHA256SUMS has no entry for $ZIP"
-GOT="$(trun 60 sha256sum "$TMP/$ZIP" | awk '{print $1}')"
-[[ "$GOT" == "$WANT" ]] || die "bundle sha256 MISMATCH (expected $WANT, got $GOT)"
-info "bundle sha256 verified: ${GOT:0:16}…"
-if have openssl \
-    && download "$BASE/signing-public.pem" "$TMP/signing-public.pem" \
-    && download "$BASE/SHA256SUMS.sig" "$TMP/SHA256SUMS.sig"; then
-    if trun 15 openssl pkeyutl -verify -rawin -pubin -inkey "$TMP/signing-public.pem" \
-        -in "$TMP/SHA256SUMS" -sigfile "$TMP/SHA256SUMS.sig" >/dev/null 2>&1; then
-        info "SHA256SUMS ed25519 signature verified against the release key"
+fetch_bundle() {
+    BASE="https://github.com/${REPO}/releases/download/${VERSION}"
+    ZIP="quantum-bundle-${VERSION}.zip"
+    info "release ${VERSION} ($(uname -m) → linux/${ARCH}) — https://github.com/${REPO}/releases/tag/${VERSION}"
+    TMP="$(mktemp -d -t quantum-install.XXXXXX)"
+    info "downloading $ZIP"
+    download "$BASE/$ZIP" "$TMP/$ZIP" || { warn "download failed: $ZIP"; return 1; }
+    download "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || { warn "download failed: SHA256SUMS (refusing an unverified bundle)"; return 1; }
+    WANT="$(trun 10 awk -v a="$ZIP" '$2==a || $2=="*"a {print $1}' "$TMP/SHA256SUMS")"
+    [[ -n "$WANT" ]] || die "SHA256SUMS has no entry for $ZIP"
+    GOT="$(trun 60 sha256sum "$TMP/$ZIP" | awk '{print $1}')"
+    [[ "$GOT" == "$WANT" ]] || die "bundle sha256 MISMATCH (expected $WANT, got $GOT)"
+    info "bundle sha256 verified: ${GOT:0:16}…"
+    if have openssl \
+        && download "$BASE/signing-public.pem" "$TMP/signing-public.pem" \
+        && download "$BASE/SHA256SUMS.sig" "$TMP/SHA256SUMS.sig"; then
+        if trun 15 openssl pkeyutl -verify -rawin -pubin -inkey "$TMP/signing-public.pem" \
+            -in "$TMP/SHA256SUMS" -sigfile "$TMP/SHA256SUMS.sig" >/dev/null 2>&1; then
+            info "SHA256SUMS ed25519 signature verified against the release key"
+        else
+            die "SHA256SUMS signature FAILED verification against signing-public.pem — do not install"
+        fi
     else
-        die "SHA256SUMS signature FAILED verification against signing-public.pem — do not install"
+        warn "openssl or the signature assets unavailable — proceeding on the sha256 gate only"
+    fi
+
+    info "unpacking the bundle"
+    if have unzip; then trun 60 unzip -q "$TMP/$ZIP" -d "$TMP"
+    elif have python3; then trun 60 python3 -m zipfile -e "$TMP/$ZIP" "$TMP"
+    else die "need unzip or python3 to unpack the bundle"; fi
+    BDIR="$TMP/quantum-bundle-${VERSION}"
+    [[ -f "$BDIR/install-panel.sh" && -f "$BDIR/install-agent.sh" ]] || die "bundle is missing the installers — refusing"
+
+    # checksum from the bundle's SIGNED checksums.txt (the inner installer
+    # re-verifies the binary against it before touching anything)
+    SUMS="$BDIR/bin/checksums.txt"
+    [[ -f "$SUMS" ]] || die "bundle is missing bin/checksums.txt"
+    if [[ $AGENT -eq 1 ]]; then BIN_ASSET="quantum-agent-linux-${ARCH}"; else BIN_ASSET="quantum-panel-linux-${ARCH}"; fi
+    CHK="$(trun 10 awk -v a="$BIN_ASSET" '$2==a || $2=="*"a {print $1}' "$SUMS")"
+    [[ -n "$CHK" ]] || die "bundle checksums.txt has no entry for $BIN_ASSET"
+    return 0
+}
+
+# Iran field (human order 2026-11-30): filtered mirrors must NEVER keep the
+# menu from opening. When the online fetch fails and a stored installer
+# exists, hand over to IT — uninstall works fully offline; install/upgrade
+# retry the network only when the operator chooses them.
+STORED_INSTALLER="/etc/quantum-panel/install-panel.sh"
+fallback_stored() {
+    if [[ $AGENT -eq 0 && -x "$STORED_INSTALLER" ]]; then
+        warn "GitHub unreachable — running the STORED installer so the menu still opens (uninstall works offline; install/upgrade retry the network when chosen)"
+        MENU_ARGS=()
+        if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
+        exec bash "$STORED_INSTALLER" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    fi
+    die "cannot fetch the bundle (network? mirrors filtered?) and no stored installer — use an offline bundle (see --help) or pass --version vX.Y.Z"
+}
+
+if [[ -n "$VERSION" ]] && fetch_bundle; then
+    info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.sh || printf install-panel.sh)"
+    if [[ $AGENT -eq 1 ]]; then
+        exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    else
+        # Interactive menu: when the operator ran the one-liner with NO flags of
+        # their own and is on a real terminal, tell the inner installer to open
+        # its menu. The wrapper's own --binary/--checksum plumbing would
+        # otherwise trip the menu's flag-less gate (the alpha.2 field bug: the
+        # one-liner silently quick-installed instead of showing the menu).
+        MENU_ARGS=()
+        if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
+        if [[ ${#MENU_ARGS[@]} -gt 0 ]]; then info "interactive menu: choose what to do next (nothing is installed without your choice)"; fi
+        exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
     fi
 else
-    warn "openssl or the signature assets unavailable — proceeding on the sha256 gate only"
-fi
-
-info "unpacking the bundle"
-if have unzip; then trun 60 unzip -q "$TMP/$ZIP" -d "$TMP"
-elif have python3; then trun 60 python3 -m zipfile -e "$TMP/$ZIP" "$TMP"
-else die "need unzip or python3 to unpack the bundle"; fi
-BDIR="$TMP/quantum-bundle-${VERSION}"
-[[ -f "$BDIR/install-panel.sh" && -f "$BDIR/install-agent.sh" ]] || die "bundle is missing the installers — refusing"
-
-# checksum from the bundle's SIGNED checksums.txt (the inner installer
-# re-verifies the binary against it before touching anything)
-SUMS="$BDIR/bin/checksums.txt"
-[[ -f "$SUMS" ]] || die "bundle is missing bin/checksums.txt"
-if [[ $AGENT -eq 1 ]]; then BIN_ASSET="quantum-agent-linux-${ARCH}"; else BIN_ASSET="quantum-panel-linux-${ARCH}"; fi
-CHK="$(trun 10 awk -v a="$BIN_ASSET" '$2==a || $2=="*"a {print $1}' "$SUMS")"
-[[ -n "$CHK" ]] || die "bundle checksums.txt has no entry for $BIN_ASSET"
-
-info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.sh || printf install-panel.sh)"
-if [[ $AGENT -eq 1 ]]; then
-    exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
-else
-    # Interactive menu: when the operator ran the one-liner with NO flags of
-    # their own and is on a real terminal, tell the inner installer to open
-    # its menu. The wrapper's own --binary/--checksum plumbing would
-    # otherwise trip the menu's flag-less gate (the alpha.2 field bug: the
-    # one-liner silently quick-installed instead of showing the menu).
-    MENU_ARGS=()
-    if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
-    if [[ ${#MENU_ARGS[@]} -gt 0 ]]; then info "interactive menu: choose what to do next (nothing is installed without your choice)"; fi
-    exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    fallback_stored
 fi
