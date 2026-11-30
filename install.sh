@@ -55,10 +55,9 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.1.0"
+SCRIPT_VERSION="v1.1.2"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
-LOG_TAG="quantum-install"
 
 # Instant visual header (field feedback #2: the logo must appear IMMEDIATELY,
 # before the bundle download) + an early already-installed notice, so an
@@ -69,20 +68,23 @@ if [[ -t 1 ]]; then
     printf '\e[1;96m  └───────────────────────────────────────────────┘\e[0m\n'
     printf '\e[2m  installer %s (the full menu with the big logo opens in a moment)\e[0m\n\n' "$SCRIPT_VERSION"
 else
-    printf '[ %s ] quantum installer %s\n' "$LOG_TAG" "$SCRIPT_VERSION"
+    printf '[quantum] installer %s\n' "$SCRIPT_VERSION"
 fi
 
-info()  { printf '[ %s ] %s\n' "$LOG_TAG" "$*"; }
-warn()  { printf '[ %s ] %s WARN: %s\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; }
-die()   { printf '[ %s ] %s ERROR: %s\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; exit 1; }
+# One short prefix for every line: the bundle installer does the real work
+# (it prints the numbered steps and the percent); this wrapper only prints
+# two or three lines around it.
+info()  { printf '[quantum] %s\n' "$*"; }
+warn()  { printf '[quantum] WARN: %s\n' "$*" >&2; }
+die()   { printf '[quantum] ERROR: %s\n' "$*" >&2; exit 1; }
 have()  { command -v "$1" >/dev/null 2>&1; }
 trun()  { timeout --kill-after=5 "$1" "${@:2}"; }
 
 # Dim the wrapper chatter on a real terminal so the header stays the focus.
 if [[ -t 1 ]]; then
-    info()  { printf '\e[2m[ %s ] %s\e[0m\n' "$LOG_TAG" "$*"; }
-    warn()  { printf '\e[1;33m[ %s ] %s WARN: %s\e[0m\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; }
-    die()   { printf '\e[1;31m[ %s ] %s ERROR: %s\e[0m\n' "$LOG_TAG" "$SCRIPT_NAME" "$*" >&2; exit 1; }
+    info()  { printf '\e[2m[quantum] %s\e[0m\n' "$*"; }
+    warn()  { printf '\e[1;33m[quantum] WARN: %s\e[0m\n' "$*" >&2; }
+    die()   { printf '\e[1;31m[quantum] ERROR: %s\e[0m\n' "$*" >&2; exit 1; }
 fi
 
 # Early existing-install detection (field feedback #2): the operator may be
@@ -131,7 +133,7 @@ resolve_version() {
     return 1
 }
 
-usage() { sed -n '2,47p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,47p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
 AGENT=0 FORCE_VERSION=""
 PASSTHROUGH=()

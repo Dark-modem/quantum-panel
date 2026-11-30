@@ -129,6 +129,7 @@ function topoMenusClose() {
   document.querySelectorAll('.topo-kebab[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
 }
 async function topologyPower(id, active) {
+  if (typeof _legacyApplied !== 'undefined' && _legacyApplied !== true) return;
   // The power switch reconfigures live tunnels — confirm before touching it.
   const topo = topologyData.topologies.find(t => t.id === id);
   const name = topo ? topo.name : '';
@@ -2045,6 +2046,7 @@ async function topoWizCreateForeign(topo) {
   }
 }
 function topologyNewTunnel() {
+  if (typeof _legacyApplied !== 'undefined' && _legacyApplied !== true) return;
   const topo = topologyCurrent();
   if (!topo || !topo.local_ip || !topo.remote_ip) { toastWarn(tr('', 'Set server roles and IP addresses first')); return; }
   // The wizard keeps the user on the topology view; no more jumping to Setup.

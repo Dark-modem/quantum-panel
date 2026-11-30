@@ -220,10 +220,10 @@ func engineEnableRequest(t *testing.T, agentID, engine string) *httptest.Respons
 	return w
 }
 
-func seedStaleIdleEngine(t *testing.T, s *store.Store) {
+func seedStaleIdleEngine(t *testing.T, s *store.Store, agentID string) {
 	t.Helper()
 	seedArtifact(t, s, "frp", "amd64", "0.61.2", 100)
-	if err := s.UpsertAgentEngine(store.AgentEngine{AgentID: "agt_es", Engine: "frp",
+	if err := s.UpsertAgentEngine(store.AgentEngine{AgentID: agentID, Engine: "frp",
 		Installed: true, Version: "0.61.0", Desired: true, UpdatedAt: time.Now().Unix()}); err != nil {
 		t.Fatal(err)
 	}
@@ -231,14 +231,14 @@ func seedStaleIdleEngine(t *testing.T, s *store.Store) {
 }
 
 func TestEngineEnableCyclesStaleIdleEngine(t *testing.T) {
-	s := engineSyncFixture(t)
-	seedStaleIdleEngine(t, s)
-	// Fake a live v2 session so both pushes actually "deliver".
-	oldSession := uiEngineLiveV2Session
-	uiEngineLiveV2Session = func(string) int { return protocol.ProtoVersionV2 }
-	t.Cleanup(func() { uiEngineLiveV2Session = oldSession })
+	f := e2eSetup(t)
+	offlineSeed(t, f, "es-cycle")
+	id, key := f.enrollLinkCatalog(t, "engine-cycle", f.iran[0])
+	seedStaleIdleEngine(t, f.s, id)
+	rec := startHubRecorder(dialFakeAgentV2(t, f.srv, id, key))
+	defer rec.close()
 
-	w := engineEnableRequest(t, "agt_es", "frp")
+	w := engineEnableRequest(t, id, "frp")
 	if w.Code != http.StatusOK {
 		t.Fatalf("enable: status=%d body=%s", w.Code, w.Body.String())
 	}
@@ -256,43 +256,38 @@ func TestEngineEnableCyclesStaleIdleEngine(t *testing.T) {
 	if pushed, _ := resp.Push["pushed"].(bool); !pushed {
 		t.Fatalf("cycle push: %+v", resp.Push)
 	}
-	// Two delivered pushes: the disable document, then the enable one.
-	entries, err := s.Audit(100)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pushes := 0
-	for _, e := range entries {
-		if e.Action == "mesh.desired.push" {
-			pushes++
-		}
-	}
-	if pushes != 2 {
-		t.Fatalf("cycle must deliver TWO pushes, saw %d (audit %+v)", pushes, entries)
+	// Both documents must have reached a live socket, not just the queue.
+	waitForCount(t, rec, 2, 5*time.Second)
+	if pushes := auditCount(t, f.s); pushes != 2 {
+		t.Fatalf("cycle must deliver TWO pushes, saw %d", pushes)
 	}
 	// The engine ends desired-enabled (the store must not keep it disabled).
-	if desired, _ := s.AgentEngineDesired("agt_es", "frp"); !desired {
+	if desired, _ := f.s.AgentEngineDesired(id, "frp"); !desired {
 		t.Fatal("after the cycle the engine must be desired-enabled")
 	}
 }
 
 func TestEngineEnableSkipsCycleOffline(t *testing.T) {
 	s := engineSyncFixture(t)
-	seedStaleIdleEngine(t, s)
-	// No live session (the real seam returns 0 for a session-less agent):
-	// the cycle cannot deliver its disable step, so it must not run.
+	seedStaleIdleEngine(t, s, "agt_es")
+	// The preflight saw v2, but no socket remains at delivery time. Merely
+	// persisting the disable step must not make the cycle report success.
+	oldSession := uiEngineLiveV2Session
+	uiEngineLiveV2Session = func(string) int { return protocol.ProtoVersionV2 }
+	t.Cleanup(func() { uiEngineLiveV2Session = oldSession })
 	w := engineEnableRequest(t, "agt_es", "frp")
 	if w.Code != http.StatusOK {
 		t.Fatalf("enable offline: status=%d body=%s", w.Code, w.Body.String())
 	}
 	var resp struct {
-		Update string `json:"update"`
+		Update string         `json:"update"`
+		Push   map[string]any `json:"push"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp.Update != "skipped" {
-		t.Fatalf("offline cycle must be skipped honestly: %+v", resp)
+	if resp.Update != "skipped" || resp.Push["pushed"] != false || resp.Push["queued"] != true {
+		t.Fatalf("offline cycle must be skipped and its enabled document queued: %+v", resp)
 	}
 	// The engine stays desired-enabled and the QUEUED document (delivered
 	// at hello) is the ENABLED one — never the cycle's disable document.
@@ -304,10 +299,11 @@ func TestEngineEnableSkipsCycleOffline(t *testing.T) {
 		t.Fatal("the enabled desired document must be queued for hello")
 	}
 	for _, e := range pending.Engines {
-		if e.ID == "frp" && !e.Enabled {
-			t.Fatal("the queued document must keep frp ENABLED (disable doc overwritten)")
+		if e.ID == "frp" && e.Enabled {
+			return
 		}
 	}
+	t.Fatal("the queued document must keep frp ENABLED (disable doc overwritten)")
 }
 
 func TestEngineEnableFreshEngineNormalFlow(t *testing.T) {
@@ -332,7 +328,7 @@ func TestEngineEnableFreshEngineNormalFlow(t *testing.T) {
 
 func TestEngineEnableWithTunnelsNoCycle(t *testing.T) {
 	s := engineSyncFixture(t)
-	seedStaleIdleEngine(t, s)
+	seedStaleIdleEngine(t, s, "agt_es")
 	// Give the agent an ENABLED frp tunnel → the engine is not idle; the
 	// upgrade rides the compile-time stamp (no disable→enable cycle).
 	topoID, err := s.UpsertTopology(store.Topology{Name: "es-topo-2", Enabled: true})

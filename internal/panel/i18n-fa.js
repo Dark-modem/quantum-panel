@@ -3576,6 +3576,7 @@ window.FA_TEXT = {
  "Disk": "دیسک",
  "Healthy": "سالم",
  "All services are normal": "همه سرویس‌ها در حالت عادی هستند",
+ "Could not load alerts": "هشدارها بارگیری نشدند",
  "Needs attention": "نیاز به بررسی",
  "critical alerts": "هشدار بحرانی",
  "agents offline": "ایجنت قطع",

@@ -62,6 +62,9 @@ func TestMain(m *testing.M) {
 	// detectPublicIP's "what is my IP" fallback must not reach the internet.
 	externalIPLookup = func() string { return "" }
 	externalIP6Lookup = func() string { return "" }
+	coresManifestFetcher = func(string) ([]byte, error) {
+		return nil, errors.New("test core manifest fetcher: no network")
+	}
 	// Engine switches: units "run" once restarted, and no post-start wait.
 	engineServiceActive = func(string) bool { return true }
 	engineVerifyDelay = 0

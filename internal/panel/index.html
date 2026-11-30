@@ -52,6 +52,10 @@
   } catch (e) { /* storage blocked: stay LTR/en */ }
 </script>
 <style>
+  /* Topology is also a management page; these controls operate on this host. */
+  #tab-tunnel.topo-managed-only :is([data-topo-power], [data-topo-view-tunnel], #topologyActivateBtn,
+    #topologyDeactivateBtn, #topologyAddTunnelBtn, #topologyAddTunnelBtn2, #rscBanner, #tunnelsListCard,
+    #matrixDetailCard, #tunnelDetailBar, #tunnelOverviewHeader, #tunnelOverviewDetails) { display:none !important; }
   :root {
     --ac-b30: color-mix(in srgb, var(--ac) 30%, transparent);
     --ac-b22: color-mix(in srgb, var(--ac) 22%, transparent);
@@ -1530,7 +1534,7 @@
     </div>
     <h1>Quantum Panel</h1>
     <div class="sub" data-i18n="login_sub">Sign in with your username and password</div>
-    <form id="loginForm">
+    <form id="loginForm" aria-describedby="loginErr">
       <label class="sr-only" for="u">Username</label>
       <div class="field">
         <input id="u" maxlength="64" data-i18n-ph="login_user_ph" placeholder="Username" autofocus autocomplete="username">
@@ -1550,7 +1554,7 @@
       </div>
       <button type="submit" id="loginBtn" data-i18n="login_signin">Sign In</button>
     </form>
-    <p id="loginErr"></p>
+    <p id="loginErr" role="alert"></p>
   </div>
 </div>
 
@@ -1728,7 +1732,7 @@
         </div>
 
               </section>
-      <section id="tab-tunnel" role="tabpanel" hidden>
+      <section id="tab-tunnel" class="topo-managed-only" role="tabpanel" hidden>
         <div class="xr-err" id="topologyError" role="alert" hidden></div>
         <div class="tunnel-card topo-page" id="topologyListCard">
           <header class="topo-hero">

@@ -19,13 +19,17 @@ import (
 // coresManifestReset clears the manifest cache/seam state (globals).
 func coresManifestReset(t *testing.T) {
 	t.Helper()
+	coresManifestWG.Wait()
 	coresManifestMu.Lock()
 	coresManifestCache = map[string]*coresManifestCacheEntry{}
 	coresManifestBusy = map[string]bool{}
 	coresManifestDropAt = time.Time{}
 	coresManifestMu.Unlock()
 	old := coresManifestFetcher
-	t.Cleanup(func() { coresManifestFetcher = old })
+	t.Cleanup(func() {
+		coresManifestWG.Wait()
+		coresManifestFetcher = old
+	})
 }
 
 // coresManifestCTunnel is a fixture MANIFEST.json carrying the

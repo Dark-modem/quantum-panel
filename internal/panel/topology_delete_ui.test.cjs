@@ -35,8 +35,18 @@ function harness(topologies, tunnels, { fa = false, confirm = true, conflict = f
     entConfirm: async (...args) => { confirms.push(args); return confirm; },
     api: async (url, body, method) => {
       calls.push({ url, body, method });
-      if (conflict && method === 'DELETE') throw new Error('409: topology still contains tunnels');
-      return { topologies: [], tunnels: [] };
+      if (method === 'DELETE' && /^\/api\/topologies\/[^/]+$/.test(url)) {
+        if (conflict) throw new Error('409: topology still contains tunnels');
+        const id = decodeURIComponent(url.slice('/api/topologies/'.length));
+        topologies = topologies.filter(t => t.id !== id);
+        return {};
+      }
+      if (method === undefined && body === undefined) {
+        if (url === '/api/topologies') return { topologies, tunnels };
+        if (url === '/api/ui/agents') return { agents: [] };
+        if (url === '/api/mesh/servers') return { servers: [] };
+      }
+      throw new Error(`Unexpected request: ${method || 'GET'} ${url}`);
     }
   };
   vm.createContext(sandbox);
@@ -123,7 +133,7 @@ test('delegated click cannot bypass the function guard when tunnels remain', asy
 });
 
 for (const ids of [[], ['deleted-matrix', 'peer:99']]) {
-  test(`${ids.length ? 'stale deleted IDs' : 'empty group'} allow confirmed deletion without removing any engine`, async () => {
+  test(`${ids.length ? 'stale deleted IDs allow' : 'an empty group allows'} confirmed deletion without removing any engine`, async () => {
     const h = harness([topo(ids)], [tunnel('unassigned', 'healthy')]);
     const { button, html } = deleteButton(h);
     assertEnabledDanger(button);
@@ -131,13 +141,18 @@ for (const ids of [[], ['deleted-matrix', 'peer:99']]) {
     assert.ok(!html.includes(title));
     await h.sandbox.topologyDelete('pair');
     assert.deepEqual(h.confirms, [['Delete topology?', emptyBody, 'Delete topology']]);
-    assert.equal(h.warnings.length, 0, 'empty topologies delete without a warning toast');
-    assert.equal(h.oks.length, 1, 'successful deletion toasts');
-    assert.equal(h.oks[0][0], 'Topology deleted');
+    assert.deepEqual(h.warnings, [], 'empty topologies delete without a warning toast');
+    assert.deepEqual(h.errors, [], 'the delete and the subsequent refresh succeed');
+    assert.deepEqual(h.oks, [['Topology deleted', 'Pair']]);
     assert.deepEqual(h.calls.map(c => [c.url, c.method]), [
-      ['/api/topologies/pair', 'DELETE'], ['/api/topologies', undefined]
-    ]);
+      ['/api/topologies/pair', 'DELETE'],
+      ['/api/topologies', undefined],
+      ['/api/ui/agents', undefined],
+      ['/api/mesh/servers', undefined]
+    ], 'only the topology is mutated; inventory refreshes are read-only');
     assert.equal(Object.keys(h.calls[0].body).length, 0);
+    assert.equal(h.el('topoStatPairs').textContent, '0', 'the refreshed list no longer counts the deleted topology');
+    assert.equal(h.el('topologyError').hidden, true, 'inventory refresh did not surface an error');
   });
 }
 
