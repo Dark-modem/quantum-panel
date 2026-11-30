@@ -93,6 +93,7 @@ type coresManifestCacheEntry struct {
 
 var (
 	coresManifestMu    sync.Mutex
+	coresManifestWG    sync.WaitGroup // lets tests drain in-flight fetches before swapping fixtures
 	coresManifestCache = map[string]*coresManifestCacheEntry{}
 	coresManifestBusy  = map[string]bool{} // single-flight markers
 )
@@ -123,10 +124,13 @@ func fetchCoresManifestCached(core string) *coresManifestCacheEntry {
 		return &coresManifestCacheEntry{At: time.Now()}
 	}
 	coresManifestBusy[core] = true
+	fetcher := coresManifestFetcher
+	coresManifestWG.Add(1)
 	coresManifestMu.Unlock()
 
 	go func() {
-		body, err := coresManifestFetcher(core)
+		defer coresManifestWG.Done()
+		body, err := fetcher(core)
 		newEntry := &coresManifestCacheEntry{At: time.Now(), Err: err}
 		if err == nil && len(body) > 0 {
 			newEntry.Methods, newEntry.License, newEntry.Upstream, err = parseCoresManifest(core, body)
