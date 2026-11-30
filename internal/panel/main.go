@@ -551,6 +551,15 @@ func getOutboundIP() string {
 }
 
 func cliSetPassword(args []string) int {
+	if len(args) == 1 && args[0] == "--stdin" {
+		return cliSetPasswordStdin(os.Stdin)
+	}
+	// Keep positional/no-argument provisioning, but never treat a malformed
+	// flag invocation as a request to provision or as a positional password.
+	if len(args) > 1 || (len(args) == 1 && strings.HasPrefix(args[0], "--")) {
+		fmt.Fprintln(os.Stderr, "Usage: quantum-panel password --stdin")
+		return 2
+	}
 	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
 		configDir = v
 	}
@@ -651,7 +660,7 @@ func mainDispatchSubcommand(args []string) (int, bool) {
 		}
 		return 0, true
 	case "--help", "-h", "help":
-		fmt.Println("Usage: gre-panel [backup --out F --passphrase-file F | restore --in F --passphrase-file F [--force] | password <new-password> | info | version | tls [status|issue|renew|remove|ip|custom] | settings [show|2fa off|terminal on|off|idle N] | doctor [check|fix] | tls-proxy | pathtest | cluster [status|pool|member|join-code|add-hub|events|rules|reset] | firewall [detect|snapshot|plan|apply|teardown] | ports [list|check]]")
+		fmt.Println("Usage: gre-panel [backup --out F --passphrase-file F | restore --in F --passphrase-file F [--force] | password --stdin | set-username NEW | info | version | tls [status|issue|renew|remove|ip|custom] | settings [show|2fa off|terminal on|off|idle N] | doctor [check|fix] | tls-proxy | pathtest | cluster [status|pool|member|join-code|add-hub|events|rules|reset] | firewall [detect|snapshot|plan|apply|teardown] | ports [list|check]]")
 		return 0, true
 	case "tls-proxy":
 		os.Exit(tlsProxyCmd(args[1:]))
@@ -681,7 +690,9 @@ func mainDispatchSubcommand(args []string) (int, bool) {
 		}
 		return RestoreCmd(args[1:]), true
 	case "password", "pass", "set-password":
-		os.Exit(cliSetPassword(args[1:]))
+		return cliSetPassword(args[1:]), true
+	case "set-username":
+		return cliSetUsername(args[1:]), true
 	case "info", "status", "url":
 		os.Exit(cliShowInfo())
 	case "tls":
