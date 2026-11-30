@@ -42,30 +42,34 @@ func buildFeatureFlags() map[string]any {
 }
 
 type versionJSON struct {
-	Name       string         `json:"name"`
-	Version    string         `json:"version"`
-	SHA        string         `json:"sha"`
-	BuildTime  string         `json:"build_time"`
-	GoVersion  string         `json:"go_version"`
-	GOOS       string         `json:"goos"`
-	GOARCH     string         `json:"goarch"`
-	Migrations int            `json:"migrations"`
-	Flags      map[string]any `json:"flags"`
-	Features   []string       `json:"features"`
+	Name           string         `json:"name"`
+	Version        string         `json:"version"`
+	SHA            string         `json:"sha"`
+	BuildTime      string         `json:"build_time"`
+	GoVersion      string         `json:"go_version"`
+	GOOS           string         `json:"goos"`
+	GOARCH         string         `json:"goarch"`
+	Migrations     int            `json:"migrations"`
+	Flags          map[string]any `json:"flags"`
+	Features       []string       `json:"features"`
+	PasswordStdin  bool           `json:"password_stdin"`
+	UsernameChange bool           `json:"username_change"`
 }
 
 func versionJSONString() string {
 	v := versionJSON{
-		Name:       binaryName,
-		Version:    panelVersion,
-		SHA:        buildSHA,
-		BuildTime:  buildTime,
-		GoVersion:  runtime.Version(),
-		GOOS:       runtime.GOOS,
-		GOARCH:     runtime.GOARCH,
-		Migrations: store.MigrationCount(),
-		Flags:      buildFeatureFlags(),
-		Features:   buildFeatures(),
+		Name:           binaryName,
+		Version:        panelVersion,
+		SHA:            buildSHA,
+		BuildTime:      buildTime,
+		GoVersion:      runtime.Version(),
+		GOOS:           runtime.GOOS,
+		GOARCH:         runtime.GOARCH,
+		Migrations:     store.MigrationCount(),
+		Flags:          buildFeatureFlags(),
+		Features:       buildFeatures(),
+		PasswordStdin:  true,
+		UsernameChange: true,
 	}
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {

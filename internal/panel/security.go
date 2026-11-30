@@ -109,12 +109,14 @@ var commonWeakPasswords = map[string]struct{}{
 	"welcome123456":   {},
 }
 
+const passwordMaxBytes = 128
+
 // ValidatePasswordStrength enforces strong passwords (minimum 12 chars, upper, lower, digit, symbol).
 func ValidatePasswordStrength(pw string) error {
 	if len(pw) < 12 {
 		return errors.New("password must be at least 12 characters long")
 	}
-	if len(pw) > 128 {
+	if len(pw) > passwordMaxBytes {
 		return errors.New("password must not exceed 128 characters")
 	}
 

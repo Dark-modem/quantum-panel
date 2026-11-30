@@ -42,59 +42,26 @@
 #
 # The wrapper has its OWN version (SCRIPT_VERSION), independent of the panel
 # release it fetches; --script-version prints it.
-# Iran field: GitHub mirrors may be FILTERED — every probe is short-bounded,
-# and a failed fetch falls back to the STORED installer (/etc/quantum-panel/
-# install-panel.sh) so the interactive menu ALWAYS opens.
+# Iran field: probes are bounded. On download failure, the stored panel
+# installer can open the menu or handle local checks/uninstalls only;
+# explicit versions and install/upgrade actions require the requested bundle.
 ###############################################################################
 set -euo pipefail
 export LC_ALL=C
-# clean slate on a real terminal (clear screen + scrollback): the MOTD and
-# previous shell noise must not share the screen with the installer.
-[[ -t 1 ]] && printf '\e[2J\e[3J\e[H' || true
 
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.1.2"
+SCRIPT_VERSION="v1.1.3"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
-# Instant visual header (field feedback #2: the logo must appear IMMEDIATELY,
-# before the bundle download) + an early already-installed notice, so an
-# operator re-running the installer knows what the download is FOR.
-if [[ -t 1 ]]; then
-    printf '\e[1;96m  ┌───────────────────────────────────────────────┐\e[0m\n'
-    printf '\e[1;96m  │   QUANTUM  —  TUNNEL SYSTEM INSTALLER         │\e[0m\n'
-    printf '\e[1;96m  └───────────────────────────────────────────────┘\e[0m\n'
-    printf '\e[2m  installer %s (the full menu with the big logo opens in a moment)\e[0m\n\n' "$SCRIPT_VERSION"
-else
-    printf '[quantum] installer %s\n' "$SCRIPT_VERSION"
-fi
-
-# One short prefix for every line: the bundle installer does the real work
-# (it prints the numbered steps and the percent); this wrapper only prints
-# two or three lines around it.
+# Keep progress brief; the panel installer owns all screen rendering.
 info()  { printf '[quantum] %s\n' "$*"; }
 warn()  { printf '[quantum] WARN: %s\n' "$*" >&2; }
 die()   { printf '[quantum] ERROR: %s\n' "$*" >&2; exit 1; }
 have()  { command -v "$1" >/dev/null 2>&1; }
 trun()  { timeout --kill-after=5 "$1" "${@:2}"; }
-
-# Dim the wrapper chatter on a real terminal so the header stays the focus.
-if [[ -t 1 ]]; then
-    info()  { printf '\e[2m[quantum] %s\e[0m\n' "$*"; }
-    warn()  { printf '\e[1;33m[quantum] WARN: %s\e[0m\n' "$*" >&2; }
-    die()   { printf '\e[1;31m[quantum] ERROR: %s\e[0m\n' "$*" >&2; exit 1; }
-fi
-
-# Early existing-install detection (field feedback #2): the operator may be
-# re-running on an installed box — say so BEFORE the bundle download starts,
-# so the wait reads as "fetching the update for the menu", not as a stall.
-EXISTING_VER=""
-if command -v quantum-panel >/dev/null 2>&1; then
-    EXISTING_VER="$(trun 10 quantum-panel version 2>/dev/null | head -1 || true)"
-    info "existing install detected: ${EXISTING_VER:-present} — the menu offers upgrade / reinstall / uninstall"
-fi
 
 download() {
     # Iran field: mirrors may be FILTERED (packets dropped, not refused) —
@@ -111,17 +78,16 @@ arch_tag() {
     esac
 }
 
-# newest published release INCLUDING pre-releases (the /releases API lists
-# them first by creation date; the /releases/latest redirect SKIPS
-# pre-releases, so it is only the fallback once a stable exists).
-# FAST probes (human order 2026-11-30): a filtered mirror must fail in
-# seconds, never hold the menu hostage — each call is hard-bounded.
+# The panel channel includes prereleases. If its feed is unavailable, open
+# the stored menu rather than guessing a target via the stable-only redirect.
+# Keep the existing agent lookup fallback. All probes are bounded.
 resolve_version() {
     local out
     if have curl; then
         out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
             | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        [[ $AGENT -eq 1 ]] || return 1
         out="$(trun 20 curl -fsSL --connect-timeout 8 "https://github.com/${REPO}/releases/latest" -o /dev/null -w '%{url_effective}' 2>/dev/null || true)"
         out="${out##*/}"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
@@ -148,6 +114,15 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# A version pin selects the bundle; it is not an install action. Preserve
+# menu entry with no operator actions, even if stdin is redirected.
+# Carry the actual terminal decision through sudo and either handoff.
+if [[ $AGENT -eq 0 && ${#PASSTHROUGH[@]} -eq 0 ]]; then
+    if [[ -t 0 || "${QUANTUM_FORCE_MENU:-}" == 1 ]] || ( : </dev/tty ) 2>/dev/null; then
+        PASSTHROUGH+=(--menu)
+    fi
+fi
+
 # ---------------------------------------------------------------------------
 # stage + sudo re-exec: `bash <(curl ...)` gives $0=/dev/fd/N which sudo's
 # child cannot read — cache the script to a real file first (copy or re-fetch).
@@ -173,7 +148,7 @@ ARCH="$(arch_tag)"
 VERSION="${FORCE_VERSION:-}"
 if [[ -z "$VERSION" ]]; then
     if ! VERSION="$(resolve_version)"; then
-        warn "cannot resolve the newest release (network? mirrors filtered?) — trying the stored installer"
+        warn "cannot resolve the newest release (network? mirrors filtered?)"
         VERSION=""
     fi
 fi
@@ -198,7 +173,7 @@ fi
 
 # ---------------------------------------------------------------------------
 # fetch + verify the bundle (sha256 gate; ed25519 when openssl is present).
-# NETWORK failures return 1 (→ stored-installer fallback, menu still opens);
+# NETWORK failures return 1 (only menu entry and local actions may fall back);
 # VERIFICATION failures stay FATAL — a bad hash/signature is never "offline".
 # ---------------------------------------------------------------------------
 fetch_bundle() {
@@ -244,19 +219,25 @@ fetch_bundle() {
     return 0
 }
 
-# Iran field (human order 2026-11-30): filtered mirrors must NEVER keep the
-# menu from opening. When the online fetch fails and a stored installer
-# exists, hand over to IT — uninstall works fully offline; install/upgrade
-# retry the network only when the operator chooses them.
+# A stored script can display the menu or do local work. It cannot stand in
+# for a missing release when the operator explicitly requests network work.
 STORED_INSTALLER="/etc/quantum-panel/install-panel.sh"
-fallback_stored() {
-    if [[ $AGENT -eq 0 && -x "$STORED_INSTALLER" ]]; then
-        warn "GitHub unreachable — running the STORED installer so the menu still opens (uninstall works offline; install/upgrade retry the network when chosen)"
-        MENU_ARGS=()
-        if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
-        exec bash "$STORED_INSTALLER" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+can_use_stored() {
+    [[ $AGENT -eq 0 && -z "$FORCE_VERSION" ]] || return 1
+    if [[ ${#PASSTHROUGH[@]} -eq 1 ]]; then
+        case "${PASSTHROUGH[0]}" in
+            --menu|--check) return 0;;
+        esac
     fi
-    die "cannot fetch the bundle (network? mirrors filtered?) and no stored installer — use an offline bundle (see --help) or pass --version vX.Y.Z"
+
+    local arg uninstall=0
+    for arg in ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}; do
+        case "$arg" in
+            --uninstall|--purge|--purge-ssl) uninstall=1;;
+            *) return 1;;
+        esac
+    done
+    [[ $uninstall -eq 1 ]]
 }
 
 if [[ -n "$VERSION" ]] && fetch_bundle; then
@@ -264,16 +245,13 @@ if [[ -n "$VERSION" ]] && fetch_bundle; then
     if [[ $AGENT -eq 1 ]]; then
         exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
     else
-        # Interactive menu: when the operator ran the one-liner with NO flags of
-        # their own and is on a real terminal, tell the inner installer to open
-        # its menu. The wrapper's own --binary/--checksum plumbing would
-        # otherwise trip the menu's flag-less gate (the alpha.2 field bug: the
-        # one-liner silently quick-installed instead of showing the menu).
-        MENU_ARGS=()
-        if [[ ${#PASSTHROUGH[@]} -eq 0 && -t 0 ]]; then MENU_ARGS=(--menu); fi
-        if [[ ${#MENU_ARGS[@]} -gt 0 ]]; then info "interactive menu: choose what to do next (nothing is installed without your choice)"; fi
-        exec bash "$BDIR/install-panel.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+        QUANTUM_INSTALLER_SOURCE=bundle exec bash "$BDIR/install-panel.sh" \
+            --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" --version "$VERSION" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
     fi
+elif can_use_stored; then
+    [[ -x "$STORED_INSTALLER" ]] || die "cannot fetch the bundle and no stored panel installer is available — use a verified offline bundle (see --help)"
+    warn "cannot fetch the bundle — running the stored panel installer"
+    QUANTUM_INSTALLER_SOURCE=stored exec bash "$STORED_INSTALLER" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 else
-    fallback_stored
+    die "cannot fetch the bundle for ${VERSION:-the newest release} — retry when reachable or use its verified offline bundle (see --help)"
 fi

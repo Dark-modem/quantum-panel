@@ -33,6 +33,20 @@ func TestVersionJSONPanel(t *testing.T) {
 	}
 }
 
+func TestVersionJSONCredentialCapabilities(t *testing.T) {
+	code, out := runCredentialCLI(t, t.TempDir(), "", "version", "--json")
+	if code != 0 {
+		t.Fatalf("version --json exited %d, want 0", code)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		t.Fatal("version --json is not valid JSON")
+	}
+	if v["name"] != "quantum-panel" || v["password_stdin"] != true || v["username_change"] != true {
+		t.Fatal("version --json lacks the expected name or root credential capability booleans")
+	}
+}
+
 func TestBuildFeaturesMatchTheBinary(t *testing.T) {
 	// every feature marker must be a real string elsewhere in the package,
 	// so a stale tree that lost the feature also loses the marker.
