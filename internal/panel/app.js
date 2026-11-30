@@ -348,8 +348,8 @@ function topTitleSync(id) {
 }
 window.addEventListener('hashchange', function () {
   try { topTitleSync(); } catch (e) {}
-  // Back/forward (and a hand-edited #t=…) must actually switch the page; the
-  // mesh tabs (magt/mtun/…) keep their own router in mesh.js.
+  // Back/forward and in-page links must switch the panel, not just its title.
+  // Injected mesh tabs register in the sidebar and are routed by the goTab wrapper.
   try {
     const m = (location.hash || '').match(/^#t=([a-z-]+)/);
     if (!m) return;
@@ -357,9 +357,8 @@ window.addEventListener('hashchange', function () {
     // spoof is a core now: an old #t=spoof link opens its core page
     if (name === 'spoof') { goTab('spoof'); return; }
     const routed = ['dashboard','tunnel','cores','cluster','setup','xray','firewall','logs','perf','watchdog','doctor','benchmark','cboard','netopt','update','settings','terminal'];
-    if (routed.indexOf(name) < 0) return;
     const el = $('tab-' + name);
-    if (el && el.hidden) goTab(name);
+    if (el && el.hidden && (routed.includes(name) || document.querySelector('.sidebar-nav [data-tab="' + name + '"]'))) goTab(name);
   } catch (e) { /* hash routing is best-effort */ }
 });
 window.topTitleSync = topTitleSync;
@@ -2379,7 +2378,11 @@ let _legacyApplied = null;
 function applyLegacyVisibility(on) {
   if (_legacyApplied === on) return;
   _legacyApplied = on;
-  const legacyTabs = ['tunnel', 'agents', 'cluster', 'setup', 'xray', 'watchdog'];
+  // Topology manages agents as well as legacy tunnels. Keep the page and
+  // hide only its host-operator controls when legacy operations are off.
+  const topology = $('tab-tunnel');
+  if (topology) topology.classList.toggle('topo-managed-only', !on);
+  const legacyTabs = ['agents', 'cluster', 'setup', 'xray', 'watchdog'];
   legacyTabs.forEach(t => {
     const btn = document.querySelector('.sidebar-nav [data-tab="' + t + '"]');
     if (btn) btn.classList.toggle('hidden', !on);
@@ -4376,7 +4379,7 @@ function doLogin() {
     try {
       await api('/api/login', {username: $('u').value, password: $('p').value, code: $('totpCode').value.trim()});
       $('p').value = ''; $('totpCode').value = ''; $('codeField').classList.add('hidden'); $('loginErr').textContent = '';
-      showApp(); refresh(); loadSetupDefaults(); loadVersion(); accessRefresh(); termFlagRefresh(); tlsRefresh(); twofaRefresh(); idleRefresh(); termAllowRefresh(); alertsRefresh(); metricsRefresh(); histRefresh(); advisorRefresh();
+      showApp(); bootRestoreTab(); refresh(); loadSetupDefaults(); loadVersion(); accessRefresh(); termFlagRefresh(); tlsRefresh(); twofaRefresh(); idleRefresh(); termAllowRefresh(); alertsRefresh(); metricsRefresh(); histRefresh(); advisorRefresh();
     } catch(e) {
       if (e.code === 'E-AUTH-09') { $('codeField').classList.remove('hidden'); $('totpCode').focus(); }
       $('loginErr').textContent = e.message;
@@ -5087,7 +5090,8 @@ function updOpenReview() {
     : cls.state === 'switch-stable' ? tr('', 'Switch to stable') : tr('', 'Switch to development');
   go.className = 'quantum-btn ' + (cls.state === 'normal' ? 'quantum-btn-primary' : 'quantum-btn-danger');
   _updReviewTag = updState.latest; // install exactly the version that was reviewed
-  modalShow($('updReviewModal'), () => { _updReviewTag = null; });
+  modalShow($('updReviewModal'), updReviewClose);
+  $('updReviewCancel').focus();
 }
 $('updReviewGo').onclick = () => {
   const tag = _updReviewTag;
@@ -12879,25 +12883,25 @@ window.loadClusterStatus = loadClusterStatus;
   }
   function renderBell(open, hist) {
     var badge = $('bellBadge');
+    var count = open ? open.length : 0;
     if (badge) {
-      var crit = open.some(function (a) { return a.sev === 'crit'; });
-      badge.hidden = open.length === 0;
-      badge.textContent = open.length > 9 ? '9+' : String(open.length);
+      var crit = count > 0 && open.some(function (a) { return a.sev === 'crit'; });
+      badge.hidden = count === 0;
+      badge.textContent = count > 9 ? '9+' : String(count);
       badge.classList.toggle('crit', crit);
     }
     var list = $('bellList');
     if (list) {
-      if (!open.length) {
-        list.innerHTML = '<div class="ev-row"><span class="ev-dot ok"></span><span>' + esc(tr('', 'No open alerts — all quiet.')) + '</span></div>';
-        return;
-      }
-      list.innerHTML = open.slice(0, 4).map(function (a) {
+      if (!open) list.innerHTML = '<div class="ev-empty">' + esc(tr('', 'Could not load alerts')) + '</div>';
+      else if (!count) list.innerHTML = '<div class="ev-row"><span class="ev-dot ok"></span><span>' + esc(tr('', 'No open alerts — all quiet.')) + '</span></div>';
+      else list.innerHTML = open.slice(0, 4).map(function (a) {
         return '<div class="ev-row"><span class="ev-dot ' + (a.sev === 'crit' ? 'err' : 'warn') + '"></span><span>' + esc(alertTitle(a)) + '</span><span class="ev-t">' + esc(fmtHM(a.at)) + '</span></div>';
       }).join('');
     }
     var hh = $('bellHist');
     if (hh) {
-      if (!hist.length) { hh.innerHTML = '<div class="ev-empty">' + esc(tr('', 'No events recorded yet.')) + '</div>'; }
+      if (!open) hh.innerHTML = '';
+      else if (!hist.length) hh.innerHTML = '<div class="ev-empty">' + esc(tr('', 'No events recorded yet.')) + '</div>';
       else {
         hh.innerHTML = hist.slice(0, 4).map(function (a) {
           var dot = a.recovery ? 'ok' : (a.sev === 'crit' ? 'err' : a.sev === 'warn' ? 'warn' : 'info');
@@ -12914,25 +12918,27 @@ window.loadClusterStatus = loadClusterStatus;
     if (btn) btn.classList.add('spin');
     try {
       var ov = await jget('api/ui/overview');
-      var al = await jget('api/mesh/alerts').catch(function () { return {}; });
+      var al = await jget('api/mesh/alerts').catch(function () { return null; });
       var agc = (ov.counts && ov.counts.agents) || {};
       var tu = (ov.counts && ov.counts.tunnels) || {};
-      var open = (al && al.open) || [];
+      // The API sends null for a successfully loaded, empty open list.
+      var alertsKnown = !!al && (al.open === null || Array.isArray(al.open));
+      var open = (alertsKnown && al.open) || [];
       // Overall health = the panel's own alert engine verdict (it is the
       // component whose job is to demand attention). Offline agents and down
       // tunnels already surface on their own cards; an operator threshold
       // for them lives in the alert rules, not in a hard-coded ratio here.
       var critN = open.filter(function (a) { return a.sev === 'crit'; }).length;
       var warnN = open.filter(function (a) { return a.sev === 'warn'; }).length;
-      var offN = agc.offline || 0, downN = tu.down || 0;
-      var healthy = open.length === 0;
-      var hcol = healthy ? 'var(--ok)' : critN ? 'var(--er)' : 'var(--wr)';
+      var offN = agc.offline || 0;
+      var healthy = alertsKnown && open.length === 0;
+      var hcol = !alertsKnown ? 'var(--mu)' : healthy ? 'var(--ok)' : critN ? 'var(--er)' : 'var(--wr)';
       var hcard = $('kpiHealth');
       if (hcard) hcard.style.setProperty('--hcol', hcol);
       var hi = $('healthIco');
       if (hi) hi.innerHTML = healthy ? CHECK_SVG : WARN_SVG;
-      setTxt('healthVal', healthy ? tr('', 'Healthy') : critN ? tr('', 'Critical') : tr('', 'Warning'));
-      setTxt('healthSub', healthy ? tr('', 'All services are normal')
+      setTxt('healthVal', !alertsKnown ? tr('', 'Unknown') : healthy ? tr('', 'Healthy') : critN ? tr('', 'Critical') : tr('', 'Warning'));
+      setTxt('healthSub', !alertsKnown ? tr('', 'Could not load alerts') : healthy ? tr('', 'All services are normal')
         : [critN ? critN + ' ' + tr('', 'critical alerts') : '',
            warnN ? warnN + ' ' + tr('', 'open warnings') : ''].filter(Boolean).join(' · '));
       // aggregate traffic today (billable iran side + wire remainder foreign)
@@ -13003,9 +13009,10 @@ window.loadClusterStatus = loadClusterStatus;
         [tu.up || 0, 'var(--ac)'],
         [(tu.total || 0) - (tu.up || 0), 'var(--mu)']
       ], 6.5);
-      setTxt('healthUp', res.max_uptime_s ? fmtSecs(res.max_uptime_s) : '—');
-      // bell: live open-alert feed
-      renderBell(open, (al && al.history) || []);
+      var uptime = ov.resources && ov.resources.max_uptime_s;
+      setTxt('healthUp', uptime != null ? fmtSecs(uptime) : '—');
+      // bell: live open-alert feed (null distinguishes a failed fetch)
+      renderBell(alertsKnown ? open : null, alertsKnown && Array.isArray(al.history) ? al.history : []);
     } catch (e) { /* keep last good values; the poll continues */ }
     if (btn) setTimeout(function () { btn.classList.remove('spin'); }, 600);
   }
@@ -13106,13 +13113,20 @@ window.loadClusterStatus = loadClusterStatus;
     var unit = mtrRange === '24h' ? tr('', '24 hours') : mtrRange === '7d' ? tr('', '7 days') : tr('', '30 days');
     return t + ' ' + unit;
   }
+  var mtrRequest = 0;
   async function loadMtr() {
     var host = $('mtrChart'); if (!host) return;
+    var request = ++mtrRequest;
     try {
       var d = await jget('api/ui/traffic-series?range=' + mtrRange);
+      if (request !== mtrRequest) return;
       mtrPoints = d.points || [];
       renderMtr(host, mtrPoints);
-    } catch (e) { host.innerHTML = '<div class="empty">—</div>'; }
+    } catch (e) {
+      if (request !== mtrRequest) return;
+      mtrPoints = [];
+      host.innerHTML = '<div class="empty">—</div>';
+    }
   }
   function mtrRedraw() {
     var host = $('mtrChart');

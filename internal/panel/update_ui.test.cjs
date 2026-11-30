@@ -51,8 +51,8 @@ const sandbox = {
   currentLang: 'en',
   BASE: '', at: p => p,
   api: async (p, b, m) => { apiCalls.push({ path: p, body: b, method: m || (b ? 'POST' : 'GET') }); if (!apiHandler) throw new Error('no api handler'); return apiHandler(p, b, m); },
-  modalShow: (ov, onClose) => { modalShown.push({ ov: ov && ov.id, onClose }); ov._release = onClose; },
-  modalHide: ov => { modalHidden.push(ov && ov.id); if (ov && ov._release) { const r = ov._release; ov._release = null; r(); } },
+  modalShow: (ov, onClose) => { modalShown.push({ ov: ov.id, onClose }); ov.hidden = false; },
+  modalHide: ov => { modalHidden.push(ov.id); ov.hidden = true; },
   entConfirm: async () => true,
   toastOk: (t, s) => toasts.push(['ok', t, s]),
   toastErr: (t, s) => toasts.push(['err', t, s]),
@@ -164,6 +164,13 @@ assert.ok(el('updReviewNotes').innerHTML.includes('Fix update guard'), 'release 
 assert.equal(el('updReviewNotesBox').hidden, false);
 assert.equal(el('updReviewGo').textContent, 'Switch to stable');
 assert.ok(el('updReviewGo').className.includes('quantum-btn-danger'), 'a channel switch confirms through the danger button');
+// Escape uses the close callback registered with the focus trap.
+modalShown[0].onClose();
+assert.deepEqual(modalHidden, ['updReviewModal'], 'Escape closes the review');
+assert.equal(el('updReviewModal').hidden, true);
+assert.ok(!apiCalls.some(c => c.path === '/api/update'), 'cancelling does not send an install request');
+run('updOpenReview()');
+assert.equal(el('updReviewCancel').focused, true, 'focus enters the review on the non-destructive action');
 // confirming runs the update against the REVIEWED tag
 apiHandler = (p, b) => { if (p === '/api/update') { throw new Error('stop'); } return {}; };
 el('updReviewGo').onclick();

@@ -53,7 +53,11 @@ const legacy = { online: false, health: 'DOWN', local_pub: '203.0.113.7', role: 
   const history = [{ t: 1, down: 100, up: 50, conns: 2 }, { t: 2, down: 300, up: 80, conns: 5 }];
   const d = { ...legacy, server_traffic: { rx: 300, tx: 80, rx_rate: 200, tx_rate: 30, known: true, interfaces: ['eth0'], counters_at: 2000 },
     server_history: history, server_connections: { active: 4, known: true } };
-  const h = harness(d); assert.equal(await h.context.refreshDash(), true);
+  const h = harness(d);
+  // A dashboard refresh must clear old host/tunnel text from the fixed topbar.
+  h.elements.roleLine.innerHTML = 'Old tunnel · 198.51.100.2';
+  h.elements.roleLine.title = 'Stale endpoint';
+  assert.equal(await h.context.refreshDash(), true);
   assert.equal(h.elements.kpiDown.textContent, '200 B/s'); assert.equal(h.elements.kpiUpRate.textContent, '30 B/s');
   assert.equal(h.elements.kpiTraffic.textContent, '380 B'); assert.equal(h.elements.kpiConns.textContent, '4');
   assert.match(h.elements.kpiConnsSub.textContent, /Peak 5/); assert.equal(h.elements.actNow.textContent, '4 now');
@@ -61,8 +65,8 @@ const legacy = { online: false, health: 'DOWN', local_pub: '203.0.113.7', role: 
   assert.deepEqual(h.calls.find(c => c[0] === 'activity'), ['activity', history, false]);
   assert.ok(h.elements.chartDown.classList.contains('hidden')); assert.equal(h.elements.chartLiveBadge.hidden, false);
   assert.equal(h.liveText.textContent, 'Live'); // no tunnels/onboarding must not pause host collection
-  assert.match(h.elements.roleLine.innerHTML, /This server.*203\.0\.113\.7/);
-  assert.doesNotMatch(h.elements.roleLine.innerHTML, /Iran|Foreign|FRP|⇄/);
+  assert.equal(h.elements.roleLine.innerHTML, '', 'the fixed topbar does not show the host or a tunnel');
+  assert.equal(h.elements.roleLine.title, '', 'the topbar tooltip does not retain an old endpoint');
   const cache = JSON.parse(h.saved.get('quantum_server_traffic_cache'));
   assert.equal(cache.scope, 'server'); assert.equal(cache.traffic.total, 380);
   assert.equal(h.saved.has('quantum_traffic_cache'), false);
