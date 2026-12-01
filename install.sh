@@ -54,7 +54,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.2.0"
+SCRIPT_VERSION="v1.2.1"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -86,34 +86,31 @@ arch_tag() {
 resolve_version() {
     local out
     if have curl; then
-        out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
-            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        # api.github.com is filtered in some networks (the Iran field). The
-        # releases feed lives on github.com, includes prereleases and is
-        # newest-first, so it resolves the same target without the API.
+        # Prefer the atom feed and the raw file: a filtered network can cache
+        # api.github.com and hand back an older tag (seen 2026-12-01: the API
+        # said alpha.22 while alpha.23 was the current release).
         out="$(trun 20 curl -fsSL --connect-timeout 8 --retry 0 "https://github.com/${REPO}/releases.atom" 2>/dev/null \
             | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        # Last resort: a one-line version file on raw.githubusercontent.com,
-        # which is reachable where api.github.com and github.com are not.
-        # The release cut updates it together with the tag.
         out="$(trun 15 curl -fsSL --connect-timeout 8 --retry 0 "https://raw.githubusercontent.com/${REPO}/main/latest-release.txt" 2>/dev/null \
             | head -n1 | tr -d ' \r' || true)"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
+            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
         [[ $AGENT -eq 1 ]] || return 1
         out="$(trun 20 curl -fsSL --connect-timeout 8 "https://github.com/${REPO}/releases/latest" -o /dev/null -w '%{url_effective}' 2>/dev/null || true)"
         out="${out##*/}"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
     elif have wget; then
-        out="$(trun 25 wget -qO- "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
-            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
         out="$(trun 20 wget -qO- "https://github.com/${REPO}/releases.atom" 2>/dev/null \
             | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
         out="$(trun 15 wget -qO- "https://raw.githubusercontent.com/${REPO}/main/latest-release.txt" 2>/dev/null \
             | head -n1 | tr -d ' \r' || true)"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        out="$(trun 25 wget -qO- "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
+            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
     fi
     return 1
@@ -200,10 +197,24 @@ fetch_bundle() {
     BASE="https://github.com/${REPO}/releases/download/${VERSION}"
     ZIP="quantum-bundle-${VERSION}.zip"
     info "release ${VERSION} ($(uname -m) → linux/${ARCH}) — https://github.com/${REPO}/releases/tag/${VERSION}"
-    TMP="$(mktemp -d -t quantum-install.XXXXXX)"
+    # The bundle is 24 MB + ~61 MB unpacked. /tmp is often a small tmpfs and
+    # a failed run leaves the tree behind; use /var/tmp and check space before
+    # curl writes 16 KB and dies with "Failure writing output" (exit 23).
+    local root avail
+    root=/var/tmp
+    [[ -d "$root" && -w "$root" ]] || root="${TMPDIR:-/tmp}"
+    find "$root" -maxdepth 1 -type d -name 'quantum-install.*' -mmin +30 -exec rm -rf {} + 2>/dev/null || true
+    TMP="$(mktemp -d "$root/quantum-install.XXXXXX")" || { warn "cannot create a temp directory under $root"; return 1; }
+    avail="$(df -Pk "$TMP" 2>/dev/null | awk 'NR==2{print $4}')"
+    if [[ -n "$avail" ]] && (( avail < 131072 )); then
+        warn "only ${avail}K free on $root — the bundle and its unpacked tree need about 128MB"
+        warn "free space first: rm -rf $root/quantum-install.*; df -h $root"
+        rm -rf "$TMP"
+        return 1
+    fi
     info "downloading $ZIP"
-    download "$BASE/$ZIP" "$TMP/$ZIP" || { warn "download failed: $ZIP"; return 1; }
-    download "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || { warn "download failed: SHA256SUMS (refusing an unverified bundle)"; return 1; }
+    download "$BASE/$ZIP" "$TMP/$ZIP" || { warn "download failed: $ZIP"; rm -rf "$TMP"; return 1; }
+    download "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || { warn "download failed: SHA256SUMS (refusing an unverified bundle)"; rm -rf "$TMP"; return 1; }
     WANT="$(trun 10 awk -v a="$ZIP" '$2==a || $2=="*"a {print $1}' "$TMP/SHA256SUMS")"
     [[ -n "$WANT" ]] || die "SHA256SUMS has no entry for $ZIP"
     GOT="$(trun 60 sha256sum "$TMP/$ZIP" | awk '{print $1}')"
@@ -251,7 +262,8 @@ if [[ -z "$VERSION" ]]; then
 fi
 
 if ! fetch_bundle; then
-    die "cannot download the $VERSION bundle (network or GitHub release assets filtered).
+    [[ -n "${TMP:-}" ]] && rm -rf "$TMP"
+    die "cannot download the $VERSION bundle (network, disk space, or GitHub release assets filtered).
   The stored installer was NOT run: it may be older than $VERSION.
   Offline: copy quantum-bundle-$VERSION.zip to this host and run its install-panel.sh.
   Local actions with the stored installer: sudo bash $STORED_INSTALLER --menu"
