@@ -33,8 +33,9 @@
 # --username --password-file --generate-password, or for agents --name
 # --role --ssh-port --open --enable-firewall) goes verbatim to the inner
 # installer. Unknown flags fail there loudly. For the panel, --domain FQDN
-# puts it behind a hardened nginx reverse proxy with a real ACME
-# certificate (panel binds loopback; failed issuance falls back to IP mode).
+# is REQUIRED: the panel binds loopback behind a hardened nginx reverse
+# proxy with a real ACME certificate (nginx-only; there is no IP mode and
+# no self-signed TLS — a failed issuance leaves the panel closed).
 #
 # Offline alternative: fetch quantum-bundle-<version>.zip once (verify with
 # scripts/verify-bundle.sh) and run its installers directly — no GitHub
@@ -42,9 +43,10 @@
 #
 # The wrapper has its OWN version (SCRIPT_VERSION), independent of the panel
 # release it fetches; --script-version prints it.
-# Iran field: probes are bounded. On download failure, the stored panel
-# installer can open the menu or handle local checks/uninstalls only;
-# explicit versions and install/upgrade actions require the requested bundle.
+# Iran field: probes are bounded. The release version is resolved from the
+# GitHub API, then the public releases feed, then a version file on raw —
+# a filtered API never falls back to an old stored installer.
+# The stored installer is only ever run when the operator invokes it directly.
 ###############################################################################
 set -euo pipefail
 export LC_ALL=C
@@ -52,7 +54,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.1.3"
+SCRIPT_VERSION="v1.2.0"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -87,6 +89,18 @@ resolve_version() {
         out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
             | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        # api.github.com is filtered in some networks (the Iran field). The
+        # releases feed lives on github.com, includes prereleases and is
+        # newest-first, so it resolves the same target without the API.
+        out="$(trun 20 curl -fsSL --connect-timeout 8 --retry 0 "https://github.com/${REPO}/releases.atom" 2>/dev/null \
+            | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        # Last resort: a one-line version file on raw.githubusercontent.com,
+        # which is reachable where api.github.com and github.com are not.
+        # The release cut updates it together with the tag.
+        out="$(trun 15 curl -fsSL --connect-timeout 8 --retry 0 "https://raw.githubusercontent.com/${REPO}/main/latest-release.txt" 2>/dev/null \
+            | head -n1 | tr -d ' \r' || true)"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
         [[ $AGENT -eq 1 ]] || return 1
         out="$(trun 20 curl -fsSL --connect-timeout 8 "https://github.com/${REPO}/releases/latest" -o /dev/null -w '%{url_effective}' 2>/dev/null || true)"
         out="${out##*/}"
@@ -95,11 +109,17 @@ resolve_version() {
         out="$(trun 25 wget -qO- "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
             | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        out="$(trun 20 wget -qO- "https://github.com/${REPO}/releases.atom" 2>/dev/null \
+            | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
+        out="$(trun 15 wget -qO- "https://raw.githubusercontent.com/${REPO}/main/latest-release.txt" 2>/dev/null \
+            | head -n1 | tr -d ' \r' || true)"
+        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
     fi
     return 1
 }
 
-usage() { sed -n '3,47p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,50p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
 AGENT=0 FORCE_VERSION=""
 PASSTHROUGH=()
@@ -219,39 +239,28 @@ fetch_bundle() {
     return 0
 }
 
-# A stored script can display the menu or do local work. It cannot stand in
-# for a missing release when the operator explicitly requests network work.
+# A stored installer is NEVER run automatically when a release target is
+# known: that silently reopened the old v1.6.2 menu on filtered networks
+# (human report 2026-12-01). It stays available for explicit local actions.
 STORED_INSTALLER="/etc/quantum-panel/install-panel.sh"
-can_use_stored() {
-    [[ $AGENT -eq 0 && -z "$FORCE_VERSION" ]] || return 1
-    if [[ ${#PASSTHROUGH[@]} -eq 1 ]]; then
-        case "${PASSTHROUGH[0]}" in
-            --menu|--check) return 0;;
-        esac
-    fi
 
-    local arg uninstall=0
-    for arg in ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}; do
-        case "$arg" in
-            --uninstall|--purge|--purge-ssl) uninstall=1;;
-            *) return 1;;
-        esac
-    done
-    [[ $uninstall -eq 1 ]]
-}
+if [[ -z "$VERSION" ]]; then
+    die "cannot resolve the newest release (api.github.com, the releases feed and the raw version file are unreachable).
+  Nothing was changed. Use a verified offline bundle (see --help), or run the stored installer explicitly for local actions:
+    sudo bash $STORED_INSTALLER --menu"
+fi
 
-if [[ -n "$VERSION" ]] && fetch_bundle; then
-    info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.sh || printf install-panel.sh)"
-    if [[ $AGENT -eq 1 ]]; then
-        exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
-    else
-        QUANTUM_INSTALLER_SOURCE=bundle exec bash "$BDIR/install-panel.sh" \
-            --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" --version "$VERSION" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
-    fi
-elif can_use_stored; then
-    [[ -x "$STORED_INSTALLER" ]] || die "cannot fetch the bundle and no stored panel installer is available — use a verified offline bundle (see --help)"
-    warn "cannot fetch the bundle — running the stored panel installer"
-    QUANTUM_INSTALLER_SOURCE=stored exec bash "$STORED_INSTALLER" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+if ! fetch_bundle; then
+    die "cannot download the $VERSION bundle (network or GitHub release assets filtered).
+  The stored installer was NOT run: it may be older than $VERSION.
+  Offline: copy quantum-bundle-$VERSION.zip to this host and run its install-panel.sh.
+  Local actions with the stored installer: sudo bash $STORED_INSTALLER --menu"
+fi
+
+info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.sh || printf install-panel.sh)"
+if [[ $AGENT -eq 1 ]]; then
+    exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 else
-    die "cannot fetch the bundle for ${VERSION:-the newest release} — retry when reachable or use its verified offline bundle (see --help)"
+    QUANTUM_INSTALLER_SOURCE=bundle exec bash "$BDIR/install-panel.sh" \
+        --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" --version "$VERSION" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 fi
