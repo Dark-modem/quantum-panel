@@ -33,8 +33,9 @@
 # --username --password-file --generate-password, or for agents --name
 # --role --ssh-port --open --enable-firewall) goes verbatim to the inner
 # installer. Unknown flags fail there loudly. For the panel, --domain FQDN
-# puts it behind a hardened nginx reverse proxy with a real ACME
-# certificate (panel binds loopback; failed issuance falls back to IP mode).
+# is REQUIRED: the panel binds loopback behind a hardened nginx reverse
+# proxy with a real ACME certificate (nginx-only; there is no IP mode and
+# no self-signed TLS — a failed issuance leaves the panel closed).
 #
 # Offline alternative: fetch quantum-bundle-<version>.zip once (verify with
 # scripts/verify-bundle.sh) and run its installers directly — no GitHub
@@ -44,7 +45,7 @@
 # release it fetches; --script-version prints it.
 # Iran field: probes are bounded. On download failure, the stored panel
 # installer can open the menu or handle local checks/uninstalls only;
-# explicit versions and install/upgrade actions require the requested bundle.
+# explicit versions and install actions require the requested bundle.
 ###############################################################################
 set -euo pipefail
 export LC_ALL=C
@@ -52,7 +53,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.1.3"
+SCRIPT_VERSION="v1.2.0"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -99,7 +100,7 @@ resolve_version() {
     return 1
 }
 
-usage() { sed -n '3,47p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,50p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
 AGENT=0 FORCE_VERSION=""
 PASSTHROUGH=()
