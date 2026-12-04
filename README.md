@@ -28,7 +28,9 @@ in-bundle installer: hardened `quantum-panel` systemd service, TLS cert,
 and a generated admin password stored at
 `/etc/quantum-panel/initial-admin-password` (0600 — read it, then delete
 the file). The login URL is printed at the end. For agents:
-`sudo bash install.sh --agent --server https://<panel-host>:7443 --token-file ./enroll-token`.
+`sudo bash install.sh --agent --server https://<panel-domain>/<base> --token-file ./enroll-token`
+(the Panel's login address without the trailing slash). The agent has its own
+repository: [Dark-modem/quantum-agent](https://github.com/Dark-modem/quantum-agent).
 
 After install, control it from SSH with:
 
