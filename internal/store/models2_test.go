@@ -175,6 +175,64 @@ func TestAgentV2StateAndAckFencing(t *testing.T) {
 	}
 }
 
+func TestQueueCompiledDesiredV2GuardsLinkAndSnapshot(t *testing.T) {
+	for _, change := range []string{"none", "newer pending", "newer ACK", "relink"} {
+		t.Run(change, func(t *testing.T) {
+			s, err := OpenInMemory()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			linked, err := s.UpsertServer(Server{Name: "first", Role: "iran"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			const id = "agt_compile"
+			if err := s.UpsertAgent(Agent{ID: id, ServerID: linked, Name: "compile"}); err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := s.AgentV2(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch change {
+			case "newer pending", "newer ACK":
+				if err := s.SetPendingDesiredV2(id, `{"revision":"43"}`); err != nil {
+					t.Fatal(err)
+				}
+				if change == "newer ACK" {
+					if matched, err := s.AckDesiredV2(id, "43", true, ""); err != nil || !matched {
+						t.Fatalf("fixture ACK: matched=%t (%v)", matched, err)
+					}
+				}
+			case "relink":
+				other, err := s.UpsertServer(Server{Name: "second", Role: "iran"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := s.LinkAgentServer(id, other); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := s.AgentV2(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const compiled = `{"revision":"44"}`
+			wantWrite := change == "none"
+			if wrote, err := s.QueueCompiledDesiredV2(id, linked, snapshot, compiled); err != nil || wrote != wantWrite {
+				t.Fatalf("compile write=%t, want %t (%v)", wrote, wantWrite, err)
+			}
+			if wantWrite {
+				want.DesiredV2 = compiled
+			}
+			if got, err := s.AgentV2(id); err != nil || got != want {
+				t.Fatalf("queue or applied state changed unexpectedly (%v)", err)
+			}
+		})
+	}
+}
+
 func TestAgentV2AckRequiresTopLevelRevision(t *testing.T) {
 	s, err := OpenInMemory()
 	if err != nil {

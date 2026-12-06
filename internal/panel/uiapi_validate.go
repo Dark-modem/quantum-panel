@@ -71,6 +71,16 @@ func uiValidateTunnelEngines(w http.ResponseWriter, r *http.Request, s *store.St
 	return true
 }
 
+// uiTunnelNeedsReadiness excludes retired wiring. A missing topology is
+// not proof of retirement; the compiler still checks the topology read.
+func uiTunnelNeedsReadiness(s *store.Store, t store.Tunnel) bool {
+	if !t.Enabled {
+		return false
+	}
+	topo, err := s.GetTopology(t.TopologyID)
+	return err != nil || topo.Enabled
+}
+
 // uiValidateAgentTunnels is the push-path gate: every enabled tunnel the
 // agent is about to receive must pass readiness on both ends.
 func uiValidateAgentTunnels(w http.ResponseWriter, r *http.Request, s *store.Store, agentID string) bool {
@@ -84,7 +94,7 @@ func uiValidateAgentTunnels(w http.ResponseWriter, r *http.Request, s *store.Sto
 	}
 	seen := map[string]bool{}
 	for _, t := range tunnels {
-		if !t.Enabled || seen[t.Engine] {
+		if !uiTunnelNeedsReadiness(s, t) || seen[t.Engine] {
 			continue
 		}
 		seen[t.Engine] = true
@@ -144,7 +154,7 @@ func uiAgentTunnelsReady(s *store.Store, agentID string) (string, string) {
 	}
 	seen := map[string]bool{}
 	for _, t := range tunnels {
-		if !t.Enabled || seen[t.Engine] {
+		if !uiTunnelNeedsReadiness(s, t) || seen[t.Engine] {
 			continue
 		}
 		seen[t.Engine] = true
