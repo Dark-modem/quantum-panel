@@ -512,17 +512,43 @@ func tunnellessWarnings(s *store.Store, server store.Server, warnings []string) 
 	return warnings
 }
 
+// A push publishes under a compare-and-set, so it can be refused by an ACK
+// or another push landing between its read and its write. That costs one
+// more compile; only a state that keeps changing gives up.
+const compilePushAttempts = 3
+
+// compilePushQueueFn is the store write a push publishes under (a seam:
+// tests interleave a concurrent ACK between the compile and this write).
+var compilePushQueueFn = (*store.Store).QueueCompiledDesiredV2
+
 // compileAndPushAgent compiles for one agent and, when the document
 // actually changed, delivers it with a fresh revision. It answers with the
-// delivery outcome so the API can show skip/warn reasons.
+// delivery outcome so the API can show skip/warn reasons. A publication the
+// store refused is compiled once more on the state that refused it.
 func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error) {
+	for attempt := 1; ; attempt++ {
+		res, refused, err := compileAndPushAgentOnce(s, agentID)
+		if err != nil || !refused {
+			return res, err
+		}
+		if attempt == compilePushAttempts {
+			return map[string]any{"agent_id": agentID, "pushed": false,
+				"skip": "agent link or desired state changed while compiling; retry the push"}, nil
+		}
+	}
+}
+
+// compileAndPushAgentOnce is one push attempt. refused is true when the
+// store declined the publication because the agent's link or its desired
+// state changed after this attempt read them; nothing was written then.
+func compileAndPushAgentOnce(s *store.Store, agentID string) (res map[string]any, refused bool, err error) {
 	ag, err := s.GetAgent(agentID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	v2state, err := s.AgentV2(agentID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	// The live session's negotiated version wins while a session exists
 	// (the store value updates at hello time but a push can race it).
@@ -539,18 +565,18 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 		return map[string]any{
 			"agent_id": agentID, "pushed": false,
 			"skip": "agent speaks protocol v1; DesiredV2 needs a v2 session (v1 agents keep the frozen matrix flow)",
-		}, nil
+		}, false, nil
 	}
 	desired, skip, warnings, err := compileDesiredV2WithState(s, ag, &v2state)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if skip != "" {
-		return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, nil
+		return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, false, nil
 	}
 	doc, err := json.Marshal(desired)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	// A different pending document wins over applied_v2 for comparison:
 	// reverting to the ACKed content must supersede it. Still allow an
@@ -562,24 +588,23 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 			skip = "desired state already queued (no change since last push)"
 		}
 		if skip != "" {
-			return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, nil
+			return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, false, nil
 		}
 	}
 	desired.Revision, err = newMeshRevision(v2state)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	doc, err = json.Marshal(desired)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	stored, err := s.QueueCompiledDesiredV2(agentID, ag.ServerID, v2state, string(doc))
+	stored, err := compilePushQueueFn(s, agentID, ag.ServerID, v2state, string(doc))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !stored {
-		return map[string]any{"agent_id": agentID, "pushed": false,
-			"skip": "agent link or desired state changed while compiling; retry the push", "warnings": warnings}, nil
+		return nil, true, nil
 	}
 	detail := fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
 		agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines))
@@ -588,17 +613,17 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 		return map[string]any{"agent_id": agentID, "pushed": false, "queued": true,
 			"revision": desired.Revision,
 			"skip":     "agent has not connected yet; desired queued for its first session",
-			"warnings": warnings}, nil
+			"warnings": warnings}, false, nil
 	}
 	if !agentHubSendDesiredV2(agentID, *desired) {
 		meshAudit(meshActor(nil), "mesh.desired.queued", detail)
 		return map[string]any{"agent_id": agentID, "pushed": false, "queued": true,
 			"skip": "agent offline; desired queued for the next connect", "revision": desired.Revision,
-			"warnings": warnings}, nil
+			"warnings": warnings}, false, nil
 	}
 	meshAudit(meshActor(nil), "mesh.desired.push", detail)
 	return map[string]any{"agent_id": agentID, "pushed": true,
-		"revision": desired.Revision, "warnings": warnings}, nil
+		"revision": desired.Revision, "warnings": warnings}, false, nil
 }
 
 // desiredEqual compares two DesiredV2 JSON documents ignoring their

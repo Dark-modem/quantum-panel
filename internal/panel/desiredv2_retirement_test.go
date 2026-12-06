@@ -3,6 +3,7 @@ package panel
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -256,6 +257,88 @@ func TestDesiredV2PreservesQueueOnUncertainInput(t *testing.T) {
 				t.Fatal("incomplete or unscoped input changed the pending or applied revision")
 			}
 		})
+	}
+}
+
+// A push publishes under a compare-and-set, so an ACK that lands between
+// its read and its write refuses it. The operator's edit must still be
+// delivered: the push compiles again on the state the ACK left behind.
+func TestDesiredV2PushRetriesAfterConcurrentAck(t *testing.T) {
+	s := engineSyncFixture(t)
+	const id = "agt_es"
+	active := pushOfflineDesired(t, s, id)
+	tu, err := s.GetTunnelByKey("tl_es_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateForwardRule(store.ForwardRule{TopologyID: &tu.TopologyID, LocalServerID: tu.LocalServerID,
+		ListenPort: 18080, Proto: "tcp", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	compilePushQueueFn = func(s *store.Store, agentID string, serverID int64, before store.AgentV2State, doc string) (bool, error) {
+		calls++
+		if calls == 1 {
+			ackDesiredForTest(t, s, id, active.Revision) // the agent ACKs the older revision mid-push
+		}
+		return s.QueueCompiledDesiredV2(agentID, serverID, before, doc)
+	}
+	t.Cleanup(func() { compilePushQueueFn = (*store.Store).QueueCompiledDesiredV2 })
+
+	pushed := pushOfflineDesired(t, s, id)
+	if calls != 2 {
+		t.Fatalf("queue attempts: %d (want 2: the refused one, then the retry)", calls)
+	}
+	if !protocol.RevisionNewer(pushed.Revision, active.Revision) || len(pushed.Forwards) != 1 {
+		t.Fatal("the retry must deliver the edit under a revision newer than the ACKed one")
+	}
+	v := readDesiredState(t, s, id)
+	var applied protocol.DesiredV2
+	if json.Unmarshal([]byte(v.AppliedV2), &applied) != nil || applied.Revision != active.Revision {
+		t.Fatal("the concurrent ACK must survive the retried push")
+	}
+}
+
+// A state that changes under every attempt is somebody else's push: this
+// one gives up with a reason instead of writing over it.
+func TestDesiredV2PushGivesUpWhenStateKeepsChanging(t *testing.T) {
+	s := engineSyncFixture(t)
+	const id = "agt_es"
+	pushOfflineDesired(t, s, id)
+	tu, err := s.GetTunnelByKey("tl_es_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateForwardRule(store.ForwardRule{TopologyID: &tu.TopologyID, LocalServerID: tu.LocalServerID,
+		ListenPort: 18080, Proto: "tcp", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	const rivalBase = uint64(9999999999999999900) // ahead of the wall clock, as after a clock correction
+	rival := protocol.DesiredV2{Self: &protocol.SelfInfo{Name: "es-ir", Role: "iran"}}
+	calls := 0
+	compilePushQueueFn = func(s *store.Store, agentID string, serverID int64, before store.AgentV2State, doc string) (bool, error) {
+		calls++
+		rival.Revision = strconv.FormatUint(rivalBase+uint64(calls), 10) // a different document every time
+		if err := s.SetPendingDesiredV2(id, docWithRevision(&rival)); err != nil {
+			return false, err
+		}
+		return s.QueueCompiledDesiredV2(agentID, serverID, before, doc)
+	}
+	t.Cleanup(func() { compilePushQueueFn = (*store.Store).QueueCompiledDesiredV2 })
+
+	res, err := compileAndPushAgent(s, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNoDesiredPush(t, res)
+	if calls != compilePushAttempts {
+		t.Fatalf("queue attempts: %d (want %d)", calls, compilePushAttempts)
+	}
+	var queued protocol.DesiredV2
+	v := readDesiredState(t, s, id)
+	last := strconv.FormatUint(rivalBase+compilePushAttempts, 10)
+	if json.Unmarshal([]byte(v.DesiredV2), &queued) != nil || queued.Revision != last {
+		t.Fatalf("the last rival document (%s) must be left as it was written: %s", last, v.DesiredV2)
 	}
 }
 
