@@ -1,0 +1,208 @@
+name: release
+# The automatic release line (the owner's publication rule of 2026-12-06).
+#
+#   A merge into main           → the next vX.Y.Z, built and published here
+#                                  as a PRE-RELEASE. Nothing is built anywhere else.
+#   Started by hand, kind=latest → a published vX.Y.Z is marked Latest: the
+#                                  owner's confirmation that it is bug-free.
+#                                  Same files, only the label changes.
+#   Started by hand, kind=dev    → a Dev build of dev (v0.0.0-dev.<date>.<sha>),
+#                                  for a test server. A plain install never
+#                                  takes it.
+#   Started by hand, kind=rehearsal → build and verify with a throwaway key;
+#                                  the files go to this run's artifacts and
+#                                  nowhere else.
+#
+# A push to main of the agent repository asks for a run too (it sends
+# main-updated), so an agent-only change gets its pre-release. Every run
+# first asks release-plan.sh what to do; the same pair of commits is never
+# built twice.
+#
+# The release key is the secret QUANTUM_SIGNING_KEY of this repository; it
+# was put there with the owner's consent. Without it only a rehearsal runs.
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [main-updated]
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: >-
+          prerelease: build main, publish it as a Pre-release · dev: build dev,
+          publish a Dev build · latest: mark a published vX.Y.Z as Latest ·
+          rehearsal: build and verify, publish nothing
+        required: true
+        type: choice
+        options: [prerelease, dev, latest, rehearsal]
+        default: rehearsal
+      version:
+        description: only for latest — the release to mark Latest (vX.Y.Z)
+        required: false
+        type: string
+
+# Creating a release, and moving latest-release.txt on main.
+permissions:
+  contents: write
+
+# One run at a time: a second one waits for the first; none is cancelled halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  WORK: ${{ runner.temp }}/quantum-release
+  KEY_FILE: ${{ runner.temp }}/quantum-release/signing.key
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # The usual order is "agent first, then the panel": a run the agent
+      # repository asked for waits a little, so a panel merge that follows
+      # lands in the same release instead of the next one.
+      - name: Let a panel merge that follows an agent merge land first
+        if: github.event_name == 'repository_dispatch'
+        run: sleep 300
+
+      - name: Check out this repository (the scripts, and the panel's source)
+        uses: actions/checkout@v4
+        with:
+          path: panel
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide what this run does
+        id: plan
+        env:
+          KIND: ${{ inputs.kind || 'prerelease' }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          PAYLOAD_SHA: ${{ github.event.client_payload.sha || '' }}
+          INPUT_VERSION: ${{ inputs.version || '' }}
+          PANEL_DIR: ${{ github.workspace }}/panel
+          WORK: ${{ env.WORK }}
+        run: bash panel/.github/scripts/release-plan.sh
+
+      - name: Check out the agent commit
+        if: steps.plan.outputs.build == '1'
+        uses: actions/checkout@v4
+        with:
+          repository: Dark-modem/quantum-agent
+          ref: ${{ steps.plan.outputs.agent_sha }}
+          path: agent
+          persist-credentials: false
+
+      - name: Check out the release tools
+        if: steps.plan.outputs.build == '1'
+        uses: actions/checkout@v4
+        with:
+          repository: Dark-modem/quantum-release
+          ref: main
+          path: release-tools
+          persist-credentials: false
+
+      - name: Check out the engine ledger
+        if: steps.plan.outputs.build == '1'
+        uses: actions/checkout@v4
+        with:
+          repository: Dark-modem/quantum-cores
+          ref: main
+          path: cores
+          persist-credentials: false
+
+      - name: Set up Go
+        if: steps.plan.outputs.build == '1'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: panel/go.mod
+          cache-dependency-path: |
+            panel/go.sum
+            agent/go.sum
+
+      - name: Put the release key in a file
+        if: steps.plan.outputs.build == '1' && steps.plan.outputs.pin_mode == 'strict'
+        env:
+          RELEASE_KEY: ${{ secrets.QUANTUM_SIGNING_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$(dirname "$KEY_FILE")"
+          if [ -z "$RELEASE_KEY" ]; then
+            echo "::error::the secret QUANTUM_SIGNING_KEY is not set in this repository, so nothing was built. It holds the release key and is put there once, with the owner's consent."
+            exit 1
+          fi
+          printf '%s\n' "$RELEASE_KEY" > "$KEY_FILE"
+
+      - name: Make a throwaway key (a rehearsal signs with it)
+        if: steps.plan.outputs.build == '1' && steps.plan.outputs.pin_mode == 'skip'
+        run: |
+          umask 077
+          mkdir -p "$(dirname "$KEY_FILE")"
+          openssl genpkey -algorithm ed25519 -out "$KEY_FILE"
+
+      - name: Build, verify and lay out the release
+        if: steps.plan.outputs.build == '1'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          PANEL_SHA: ${{ steps.plan.outputs.panel_sha }}
+          AGENT_SHA: ${{ steps.plan.outputs.agent_sha }}
+          PANEL_DIR: ${{ github.workspace }}/panel
+          AGENT_DIR: ${{ github.workspace }}/agent
+          RELEASE_TOOLS: ${{ github.workspace }}/release-tools
+          CORES_DIR: ${{ github.workspace }}/cores
+          WORK: ${{ env.WORK }}
+          SIGNING_KEY: ${{ env.KEY_FILE }}
+          PIN_MODE: ${{ steps.plan.outputs.pin_mode }}
+        run: bash panel/.github/scripts/release-build.sh
+
+      - name: Remove the key file
+        if: always() && steps.plan.outputs.build == '1'
+        run: rm -f "$KEY_FILE"
+
+      - name: Keep a rehearsal's files with this run (they are not a release)
+        if: steps.plan.outputs.build == '1' && steps.plan.outputs.pin_mode == 'skip'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-${{ steps.plan.outputs.version }}
+          path: ${{ env.WORK }}/stage/
+          retention-days: 3
+          if-no-files-found: error
+
+      # From here on something is published or changed on main: this checkout
+      # may push (the default credentials of actions/checkout).
+      - name: Check out main, to move latest-release.txt
+        if: (steps.plan.outputs.publish == '1' && steps.plan.outputs.kind == 'prerelease') || steps.plan.outputs.marker == '1' || steps.plan.outputs.promote == '1'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: marker
+
+      - name: Publish the release
+        if: steps.plan.outputs.publish == '1'
+        env:
+          KIND: ${{ steps.plan.outputs.kind }}
+          TAG: ${{ steps.plan.outputs.tag || steps.plan.outputs.version }}
+          PANEL_SHA: ${{ steps.plan.outputs.panel_sha }}
+          AGENT_SHA: ${{ steps.plan.outputs.agent_sha }}
+          WORK: ${{ env.WORK }}
+          RELEASE_TOOLS: ${{ github.workspace }}/release-tools
+          MARKER_DIR: ${{ github.workspace }}/marker
+        run: bash panel/.github/scripts/release-publish.sh
+
+      - name: Mark the release Latest (the owner's confirmation)
+        if: steps.plan.outputs.promote == '1'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          WORK: ${{ env.WORK }}
+          MARKER_DIR: ${{ github.workspace }}/marker
+        run: bash panel/.github/scripts/release-promote.sh
+
+      - name: Move latest-release.txt to the published release
+        if: steps.plan.outputs.marker == '1'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          MARKER_DIR: ${{ github.workspace }}/marker
+        run: bash panel/.github/scripts/release-marker.sh
