@@ -27,10 +27,21 @@ The installer fetches the release bundle from GitHub, verifies its sha256
 in-bundle installer: hardened `quantum-panel` systemd service, TLS cert,
 and a generated admin password stored at
 `/etc/quantum-panel/initial-admin-password` (0600 — read it, then delete
-the file). The login URL is printed at the end. For agents:
-`sudo bash install.sh --agent --server https://<panel-domain>/<base> --token-file ./enroll-token`
-(the Panel's login address without the trailing slash). The agent has its own
-repository: [Dark-modem/quantum-agent](https://github.com/Dark-modem/quantum-agent).
+the file). The login URL is printed at the end. This command installs the
+panel only.
+
+**Agents** have their own installer, separate from the panel's. The Panel's
+**Add agent** dialog prints this command with its own address and a fresh
+token; run it on each tunnel server as any user who may use sudo:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh) \
+  --server https://<panel-host>/<base> --token <token>
+```
+
+`--server` is the Panel's login address, the one printed at the end of the
+panel install. The agent repository is
+[Dark-modem/quantum-agent](https://github.com/Dark-modem/quantum-agent).
 
 After install, control it from SSH with:
 
