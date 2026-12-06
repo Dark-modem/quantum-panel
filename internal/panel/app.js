@@ -121,6 +121,8 @@ const STATE_ACTIONS = {
   ctbagents: () => { ctbAgents = null; ctbAgentsErr = null; loadCtunBoard(); },
   ctbrun: () => ctbRun(),
   kt: () => loadKernelTuning(),
+  cores: () => loadCores(true),
+  topologies: () => topologyReload(),
 };
 // Command output of a tunnel action, in a closable panel under the actions.
 function showActOut(title, text) {
@@ -13440,6 +13442,9 @@ let coresFilter = 'all';
 let coresSearch = '';
 let coresLoading = false;
 let coresError = null;
+// agents whose page could not be read by the last load: their installation
+// state is unknown, which is not "not installed"
+let coresUnknown = {};
 let coresPick = null; // { engine, disp }
 const CORES_ENGINE_IMG = { aestun: 'img/engines/aestun.png', rakhsh: 'img/engines/rakhsh.png', gost: 'img/engines/gost.png', xray: 'img/engines/xray.svg', wireguard: 'img/engines/wireguard.png', rathole: 'img/engines/rathole.png', wst: 'img/engines/wstunnel.png', wstunnel: 'img/engines/wstunnel.png', tinc: 'img/engines/tinc.svg', hysteria: 'img/engines/hysteria.png', singbox: 'img/engines/singbox.png', 'sing-box': 'img/engines/singbox.png', midos: 'img/engines/midos.png', dagger: 'img/engines/dagger.png', pengo: 'img/engines/pengo.png', backhaul: 'img/engines/backhaul.png', backpack: 'img/engines/backpack.png', narnia: 'img/engines/narnia.png', waterwall: 'img/engines/waterwall.png', wattunnel: 'img/engines/wattunnel.png', udp2raw: 'img/engines/udp2raw.png', paqet: 'img/engines/paqet.png', frp: 'img/engines/frp.png', easytier: 'img/engines/easytier.png', chisel: 'img/engines/chisel.png' };
 const CORES_ENGINE_NAME = { aestun: 'AESTun', rakhsh: 'Rakhsh', matrix: 'Matrix', frp: 'FRP', backhaul: 'Backhaul', bagher: 'Bagher', gost: 'Gost', xray: 'Xray', wireguard: 'WireGuard', wst: 'wstunnel', wstunnel: 'wstunnel', chisel: 'Chisel', rathole: 'Rathole', tinc: 'Tinc', backpack: 'BackPack', ctunnel: 'C-Tunnel', dagger: 'DaggerConnect', easytier: 'EasyTier', hysteria: 'Hysteria', midos: 'Midos', narnia: 'Narnia', naive: 'Naive', 'naive-http2': 'Naive (HTTP/2)', paqet: 'Paqet', pengo: 'Pengo', singbox: 'sing-box', 'sing-box': 'sing-box', spoof: 'Spoof', udp2raw: 'udp2raw', waterwall: 'WaterWall', wattunnel: 'WatTunnel', vortexl2: 'VortexL2' };
@@ -13467,6 +13472,7 @@ async function loadCores(force) {
   if (!force && coresCache && !coresError) { renderCores(); ctunPendingConsume(); return; }
   coresLoading = true;
   coresError = null;
+  coresUnknown = {};
   renderCores();
   try {
     const d = await api('/api/ui/engines');
@@ -13484,13 +13490,15 @@ async function loadCores(force) {
       (a.engines || []).forEach(e => {
         const engKey = CORES_ALIAS[e.id] || e.id;
         const g = byEngine[engKey] || (byEngine[engKey] = { engine: e.id, latest: '', builds: [], installed: {}, detail: {} });
-        g.installed[a.id] = { name: a.name, version: e.version || '', status: a.status || '', arch: a.arch || '' };
-        if (e.version && (!g.latest || String(e.version).localeCompare(String(g.latest), 'en', { numeric: true }) > 0)) g.latest = e.version;
-      });
+      g.installed[a.id] = { name: a.name, version: e.version || '', status: a.status || '', arch: a.arch || '' };
+      // the hello catalogue's version is neither an installed version nor a
+      // release: it never sets the group's latest, so it never marks a core outdated
+    });
     });
     // the full engine enumeration lives on the agents' pages — merge it so
     // the catalog carries every engine the panel knows, installed or not
     const details = await Promise.all(window.__coresAgents.map(a => api('/api/ui/agents/' + encodeURIComponent(a.id)).catch(() => null)));
+    details.forEach((det, i) => { if (!det) coresUnknown[window.__coresAgents[i].id] = true; });
     details.filter(Boolean).forEach(det => {
       const ag = det.agent || {};
       (det.engines || []).forEach(en => {
@@ -13503,6 +13511,7 @@ async function loadCores(force) {
           status: ag.status || '',
           installed: !!en.installed,
           enabled: !!en.enabled,
+          instances: en.instances || 0,
           version: en.version || '',
           health: en.health || '',
         };
@@ -13511,11 +13520,15 @@ async function loadCores(force) {
     });
     coresCache = Object.keys(byEngine).sort((x, y) => (CORES_ENGINE_NAME[x] || x).localeCompare(CORES_ENGINE_NAME[y] || y)).map(k => byEngine[k]);
     coresMergeFeedGroups();
+    coresLoading = false;
     renderCores();
   } catch (e) {
     coresError = e.message || String(e);
+    coresLoading = false;
     renderCores();
   } finally {
+    // the list paints its loading state from this flag, so it is cleared
+    // before the final paint above; this only covers an unexpected exit
     coresLoading = false;
     // a deep link (#t=cores&core=…) opens its detail page once the data lands
     ctunPendingConsume();
@@ -13561,6 +13574,39 @@ function coresStale(g) {
   const det = g.detail || {};
   return Object.keys(det).filter(id => det[id].installed && det[id].version && g.latest && det[id].version !== g.latest).length;
 }
+function coresUnknownCount() {
+  return Object.keys(coresUnknown || {}).length;
+}
+// the grid's failed read: stateError's title is the page-generic one, this
+// one names what is missing
+function coresStateError() {
+  return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>' +
+    '<b>' + esc(tr('', 'Could not load engines')) + '</b>' +
+    (coresError ? '<span class="ent-err-text">' + esc(String(coresError).split('\n')[0].slice(0, 200)) + '</span>' : '') +
+    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="cores">' + esc(tr('state_retry', 'Retry')) + '</button></div>';
+}
+function coresUnknownNote() {
+  return '<div class="ent-empty ent-error ent-empty-sm" role="alert"><b>' + esc(tr('', 'Could not load the installation status of some agents')) + '</b></div>';
+}
+// one agent's state for one engine: what its CURRENT report says. Desired
+// enablement is a wish and an offline agent's report is history — neither is
+// "Running". d is the engine's detail row; absent when no report listed it,
+// or when the agent's page could not be read at all.
+function coresRunState(d, agent) {
+  if (!d) {
+    return coresUnknown && coresUnknown[agent.id]
+      ? { kind: 'dim', text: tr('', 'Unknown') }
+      : { kind: 'na', text: tr('', 'Not installed') };
+  }
+  if (!d.installed) return { kind: 'na', text: tr('', 'Not installed') };
+  const want = d.enabled ? tr('', 'Enabled') : tr('', 'Disabled');
+  // an offline agent's report is history: the row names the agent, not a state
+  if (String(d.status || agent.status || '') !== 'online') return { kind: 'dim', text: want + ' · ' + tr('', 'Offline') };
+  const running = Number(d.instances || 0) > 0;
+  const well = running && ['healthy', 'ok', 'up'].includes(String(d.health || ''));
+  const live = !running ? (d.enabled ? tr('', 'Idle') : tr('', 'Stopped')) : well ? tr('', 'Running') : tr('', 'Down');
+  return { kind: well ? 'ok' : running ? 'err' : 'dim', text: want + ' · ' + live };
+}
 function coresSkeleton() {
   const one = '<div class="eng-card eng-skel"><div class="eng-skel-logo"></div><div class="eng-skel-main"><div class="eng-skel-line w60"></div><div class="eng-skel-line w40"></div><div class="eng-skel-bar"></div></div><div class="eng-skel-btn"></div></div>';
   return '<div class="eng-grid">' + one.repeat(6) + '</div>';
@@ -13577,6 +13623,7 @@ function coresBadges(g) {
 // (panel-internal engines) — never an invented number
 function coresMethodLine(g, installed, total) {
   const mc = coresMethodCount(g);
+  const unknown = coresUnknownCount();
   if (mc && mc.known) {
     // one method reads as singular — three cores publish exactly one
     const count = mc.n === 1
@@ -13588,7 +13635,9 @@ function coresMethodLine(g, installed, total) {
     return '<span class="eng-installed eng-installed-pend" title="' + esc(tr('', 'The method catalog for this core has not landed on the feed yet')) + '">' +
       esc(tr('', 'Methods pending')) + '</span>';
   }
-  return '<span class="eng-installed">' + esc(tr('', 'Installed on {n} of {m} agents').replace('{n}', String(installed)).replace('{m}', String(total))) + '</span>';
+  // an agent whose page was not read is named as unknown: it is not one of the "not installed"
+  return '<span class="eng-installed">' + esc(tr('', 'Installed on {n} of {m} agents').replace('{n}', String(installed)).replace('{m}', String(total))) +
+    (unknown ? ' · ' + esc(tr('', '{n} unknown').replace('{n}', String(unknown))) : '') + '</span>';
 }
 function coresEngineCard(g) {
   const disp = CORES_ENGINE_NAME[g.engine] || g.engine || '';
@@ -13648,6 +13697,9 @@ function renderCores() {
   if (filters) filters.innerHTML = chips.map(c => '<button type="button" class="mtb-eng-chip' + (coresFilter === c[0] ? ' on' : '') + '" data-cores-filter="' + c[0] + '">' + esc(c[1]) + '</button>').join('');
   const q = coresSearch.trim().toLowerCase();
   const all = coresCache || [];
+  // "up to date" and "not installed" are claims about every agent: an agent
+  // whose state was not read keeps a core out of both
+  const unknown = coresUnknownCount();
   const groups = all.filter(g => {
     const disp = (CORES_ENGINE_NAME[g.engine] || g.engine || '').toLowerCase();
     if (q && !disp.includes(q) && !String(g.engine || '').toLowerCase().includes(q)) return false;
@@ -13655,14 +13707,21 @@ function renderCores() {
     const stale = coresStale(g);
     const hasArt = (g.builds || []).length > 0;
     if (coresFilter === 'installed') return installed > 0;
-    if (coresFilter === 'updated') return installed > 0 && stale === 0 && hasArt;
+    if (coresFilter === 'updated') return installed > 0 && stale === 0 && hasArt && !unknown;
     if (coresFilter === 'outdated') return stale > 0;
-    if (coresFilter === 'notinstalled') return installed === 0;
+    if (coresFilter === 'notinstalled') return installed === 0 && !unknown;
     return true;
   });
-  list.innerHTML = groups.length
-    ? '<div class="eng-grid">' + groups.map(coresEngineCard).join('') + '</div>'
-    : '<div class="eng-empty"><b>' + esc(tr('', 'No engines match your search.')) + '</b></div>';
+  // loading, a failed read, an empty catalog and a search miss are four
+  // different states; only the last two are about engines
+  const grid = groups.length ? '<div class="eng-grid">' + groups.map(coresEngineCard).join('') + '</div>' : '';
+  const body = grid
+    || (coresLoading && !(coresCache && coresCache.length) ? coresSkeleton() : '')
+    || (coresError && !coresCache ? coresStateError() : '')
+    || '<div class="eng-empty"><b>' + esc(tr('', all.length || q ? 'No engines match your search.' : 'No engines available')) + '</b></div>';
+  // a refresh that failed over an older list keeps the list and says so
+  list.innerHTML = (coresError && coresCache ? coresStateError() : '') +
+    (unknown && grid ? coresUnknownNote() : '') + body;
   // the drill-down detail rides the same render: when a core is open the
   // grid stays fresh behind it and the detail page repaints on every load
   coresViewSync();
@@ -13677,18 +13736,18 @@ function coresPickerOpen(engine) {
   const total = (window.__coresAgents || []).length;
   const precheck = coresFilter === 'outdated' || coresFilter === 'installed';
   const rows = (window.__coresAgents || []).map(a => {
-    const d = det[a.id] || {};
-    const kind = d.installed ? (d.enabled ? 'ok' : 'dim') : 'na';
-    const state = d.installed
-      ? (d.enabled ? tr('', 'Running') : tr('', 'Stopped')) + (d.version ? ' · ' : '') : tr('', 'Not installed');
-    const ver = d.installed && d.version ? '<bdi dir="ltr">v' + esc(d.version) + '</bdi>' : '—';
-    const upd = d.installed
+    const d = det[a.id];
+    const run = coresRunState(d, a);
+    const kind = run.kind;
+    const state = run.text;
+    const ver = d && d.installed && d.version ? '<bdi dir="ltr">v' + esc(d.version) + '</bdi>' : '—';
+    const upd = d && d.installed
       ? (g.latest && d.version && d.version !== g.latest
         ? '<span class="eng-upd avail">' + esc(tr('', 'Update available')) + '</span>'
         : '<span class="eng-upd ok">' + esc(tr('', 'Up to date')) + '</span>')
       : '<span class="eng-upd na">—</span>';
-    const role = d.role === 'iran' ? tr('', 'Iran side') : d.role === 'foreign' ? tr('', 'Foreign side') : (a.role === 'iran' ? tr('', 'Iran side') : tr('', 'Foreign side'));
-    return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (precheck && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
+    const role = d && d.role === 'iran' ? tr('', 'Iran side') : d && d.role === 'foreign' ? tr('', 'Foreign side') : (a.role === 'iran' ? tr('', 'Iran side') : tr('', 'Foreign side'));
+    return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (precheck && d && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
       '<b>' + esc(a.name) + '</b><span class="cores-pick-role">' + esc(role) + '</span>' +
       '<span class="cores-pick-state ' + kind + '">' + esc(state) + '</span>' +
       '<span class="cores-pick-ver">' + ver + '</span>' + upd + '</label>';
@@ -14225,7 +14284,8 @@ function ctunDetailOpen(m) {
     const prev = b.onclick;
     b.onclick = ev => { if (prev) prev.call(b, ev); loadCores(); };
   });
-  if ((location.hash || '').indexOf('#t=cores') === 0) loadCores();
+  // nothing loads here: a #t=cores deep link is served by bootRestoreTab →
+  // goTab('cores') once the session and the open tab are known
 })();
 // the topbar breadcrumb back link lives outside the tab section — a document
 // handler catches it (and the in-page Back button) wherever they render

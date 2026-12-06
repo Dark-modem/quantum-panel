@@ -3839,5 +3839,16 @@ window.FA_TEXT = {
  "Agent driver": "درایور ایجنت",
  "Three-way match": "تطابق سه‌طرفه",
  "Mismatch": "عدم تطابق",
- "{n} mismatches": "{n} مورد عدم تطابق"
+ "{n} mismatches": "{n} مورد عدم تطابق",
+ "Could not load engines": "موتورها بارگیری نشدند",
+ "No engines available": "هیچ موتوری در دسترس نیست",
+ "Could not load the installation status of some agents": "وضعیت نصب بعضی ایجنت‌ها در دسترس نیست",
+ "Could not load topologies": "فهرست توپولوژی‌ها بارگیری نشد",
+ "Could not load managed topologies": "فهرست توپولوژی‌های مدیریت‌شده بارگیری نشد",
+ "Could not load managed tunnels": "تونل‌های مدیریت‌شده بارگیری نشدند",
+ "Linked tunnel inventory is incomplete": "فهرست تونل‌های متصل ناقص است",
+ "No tunnel matches this filter": "هیچ تونلی با این فیلتر مطابقت ندارد",
+ "Managed topology: change it from the Tunnels tab": "توپولوژی مدیریت‌شده: از تب تونل‌ها تغییرش بدهید",
+ "IRAN SERVERS": "سرورهای ایران",
+ "FOREIGN SERVERS": "سرورهای خارج"
 };

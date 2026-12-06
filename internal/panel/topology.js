@@ -6,6 +6,10 @@ let topologyData = { topologies: [], tunnels: [] };
 // serves; /api/mesh/servers contributes the per-server address. A topology
 // side renders every server it has — one line per datacenter group.
 let topoServersByTopo = {};
+// Per-side server lists of the managed topology detail (members.iran /
+// members.foreign), keyed by topology NAME like the agent-layer cache and
+// merged by topoSideServers, so every reader sees both layers.
+let topoManagedServers = {};
 // the topology name the cache belongs to (null = nothing loaded yet, so the
 // first agent-layer fetch is not skipped the way it was with '')
 let topoDcLoaded = null;
@@ -84,7 +88,11 @@ async function topoDcLoad(topo) {
   }
 }
 function topoSideServers(t, side) {
-  return (topoServersByTopo[t.name] && topoServersByTopo[t.name][side]) || [];
+  const agent = (topoServersByTopo[t.name] && topoServersByTopo[t.name][side]) || [];
+  const managed = (topoManagedServers[t.name] && topoManagedServers[t.name][side]) || [];
+  const out = agent.slice();
+  managed.forEach(m => { if (!out.some(x => x.name === m.name)) out.push(m); });
+  return out;
 }
 function topoDcCc(t, side) {
   if (side === 'iran') return 'IR';
@@ -124,6 +132,123 @@ function topologyHealthOf(topo, tunnels) {
   if (states.every(s => s === 'err')) return 'down';
   return states.includes('ok') ? 'ok' : 'unknown';
 }
+
+// ---- managed (mesh) topologies ----------------------------------------------
+// A managed topology and its display anchor row are the same topology when
+// their names match (the rule topoCreateFinish records them by). One without
+// an anchor row is listed as a row of its own, under the id mesh:<id>. Its
+// tunnels and members live in its detail, which is read for the open row.
+let topoManaged = [];             // the last list read from /api/ui/topologies
+let topoManagedListFailed = false;
+let topoManagedDetail = {};       // row id -> { state: 'ok' | 'failed', data }
+let topoManagedSeq = 0;           // the newest detail request is the only one that lands
+function topoIsMesh(t) { return !!(t && t.mesh); }
+function topoMeshWhy() { return tr('', 'Managed topology: change it from the Tunnels tab'); }
+function topoAnchorOf(m) {
+  return topologyData.topologies.find(t => !topoIsMesh(t) && String(t.name || '').toLowerCase() === String(m.name || '').toLowerCase()) || null;
+}
+function topoManagedTwin(t) {
+  if (!t) return null;
+  if (topoIsMesh(t)) return topoManaged.find(m => String(m.id) === String(t.id.slice(5))) || null;
+  return topoManaged.find(m => String(m.name || '').toLowerCase() === String(t.name || '').toLowerCase()) || null;
+}
+// the rows of the managed topologies that have no display anchor row
+function topoMeshRows() {
+  return topoManaged.filter(m => !topoAnchorOf(m))
+    .map(m => ({ id: 'mesh:' + m.id, name: m.name, mesh: true, enabled: m.enabled, tunnel_ids: [] }));
+}
+// The managed list, merged into the topology list. A failed read keeps the
+// list it has (mesh-only topologies may be missing, which the banner says);
+// the legacy rows stay valid either way.
+async function topoManagedListLoad() {
+  try {
+    const r = await api('/api/ui/topologies');
+    topoManaged = (r && r.topologies) || [];
+    topoManagedListFailed = false;
+  } catch (e) {
+    topoManagedListFailed = true;
+  }
+  topoManagedMerge();
+}
+function topoManagedMerge() {
+  topologyData.topologies = topologyData.topologies.filter(t => !topoIsMesh(t)).concat(topoMeshRows());
+}
+function topoManagedMemberLists(data) {
+  const out = { iran: [], foreign: [] };
+  ['iran', 'foreign'].forEach(side => {
+    ((data && data.members && data.members[side]) || []).forEach(m => {
+      if (!m || !m.name) return;
+      out[side].push({
+        name: m.name,
+        dc: topoIsFa() ? (m.datacenter || m.datacenter_en || '') : (m.datacenter_en || m.datacenter || ''),
+        cc: String(m.country || (side === 'iran' ? 'IR' : '')).toUpperCase(),
+        status: (m.agent && m.agent.status) || '',
+      });
+    });
+  });
+  return out;
+}
+// The detail of the open row. A late answer belongs to the row it was asked
+// for: it lands only while that row is still the open one, so it can never
+// paint another row's tunnels or members.
+async function topoManagedLoad(topo) {
+  const twin = topo && topoManagedTwin(topo);
+  if (!twin) return;
+  const id = topo.id, my = ++topoManagedSeq;
+  let d;
+  try {
+    d = { state: 'ok', data: await api('/api/ui/topologies/' + encodeURIComponent(twin.id)) };
+  } catch (e) {
+    d = { state: 'failed' };
+  }
+  if (my !== topoManagedSeq || topologySelected !== id) return;
+  topoManagedDetail[id] = d;
+  topoManagedServers[topo.name] = topoManagedMemberLists(d.state === 'ok' ? d.data : null);
+}
+// inventory ids the topology is bound to that the inventory does not hold
+function topoMissingIds(topo) {
+  return topo ? (topo.tunnel_ids || []).filter(id => !topologyData.tunnels.some(t => t.id === id)) : [];
+}
+// null once the tunnel set of a row is known; otherwise why it is not
+function topoTunnelsUnknown(topo) {
+  if (!topo) return null;
+  if (topoMissingIds(topo).length) return tr('', 'Linked tunnel inventory is incomplete');
+  if (topoManagedTwin(topo)) {
+    const d = topoManagedDetail[topo.id];
+    if (!d || d.state !== 'ok') return tr('', 'Could not load managed tunnels');
+  }
+  return null;
+}
+const TOPO_ICO_ERR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
+// #topologyError carries what is not known: a failed list read (until the
+// next successful one), a managed list that could not be read, an open row
+// whose linked inventory or managed detail is missing. It is painted from
+// the state on every render, so a repaint neither clears nor keeps it by
+// accident. The retry button is run by app.js (STATE_ACTIONS.topologies).
+let topologyLoadError = null;
+function topologyErrorHtml() {
+  const block = (title, detail, retry) =>
+    '<div class="ent-empty ent-error' + (retry ? '' : ' ent-empty-sm') + '" role="alert">' +
+      '<span class="ent-empty-ic" aria-hidden="true">' + TOPO_ICO_ERR + '</span>' +
+      '<b>' + esc(title) + '</b>' +
+      (detail ? '<span class="ent-err-text">' + esc(String(detail).split('\n')[0].slice(0, 200)) + '</span>' : '') +
+      (retry ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="topologies">' + esc(tr('state_retry', 'Retry')) + '</button>' : '') +
+      '</div>';
+  let html = '';
+  if (topologyLoadError) html += block(tr('', 'Could not load topologies'), topologyLoadError, true);
+  if (topoManagedListFailed) html += block(tr('', 'Could not load managed topologies'), null, true);
+  const why = topoTunnelsUnknown(topologyCurrent());
+  if (why) html += block(why, null, why === tr('', 'Could not load managed tunnels'));
+  return html;
+}
+function topologyPaintError() {
+  const host = $('topologyError');
+  if (!host) return;
+  const html = topologyErrorHtml();
+  // an unchanged banner is left alone: a repaint must not reset a retry under the pointer
+  if (host.innerHTML !== html) host.innerHTML = html;
+  host.hidden = !html;
+}
 function topoMenusClose() {
   document.querySelectorAll('.topo-menu-pop').forEach(p => p.classList.add('hidden'));
   document.querySelectorAll('.topo-kebab[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
@@ -132,6 +257,8 @@ async function topologyPower(id, active) {
   if (typeof _legacyApplied !== 'undefined' && _legacyApplied !== true) return;
   // The power switch reconfigures live tunnels — confirm before touching it.
   const topo = topologyData.topologies.find(t => t.id === id);
+  // a managed-only row has no display row to switch
+  if (topo && topo.mesh) { toastWarn(tr('', 'Topology action failed'), topoMeshWhy()); return; }
   const name = topo ? topo.name : '';
   const ok = await entConfirm(
     tr('', active ? 'Activate topology?' : 'Deactivate topology?'),
@@ -460,7 +587,7 @@ function topologyGraph(topo, tunnels) {
   const tTxt = (x, y, cls, s2, anchor) => `<text class="${cls}" x="${x}" y="${y}"${anchor ? ` text-anchor="${anchor}"` : ''}>${text(s2)}</text>`;
   const tFlag = (flag, attrs) => topologyFlagSvg(flag, attrs);
   const NW = 236, NH = 140, GAP = 12, HDR = 46;
-  const agentTuns = topoAgentTunnels(topo);
+  const agentTuns = topoLiveTunnels(topo);
   // geometry: two column containers (Iran servers / Foreign servers), the
   // server cards stacked inside, vertically centered against each other
   let W, H;
@@ -600,8 +727,11 @@ function topologyGraph(topo, tunnels) {
   const node = (col, i, s, side) => {
     const x = col.x + 12, y = nodeY(col, i), w = (col.w || NW) - 24;
     const m = rtl && !vert;
-    const agRow = (window.__topoAgents || []).find(a => a.server && a.server.name === s.name);
-    const online = !!(agRow && agRow.status === 'online');
+    // an agent-layer server is found by name; a managed member carries its
+    // agent's status itself
+    const agRow = (window.__topoAgents || []).find(a => a.server && a.server.name === s.name) || null;
+    const status = agRow ? agRow.status : s.status;
+    const online = status === 'online';
     const info = { name: s.name, dc: s.dc, cc: s.cc || (side === 'iran' ? 'IR' : String(topo.country || '').toUpperCase()), ip: s.ip || (side === 'iran' ? iranIp : foreignIp) };
     const title = s.name || (side === 'iran' ? tr('', 'Iran server') : countryLabel);
     const flag = side === 'iran' ? 'ir' : topoDcCc(topo, side);
@@ -625,7 +755,7 @@ function topologyGraph(topo, tunnels) {
     // the online/offline corner tag, the owner-mockup's way: the status dot
     // rides ITS beginning (top-right in LTR, top-left in RTL) — no second dot
     // by the name
-    const stLbl = agRow ? (() => {
+    const stLbl = status ? (() => {
       const lbl = online ? tr('', 'Online') : tr('', 'Offline');
       const kind = online ? 'ok' : 'err';
       // the dot + label ride inside one soft blue pill, the card's accent —
@@ -724,7 +854,9 @@ function topologyGraph(topo, tunnels) {
     `<span class="topo-lg-hint">${esc(tr('', 'Each cable represents one tunnel between the two servers.'))}</span>` +
     `</div>`;
   return `<div class="topo-map"><div class="topo-map-scroll">` +
-    `<svg class="topo-graph" viewBox="0 0 ${geo.W} ${Math.round(geo.H)}" role="img" aria-label="${text(tr('', 'Topology connections'))}" dir="ltr">` +
+    // every caption is translated where it is built; the machine text in
+    // here (server names, addresses) must not go through the phrase pass
+    `<svg class="topo-graph" data-no-i18n viewBox="0 0 ${geo.W} ${Math.round(geo.H)}" role="img" aria-label="${text(tr('', 'Topology connections'))}" dir="ltr">` +
     colBoxes.join('') + cables + iranNodes.join('') + foreignNodes.join('') +
     `</svg></div>` +
     `<div class="topo-tip" hidden></div>` +
@@ -743,7 +875,7 @@ function topoAllTunnels(topo) {
   const inv = topologyExistingTunnels(topo);
   const seen = {};
   inv.forEach(t => { seen[t.id || t.name || ''] = true; });
-  const extra = topoAgentTunnels(topo).filter(tn => !seen[tn.key]);
+  const extra = topoLiveTunnels(topo).filter(tn => !seen[tn.key]);
   return inv.concat(extra);
 }
 function topoAgentTunnels(topo) {
@@ -759,7 +891,42 @@ function topoAgentTunnels(topo) {
     return true;
   });
 }
-function topoDcReset() { topoDcLoaded = null; topoServersByTopo = {}; }
+// The managed detail's tunnels, in the agent-row shape the map and the
+// table read. Each end is placed by the server's REPORTED role, not by the
+// row's local/remote order.
+function topoManagedTunnels(topo) {
+  if (!topo) return [];
+  const d = topoManagedDetail[topo.id];
+  const data = d && d.state === 'ok' ? d.data : null;
+  const firstOf = side => (((topoManagedServers[topo.name] || {})[side] || [])[0] || {}).name || '';
+  return ((data && data.tunnels) || []).map(t => {
+    const ends = [t.local_server, t.remote_server];
+    const ofRole = role => ends.find(s => s && s.role === role) || null;
+    const ir = ofRole('iran') || t.remote_server || {};
+    const fo = ofRole('foreign') || t.local_server || {};
+    const td = t.traffic_today;
+    return {
+      key: t.tunnel_key || '',
+      engine: t.engine || '',
+      state: t.state || (t.enabled === false ? 'disabled' : ''),
+      weightPct: t.resolved_percent,
+      weight: t.weight,
+      latency: t.latency_ms,
+      today: td ? Number(td.wire_rx_bytes || 0) + Number(td.wire_tx_bytes || 0) : undefined,
+      localName: ir.name || firstOf('iran'),
+      remoteName: fo.name || firstOf('foreign'),
+      agentId: (t.local_server && t.local_server.agent_id) || '',
+    };
+  });
+}
+// what a topology displays with beyond its inventory rows: the agent layer
+// plus the managed detail, deduped by key (the agent layer's row wins)
+function topoLiveTunnels(topo) {
+  const seen = {};
+  const agent = topoAgentTunnels(topo).filter(tn => { seen[tn.key] = true; return true; });
+  return agent.concat(topoManagedTunnels(topo).filter(tn => tn.key && !seen[tn.key]));
+}
+function topoDcReset() { topoDcLoaded = null; topoServersByTopo = {}; topoManagedServers = {}; }
 function renderTopoMembers(topo) {
   const card = $('topoMembersCard');
   if (!card || !topo) { if (card) card.innerHTML = ''; return; }
@@ -957,20 +1124,23 @@ function fillHeadCard(topo) {
   // the health counts BOTH sources: the panel inventory and the tunnels
   // the member agents actually report running for this topology
   const own = topoAllTunnels(topo);
+  // an unread or failed source leaves the set unknown — that is not "no tunnels"
+  const unknown = topoTunnelsUnknown(topo);
   const health = topologyHealthOf(topo, own);
-  const cls = !own.length ? 'st-none' : 'st-' + health;
+  const cls = unknown ? 'st-unknown' : !own.length ? 'st-none' : 'st-' + health;
   pill.className = 'topo-state-pill ' + cls;
-  const lbl = !own.length ? tr('', 'No tunnels') : tr('', health === 'ok' ? 'Active' : health === 'down' ? 'Down' : 'Unknown');
+  const lbl = unknown ? tr('', 'Unknown') : !own.length ? tr('', 'No tunnels') : tr('', health === 'ok' ? 'Active' : health === 'down' ? 'Down' : 'Unknown');
   const tx = $('topologyHeadPillTx');
   if (tx) tx.textContent = lbl;
   // The delete guard (owner rule): a topology can only be deleted while it
   // is powered off or holds no tunnels at all — otherwise the button is
-  // disabled with the reason on its title.
+  // disabled with the reason on its title. A managed-only row has no
+  // display row to delete.
   const del = $('topologyDeleteBtn');
   if (del) {
-    const canDelete = topo.Disabled === true || !own.length;
+    const canDelete = !topoIsMesh(topo) && (topo.Disabled === true || !own.length);
     del.disabled = !canDelete;
-    del.title = canDelete ? '' : tr('', 'The topology must be off or empty before it can be deleted');
+    del.title = !canDelete ? (topoIsMesh(topo) ? topoMeshWhy() : tr('', 'The topology must be off or empty before it can be deleted')) : '';
   }
 }
 
@@ -1006,6 +1176,8 @@ function fillHeadStats(topo) {
   const good = own.filter(isOk).length;
   const bad = own.length - good;
   const pct = own.length ? (Math.round(good / own.length * 1000) / 10) + '%' : '—';
+  // no percentage can be honest while part of the set was never read
+  const unknown = topoTunnelsUnknown(topo);
   // the four logical sections (each side's servers+datacenter, the tunnels,
   // the uptime) each take a fair share of the strip's whole width, so no
   // dead space is left at its end
@@ -1020,35 +1192,54 @@ function fillHeadStats(topo) {
           '<span class="topo-stat-k er"><i></i>' + esc(bad + ' ' + tr('', 'Faulty')) + '</span>' +
         '</div></div>' +
     '</div>' +
-    '<div class="topo-stat-group">' +
+    (unknown ? '' : '<div class="topo-stat-group">' +
       '<div class="topo-stat upt"><span class="topo-stat-ic upt">' + icPulse + '</span>' +
         '<div class="topo-stat-tx"><b>' + pct + '</b><span>' + esc(tr('', 'Overall uptime')) + '</span></div></div>' +
-    '</div>';
+    '</div>');
 }
 
-async function topologyReload() {
+// managedToo (the default) also refreshes the managed list. A refresh that
+// follows a change to a display row alone (a deletion) keeps the list it has:
+// removing a row changes no managed topology.
+async function topologyReload(managedToo = true) {
   if (topologyLoading) return;
   topologyLoading = true;
-  // First load: paint skeleton rows now so the list never flashes the
-  // empty state while /api/topologies is in flight.
-  if (!topologyLoadedOnce) topologyRender();
   try {
-    const r = await api('/api/topologies');
-    topologyData = { topologies: r.topologies || [], tunnels: r.tunnels || [] };
-    if (topologySelected && !topologyCurrent()) topologySelected = null;
+    // First load: paint skeleton rows now so the list never flashes the
+    // empty state while /api/topologies is in flight.
+    if (!topologyLoadedOnce) topologyRender();
+    await topologyRead(managedToo);
+  } finally { topologyLoading = false; }
+}
+async function topologyRead(managedToo) {
+  let r;
+  try { r = await api('/api/topologies'); }
+  catch (e) {
+    // a failed read is not an empty inventory: the list keeps what it had
+    // and the banner says what happened, until the next successful read
     topologyLoadedOnce = true;
+    topologyLoadError = e.message || String(e);
+    topologyRender();
+    return;
+  }
+  try {
+    topologyData = { topologies: r.topologies || [], tunnels: r.tunnels || [] };
+    topologyLoadedOnce = true;
+    topologyLoadError = null;
+    if (managedToo) await topoManagedListLoad(); else topoManagedMerge();
+    if (topologySelected && !topologyCurrent()) topologySelected = null;
     // a reload is the refresh path: the agent-layer cache must not outlive it
     topoDcReset();
     await topoDcLoad(topologyCurrent());
+    await topoManagedLoad(topologyCurrent());
     fillHeadCard(topologyCurrent());
     fillHeadStats(topologyCurrent());
     topologyRender();
     renderTunnelsList();
   } catch(e) {
-    topologyLoadedOnce = true;
-    $('topologyError').textContent = e.message;
-    $('topologyError').hidden = false;
-  } finally { topologyLoading = false; }
+    topologyLoadError = e.message || String(e);
+    topologyRender();
+  }
 }
 function topologyEndpointPair(topo) {
   return {
@@ -1095,9 +1286,12 @@ function topologyRender() {
   $('topologySetupBack').hidden = !topo;
   $('rscBanner').classList.toggle('td-hide', !inTunnel);
   $('dialCard').classList.toggle('td-hide', !inTunnel);
-  const error = $('topologyError'); if (error) { error.hidden = true; error.textContent = ''; }
+  topologyPaintError();
   $('tunnelsAddBtn').disabled = !topo || !topo.local_ip || !topo.remote_ip;
   $('topologyAddTunnelBtn').disabled = !topo || !topo.local_ip || !topo.remote_ip;
+  // a managed-only row has no display row to edit
+  const editBtn = $('topologyEditBtn');
+  if (editBtn) { editBtn.disabled = topoIsMesh(topo); editBtn.title = topoIsMesh(topo) ? topoMeshWhy() : ''; }
   if (!topo) $('tunnelsListCard').hidden = true;
   // KPI strip: three numbers the page can actually prove from its own data —
   // the server pairs on this panel and how many of them carry tunnels —
@@ -1180,15 +1374,23 @@ function topologyRender() {
         const tunnels = topoAllTunnels(t);
         const remaining = tunnels.length;
         const endpoints = topologyEndpointPair(t);
-        const deleteTitle = remaining ? topologyDeleteNotice(remaining) : tr('', 'Delete topology');
+        // a managed-only row has no display row to edit, power or delete
+        const meshWhy = topoIsMesh(t) ? topoMeshWhy() : '';
+        const meshDis = meshWhy ? ' disabled' : '';
+        const meshTitle = meshWhy ? ` title="${esc(meshWhy)}"` : remaining ? ` title="${esc(tr('', 'Delete all tunnels in this topology first'))}"` : '';
+        const deleteTitle = meshWhy || (remaining ? topologyDeleteNotice(remaining) : tr('', 'Delete topology'));
         const health = topologyHealthOf(t, tunnels);
         // No attached tunnel is a state of its own: calling it "Unknown" reads
         // like a failed probe when the pair simply has nothing to probe yet.
-        const healthLabel = !remaining
-          ? tr('', 'No tunnels')
+        // A managed topology's tunnels live in its detail, which the list has
+        // not read for a row that was never opened: that one is unknown.
+        const unread = !!topoManagedTwin(t) && !(topoManagedDetail[t.id] && topoManagedDetail[t.id].state === 'ok');
+        const healthLabel = unread
+          ? tr('', 'Unknown')
+          : !remaining ? tr('', 'No tunnels')
           : tr('', health === 'ok' ? 'Active' : health === 'down' ? 'Down' : 'Unknown');
-        const pillClass = !remaining ? 'st-none' : 'st-' + health;
-        const powering = health === 'down' || !remaining;
+        const pillClass = unread ? 'st-unknown' : !remaining ? 'st-none' : 'st-' + health;
+        const powering = !unread && (health === 'down' || !remaining);
         // The mockup's server cell, extended for multi-server sides: one block
         // per datacenter — flag, "Datacenter (CC)", the server count, and one
         // mono address line per server. A single-server side keeps the exact
@@ -1218,18 +1420,22 @@ function topologyRender() {
         return `<tr class="topo-list-row" role="row" tabindex="0" data-topo-id="${esc(t.id)}" aria-label="${esc(t.name)}">
         <td role="cell" class="topo-cell-name" data-label="${esc(tr('', 'Topology name'))}"><button type="button" class="topo-name" data-topo-open="${esc(t.id)}"><bdi>${esc(t.name)}</bdi></button></td>
         <td role="cell" class="topo-cell-state" data-label="${esc(tr('', 'Status'))}"><span class="topo-state-pill ${pillClass}"><i aria-hidden="true"></i>${esc(healthLabel)}</span></td>
-        <td role="cell" class="topo-cell-tunnels" data-label="${esc(tr('', 'Tunnels'))}">${remaining}</td>
+        <td role="cell" class="topo-cell-tunnels" data-label="${esc(tr('', 'Tunnels'))}">${unread ? '—' : remaining}</td>
         <td role="cell" class="topo-cell-foreign" data-label="${esc(tr('', 'Foreign server'))}">${serverCell('foreign', t.country, endpoints.foreign)}</td>
         <td role="cell" class="topo-cell-iran" data-label="${esc(tr('', 'Iran servers'))}">${serverCell('iran', 'ir', endpoints.iran)}</td>
         <td role="cell" class="topo-cell-no">${pageFrom + i + 1}</td>
-        <td role="cell" class="topo-cell-actions" data-label="${esc(tr('', 'Actions'))}"><div class="topo-actions"><div class="topo-actions-inline"><button type="button" class="topo-inline-btn topo-view" data-topo-open="${esc(t.id)}" aria-label="${esc(tr('', 'View'))}" title="${esc(tr('', 'View'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></button><button type="button" class="topo-inline-btn topo-edit" data-topo-edit="${esc(t.id)}" aria-label="${esc(tr('', 'Edit topology'))}" title="${esc(tr('', 'Edit topology'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></button><span class="topo-delete-wrap" title="${esc(deleteTitle)}"><button type="button" class="topo-inline-btn topo-delete" data-topo-delete="${esc(t.id)}" aria-label="${esc(tr('', 'Delete topology'))}"${remaining ? ` title="${esc(tr('', 'Delete all tunnels in this topology first'))}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></span></div><div class="topo-menu"><button type="button" class="topo-kebab" data-topo-menu="${esc(t.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr('', 'Tunnel actions'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button><div class="topo-menu-pop hidden" role="menu" aria-label="${esc(tr('', 'Tunnel actions'))}"><button type="button" class="topo-menu-item" role="menuitem" data-topo-open="${esc(t.id)}"><svg class="topo-menu-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>${esc(tr('', 'View'))}</button><button type="button" class="topo-menu-item" role="menuitem" data-topo-power="${esc(t.id)}" data-active="${powering ? 'true' : 'false'}"><svg class="topo-menu-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1 0 11.4 0"/></svg>${esc(powering ? tr('', 'Activate') : tr('', 'Deactivate'))}</button><span class="topo-delete-wrap" title="${esc(deleteTitle)}"><button type="button" class="quantum-btn quantum-btn-danger topo-delete topo-menu-item" role="menuitem" data-topo-delete="${esc(t.id)}" aria-label="${esc(tr('', 'Delete topology'))}"${remaining ? ` title="${esc(tr('', 'Delete all tunnels in this topology first'))}"` : ''}><svg class="topo-menu-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>${esc(tr('', 'Delete'))}</button></span></div></div></div></td>
+        <td role="cell" class="topo-cell-actions" data-label="${esc(tr('', 'Actions'))}"><div class="topo-actions"><div class="topo-actions-inline"><button type="button" class="topo-inline-btn topo-view" data-topo-open="${esc(t.id)}" aria-label="${esc(tr('', 'View'))}" title="${esc(tr('', 'View'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></button><button type="button" class="topo-inline-btn topo-edit" data-topo-edit="${esc(t.id)}" aria-label="${esc(tr('', 'Edit topology'))}" title="${esc(meshWhy || tr('', 'Edit topology'))}"${meshDis}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></button><span class="topo-delete-wrap" title="${esc(deleteTitle)}"><button type="button" class="topo-inline-btn topo-delete" data-topo-delete="${esc(t.id)}" aria-label="${esc(tr('', 'Delete topology'))}"${meshDis}${meshTitle}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></span></div><div class="topo-menu"><button type="button" class="topo-kebab" data-topo-menu="${esc(t.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr('', 'Tunnel actions'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button><div class="topo-menu-pop hidden" role="menu" aria-label="${esc(tr('', 'Tunnel actions'))}"><button type="button" class="topo-menu-item" role="menuitem" data-topo-open="${esc(t.id)}"><svg class="topo-menu-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>${esc(tr('', 'View'))}</button><button type="button" class="topo-menu-item" role="menuitem" data-topo-power="${esc(t.id)}" data-active="${powering ? 'true' : 'false'}"${meshDis}${meshTitle}><svg class="topo-menu-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1 0 11.4 0"/></svg>${esc(powering ? tr('', 'Activate') : tr('', 'Deactivate'))}</button><span class="topo-delete-wrap" title="${esc(deleteTitle)}"><button type="button" class="quantum-btn quantum-btn-danger topo-delete topo-menu-item" role="menuitem" data-topo-delete="${esc(t.id)}" aria-label="${esc(tr('', 'Delete topology'))}"${meshDis}${meshTitle}><svg class="topo-menu-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>${esc(tr('', 'Delete'))}</button></span></div></div></div></td>
       </tr>`;
       }).join('')
     : searching
       ? `<tr class="topo-list-empty"><td colspan="7"><div class="ent-empty"><b>${esc(tr('', 'No topology matches your search.'))}</b><span>${esc(tr('', 'Clear the search to see all topologies.'))}</span></div></td></tr>`
       : topologyLoading && !topologyLoadedOnce
         ? `<tr class="topo-list-empty topo-list-skel"><td colspan="7">${skel(2)}</td></tr>`
-        : `<tr class="topo-list-empty"><td colspan="7"><div class="mtb-hero"><div class="mtb-hero-in">
+        // a list that could not be read, or one that is empty while the
+        // managed topologies are unknown, is not "no topology yet": the banner says it
+        : topologyLoadError || topoManagedListFailed
+          ? ''
+          : `<tr class="topo-list-empty"><td colspan="7"><div class="mtb-hero"><div class="mtb-hero-in">
             <svg class="mtb-hero-logo" width="110" height="110" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#090d16" stroke="rgba(56,189,248,0.25)" stroke-width="1.5"/><path d="M50 48 C42 38 26 32 12 42 C4 48 1 56 3 62 C6 60 12 54 20 55 C32 56 42 60 50 52 C58 60 68 56 80 55 C88 54 94 60 97 62 C99 56 96 48 88 42 C74 32 58 38 50 48 Z" fill="#38bdf8"/></svg>
             <h3 class="mtb-hero-title">${esc(tr('', 'Build your first topology'))}</h3>
             <p class="mtb-hero-desc">${esc(tr('', 'Set the server roles, then connect tunnels between them.'))}</p>
@@ -1241,14 +1447,15 @@ function topologyRender() {
   if (emptyNew) emptyNew.onclick = topologyCreate;
   const assigned = new Set(topologyData.topologies.flatMap(t => t.tunnel_ids || []));
   if (!topo) return;
-  const cables = (topo.tunnel_ids || []).map(id => topologyData.tunnels.find(t => t.id === id) || {id, name: id, engine: '—', state: 'down'});
+  // an id the inventory does not hold is UNVERIFIED: no state is invented for it
+  const cables = (topo.tunnel_ids || []).map(id => topologyData.tunnels.find(t => t.id === id) || {id, name: id, engine: '—'});
   if (topo) $('topologyGraph').innerHTML = topologyGraph(topo, cables); else $('topologyGraph').innerHTML = '';
   // the established tunnels between this pair, listed under the map — the
   // agent-details tunnels table, cloned for the topology page: state filter
   // chips, the same eight columns, the same badges and formatters
   const tl = $('topologyTunnelList');
   if (tl) {
-    const agentRows = topo ? topoAgentTunnels(topo) : [];
+    const agentRows = topoLiveTunnels(topo);
     const tunChips = [
       { k: 'all', lbl: tr('', 'All'), dot: 'var(--ac)' },
       { k: 'healthy', lbl: tr('', 'up'), dot: 'var(--ok)' },
@@ -1282,8 +1489,8 @@ function topologyRender() {
     const icoLat = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
     const icoAct = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
     const badge = (kind, lbl, dot) => `<span class="badge ${kind}">${dot ? '<span class="dot"></span>' : ''}${esc(lbl)}</span>`;
-    const stKind = { healthy: 'ok', down: 'err', disabled: 'dim' };
-    const stLblOf = s => s === 'healthy' ? tr('', 'up') : s === 'down' ? tr('', 'down') : s === 'disabled' ? tr('', 'Disabled') : tr('', 'unknown');
+    const stKind = { healthy: 'ok', degraded: 'warn', down: 'err', disabled: 'dim' };
+    const stLblOf = s => s === 'healthy' ? tr('', 'up') : s === 'down' ? tr('', 'down') : s === 'disabled' ? tr('', 'Disabled') : s === 'degraded' ? tr('', 'Degraded') : tr('', 'unknown');
     const srvByName = name => {
       const all = topoSideServers(topo, 'iran').concat(topoSideServers(topo, 'foreign'));
       return all.find(x => x.name === name) || null;
@@ -1297,7 +1504,7 @@ function topologyRender() {
       const engN = engName(tn.engine);
       const lat = (tn.latency != null && tn.latency > 0) ? `<span class="mtb-lat ${tn.latency < 80 ? 'ok' : tn.latency < 200 ? 'warn' : 'bad'}">${tn.latency < 1 ? '&lt;1 ms' : Math.round(tn.latency) + ' ms'}</span>` : '—';
       const w = tn.weightPct != null ? (Math.round(tn.weightPct * 10) / 10) + '%' : '—';
-      const td = tn.today ? esc(bytes(tn.today)) : '—';
+      const td = tn.today != null ? esc(bytes(tn.today)) : '—';
       return '<tr>' +
         `<td><b class="mono mtb-tun-key" dir="ltr" title="${esc(tn.key)}">${esc(tn.key)}</b></td>` +
         `<td><div class="mtb-dest"><span class="mtb-dest-flag">${topologyFlagSvg(remCc)}</span><div class="mtb-dest-tx"><b>${esc(tn.remoteName || '—')}</b>` +
@@ -1310,10 +1517,15 @@ function topologyRender() {
         `<td><button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-topo-agent="${esc(tn.agentId)}">${esc(tr('', 'View details'))}</button></td>` +
         '</tr>';
     }).join('');
+    // an empty table says why it is empty: a source that was not read, a
+    // filter nothing matches, or genuinely no tunnels. Machine text (keys,
+    // server names) stays out of the Persian phrase pass.
+    const unknown = topoTunnelsUnknown(topo);
+    const emptyMsg = unknown || (topoTunFilter !== 'all' ? tr('', 'No tunnel matches this filter') : tr('', 'No tunnels'));
     tl.innerHTML = chipHtml +
       '<div class="ent-tbl-wrap"><table class="ent-tbl"><thead><tr>' +
       th(icoName, 'Name') + th(icoDst, 'Destination') + th(icoEng, 'Engine') + th(icoSt, 'State') + th(icoW, 'Weight') + th(icoTd, 'Today traffic') + th(icoLat, 'Latency') + th(icoAct, 'Actions') +
-      `</tr></thead><tbody>${rows || `<tr><td colspan="8" class="u-hint-12">${esc(tr('', 'No tunnels'))}</td></tr>`}</tbody></table></div>`;
+      `</tr></thead><tbody data-no-i18n>${rows || `<tr><td colspan="8" class="u-hint-12">${esc(emptyMsg)}</td></tr>`}</tbody></table></div>`;
   }
   // The header's power toggle mirrors the row menu: a pair whose tunnels are
   // not up offers Activate, a live pair offers Deactivate.
@@ -1322,8 +1534,9 @@ function topologyRender() {
     // The header's power toggle mirrors the row menu: a pair whose tunnels are
     // not up offers the green Activate; a live pair offers the red Deactivate.
     const powering = topologyHealthOf(topo, topoAllTunnels(topo)) !== 'ok';
-    act.hidden = !powering;
-    deact.hidden = powering;
+    // a managed-only row has no power state of its own here
+    act.hidden = topoIsMesh(topo) || !powering;
+    deact.hidden = topoIsMesh(topo) || powering;
   }
   // Do not overwrite a form the user is currently editing.
   if (!$('topologySettings').contains(document.activeElement)) {
@@ -1334,7 +1547,7 @@ function topologyRender() {
     topoCountryMount('topologyCountryDD', 'topologyCountry', tr('', 'Foreign server country'), 'topologyCountryLbl');
     topologyChooseRole(topo.role || 'iran');
   }
-  $('topologyBoundList').innerHTML = cables.map(t => `<div class="topo-binding"><b>${esc(t.name)}</b><span>${esc(t.state)}</span><button type="button" class="quantum-btn quantum-btn-ghost" data-topo-detach="${esc(t.id)}">${esc(tr('', 'Detach from topology'))}</button><button type="button" class="quantum-btn quantum-btn-secondary" data-topo-view-tunnel="${esc(t.id)}">${esc(tr('', 'View'))}</button></div>`).join('');
+  $('topologyBoundList').innerHTML = cables.map(t => `<div class="topo-binding"><b>${esc(t.name)}</b><span>${esc(t.state || tr('', 'unknown'))}</span><button type="button" class="quantum-btn quantum-btn-ghost" data-topo-detach="${esc(t.id)}">${esc(tr('', 'Detach from topology'))}</button><button type="button" class="quantum-btn quantum-btn-secondary" data-topo-view-tunnel="${esc(t.id)}">${esc(tr('', 'View'))}</button></div>`).join('');
 }
 function topologyChooseRole(role) {
   $('topologyRole').value = role;
@@ -1354,6 +1567,9 @@ async function topologyOpen(id) {
   if (!topo) return;
   try {
     await topoDcLoad(topo);
+    await topoManagedLoad(topo);
+    // only the row still open repaints: a slow answer for another row lands nowhere
+    if (topologySelected !== topo.id) return;
     topologyRender();
     renderTunnelsList();
   } catch (e) { /* the shell stays painted; the next reload retries */ }
@@ -1394,6 +1610,8 @@ function topoEditClose() {
 }
 function topoEditOpen() {
   const topo = topologyCurrent(); if (!topo) return;
+  // a managed-only row has no display row to edit
+  if (topoIsMesh(topo)) return;
   $('topologyName').value = topo.name || '';
   $('topologyLocalIP').value = topo.local_ip || '';
   $('topologyRemoteIP').value = topo.remote_ip || '';
@@ -1403,6 +1621,7 @@ function topoEditOpen() {
   topoEditShow();
 }
 function topologyEditRow(id) {
+  if (topoIsMesh(topologyData.topologies.find(t => t.id === id))) return;
   topologySelected = id;
   topoEditOpen();
 }
@@ -1422,6 +1641,8 @@ async function topologyDetach(id) {
 }
 async function topologyDelete(id) {
   const topo = topologyData.topologies.find(t => t.id === id);
+  // a managed-only row has no display row to delete
+  if (topoIsMesh(topo)) { toastWarn(tr('', 'Delete topology'), topoMeshWhy()); return; }
   const tunnelsNow = topo ? topoAllTunnels(topo) : [];
   const off = !topo || topo.Disabled === true;
   if (tunnelsNow.length && !off) {
@@ -1440,7 +1661,8 @@ async function topologyDelete(id) {
       _tunnelDetail = null;
       try { history.replaceState(null, '', '#t=tunnel'); } catch (_) {}
     }
-    await topologyReload();
+    // the display row is gone; the managed list it was shown with is not changed by that
+    await topologyReload(false);
     if (typeof topTitleSync === 'function') topTitleSync('tunnel');
     toastOk(tr('', 'Topology deleted'), topo ? topo.name : '');
   }
@@ -2413,7 +2635,7 @@ async function topoCreateFinish() {
       };
       const firstForeign = topoCreateAgentsOf('foreign', v.dcForeign).find(a => v.agentsForeign.indexOf(a.id) >= 0);
       const anchor = { name: v.name, role: 'iran', local_ip: ipOf(v.agentsIran), remote_ip: ipOf(v.agentsForeign), country: (firstForeign && firstForeign.country || '').toLowerCase(), tunnel_ids: [] };
-      const existing = (topologyData.topologies || []).find(t => String(t.name || '').toLowerCase() === v.name);
+      const existing = (topologyData.topologies || []).find(t => !topoIsMesh(t) && String(t.name || '').toLowerCase() === v.name);
       if (existing) {
         await api('/api/topologies/' + encodeURIComponent(existing.id), anchor, 'PATCH');
         anchorId = existing.id;
