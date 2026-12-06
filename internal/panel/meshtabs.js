@@ -2583,7 +2583,10 @@
         var outd = document.getElementById('mtbTokenOut');
         outd.style.display = 'block';
         document.getElementById('mtbTokenVal').textContent = tok;
-        var cmd = 'sudo bash install-agent.sh --server ' + panelUrl + ' --token ' + tok + ' --ssh-port 22';
+        // The agent installer is its own script in the agent repository: no
+        // root shell and no prepared download (owner's order 2026-12-06).
+        var cmd = 'bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh)' +
+          ' --server ' + panelUrl + ' --token ' + tok + ' --ssh-port 22';
         document.getElementById('mtbCmd').textContent = cmd;
         document.getElementById('mtbCopy').addEventListener('click', function () {
           navigator.clipboard.writeText(tok).then(function () {

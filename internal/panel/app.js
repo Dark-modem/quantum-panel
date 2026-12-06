@@ -584,7 +584,7 @@ const I18N = {
     agents_add_create: "Create code and command",
     agents_add_code: "Enrollment code",
     agents_add_script: "Install and enroll with the script",
-    agents_add_script_hint: "Run it as root on the endpoint server, in the directory that holds install-agent.sh.",
+    agents_add_script_hint: "Run it on the endpoint server as a user who may use sudo; the installer takes root itself.",
     agents_add_enroll: "Already installed: enroll only",
     agents_add_waiting: "Waiting for the agent to connect…",
     agents_add_connected: "Agent connected",

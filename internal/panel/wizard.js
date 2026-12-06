@@ -174,8 +174,10 @@
           return agentAPI('POST', 'api/agents/tokens', { role: role, label: name, expires_days: 7 })
             .then(function (tok) {
               var url = location.origin + base().replace(/\/$/, '');
-              var cmd = 'sudo bash install-agent.sh --server ' + url + ' --token ' + tok.token +
-                        ' --name ' + name + ' --role ' + role;
+              // The agent installer is its own script in the agent repository
+              // (owner's order 2026-12-06): one command, no root shell needed.
+              var cmd = 'bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh)' +
+                ' --server ' + url + ' --token ' + tok.token + ' --name ' + name + ' --role ' + role;
               list.push({ name: name, id: sv.id, online: false, installCmd: cmd });
               renderList(listKey, list);
               pollAgent(listKey, list, name);

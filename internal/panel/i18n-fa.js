@@ -3411,7 +3411,7 @@ window.FA_TEXT = {
  "Create code and command": "ساخت کد و فرمان",
  "Enrollment code": "کد ثبت",
  "Install and enroll with the script": "نصب و ثبت با اسکریپت",
- "Run it as root on the endpoint server, in the directory that holds install-agent.sh.": "روی سرور مقصد با کاربر root و در پوشه‌ای که install-agent.sh دارد اجرا کن.",
+ "Run it on the endpoint server as a user who may use sudo; the installer takes root itself.": "روی سرور مقصد با کاربری اجرا کنید که مجوز sudo دارد؛ نصاب خودش دسترسی root می‌گیرد.",
  "Already installed: enroll only": "اگر از قبل نصب شده: فقط ثبت",
  "Waiting for the agent to connect…": "در انتظار اتصال ایجنت…",
  "Agent connected": "ایجنت متصل شد",

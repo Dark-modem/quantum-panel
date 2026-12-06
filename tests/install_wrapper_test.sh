@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Offline contract test: run a disposable wrapper copy as an unprivileged user.
+# The wrapper installs the PANEL only (v1.2.2). The agent has its own
+# installer, so --agent is refused before sudo and before any download, and
+# the stored installer is never run in place of a release.
 set -euo pipefail
 [[ $EUID -ne 0 ]] || { printf 'Run this test without root.\n' >&2; exit 1; }
 
 wrapper="$(dirname -- "${BASH_SOURCE[0]}")/../install.sh"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+staged_dirs=()
+trap 'rm -rf "$tmp" ${staged_dirs[@]+"${staged_dirs[@]}"}' EXIT
 mkdir "$tmp/bin"
+real_mktemp=$(command -v mktemp)
 # Change only the privilege check and stored path. The child PATH is an allowlist.
 # The dollar expressions in the replacements are literal code for the copy.
 # shellcheck disable=SC2016
@@ -17,14 +22,24 @@ mkdir "$tmp/bin"
     grep -Fxq 'if [[ $TEST_UID -ne 0 ]]; then' "$tmp/install.sh"
     grep -Fxq 'STORED_INSTALLER="$FIXTURES/stored.sh"' "$tmp/install.sh"
 }
-for tool in bash timeout awk grep head sed sha256sum mktemp cp uname unzip; do
+for tool in bash timeout awk grep head sed tr sha256sum cp rm uname unzip df find; do
     ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
 done
+# The real mktemp, plus a record of the bundle directory the wrapper stages
+# (under /var/tmp, which the test cannot tell apart from anyone else's).
+cat > "$tmp/bin/mktemp" <<MOCK
+#!/bin/bash
+out=\$("$real_mktemp" "\$@") || exit
+if [[ \${!#} == */quantum-install.XXXXXX ]]; then
+    printf '%s\n' "\$out" > "\$CASE_DIR/staged"
+    printf '%s\n' "\$out" >> "\$STAGED_LOG"
+fi
+printf '%s\n' "\$out"
+MOCK
 
 cat > "$tmp/bin/curl" <<'MOCK'
 #!/bin/bash
-printf 'curl\n' >> "$CASE_DIR/calls"
-[[ $MODE != offline ]] || exit 1
+shopt -s extglob
 url= dest=
 while (($#)); do
     case "$1" in
@@ -33,12 +48,18 @@ while (($#)); do
     esac
     shift
 done
+printf 'curl %s\n' "$url" >> "$CASE_DIR/calls"
+[[ $MODE != offline ]] || exit 1
 case "$url" in
+    https://github.com/Dark-modem/quantum-panel/releases.atom)
+        [[ $MODE != @(feed-filtered|api-only) ]] || exit 1
+        printf '<feed><entry><link href="https://github.com/Dark-modem/quantum-panel/releases/tag/%s"/></entry></feed>\n' "$LATEST";;
+    https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/latest-release.txt)
+        [[ $MODE != @(marker-filtered|api-only) ]] || exit 1
+        printf '%s\n' "${MARKER_VERSION:-$LATEST}";;
     'https://api.github.com/repos/Dark-modem/quantum-panel/releases?per_page=1')
         [[ $MODE != api-unavailable ]] || exit 1
         printf '[{"tag_name":"%s"}]\n' "$LATEST";;
-    https://github.com/Dark-modem/quantum-panel/releases/latest)
-        printf 'https://github.com/Dark-modem/quantum-panel/releases/tag/%s' "$LATEST";;
     https://github.com/Dark-modem/quantum-panel/releases/download/*)
         asset=${url#*/releases/download/}
         if [[ $MODE == bad-digest && $asset == */SHA256SUMS ]]; then
@@ -68,7 +89,7 @@ MOCK
 cat > "$tmp/stored.sh" <<'MOCK'
 printf '%s\n' "${0##*/}" "${QUANTUM_INSTALLER_SOURCE:-unset}" "$@" > "$CASE_DIR/handoff"
 MOCK
-chmod +x "$tmp/bin/"{curl,openssl,sudo,quantum-panel} "$tmp/stored.sh"
+chmod +x "$tmp/bin/"{curl,openssl,sudo,quantum-panel,mktemp} "$tmp/stored.sh"
 
 latest=v1.2.3 pinned=v9.8.7
 case "$(uname -m)" in
@@ -80,14 +101,16 @@ for release in "$latest" "$pinned"; do
     bundle="quantum-bundle-$release"
     root="$tmp/$release/$bundle"
     mkdir -p "$root/bin"
-    for role in panel agent; do
-        cp "$tmp/stored.sh" "$root/install-$role.sh"
-        printf '%s %s stub binary\n' "$release" "$role" > "$root/bin/quantum-$role-linux-$arch"
-    done
+    cp "$tmp/stored.sh" "$root/install-panel.sh"
+    printf '%s panel stub binary\n' "$release" > "$root/bin/quantum-panel-linux-$arch"
     (cd "$root/bin" && sha256sum quantum-* > checksums.txt)
-    (cd "$tmp/$release" && zip -qr "$bundle.zip" "$bundle" && sha256sum "$bundle.zip" > SHA256SUMS)
+    (cd "$tmp/$release" && if command -v zip >/dev/null; then zip -qr "$bundle.zip" "$bundle"
+     else python3 -I -m zipfile -c "$bundle.zip" "$bundle"; fi
+     sha256sum "$bundle.zip" > SHA256SUMS)
     touch "$tmp/$release/signing-public.pem" "$tmp/$release/SHA256SUMS.sig"
 done
+marker=https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/latest-release.txt
+api='https://api.github.com/repos/Dark-modem/quantum-panel/releases?per_page=1'
 
 count=0 checks=0 failures=0
 run() {
@@ -97,9 +120,11 @@ run() {
     case_dir="$tmp/case-$count"
     mkdir -p "$case_dir/scratch"
     : > "$case_dir/calls"
+    rm -f "$tmp/staged-dirs"
     [[ $terminal != force ]] || force=1
     local -a env_cmd=(env -i "PATH=$tmp/bin" "TMPDIR=$case_dir/scratch" "FIXTURES=$tmp"
         "CASE_DIR=$case_dir" "LATEST=$latest" "MODE=$mode" "TEST_UID=${test_uid:-0}"
+        "MARKER_VERSION=${marker_version:-}" "STAGED_LOG=$tmp/staged-dirs"
         "QUANTUM_FORCE_MENU=$force" SHELL=/bin/bash)
     case "$terminal" in
         tty|controlling-tty)
@@ -110,6 +135,9 @@ run() {
     esac
     status=0
     "${env_cmd[@]}" </dev/null > "$case_dir/output" 2>&1 || status=$?
+    # Everything the wrapper staged belongs to this test and is removed at exit.
+    local d
+    while IFS= read -r d; do staged_dirs+=("$d"); done < <(cat "$tmp/staged-dirs" 2>/dev/null)
 }
 check() {
     local name=$1
@@ -124,100 +152,137 @@ check() {
         failures=$((failures + 1))
     fi
 }
+output_has() { grep -Fq -- "$1" "$case_dir/output"; }
+calls_has() { grep -Fq -- "$1" "$case_dir/calls"; }
+calls_lack() { ! grep -Fq -- "$1" "$case_dir/calls"; }
+no_calls() { [[ ! -s "$case_dir/calls" ]]; }
 version_only() {
     [[ $status == 0 && ! -s "$case_dir/calls" && ! -e "$case_dir/handoff" ]] &&
-        diff -u <(printf 'install.sh v1.1.3\n') "$case_dir/output"
+        diff -u <(printf 'install.sh v1.2.2\n') "$case_dir/output"
 }
 handoff() {
     [[ $status == 0 && -f "$case_dir/handoff" ]] &&
         diff -u <(printf '%s\n' "$@") "$case_dir/handoff"
 }
-bundle_handoff() {
-    local role=$1 release=$2 source=$3 binary="quantum-$1-linux-$arch" hash
-    shift 3
-    local -a extracted=("$case_dir/scratch"/quantum-install.*/"quantum-bundle-$release")
-    read -r hash _ < <(sha256sum "$tmp/$release/quantum-bundle-$release/bin/$binary")
-    handoff "install-$role.sh" "$source" --binary "${extracted[0]}/bin/$binary" --checksum "$hash" "$@"
+bundle_handoff() { # role release source args… — the bundle's installer got the signed checksum
+    local release=$2 binary="quantum-panel-linux-$arch" hash staged
+    staged="$(cat "$case_dir/staged")"
+    read -r hash _ < <(sha256sum "$staged/quantum-bundle-$release/bin/$binary")
+    handoff "install-$1.sh" "$3" --binary "$staged/quantum-bundle-$release/bin/$binary" \
+        --checksum "$hash" --version "$release" "${@:4}"
 }
 refused() {
     [[ $status == 1 && ! -e "$case_dir/handoff" ]] &&
-        grep -F '[quantum] ERROR:' "$case_dir/output" | grep -Fq -- "$1"
+        grep -Fq '[quantum] ERROR:' "$case_dir/output" && grep -Fq -- "$1" "$case_dir/output"
 }
 plain_progress() {
     ! grep -Fq -- $'\e' "$case_dir/output" &&
         grep -Fq 'downloading quantum-bundle-' "$case_dir/output" &&
         ! grep -Fq installed-probe "$case_dir/calls"
 }
+no_stored_fallback() { # nothing was downloaded and the stored installer was not run
+    calls_lack '/releases/download/' && [[ ! -e "$case_dir/handoff" ]]
+}
 
 # Reporting the wrapper version must not probe a binary, fetch, re-exec or render.
 test_uid=1000 run no-tty available --script-version
 check 'script-version is one line with no side effects' version_only
+test_uid=1000 run no-tty available --help
+check 'help shows the agent installer address and needs neither sudo nor network' \
+    output_has 'https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh'
+check '…without any call' no_calls
 
 run force available
 check 'online implicit entry hands off the resolved version and one menu flag' \
-    bundle_handoff panel "$latest" bundle --version "$latest" --menu
+    bundle_handoff panel "$latest" bundle --menu
 run controlling-tty available
 check 'openable controlling tty with redirected stdin opens the same online menu' \
-    bundle_handoff panel "$latest" bundle --version "$latest" --menu
+    bundle_handoff panel "$latest" bundle --menu
 run tty available
-check 'tty stdin opens the same online menu' bundle_handoff panel "$latest" bundle --version "$latest" --menu
+check 'tty stdin opens the same online menu' bundle_handoff panel "$latest" bundle --menu
 check 'wrapper prints progress with no terminal rendering or installed probe' plain_progress
 run no-tty available
-check 'no tty means a noninteractive online handoff' bundle_handoff panel "$latest" bundle --version "$latest"
+check 'no tty means a noninteractive online handoff' bundle_handoff panel "$latest" bundle
 run force available --version "$pinned"
 check 'a pinned release is selected in the menu, not installed without prompting' \
-    bundle_handoff panel "$pinned" bundle --version "$pinned" --menu
+    bundle_handoff panel "$pinned" bundle --menu
 run no-tty available --version "$pinned"
-check 'a pinned release remains noninteractive without a terminal' \
-    bundle_handoff panel "$pinned" bundle --version "$pinned"
+check 'a pinned release remains noninteractive without a terminal' bundle_handoff panel "$pinned" bundle
 run force available --upgrade --version "$pinned"
 check 'explicit upgrade uses the selected bundle and version' \
-    bundle_handoff panel "$pinned" bundle --version "$pinned" --upgrade
-run force available --menu
-check 'explicit menu is not duplicated' bundle_handoff panel "$latest" bundle --version "$latest" --menu
+    bundle_handoff panel "$pinned" bundle --upgrade
+run force available --domain panel.example.test --port 7777 --generate-password
+check 'install options go to the bundle installer unchanged' \
+    bundle_handoff panel "$latest" bundle --domain panel.example.test --port 7777 --generate-password
+run force available --menu --menu
+check 'an explicit menu flag is passed once per occurrence, never invented twice' \
+    bundle_handoff panel "$latest" bundle --menu --menu
 
 test_uid=1000 run force available
-check 'implicit menu survives sudo staging' bundle_handoff panel "$latest" bundle --version "$latest" --menu
+check 'implicit menu survives sudo staging' bundle_handoff panel "$latest" bundle --menu
+check '…and took sudo' calls_has sudo
 
-run force offline
-check 'offline implicit menu uses the stored source' handoff stored.sh stored --menu
-run force api-unavailable
-check 'unavailable prerelease feed does not silently select a stable panel release' handoff stored.sh stored --menu
-run controlling-tty offline
-check 'controlling tty opens the same stored menu' handoff stored.sh stored --menu
+# Resolution order: feed, then the raw marker, then the API. Each is skipped
+# only when it is filtered; none is consulted when an earlier one answered.
+run no-tty available
+check 'an answering feed is enough: the raw marker is not consulted' calls_lack "$marker"
+run no-tty feed-filtered
+check 'a filtered feed falls back to the raw marker' bundle_handoff panel "$latest" bundle
+check '…which was consulted' calls_has "$marker"
+marker_version=v0.0.1-marker run no-tty available
+check 'the feed wins over a different marker value' bundle_handoff panel "$latest" bundle
+run no-tty api-only
+check 'feed and marker filtered fall back to the API' bundle_handoff panel "$latest" bundle
+check '…which was consulted' calls_has "$api"
+run no-tty api-only --version "$pinned"
+check 'an explicit pin needs no lookup at all' bundle_handoff panel "$pinned" bundle
+check '…and makes no lookup request' calls_lack "$api"
+
+# No release target means no install — never the stored installer, never a guess.
+for args in "" "--menu" "--check" "--uninstall --purge-ssl" "--purge"; do
+    # shellcheck disable=SC2086
+    run force offline $args
+    check "offline without a version target refuses (${args:-no args})" refused 'cannot resolve the newest release'
+    check '…without downloading anything or running the stored installer' no_stored_fallback
+done
 run no-tty offline --menu
-check 'explicit menu can use the stored installer' handoff stored.sh stored --menu
-run force offline --check
-check 'local check stays noninteractive when stored' handoff stored.sh stored --check
-run force offline --uninstall --purge-ssl
-check 'local uninstall forwards the SSL purge flag' handoff stored.sh stored --uninstall --purge-ssl
-run force offline --purge
-check 'legacy purge alias can use the stored installer' handoff stored.sh stored --purge
+check 'a menu flag does not turn an unresolvable release into the stored menu' \
+    refused 'cannot resolve the newest release'
+run no-tty api-unavailable
+check 'an unavailable API changes nothing when the feed answers' bundle_handoff panel "$latest" bundle
+check '…and nothing guesses through the stable-only redirect' calls_lack 'releases/latest'
 
-run no-tty offline
-check 'offline with no tty cannot try an implicit install from stored' refused 'cannot fetch'
-run force offline --version "$pinned"
-check 'unavailable pinned release fails instead of trying stored' refused "$pinned"
+run no-tty offline --version "$pinned"
+check 'an unreachable pinned release fails instead of trying stored' refused 'cannot download'
 run force offline --version "$pinned" --menu
-check 'a menu flag does not allow fallback from an explicit pin' refused "$pinned"
-run force offline --upgrade --menu
-check 'a menu flag does not allow fallback from an upgrade' refused 'cannot fetch'
-run force offline --port 7443
-check 'explicit install options cannot fall back' refused 'cannot fetch'
-run force offline --purge-ssl
-check 'explicit SSL purge retains the existing local uninstall semantics' handoff stored.sh stored --purge-ssl
+check 'a menu flag does not allow fallback from an explicit pin' refused 'cannot download'
+run force offline --upgrade --version "$pinned"
+check 'an upgrade does not fall back either' refused 'cannot download'
+run force offline --version "$pinned" --port 7443
+check 'explicit install options cannot fall back' refused 'cannot download'
+run force available --version
+check 'an empty pin is refused' refused 'needs a value'
+run force available --version bogus
+check 'a malformed pin is refused' refused 'bad version: bogus'
 run force bad-digest
 check 'bad bundle digest never falls back' refused 'sha256 MISMATCH'
 run force bad-signature
 check 'failed attempted signature never falls back' refused 'signature FAILED'
 
-agent=(--server https://example.invalid --name 'test agent')
-run force available --agent --version "$pinned" "${agent[@]}"
-check 'agent handoff preserves flags without panel version or source' bundle_handoff agent "$pinned" unset "${agent[@]}"
-run force api-unavailable --agent "${agent[@]}"
-check 'the separate agent release lookup still uses its existing fallback' bundle_handoff agent "$latest" unset "${agent[@]}"
-run force offline --agent "${agent[@]}"
-check 'agent never falls back to the stored panel installer' refused 'cannot fetch'
+agent_url=https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh
+run force available --agent --server https://example.invalid --name 'test agent'
+check '--agent is refused with the address of its own installer' refused "$agent_url"
+check '…before any download' no_calls
+check '…and names the shape it needs' output_has '--server https://<panel-host>[:7443]/<base> --token TOKEN'
+test_uid=1000 run force available --agent --server https://example.invalid
+check '…before sudo, for a normal user too' no_calls
+check '…with the same refusal' refused "$agent_url"
+run force available --server https://example.invalid --token t-fixture --agent
+check '…wherever the flag stands' refused "$agent_url"
+run force offline --agent --server https://example.invalid
+check '…also when the network is down, with no request made' no_calls
+test_uid=1000 run no-tty available --agent --version bogus
+check '…and before any other argument is judged' refused "$agent_url"
 
 printf '%d cases, %d checks, %d failures\n' "$count" "$checks" "$failures"
 ((failures == 0))

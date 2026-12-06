@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 ###############################################################################
-# install.sh — Quantum one-line installer (installs FROM GitHub releases)
+# install.sh — Quantum panel one-line installer (installs FROM GitHub releases)
 #
 # PANEL (the management server — never in the data path):
 #   sudo bash install.sh
 #   or the true one-liner:
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/install.sh)
 #
-# AGENT (every tunnel server):
-#   sudo bash install.sh --agent --server https://<panel-host>:7443[/base] \
-#        --token-file ./enroll-token
-#   (token via env instead: sudo QUANTUM_ENROLL_TOKEN=... bash install.sh --agent ...)
+# AGENT (every tunnel server) has its OWN installer, fully separate from this
+# one (owner's order 2026-12-06). This wrapper refuses --agent. Run instead:
+#   bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh) \
+#        --server https://<panel-host>[:7443]/<base> --token TOKEN
 #
 # What it does:
 #   1. resolves the release version — the NEWEST published release on
@@ -19,33 +19,32 @@
 #      verifies the bundle sha256 against SHA256SUMS, and — when openssl is
 #      present — verifies the SHA256SUMS ed25519 signature against the
 #      release's signing-public.pem (fail-closed on a BAD signature);
-#   3. unpacks the bundle and hands over to the PROVEN installer shipped in
-#      it (install-panel.sh / install-agent.sh — the same scripts the
-#      offline bundle has always used), pointing them at the bundle binary
-#      with the checksum from the bundle's own SIGNED checksums.txt;
+#   3. unpacks the bundle and hands over to the PROVEN panel installer
+#      shipped in it (install-panel.sh — the same script the offline bundle
+#      has always used), pointing it at the bundle binary with the checksum
+#      from the bundle's own SIGNED checksums.txt;
 #   4. the inner installer does the rest: hardened systemd unit, TLS cert,
 #      admin credential (auto-generated password stored at
 #      /etc/quantum-panel/initial-admin-password, 0600 — READ IT, then
 #      delete the file), tagged additive firewall rule, service start +
 #      verify, and prints the login URL.
 #
-# Passthrough: every other flag (e.g. --port --tls-port --base-path
-# --username --password-file --generate-password, or for agents --name
-# --role --ssh-port --open --enable-firewall) goes verbatim to the inner
-# installer. Unknown flags fail there loudly. For the panel, --domain FQDN
-# is REQUIRED: the panel binds loopback behind a hardened nginx reverse
-# proxy with a real ACME certificate (nginx-only; there is no IP mode and
-# no self-signed TLS — a failed issuance leaves the panel closed).
+# Passthrough: every other flag (e.g. --domain --port --tls-port --base-path
+# --username --password-file --generate-password) goes verbatim to the inner
+# installer. Unknown flags fail there loudly. How the panel is reached is the
+# inner installer's decision: the published one needs --domain FQDN (a
+# hardened nginx reverse proxy with a real ACME certificate); see the
+# bundle's install-panel.sh --help.
 #
 # Offline alternative: fetch quantum-bundle-<version>.zip once (verify with
-# scripts/verify-bundle.sh) and run its installers directly — no GitHub
-# needed at install time.
+# scripts/verify-bundle.sh) and run its install-panel.sh directly — no
+# GitHub needed at install time.
 #
 # The wrapper has its OWN version (SCRIPT_VERSION), independent of the panel
 # release it fetches; --script-version prints it.
 # Iran field: probes are bounded. The release version is resolved from the
-# GitHub API, then the public releases feed, then a version file on raw —
-# a filtered API never falls back to an old stored installer.
+# public releases feed, then a version file on raw, then the GitHub API —
+# a filtered probe never falls back to an old stored installer.
 # The stored installer is only ever run when the operator invokes it directly.
 ###############################################################################
 set -euo pipefail
@@ -54,7 +53,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.2.1"
+SCRIPT_VERSION="v1.2.2"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -80,9 +79,9 @@ arch_tag() {
     esac
 }
 
-# The panel channel includes prereleases. If its feed is unavailable, open
-# the stored menu rather than guessing a target via the stable-only redirect.
-# Keep the existing agent lookup fallback. All probes are bounded.
+# The panel channel includes prereleases. All probes are bounded. When none
+# of them answers there is no target: never a guess, never the stable-only
+# redirect, never the stored installer.
 resolve_version() {
     local out
     if have curl; then
@@ -98,10 +97,6 @@ resolve_version() {
         out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
             | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
         if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        [[ $AGENT -eq 1 ]] || return 1
-        out="$(trun 20 curl -fsSL --connect-timeout 8 "https://github.com/${REPO}/releases/latest" -o /dev/null -w '%{url_effective}' 2>/dev/null || true)"
-        out="${out##*/}"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
     elif have wget; then
         out="$(trun 20 wget -qO- "https://github.com/${REPO}/releases.atom" 2>/dev/null \
             | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
@@ -116,13 +111,18 @@ resolve_version() {
     return 1
 }
 
-usage() { sed -n '3,50p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,48p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
-AGENT=0 FORCE_VERSION=""
+AGENT_INSTALL_URL="https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh"
+
+FORCE_VERSION=""
 PASSTHROUGH=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --agent)    AGENT=1; shift;;
+        --agent)    # Refused before sudo and before any download: the agent
+                    # installer is a separate script with its own release chain.
+                    die "the agent has its own installer; this one is for the panel. On the tunnel server run:
+  bash <(curl -fsSL $AGENT_INSTALL_URL) --server https://<panel-host>[:7443]/<base> --token TOKEN";;
         --version)  [[ -n "${2:-}" ]] || die "--version needs a value (e.g. v1.0.0-alpha.1)"
                     FORCE_VERSION="$2"; shift 2;;
         --script-version) printf '%s %s\n' "$SCRIPT_NAME" "$SCRIPT_VERSION"; exit 0;;
@@ -133,8 +133,8 @@ done
 
 # A version pin selects the bundle; it is not an install action. Preserve
 # menu entry with no operator actions, even if stdin is redirected.
-# Carry the actual terminal decision through sudo and either handoff.
-if [[ $AGENT -eq 0 && ${#PASSTHROUGH[@]} -eq 0 ]]; then
+# Carry the actual terminal decision through sudo and the handoff.
+if [[ ${#PASSTHROUGH[@]} -eq 0 ]]; then
     if [[ -t 0 || "${QUANTUM_FORCE_MENU:-}" == 1 ]] || ( : </dev/tty ) 2>/dev/null; then
         PASSTHROUGH+=(--menu)
     fi
@@ -155,7 +155,6 @@ if [[ $EUID -ne 0 ]]; then
     fi
     REEXEC_ARGS=()
     if [[ ${#PASSTHROUGH[@]} -gt 0 ]]; then REEXEC_ARGS+=("${PASSTHROUGH[@]}"); fi
-    if [[ $AGENT -eq 1 ]]; then REEXEC_ARGS+=("--agent"); fi
     if [[ -n "$FORCE_VERSION" ]]; then REEXEC_ARGS+=("--version" "$FORCE_VERSION"); fi
     info "not root — re-executing with sudo"
     exec sudo bash "$SELF" "${REEXEC_ARGS[@]}"
@@ -173,25 +172,10 @@ if [[ -n "$VERSION" ]]; then
     [[ "$VERSION" =~ ^v[0-9] ]] || die "bad version: $VERSION"
 fi
 
-if [[ $AGENT -eq 1 ]]; then
-    # install-agent.sh REQUIRES --server; fail early with the exact shape.
-    # NB: never write "${arr[@]:-}" — on an empty array the :- default yields
-    # ONE empty-string element (the bug that shipped "unknown argument: ").
-    has_server=0
-    if [[ ${#PASSTHROUGH[@]} -gt 0 ]]; then
-        for a in "${PASSTHROUGH[@]}"; do
-            if [[ "$a" == "--server" ]]; then has_server=1; fi
-        done
-    fi
-    if [[ $has_server -ne 1 ]]; then
-        die "--agent needs --server https://<panel-host>:7443[/base] (and --token-file ./enroll-token or QUANTUM_ENROLL_TOKEN)"
-    fi
-fi
-
 # ---------------------------------------------------------------------------
 # fetch + verify the bundle (sha256 gate; ed25519 when openssl is present).
-# NETWORK failures return 1 (only menu entry and local actions may fall back);
-# VERIFICATION failures stay FATAL — a bad hash/signature is never "offline".
+# NETWORK failures return 1; VERIFICATION failures stay FATAL — a bad
+# hash or signature is never "offline".
 # ---------------------------------------------------------------------------
 fetch_bundle() {
     BASE="https://github.com/${REPO}/releases/download/${VERSION}"
@@ -238,13 +222,13 @@ fetch_bundle() {
     elif have python3; then trun 60 python3 -m zipfile -e "$TMP/$ZIP" "$TMP"
     else die "need unzip or python3 to unpack the bundle"; fi
     BDIR="$TMP/quantum-bundle-${VERSION}"
-    [[ -f "$BDIR/install-panel.sh" && -f "$BDIR/install-agent.sh" ]] || die "bundle is missing the installers — refusing"
+    [[ -f "$BDIR/install-panel.sh" ]] || die "bundle is missing install-panel.sh — refusing"
 
     # checksum from the bundle's SIGNED checksums.txt (the inner installer
     # re-verifies the binary against it before touching anything)
     SUMS="$BDIR/bin/checksums.txt"
     [[ -f "$SUMS" ]] || die "bundle is missing bin/checksums.txt"
-    if [[ $AGENT -eq 1 ]]; then BIN_ASSET="quantum-agent-linux-${ARCH}"; else BIN_ASSET="quantum-panel-linux-${ARCH}"; fi
+    BIN_ASSET="quantum-panel-linux-${ARCH}"
     CHK="$(trun 10 awk -v a="$BIN_ASSET" '$2==a || $2=="*"a {print $1}' "$SUMS")"
     [[ -n "$CHK" ]] || die "bundle checksums.txt has no entry for $BIN_ASSET"
     return 0
@@ -269,10 +253,6 @@ if ! fetch_bundle; then
   Local actions with the stored installer: sudo bash $STORED_INSTALLER --menu"
 fi
 
-info "handing over to the bundle's $([[ $AGENT -eq 1 ]] && printf install-agent.sh || printf install-panel.sh)"
-if [[ $AGENT -eq 1 ]]; then
-    exec bash "$BDIR/install-agent.sh" --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
-else
-    QUANTUM_INSTALLER_SOURCE=bundle exec bash "$BDIR/install-panel.sh" \
-        --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" --version "$VERSION" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
-fi
+info "handing over to the bundle's install-panel.sh"
+QUANTUM_INSTALLER_SOURCE=bundle exec bash "$BDIR/install-panel.sh" \
+    --binary "$BDIR/bin/$BIN_ASSET" --checksum "$CHK" --version "$VERSION" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}

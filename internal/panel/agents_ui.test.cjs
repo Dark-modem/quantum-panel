@@ -211,7 +211,9 @@ test('enrollment validates the live wizard, then reveals the synthetic token onl
   assert.equal(out.style.display, 'block');
   assert.equal(h.id('mtbTokenVal').textContent, token);
   assert.equal(h.id('mtbCmd').textContent,
-    `sudo bash install-agent.sh --server ${h.location.origin}${base} --token ${token} --ssh-port 22`);
+    `bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh)` +
+    ` --server ${h.location.origin}${base} --token ${token} --ssh-port 22`);
+  assert.equal(h.id('mtbCmd').textContent.split('\n').length, 1, 'the command is one copyable line');
   assert.equal(h.saved.size, 0, 'success clears the wizard draft');
   assert.ok(!h.list().innerHTML.includes(token), 'the enrollment value stays out of the Agents list');
 });
