@@ -351,9 +351,18 @@ path, version, panel, agent, go = sys.argv[1:6]
 protocol = "b663ea5" * 5 + "58ca8"   # a commit, in full
 if os.environ.get("STUB_PROTOCOL_SHORT"):
     protocol = protocol[:12]         # what the builder writes without the protocol checkout
+# The sources, shaped as the builder writes them (the flags are text; STUB_ makes it lie).
+sources = {"panel": {"sha": panel, "repo": "github.com/Dark-modem/quantum-panel"},
+           "agent": {"sha": agent, "repo": "github.com/Dark-modem/quantum-agent"},
+           "protocol": {"sha": protocol, "repo": "github.com/Dark-modem/quantum-protocol",
+                        "panel_pin": "b663ea58ca88", "agent_pin": "b663ea58ca88",
+                        "pin_mismatch": "1" if os.environ.get("STUB_PROTOCOL_MISMATCH") else "0"}}
+if os.environ.get("STUB_PROTOCOL_FLAG_NUMBER"):
+    sources["protocol"]["pin_mismatch"] = 0
+if os.environ.get("STUB_PROTOCOL_FLAG_MISSING"):
+    del sources["protocol"]["pin_mismatch"]
 json.dump({"release": version, "go_version": go, "engine_key_pin_fingerprint": "40ab0b9f1360cc99",
-           "sources": {"panel": {"sha": panel}, "agent": {"sha": agent},
-                       "protocol": {"sha": protocol, "pin_mismatch": 0}}}, open(path, "w"), indent=1)
+           "sources": sources}, open(path, "w"), indent=1)
 PY
 sign "$OUT/MANIFEST.json"
 python3 -I - "$OUT" "$OUT.zip" <<'PY'
@@ -880,6 +889,16 @@ fresh; build v1.0.0 SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=strict STUB_PR
 assert_rc 1 "a bundle that does not name the protocol commit in full is refused"
 assert_has "…saying what it names instead" "protocol is b663ea5b663e, not a commit"
 [ ! -e "$ROOT/work/build.env" ] && ok "…and leaves no build.env" || bad "…and leaves no build.env" "there is one"
+fresh; build v1.0.0 SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=strict STUB_PROTOCOL_MISMATCH=1
+assert_rc 1 "a bundle whose panel and agent pin different protocol commits is refused"
+assert_has "…saying so, with the flag it carries" "panel and agent pin different protocol commits ('1')"
+[ ! -e "$ROOT/work/build.env" ] && ok "…and leaves no build.env" || bad "…and leaves no build.env" "there is one"
+fresh; build v1.0.0 SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=strict STUB_PROTOCOL_FLAG_MISSING=1
+assert_rc 1 "a bundle that does not say whether both pin the same protocol commit is refused"
+assert_has "…saying so" "panel and agent pin different protocol commits (None)"
+fresh; build v1.0.0 SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=strict STUB_PROTOCOL_FLAG_NUMBER=1
+assert_rc 0 "a bundle that carries the flag as a number passes as well"
+assert_eq "…build.env: PUBLISHABLE=1" 1 "$(build_env PUBLISHABLE)"
 fresh; cp "$key_b" "$ROOT/work/signing.key"; chmod 600 "$ROOT/work/signing.key"
 build v0.0.0-rehearsal.20261207.aaaaaaa SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=skip
 assert_rc 0 "a rehearsal builds with a throwaway key"

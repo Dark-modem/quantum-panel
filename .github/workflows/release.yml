@@ -71,8 +71,10 @@ jobs:
         if: github.event_name == 'repository_dispatch'
         run: sleep 300
 
+      # The actions in their current majors: the runner warns about the ones
+      # a generation behind (they still ask for a Node it no longer supports).
       - name: Check out this repository (the scripts, and the panel's source)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: panel
           fetch-depth: 0
@@ -93,7 +95,7 @@ jobs:
 
       - name: Check out the agent commit
         if: steps.plan.outputs.build == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Dark-modem/quantum-agent
           ref: ${{ steps.plan.outputs.agent_sha }}
@@ -102,7 +104,7 @@ jobs:
 
       - name: Check out the release tools
         if: steps.plan.outputs.build == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Dark-modem/quantum-release
           ref: main
@@ -111,7 +113,7 @@ jobs:
 
       - name: Check out the engine ledger
         if: steps.plan.outputs.build == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Dark-modem/quantum-cores
           ref: main
@@ -122,7 +124,7 @@ jobs:
       # the protocol commit from — the one commit both go.mod files pin.
       - name: Check out the protocol repository
         if: steps.plan.outputs.build == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Dark-modem/quantum-protocol
           ref: main
@@ -132,7 +134,7 @@ jobs:
 
       - name: Set up Go
         if: steps.plan.outputs.build == '1'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: panel/go.mod
           cache-dependency-path: |
@@ -180,7 +182,7 @@ jobs:
 
       - name: Keep a rehearsal's files with this run (they are not a release)
         if: steps.plan.outputs.build == '1' && steps.plan.outputs.pin_mode == 'skip'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rehearsal-${{ steps.plan.outputs.version }}
           path: ${{ env.WORK }}/stage/
@@ -191,7 +193,7 @@ jobs:
       # may push (the default credentials of actions/checkout).
       - name: Check out main, to move latest-release.txt
         if: (steps.plan.outputs.publish == '1' && steps.plan.outputs.kind == 'prerelease') || steps.plan.outputs.marker == '1' || steps.plan.outputs.promote == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: marker

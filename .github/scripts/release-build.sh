@@ -86,8 +86,10 @@ if sources.get("panel", {}).get("sha") != panel:
     wrong.append("panel is %s" % sources.get("panel", {}).get("sha"))
 if sources.get("agent", {}).get("sha") != agent:
     wrong.append("agent is %s" % sources.get("agent", {}).get("sha"))
-if sources.get("protocol", {}).get("pin_mismatch") not in (0, False):
-    wrong.append("panel and agent pin different protocol commits")
+# The builder writes this flag as text ("0"), the way the published bundles carry it.
+pin_mismatch = sources.get("protocol", {}).get("pin_mismatch")
+if not (pin_mismatch == 0 or pin_mismatch == "0" or pin_mismatch is False):
+    wrong.append("panel and agent pin different protocol commits (%r)" % (pin_mismatch,))
 if not re.fullmatch(r"[0-9a-f]{40}", sources.get("protocol", {}).get("sha") or ""):
     wrong.append("protocol is %s, not a commit" % sources.get("protocol", {}).get("sha"))
 if manifest.get("go_version") != go:
