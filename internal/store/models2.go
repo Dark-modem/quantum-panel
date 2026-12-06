@@ -420,10 +420,12 @@ func (s *Store) SetAgentV2Session(id string, protoVersion int, engineCatalogJSON
 	return requireRow(res)
 }
 
+const maxDesiredV2Size = 1 << 20
+
 // SetPendingDesiredV2 stores the pending DesiredV2 JSON (overwrite = the
 // last write wins, same as v1 desired) or clears it ("" after ack).
 func (s *Store) SetPendingDesiredV2(id, desiredJSON string) error {
-	if desiredJSON != "" && len(desiredJSON) > 1<<20 {
+	if len(desiredJSON) > maxDesiredV2Size {
 		return fmt.Errorf("desired state too large")
 	}
 	res, err := s.db.Exec(`UPDATE agents SET desired_v2 = ? WHERE id = ?`, desiredJSON, id)
@@ -431,6 +433,23 @@ func (s *Store) SetPendingDesiredV2(id, desiredJSON string) error {
 		return err
 	}
 	return requireRow(res)
+}
+
+// QueueCompiledDesiredV2 publishes a compile only if its link and the
+// desired state it was based on are still current. A concurrent push or
+// ACK must not be overwritten by a compile based on an earlier read.
+func (s *Store) QueueCompiledDesiredV2(id string, serverID int64, before AgentV2State, desiredJSON string) (bool, error) {
+	if len(desiredJSON) > maxDesiredV2Size {
+		return false, fmt.Errorf("desired state too large")
+	}
+	res, err := s.db.Exec(`UPDATE agents SET desired_v2 = ?
+		WHERE id = ? AND server_id = ? AND desired_v2 = ? AND applied_v2 = ?`,
+		desiredJSON, id, serverID, before.DesiredV2, before.AppliedV2)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // AckDesiredV2 records the ack result for a pending v2 desired revision:

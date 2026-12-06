@@ -6,21 +6,20 @@ package panel
 // revision, and delivers it over the agent WebSocket (v2 sessions only;
 // v1 agents keep the frozen v1 matrix flow).
 //
-// Minimal revisions: the compiled document is compared against the last
-// ACKED document (store applied_v2). Identical content → NO new revision
-// and no push, so a weight edit that changes nothing for one agent never
-// wakes it, while a real edit produces exactly one new revision per agent.
+// Minimal revisions: identical content to the last ACKED document needs
+// no push unless a different revision is pending. The pending document may
+// already be on the agent, so reverting still needs a new revision.
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Dark-modem/quantum-panel/internal/store"
@@ -40,24 +39,35 @@ func meshDefaultFailover() protocol.FailoverRules {
 }
 
 // compileDesiredV2 builds the DesiredV2 for one agent + its warnings.
-// skip (non-nil error nil, skip non-empty) means "nothing to do for this
-// agent" — not linked, no tunnels, nothing changed.
-// S4: the phases are compileDesiredTunnelSpecs (linked server + enabled
-// tunnel specs), compileDesiredEngines (artifact stamping + engine flags),
-// compileDesiredBalancing (weights/health/failover + scoped forwards) and
-// stampDesiredSelf (R6 self stamp + alignment warnings) — bodies verbatim,
-// every early return's exact (nil/skip/warnings/err) shape preserved.
-func compileDesiredV2(s *store.Store, ag store.Agent) (desired *protocol.DesiredV2, skip string, warnings []string, err error) {
+// A non-empty skip means there is no safe document to deliver.
+func compileDesiredV2(s *store.Store, ag store.Agent) (*protocol.DesiredV2, string, []string, error) {
+	return compileDesiredV2WithState(s, ag, nil)
+}
+
+func compileDesiredV2WithState(s *store.Store, ag store.Agent, state *store.AgentV2State) (*protocol.DesiredV2, string, []string, error) {
 	server, specs, engineUsed, topoSeen, warnings, skip, err := compileDesiredTunnelSpecs(s, ag)
 	if err != nil || skip != "" {
 		return nil, skip, warnings, err
 	}
-	engines, err := compileDesiredEngines(s, ag, specs, engineUsed)
+	if state == nil {
+		v, err := s.AgentV2(ag.ID)
+		if err != nil {
+			return nil, "", nil, fmt.Errorf("agent v2 state: %w", err)
+		}
+		state = &v
+	}
+	if len(specs) == 0 && !desiredV2ForServer(currentDesiredV2(*state), server) {
+		return nil, "no enabled tunnels reference this server yet", tunnellessWarnings(s, server, warnings), nil
+	}
+	engines, err := compileDesiredEngines(s, ag, specs, engineUsed, state.EngineCatalog)
 	if err != nil {
 		return nil, "", nil, err
 	}
-	bal, forwards, targetGroups, warnings := compileDesiredBalancing(s, server, engineUsed, topoSeen, warnings)
-	desired = &protocol.DesiredV2{
+	bal, forwards, targetGroups, err := compileDesiredBalancing(s, server, specs, topoSeen)
+	if err != nil {
+		return nil, "", warnings, err
+	}
+	desired := &protocol.DesiredV2{
 		Engines: engines, Tunnels: specs, Balancing: &bal,
 		TargetGroups: targetGroups, Forwards: forwards,
 	}
@@ -65,12 +75,27 @@ func compileDesiredV2(s *store.Store, ag store.Agent) (desired *protocol.Desired
 	return desired, "", warnings, nil
 }
 
-// compileDesiredTunnelSpecs resolves the agent's linked server and compiles
-// the enabled-tunnel specs (S4 extract, body verbatim): per-tunnel topology
-// checks feed warnings, the engine/topology usage sets feed the later
-// phases, and the tunnel-less mis-link warning (BACKLOG P18-1) rides the
-// skip return. Hard errors return nil warnings exactly like the inline
-// original's early returns.
+// A pending revision may already be on the wire, even when applied_v2
+// still shows the old configuration (or the agent hasn't completed hello).
+func currentDesiredV2(state store.AgentV2State) string {
+	if state.DesiredV2 != "" {
+		return state.DesiredV2
+	}
+	return state.AppliedV2
+}
+
+// An authoritative empty set retires previous workloads. Without a
+// document scoped to this link, an unwired or relinked server is only a skip.
+func desiredV2ForServer(doc string, server store.Server) bool {
+	var prior protocol.DesiredV2
+	return doc != "" && json.Unmarshal([]byte(doc), &prior) == nil &&
+		strings.TrimSpace(prior.Revision) != "" && strings.TrimSpace(server.Name) != "" &&
+		prior.IsSelfServer(server.Name) && (prior.Self.Role == "" || prior.Self.Role == server.Role)
+}
+
+// compileDesiredTunnelSpecs resolves the linked server and compiles all
+// enabled tunnels. A disabled tunnel or topology is an intentional omission;
+// incomplete wiring isn't: pushing a partial set would stop omitted tunnels.
 func compileDesiredTunnelSpecs(s *store.Store, ag store.Agent) (server store.Server, specs []protocol.TunnelSpec, engineUsed map[string]bool, topoSeen map[int64]bool, warnings []string, skip string, err error) {
 	if ag.ServerID == 0 {
 		return server, nil, nil, nil, nil, "agent not linked to a configured server (link it first)", nil
@@ -85,31 +110,46 @@ func compileDesiredTunnelSpecs(s *store.Store, ag store.Agent) (server store.Ser
 	}
 	engineUsed = map[string]bool{}
 	topoSeen = map[int64]bool{}
+	incomplete := false
 	for _, t := range tunnels {
 		if !t.Enabled {
 			continue
 		}
 		topo, err := s.GetTopology(t.TopologyID)
 		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("tunnel %s: topology %d unreadable (%v), skipped", t.TunnelKey, t.TopologyID, err))
+			warnings = append(warnings, fmt.Sprintf("tunnel %s: topology %d unreadable (%v)", t.TunnelKey, t.TopologyID, err))
+			incomplete = true
 			continue
 		}
 		if !topo.Enabled {
 			continue
 		}
-		if t.Engine == "" {
-			warnings = append(warnings, fmt.Sprintf("tunnel %s has no engine assigned, skipped", t.TunnelKey))
+		if strings.TrimSpace(t.Engine) == "" {
+			warnings = append(warnings, fmt.Sprintf("tunnel %s has no engine assigned", t.TunnelKey))
+			incomplete = true
 			continue
 		}
 		local, remote := server.Name, server.Name
+		peerID := t.RemoteServerID
 		if t.LocalServerID != server.ID {
-			if ls, err := s.GetServer(t.LocalServerID); err == nil {
-				local = ls.Name
-			}
+			peerID = t.LocalServerID
 		}
-		if t.RemoteServerID != server.ID {
-			if rs, err := s.GetServer(t.RemoteServerID); err == nil {
-				remote = rs.Name
+		if peerID != server.ID {
+			peer, err := s.GetServer(peerID)
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("tunnel %s: peer server %d unreadable (%v)", t.TunnelKey, peerID, err))
+				incomplete = true
+				continue
+			}
+			if strings.TrimSpace(peer.Name) == "" {
+				warnings = append(warnings, fmt.Sprintf("tunnel %s: peer server %d has no name", t.TunnelKey, peerID))
+				incomplete = true
+				continue
+			}
+			if t.LocalServerID == server.ID {
+				remote = peer.Name
+			} else {
+				local = peer.Name
 			}
 		}
 		params := json.RawMessage(t.EngineParams)
@@ -131,31 +171,18 @@ func compileDesiredTunnelSpecs(s *store.Store, ag store.Agent) (server store.Ser
 		engineUsed[t.Engine] = true
 		topoSeen[topo.ID] = true
 	}
-	if len(specs) == 0 {
-		// BACKLOG-PANEL (P18-1, from PHASE17-AGENT-REPORT UNVERIFIED #1):
-		// a tunnel-less document for a server that active wiring still
-		// names is the mis-link / silently-unwired signal — it used to
-		// surface only as an absent delivery. Say exactly WHY the doc is
-		// empty, per agent, in the push response's warnings.
-		if named, total := namedByEnabledTopologies(s, server.ID); total > 0 {
-			more := ""
-			if total > len(named) {
-				more = " …"
-			}
-			warnings = append(warnings, fmt.Sprintf(
-				"server %q compiles NO tunnels but is still named by %d tunnel(s) of enabled topologies (%s%s) — the agent would receive a tunnel-less document; check disabled tunnels, missing engines, or a mis-link (R6)",
-				server.Name, total, strings.Join(named, ", "), more))
+	if incomplete {
+		if len(specs) == 0 {
+			warnings = tunnellessWarnings(s, server, warnings)
 		}
-		return server, nil, engineUsed, topoSeen, warnings, "no enabled tunnels reference this server yet", nil
+		return server, nil, nil, nil, warnings, "desired tunnel configuration is incomplete; no changes sent", nil
 	}
 	return server, specs, engineUsed, topoSeen, warnings, "", nil
 }
 
-// compileDesiredEngines stamps the artifact engines' tunnel params (phase
-// 31 §10.4) and builds the desired engine list (S4 extract, body verbatim).
-// Hard errors return exactly like the inline original — the caller's
-// accumulated warnings are discarded.
-func compileDesiredEngines(s *store.Store, ag store.Agent, specs []protocol.TunnelSpec, engineUsed map[string]bool) (engines []protocol.EngineSpec, err error) {
+// compileDesiredEngines stamps the artifact engines' tunnel params and
+// builds the desired engine list, including explicitly enabled idle engines.
+func compileDesiredEngines(s *store.Store, ag store.Agent, specs []protocol.TunnelSpec, engineUsed map[string]bool, catalogJSON string) (engines []protocol.EngineSpec, err error) {
 	// Phase 31 (contract §2.6, UI-API-REQUESTS §10.4): stamp the artifact
 	// engines' tunnel params with the LATEST artifact version for this
 	// agent's arch. A newly uploaded artifact then changes the desired
@@ -163,41 +190,36 @@ func compileDesiredEngines(s *store.Store, ag store.Agent, specs []protocol.Tunn
 	// engines never live-reload) → the restart re-resolves the signed
 	// manifest and downloads the new version. Stored engine_params are
 	// never modified; the stamp is derived per compile.
-	stampArtifactVersions(s, specs, agentArchForArtifacts(ag))
+	if err := stampArtifactVersions(s, specs, agentArchForArtifacts(ag)); err != nil {
+		return nil, err
+	}
 
 	// Engines (Phase 11): a tunnel's engine is always enabled; the
 	// per-agent DESIRED flags (the enable/disable endpoints) also enable
 	// engines with no tunnels yet — matrix is desired-on by default.
 	// Catalog engines nobody desires stay disabled (idle engines consume
 	// zero resources).
-	engEnabled := map[string]bool{}
+	engEnabled := map[string]bool{"matrix": true}
 	for e := range engineUsed {
 		engEnabled[e] = true
 	}
-	if rows, derr := s.AgentEngines(ag.ID); derr == nil {
-		for _, row := range rows {
-			if row.Desired {
-				engEnabled[row.Engine] = true
-			} else if !engineUsed[row.Engine] {
-				engEnabled[row.Engine] = false // explicitly disabled by the operator
-			}
-		}
+	rows, err := s.AgentEngines(ag.ID)
+	if err != nil {
+		return nil, fmt.Errorf("agent engine flags: %w", err)
 	}
-	if on, derr := s.AgentEngineDesired(ag.ID, "matrix"); derr == nil && on {
-		engEnabled["matrix"] = true
+	for _, row := range rows {
+		if row.Desired || !engineUsed[row.Engine] {
+			engEnabled[row.Engine] = row.Desired
+		}
 	}
 	for e, on := range engEnabled {
 		engines = append(engines, protocol.EngineSpec{ID: e, Enabled: on})
 	}
-	v2state, err := s.AgentV2(ag.ID)
-	if err != nil {
-		return nil, fmt.Errorf("agent v2 state: %v", err)
-	}
-	if strings.TrimSpace(v2state.EngineCatalog) != "" {
+	if strings.TrimSpace(catalogJSON) != "" {
 		var catalog []struct {
 			ID string `json:"id"`
 		}
-		if err := json.Unmarshal([]byte(v2state.EngineCatalog), &catalog); err != nil {
+		if err := json.Unmarshal([]byte(catalogJSON), &catalog); err != nil {
 			return nil, fmt.Errorf("engine catalog: %v", err)
 		}
 		for _, c := range catalog {
@@ -211,16 +233,14 @@ func compileDesiredEngines(s *store.Store, ag store.Agent, specs []protocol.Tunn
 	return engines, nil
 }
 
-// compileDesiredBalancing resolves the per-tunnel weight rules with the
-// store's specificity chain scoped to the topologies this agent tunnels
-// for, the topology health/failover overrides and the topology-scoped
-// forward rules with their target groups (S4 extract, body verbatim).
-// Returns the policy, the sorted rules/groups and the possibly-extended
-// warnings slice.
-func compileDesiredBalancing(s *store.Store, server store.Server, engineUsed map[string]bool, topoSeen map[int64]bool, warnings []string) (bal protocol.BalancingPolicy, forwards []protocol.ForwardRule, targetGroups []protocol.TargetGroup, _ []string) {
-	// Balancing: per-tunnel weight rules resolved with the store's
-	// specificity chain, scoped to the topologies this agent tunnels for.
+// compileDesiredBalancing resolves policy and forwards only for the
+// topologies this agent tunnels for. A failed read is not an absent rule.
+func compileDesiredBalancing(s *store.Store, server store.Server, specs []protocol.TunnelSpec, topoSeen map[int64]bool) (bal protocol.BalancingPolicy, forwards []protocol.ForwardRule, targetGroups []protocol.TargetGroup, _ error) {
 	bal = protocol.BalancingPolicy{HealthCheck: meshDefaultHealth(), Failover: meshDefaultFailover()}
+	specByID := make(map[string]protocol.TunnelSpec, len(specs))
+	for _, sp := range specs {
+		specByID[sp.ID] = sp
+	}
 	var (
 		groupSeen = map[string]bool{}
 		groupDefs = map[string]protocol.TargetGroup{}
@@ -228,26 +248,29 @@ func compileDesiredBalancing(s *store.Store, server store.Server, engineUsed map
 	for topoID := range topoSeen {
 		tp, err := s.GetTopology(topoID)
 		if err != nil {
-			continue
+			return bal, nil, nil, fmt.Errorf("topology %d: %w", topoID, err)
 		}
-		_ = tp
+		if !tp.Enabled {
+			return bal, nil, nil, fmt.Errorf("topology %d was disabled while compiling desired state", topoID)
+		}
 		topoTunnels, err := s.ListTunnels(topoID)
 		if err != nil {
-			continue
+			return bal, nil, nil, fmt.Errorf("topology %d tunnels: %w", topoID, err)
 		}
 		for _, t := range topoTunnels {
-			if !t.Enabled || !engineUsed[t.Engine] || (t.LocalServerID != server.ID && t.RemoteServerID != server.ID) {
+			sp, ok := specByID[t.TunnelKey]
+			if !ok {
 				continue
 			}
 			w, err := s.WeightFor(topoID, t.LocalServerID, t.RemoteServerID, t.ID)
 			if err != nil {
-				w = 1
+				return bal, nil, nil, fmt.Errorf("tunnel %s weight: %w", t.TunnelKey, err)
 			}
 			bal.Weights = append(bal.Weights, protocol.WeightRule{
-				TopologyID:   topoNameCache(s, topoID),
-				TunnelID:     t.TunnelKey,
-				LocalServer:  serverNameCache(s, t.LocalServerID),
-				RemoteServer: serverNameCache(s, t.RemoteServerID),
+				TopologyID:   sp.TopologyID,
+				TunnelID:     sp.ID,
+				LocalServer:  sp.LocalServer,
+				RemoteServer: sp.RemoteServer,
 				Weight:       w,
 			})
 		}
@@ -270,17 +293,15 @@ func compileDesiredBalancing(s *store.Store, server store.Server, engineUsed map
 		// spans the topology's whole foreign pool.
 		topoForwards, err := s.ListForwardRules(topoID)
 		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("topology %s: forward rules unreadable (%v)", tp.Name, err))
-			continue
+			return bal, nil, nil, fmt.Errorf("topology %s: forward rules unreadable: %w", tp.Name, err)
 		}
 		for _, f := range topoForwards {
 			if !f.Enabled || f.LocalServerID != server.ID {
 				continue
 			}
-			fw, grp, ferr := compileForwardRule(s, topoID, f)
-			if ferr != nil {
-				warnings = append(warnings, fmt.Sprintf("forward %d: %v", f.ID, ferr))
-				continue
+			fw, grp, err := compileForwardRule(s, tp.Name, f)
+			if err != nil {
+				return bal, nil, nil, fmt.Errorf("forward %d: %w", f.ID, err)
 			}
 			forwards = append(forwards, *fw)
 			if grp != nil {
@@ -300,7 +321,7 @@ func compileDesiredBalancing(s *store.Store, server store.Server, engineUsed map
 	}
 	sort.Slice(targetGroups, func(i, j int) bool { return targetGroups[i].ID < targetGroups[j].ID })
 	sort.Slice(forwards, func(i, j int) bool { return forwards[i].ID < forwards[j].ID })
-	return bal, forwards, targetGroups, warnings
+	return bal, forwards, targetGroups, nil
 }
 
 // stampDesiredSelf stamps the receiving agent's SELF (R6) and validates
@@ -368,26 +389,28 @@ func latestArtifactVersionIn(arts []store.EngineArtifact, engine, arch string) s
 // store). The stamp is what makes a newly uploaded artifact change the
 // desired document — the minimal-revision rule then delivers the push and
 // the agent's restart re-resolves the manifest.
-func stampArtifactVersions(s *store.Store, specs []protocol.TunnelSpec, arch string) {
-	arts, err := s.ListEngineArtifacts()
-	if err != nil || len(arts) == 0 {
-		return
-	}
+func stampArtifactVersions(s *store.Store, specs []protocol.TunnelSpec, arch string) error {
 	latest := map[string]string{}
-	for _, a := range arts {
-		if a.Goarch != arch || !uiArtifactEngines[a.Engine] {
-			continue
-		}
-		if v := latestArtifactVersionIn(arts, a.Engine, arch); v != "" {
-			latest[a.Engine] = v
+	for _, sp := range specs {
+		if uiArtifactEngines[sp.Engine] && len(sp.EngineParams) != 0 {
+			latest[sp.Engine] = ""
 		}
 	}
 	if len(latest) == 0 {
-		return
+		return nil
+	}
+	arts, err := s.ListEngineArtifacts()
+	if err != nil {
+		return fmt.Errorf("engine artifacts: %w", err)
+	}
+	for _, a := range arts {
+		if _, wanted := latest[a.Engine]; a.Goarch == arch && wanted {
+			latest[a.Engine] = latestArtifactVersionIn(arts, a.Engine, arch)
+		}
 	}
 	for i := range specs {
-		version, ok := latest[specs[i].Engine]
-		if !ok || len(specs[i].EngineParams) == 0 {
+		version := latest[specs[i].Engine]
+		if version == "" || len(specs[i].EngineParams) == 0 {
 			continue
 		}
 		var fields map[string]any
@@ -402,14 +425,14 @@ func stampArtifactVersions(s *store.Store, specs []protocol.TunnelSpec, arch str
 			specs[i].EngineParams = json.RawMessage(b)
 		}
 	}
+	return nil
 }
 
 // compileForwardRule maps one store forward rule to its wire form and
 // the target group it needs (balancing group for the topology's pool,
 // scoped to one remote server when the rule names one). group == nil for
 // explicit-target rules.
-func compileForwardRule(s *store.Store, topoID int64, f store.ForwardRule) (*protocol.ForwardRule, *protocol.TargetGroup, error) {
-	topoName := topoNameCache(s, topoID)
+func compileForwardRule(s *store.Store, topoName string, f store.ForwardRule) (*protocol.ForwardRule, *protocol.TargetGroup, error) {
 	wire := &protocol.ForwardRule{
 		ID:         fmt.Sprintf("fw-%d", f.ID),
 		ListenPort: f.ListenPort,
@@ -426,7 +449,14 @@ func compileForwardRule(s *store.Store, topoID int64, f store.ForwardRule) (*pro
 	}
 	var gid, remoteName string
 	if f.RemoteServerID != nil && *f.RemoteServerID != 0 {
-		remoteName = serverNameCache(s, *f.RemoteServerID)
+		remote, err := s.GetServer(*f.RemoteServerID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("remote server %d: %w", *f.RemoteServerID, err)
+		}
+		if strings.TrimSpace(remote.Name) == "" {
+			return nil, nil, fmt.Errorf("remote server %d has no name", remote.ID)
+		}
+		remoteName = remote.Name
 		gid = fmt.Sprintf("grp-%s-%s", topoName, remoteName)
 	} else {
 		gid = fmt.Sprintf("grp-%s-pool", topoName)
@@ -469,51 +499,17 @@ func namedByEnabledTopologies(s *store.Store, serverID int64) (keys []string, to
 	return keys, total
 }
 
-// name caches keep the compiler off the DB for repeated lookups inside one
-// compile (small topology shapes; correctness does not depend on them).
-var (
-	nameCacheMu sync.Mutex
-	nameCacheS  *store.Store
-	nameCacheSv = map[int64]string{}
-	nameCacheTp = map[int64]string{}
-)
-
-func serverNameCache(s *store.Store, id int64) string {
-	nameCacheMu.Lock()
-	defer nameCacheMu.Unlock()
-	if nameCacheS != s {
-		nameCacheS = s
-		nameCacheSv = map[int64]string{}
-		nameCacheTp = map[int64]string{}
+func tunnellessWarnings(s *store.Store, server store.Server, warnings []string) []string {
+	if named, total := namedByEnabledTopologies(s, server.ID); total > 0 {
+		more := ""
+		if total > len(named) {
+			more = " …"
+		}
+		warnings = append(warnings, fmt.Sprintf(
+			"server %q compiles NO tunnels but is still named by %d tunnel(s) of enabled topologies (%s%s) — the agent would receive a tunnel-less document; check disabled tunnels, missing engines, or a mis-link (R6)",
+			server.Name, total, strings.Join(named, ", "), more))
 	}
-	if n, ok := nameCacheSv[id]; ok {
-		return n
-	}
-	n := fmt.Sprintf("server-%d", id)
-	if sv, err := s.GetServer(id); err == nil {
-		n = sv.Name
-	}
-	nameCacheSv[id] = n
-	return n
-}
-
-func topoNameCache(s *store.Store, id int64) string {
-	nameCacheMu.Lock()
-	defer nameCacheMu.Unlock()
-	if nameCacheS != s {
-		nameCacheS = s
-		nameCacheSv = map[int64]string{}
-		nameCacheTp = map[int64]string{}
-	}
-	if n, ok := nameCacheTp[id]; ok {
-		return n
-	}
-	n := fmt.Sprintf("topology-%d", id)
-	if tp, err := s.GetTopology(id); err == nil {
-		n = tp.Name
-	}
-	nameCacheTp[id] = n
-	return n
+	return warnings
 }
 
 // compileAndPushAgent compiles for one agent and, when the document
@@ -545,50 +541,56 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 			"skip": "agent speaks protocol v1; DesiredV2 needs a v2 session (v1 agents keep the frozen matrix flow)",
 		}, nil
 	}
-	desired, skip, warnings, err := compileDesiredV2(s, ag)
+	desired, skip, warnings, err := compileDesiredV2WithState(s, ag, &v2state)
 	if err != nil {
 		return nil, err
 	}
 	if skip != "" {
 		return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, nil
 	}
+	doc, err := json.Marshal(desired)
+	if err != nil {
+		return nil, err
+	}
+	// A different pending document wins over applied_v2 for comparison:
+	// reverting to the ACKed content must supersede it. Still allow an
+	// explicit online retry of pending content with a fresh revision.
+	if current := currentDesiredV2(v2state); current != "" && desiredEqual(current, string(doc)) {
+		if v2state.DesiredV2 == "" {
+			skip = "desired state already applied (no change since last ack)"
+		} else if sessionVersion == 0 {
+			skip = "desired state already queued (no change since last push)"
+		}
+		if skip != "" {
+			return map[string]any{"agent_id": agentID, "pushed": false, "skip": skip, "warnings": warnings}, nil
+		}
+	}
+	desired.Revision, err = newMeshRevision(v2state)
+	if err != nil {
+		return nil, err
+	}
+	doc, err = json.Marshal(desired)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := s.QueueCompiledDesiredV2(agentID, ag.ServerID, v2state, string(doc))
+	if err != nil {
+		return nil, err
+	}
+	if !stored {
+		return map[string]any{"agent_id": agentID, "pushed": false,
+			"skip": "agent link or desired state changed while compiling; retry the push", "warnings": warnings}, nil
+	}
+	detail := fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
+		agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines))
 	if neverConnected {
-		// Never connected: queue only (delivery happens at hello). The
-		// revision is assigned NOW — meshPendingDesiredV2 refuses
-		// revision-less documents, and the ack must match it.
-		desired.Revision = newMeshRevision()
-		doc, merr := json.Marshal(desired)
-		if merr != nil {
-			return nil, merr
-		}
-		if err := s.SetPendingDesiredV2(agentID, string(doc)); err != nil {
-			return nil, err
-		}
-		meshAudit(meshActor(nil), "mesh.desired.queued",
-			fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
-				agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines)))
+		meshAudit(meshActor(nil), "mesh.desired.queued", detail)
 		return map[string]any{"agent_id": agentID, "pushed": false, "queued": true,
 			"revision": desired.Revision,
 			"skip":     "agent has not connected yet; desired queued for its first session",
 			"warnings": warnings}, nil
 	}
-	doc, err := json.Marshal(desired)
-	if err != nil {
-		return nil, err
-	}
-	// Minimal-revision rule: identical content (modulo revision) → no push.
-	if v2state.AppliedV2 != "" && desiredEqual(v2state.AppliedV2, string(doc)) {
-		return map[string]any{"agent_id": agentID, "pushed": false,
-			"skip": "desired state already applied (no change since last ack)", "warnings": warnings}, nil
-	}
-	desired.Revision = newMeshRevision()
-	pushed, err := agentHubDeliverDesiredV2(agentID, *desired)
-	if err != nil {
-		return nil, err
-	}
-	detail := fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
-		agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines))
-	if !pushed {
+	if !agentHubSendDesiredV2(agentID, *desired) {
 		meshAudit(meshActor(nil), "mesh.desired.queued", detail)
 		return map[string]any{"agent_id": agentID, "pushed": false, "queued": true,
 			"skip": "agent offline; desired queued for the next connect", "revision": desired.Revision,
@@ -612,11 +614,25 @@ func desiredEqual(appliedJSON, candidateJSON string) bool {
 	return string(ab) == string(bb)
 }
 
-// newMeshRevision is a strictly increasing decimal-string revision
-// (protocol.RevisionNewer semantics): unix nano is unique per push and
-// always newer than every earlier value on the same clock.
-func newMeshRevision() string {
-	return strconv.FormatInt(time.Now().UnixNano(), 10)
+// newMeshRevision must beat both stored revisions, even if the wall clock
+// went backwards after an earlier push.
+func newMeshRevision(state store.AgentV2State) (string, error) {
+	next := uint64(time.Now().UnixNano())
+	for _, doc := range []string{state.AppliedV2, state.DesiredV2} {
+		var prior struct {
+			Revision string `json:"revision"`
+		}
+		if json.Unmarshal([]byte(doc), &prior) != nil {
+			continue
+		}
+		if n, err := strconv.ParseUint(strings.TrimSpace(prior.Revision), 10, 64); err == nil && n >= next {
+			if n == math.MaxUint64 {
+				return "", errors.New("desired revision space exhausted")
+			}
+			next = n + 1
+		}
+	}
+	return strconv.FormatUint(next, 10), nil
 }
 
 // handleMeshAgentPush is the API entry that forces a compile+push for one
@@ -765,27 +781,14 @@ func meshPendingDesiredV2(agentID string) (protocol.DesiredV2, bool) {
 	return d, true
 }
 
-// agentHubDeliverDesiredV2 persists the pending DesiredV2 and attempts a
-// live v2 send. False with no error means the document is durably queued
-// for hello/heartbeat retry, not sent. Persistence errors are returned.
-func agentHubDeliverDesiredV2(agentID string, d protocol.DesiredV2) (bool, error) {
-	s, err := MeshStore()
-	if err != nil {
-		noteStoreRetry()
-		return false, err
-	}
-	doc, err := json.Marshal(d)
-	if err != nil {
-		return false, err
-	}
-	if err := s.SetPendingDesiredV2(agentID, string(doc)); err != nil {
-		return false, err
-	}
+// agentHubSendDesiredV2 attempts a live send of an already queued document.
+// False leaves delivery to the hello/heartbeat retry path.
+func agentHubSendDesiredV2(agentID string, d protocol.DesiredV2) bool {
 	agentHubMu.Lock()
 	conn := agentHubConns[agentID]
 	agentHubMu.Unlock()
 	if conn == nil || conn.protoV < protocol.ProtoVersionV2 {
-		return false, nil
+		return false
 	}
 	if err := conn.sendVersioned(protocol.MsgDesired, d); err != nil {
 		// The session died between lookup and write. Drop it, but leave
@@ -797,9 +800,9 @@ func agentHubDeliverDesiredV2(agentID string, d protocol.DesiredV2) (bool, error
 		}
 		agentHubMu.Unlock()
 		go conn.shutdown("dead session on push: " + err.Error())
-		return false, nil
+		return false
 	}
-	return true, nil
+	return true
 }
 
 // meshHandleAckV2 bridges an ack to the store's v2 desired state. The v1

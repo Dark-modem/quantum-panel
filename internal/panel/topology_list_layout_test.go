@@ -77,12 +77,16 @@ func TestTopologyListSemanticTable(t *testing.T) {
 		t.Error("topology nav item must not use the lightning bolt icon")
 	}
 	js := topologyListTestSource(t, "topology.js")
+	// The VM suite checks localized messages. Here the guard must both
+	// warn and return before the destructive confirmation or request.
+	if !regexp.MustCompile(`toastWarn\(tr\('', 'Delete topology'\), tr\('', [^;]+\);\s*return;`).MatchString(js) {
+		t.Error("blocked topology deletion must warn and return")
+	}
 	for _, want := range []string{
-		`country: $('topologyCountry').value`,  // PATCH persists the country
-		`topologyFlagSvg(flag)`,                // embedded SVG flag per server column
-		`tabindex="0"`,                         // rows are keyboard reachable
-		`$('topologiesList').addEventListener`, // whole-row click opens the topology
-		`toastWarn(tr('', 'Delete topology'), tr('', 'The topology must be off or empty before it can be deleted'))`, // delete explains the off-or-empty rule
+		`country: $('topologyCountry').value`,       // PATCH persists the country
+		`topologyFlagSvg(flag)`,                     // embedded SVG flag per server column
+		`tabindex="0"`,                              // rows are keyboard reachable
+		`$('topologiesList').addEventListener`,      // whole-row click opens the topology
 		`quantum-btn-danger topo-delete`,            // delete is a danger button, never disabled
 		`let topologyLoadedOnce = false`,            // first-load gate: skeleton instead of empty-state flash
 		`if (!topologyLoadedOnce) topologyRender()`, // first load paints the skeleton immediately
