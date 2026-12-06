@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -203,6 +204,9 @@ func commitWire(c *ghCommit) *commitView {
 // feed cache (L23 rate-limit protection), commits their own 5-min cache;
 // ?refresh=1 drops both (throttled to 30 s like /api/version).
 func handleUpdateAvailable(w http.ResponseWriter, r *http.Request) {
+	if maybeHandleReleaseChannelPanelDiscovery(w, r.URL.RawQuery) {
+		return
+	}
 	if r.URL.Query().Get("refresh") == "1" {
 		dropReleaseCache()
 		dropDevCommitCache()
@@ -251,6 +255,16 @@ type agentUpdateRow struct {
 // prerelease, and the arch-resolved artifact URLs. Group-update state
 // rides along so the UI can render progress without a second poll.
 func handleAgentUpdates(w http.ResponseWriter, r *http.Request) {
+	if releaseChannelConfigured() {
+		ch, bad := releaseChannelQuery(w, r.URL.RawQuery)
+		if bad {
+			return
+		}
+		if ch != "" {
+			handleReleaseChannelAgentDiscovery(w, ch)
+			return
+		}
+	}
 	agentRegMu.Lock()
 	agents, _, err := agentRegistryLoad()
 	agentRegMu.Unlock()
@@ -362,7 +376,13 @@ var (
 func agentGroupUpdateSnapshot() *agentGroupUpdateReport {
 	agentGroupMu.Lock()
 	defer agentGroupMu.Unlock()
-	return agentGroupLast
+	if agentGroupLast == nil {
+		return nil
+	}
+	// The queue keeps writing its report while readers serialize or poll it.
+	snapshot := *agentGroupLast
+	snapshot.Results = slices.Clone(snapshot.Results)
+	return &snapshot
 }
 
 // agentGroupUpdateStart queues a group update for one channel. It
@@ -439,8 +459,9 @@ func agentGroupUpdateStart(ch string) (map[string]any, error) {
 
 	// The light queue: one agent at a time, each through the unchanged
 	// verify-then-hand-off path. Progress/outcome is visible via
-	// last_group_update and the regular agent state.
-	go func(work []queued, tag string) {
+	// last_group_update and the regular agent state. The worker writes
+	// through its own report, never through the shared pointer.
+	go func(work []queued, tag string, rep *agentGroupUpdateReport) {
 		for _, w := range work {
 			res := agentGroupUpdateResult{AgentID: w.id, Agent: w.name}
 			if _, err := agentUpdateDispatch(w.id, tag, w.url); err != nil {
@@ -450,14 +471,14 @@ func agentGroupUpdateStart(ch string) (map[string]any, error) {
 				res.Status = "ok"
 			}
 			agentGroupMu.Lock()
-			agentGroupLast.Results = append(agentGroupLast.Results, res)
+			rep.Results = append(rep.Results, res)
 			agentGroupMu.Unlock()
 		}
 		agentGroupMu.Lock()
-		agentGroupLast.FinishedAt = time.Now().Unix()
+		rep.FinishedAt = time.Now().Unix()
 		agentGroupRun = false
 		agentGroupMu.Unlock()
-	}(work, tag)
+	}(work, tag, rep)
 
 	return map[string]any{
 		"status":  "queued",
@@ -468,24 +489,37 @@ func agentGroupUpdateStart(ch string) (map[string]any, error) {
 	}, nil
 }
 
-// handleAgentUpdateOutdatedPost is POST /api/agents/update-outdated
-// (§2.20.3): {"channel":"stable"|"dev"} — default = the active channel.
+// handleAgentUpdateOutdatedPost keeps the omitted legacy group update. The
+// signed catalog has only per-Agent confirmations; once a catalog is
+// configured, an explicit request may not turn one candidate ID or bare
+// channel into a batch legacy mutation. Without one, {"channel":"stable"|
+// "dev"} is the body the installed UI sends and keeps its legacy meaning.
 func handleAgentUpdateOutdatedPost(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Channel string `json:"channel"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
-		agentAPIError(w, r, "E-AGENT-08", http.StatusBadRequest, `body must be {"channel":"stable"|"dev"}`)
+	data, catalog, err := readReleaseChannelApplyBody(w, r, 1<<10)
+	if err != nil || len(data) == 0 {
+		writeReleaseChannelError(w, http.StatusBadRequest, "E-AGENT-08", "invalid group update body or query")
 		return
 	}
-	if req.Channel == "" {
-		req.Channel = updateChannel()
+	ch := updateChannel()
+	if catalog {
+		var req struct {
+			Channel     string          `json:"channel"`
+			CandidateID json.RawMessage `json:"candidate_id"`
+		}
+		if json.Unmarshal(data, &req) != nil || req.CandidateID != nil || releaseChannelConfigured() {
+			writeReleaseChannelError(w, http.StatusBadRequest, "E-AGENT-08", "explicit channel updates require a separate candidate_id and apply for each Agent")
+			return
+		}
+		if req.Channel == "" {
+			req.Channel = updateChannel()
+		}
+		if req.Channel != channelStable && req.Channel != channelDev {
+			agentAPIError(w, r, "E-AGENT-08", http.StatusBadRequest, "channel must be stable or dev")
+			return
+		}
+		ch = req.Channel
 	}
-	if req.Channel != channelStable && req.Channel != channelDev {
-		agentAPIError(w, r, "E-AGENT-08", http.StatusBadRequest, "channel must be stable or dev")
-		return
-	}
-	out, err := agentGroupUpdateStart(req.Channel)
+	out, err := agentGroupUpdateStart(ch)
 	if err != nil {
 		if strings.Contains(err.Error(), "already running") {
 			agentAPIError(w, r, "E-AGENT-08", http.StatusConflict, err.Error())
@@ -495,6 +529,6 @@ func handleAgentUpdateOutdatedPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	LogSecurityAudit("agent_update_group", cfg.Username, ClientIP(r),
-		"channel="+req.Channel+" queued="+itoaFast(len(out["queued"].([]map[string]any))))
+		"channel="+ch+" queued="+itoaFast(len(out["queued"].([]map[string]any))))
 	writeJSON(w, out)
 }

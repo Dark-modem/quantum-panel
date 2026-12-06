@@ -86,7 +86,8 @@ import (
 // GET /api/benchmark/method-board (method-probe board) and
 // GET /api/optimization/kernel (kernel-tuning read surface).
 // Breakdown now 120 requireAuth.
-const expectedRouteRegistrationSites = 371
+// Selective FRP: +1 administrator/CSRF write and +1 rate-limited agent grant read.
+const expectedRouteRegistrationSites = 373
 
 // unroutedHandlerExceptions lists handler-shaped package functions that are
 // intentionally NOT mux-registered, each with the reason. Everything else
@@ -134,6 +135,7 @@ var goldenRouteManifest = []routeRow{
 	{"GET {base}/api/access", "requireAuth"},
 	{"GET {base}/api/agent-tunnels", "requireAuth"},
 	{"GET {base}/api/agent/artifact/{name}", "limitUnauth"},
+	{"GET {base}/api/agent/core-staged/{candidate}", "limitUnauth"},
 	{"GET {base}/api/agent/engine-artifacts", "limitUnauth"},
 	{"GET {base}/api/agent/engine-artifacts/file/{name}", "limitUnauth"},
 	{"GET {base}/api/agent/ws", "bare"},
@@ -372,6 +374,7 @@ var goldenRouteManifest = []routeRow{
 	{"POST {base}/api/cluster/pool/delete", "requireAuth>requireCSRF"},
 	{"POST {base}/api/cluster/pool/failback", "requireAuth>requireCSRF"},
 	{"POST {base}/api/cluster/settings", "requireAuth>requireCSRF"},
+	{"POST {base}/api/cores/frp/agents/{id}/apply", "requireAuth>requireCSRF"},
 	{"POST {base}/api/dial", "requireAuth>requireCSRF"},
 	{"POST {base}/api/doctor", "requireAuth>requireCSRF"},
 	{"POST {base}/api/limits", "requireAuth>requireLegacy>requireCSRF"},

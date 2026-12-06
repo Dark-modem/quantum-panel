@@ -227,27 +227,38 @@ func TestUpdateChannelEndpoint(t *testing.T) {
 	}
 }
 
-func TestHandleReleasesFiltersChannel(t *testing.T) {
+func TestHandleReleasesFiltersConfiguredChannelWhenOmitted(t *testing.T) {
 	withTmpConfig(t)
+	t.Setenv("QUANTUM_CHANNEL_CATALOG_DIR", "")
 	swapFetchers(t, canned(sampleReleases, nil), nil)
-	get := func(q string) string {
+	get := func(query string) string {
 		rec := httptest.NewRecorder()
-		handleReleases(rec, httptest.NewRequest("GET", "/api/releases"+q, nil))
+		handleReleases(rec, httptest.NewRequest("GET", "/api/releases"+query, nil))
 		return rec.Body.String()
 	}
-	dev := get("?channel=dev")
-	if !strings.Contains(dev, "dev-r30") || strings.Contains(dev, "v1.0.0") {
-		t.Fatalf("dev list wrong: %s", dev)
-	}
-	st := get("?channel=stable")
+	st := get("")
 	if !strings.Contains(st, "v1.0.0") || strings.Contains(st, "dev-r") || strings.Contains(st, `"v1.0.1"`) ||
 		strings.Contains(st, "v1.0.10") || strings.Contains(st, "v.0.1.1") {
 		t.Fatalf("stable list wrong: %s", st)
 	}
+	if err := saveUpdateChannel(channelDev); err != nil {
+		t.Fatal(err)
+	}
+	dev := get("")
+	if !strings.Contains(dev, "dev-r30") || strings.Contains(dev, "v1.0.0") {
+		t.Fatalf("dev list wrong: %s", dev)
+	}
+	// No catalog configured: ?channel= is still the GitHub feed selector.
+	if dev := get("?channel=dev"); !strings.Contains(dev, "dev-r30") {
+		t.Fatalf("explicit dev feed without a catalog: %s", dev)
+	}
+	if st := get("?channel=stable"); !strings.Contains(st, "v1.0.0") || strings.Contains(st, "dev-r") {
+		t.Fatalf("explicit stable feed without a catalog: %s", st)
+	}
 	rec := httptest.NewRecorder()
 	handleReleases(rec, httptest.NewRequest("GET", "/api/releases?channel=beta", nil))
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("beta => %d", rec.Code)
+		t.Fatalf("beta without a catalog is a legacy bad request => %d", rec.Code)
 	}
 }
 

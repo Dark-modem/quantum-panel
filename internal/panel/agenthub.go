@@ -135,6 +135,9 @@ type agentConn struct {
 	// to 1..2). v1 sessions run the frozen matrix flow untouched; v2 adds
 	// DesiredV2 delivery and StateReportV2 ingestion.
 	protoV int
+	// coreScopeArch is the fresh, negotiated-v2 Linux hello architecture.
+	// It is published/observed under agentHubMu, never restored from disk.
+	coreScopeArch string
 }
 
 // agentSessionState is the session-owned slice of the agent record. It
@@ -321,6 +324,11 @@ func (c *agentConn) run() {
 	}
 	log.Printf("[agent-ws] %s: welcome sent (session v%d)", c.id, pv)
 	c.applyHello(&hello)
+	if pv == protocol.ProtoVersionV2 && hello.OS == "linux" && coreChannelArchValid(hello.Arch) {
+		agentHubMu.Lock()
+		c.coreScopeArch = hello.Arch
+		agentHubMu.Unlock()
+	}
 	c.recordEngineCatalog(&hello)
 
 	// Deliver whatever desired state was queued while the agent was offline:
@@ -853,13 +861,45 @@ func agentHubCommand(id, op string, params map[string]string, timeout time.Durat
 	if conn == nil {
 		return agentCommandResult{}, errors.New("agent is offline")
 	}
+	return conn.command(op, params, timeout, false)
+}
+
+// coreSelectiveConn pins a command to this exact authenticated v2 session.
+// Do not use registry arch or reconnect by ID between probe and cutover.
+func coreSelectiveConn(id, arch string) *agentConn {
+	agentHubMu.Lock()
+	defer agentHubMu.Unlock()
+	c := agentHubConns[id]
+	if c == nil || c.coreScopeArch != arch || !coreChannelArchValid(arch) {
+		return nil
+	}
+	select {
+	case <-c.closed:
+		return nil
+	default:
+		return c
+	}
+}
+
+func (conn *agentConn) command(op string, params map[string]string, timeout time.Duration, scoped bool) (agentCommandResult, error) {
 	cmdID := "cmd_" + randHex(4)
+	send := conn.send
+	if scoped {
+		cmdID = "cmd_" + randHex(16)
+		send = conn.sendVersioned
+	}
 	ch := make(chan agentCommandResult, 1)
 	conn.cmdMu.Lock()
+	select {
+	case <-conn.closed:
+		conn.cmdMu.Unlock()
+		return agentCommandResult{}, errors.New("agent connection closed")
+	default:
+	}
 	conn.pending[cmdID] = ch
 	conn.cmdMu.Unlock()
 
-	if err := conn.send(agentMsgCommand, agentCommand{ID: cmdID, Op: op, Params: params}); err != nil {
+	if err := send(agentMsgCommand, agentCommand{ID: cmdID, Op: op, Params: params}); err != nil {
 		conn.takePending(cmdID)
 		return agentCommandResult{}, errors.New("agent connection failed")
 	}

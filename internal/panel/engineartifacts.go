@@ -40,6 +40,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Dark-modem/quantum-panel/internal/store"
@@ -139,6 +140,10 @@ func registerEngineArtifactRoutes(mux *http.ServeMux, base string) {
 	mux.HandleFunc("GET "+p+"/artifacts", requireAuth(handleEngineArtifactList))
 	mux.HandleFunc("POST "+p+"/artifacts", requireAuth(requireCSRF(handleEngineArtifactUpload)))
 	mux.HandleFunc("DELETE "+p+"/artifacts/{id}", requireAuth(requireCSRF(handleEngineArtifactDelete)))
+	// requireAuth is the single panel administrator session; this route never
+	// accepts an agent key, URL, fleet selector, or legacy update request.
+	mux.HandleFunc("POST "+base+"/api/cores/frp/agents/{id}/apply", requireAuth(requireCSRF(handleSelectiveFRPApply)))
+	mux.HandleFunc("GET "+base+"/api/agent/core-staged/{candidate}", limitUnauth(handleSelectiveFRPStageGet))
 
 	ap := base + "/api/agent/engine-artifacts"
 	// unauth by design (see header) but rate-limited per IP (audit M1).
@@ -329,11 +334,18 @@ func handleEngineArtifactUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, engineArtifactMaxUpload+engineArtifactMaxHeadroom)
-	if err := r.ParseMultipartForm(4 << 20); err != nil {
-		writeAPIError(w, r, "E-IN-01", "bad multipart upload: "+err.Error())
+	parseErr := r.ParseMultipartForm(4 << 20)
+	if r.MultipartForm != nil {
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
+	}
+	if parseErr != nil {
+		writeAPIError(w, r, "E-IN-01", "bad multipart upload: "+parseErr.Error())
 		return
 	}
-	defer func() { _ = r.MultipartForm.RemoveAll() }()
+	if coreChannelImportRequested(r) {
+		handleCoreChannelImport(w, r, r.MultipartForm)
+		return
+	}
 
 	engine := strings.TrimSpace(r.FormValue("engine"))
 	version := strings.TrimSpace(r.FormValue("version"))
@@ -460,11 +472,9 @@ func finishEngineArtifactStore(w http.ResponseWriter, r *http.Request, tmpName, 
 		writeAPIError(w, r, "E-SYS-01", "cannot re-read artifact: "+err.Error())
 		return false
 	}
-	sum := sha256.Sum256(body)
-	shaHex := hex.EncodeToString(sum[:])
-
-	if !ed25519.Verify(key, body, sig) {
-		writeAPIError(w, r, "E-IN-06", "artifact signature verification FAILED (wrong key or wrong signature over the bytes)")
+	shaHex, err := verifyEngineArtifactBytes(body, key, sig, "")
+	if err != nil {
+		writeAPIError(w, r, "E-IN-06", err.Error())
 		return false
 	}
 
@@ -512,6 +522,152 @@ func finishEngineArtifactStore(w http.ResponseWriter, r *http.Request, tmpName, 
 	}
 	writeJSON(w, resp)
 	return true
+}
+
+// verifyEngineArtifactBytes preserves the shared M2 verification boundary.
+// Only the signed-channel path has an independent, exact expected SHA-256.
+func verifyEngineArtifactBytes(body []byte, key ed25519.PublicKey, sig []byte, expectedSHA256 string) (string, error) {
+	sum := sha256.Sum256(body)
+	shaHex := hex.EncodeToString(sum[:])
+	if expectedSHA256 != "" && !strings.EqualFold(shaHex, expectedSHA256) {
+		return "", errors.New("artifact sha256 does not match the signed catalog")
+	}
+	if !ed25519.Verify(key, body, sig) {
+		return "", errors.New("artifact signature verification FAILED (wrong key or wrong signature over the bytes)")
+	}
+	return shaHex, nil
+}
+
+func coreChannelStageDir() string { return filepath.Join(configDir, "core-channel-staging") }
+
+// stageCoreChannelArtifact accepts only already-verified bytes. The legacy
+// store's rows influence DesiredV2 and its files are served to agents, so
+// neither can be used by the private channel staging and transfer paths.
+func stageCoreChannelArtifact(candidateID string, body []byte) error {
+	if !releaseChannelIDRE.MatchString(candidateID) {
+		return errors.New("invalid Core staging candidate")
+	}
+	dir := coreChannelStageDir()
+	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
+		return errors.New("Core channel staging path is not a private directory")
+	}
+	f, err := os.CreateTemp(dir, ".stage-*")
+	if err != nil {
+		return err
+	}
+	name := f.Name()
+	defer os.Remove(name)
+	if _, err = f.Write(body); err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(name, filepath.Join(dir, candidateID+".tar.gz"))
+}
+
+// readCoreChannelStage never follows a symlink or consults the public
+// artifact store. Callers re-verify the returned snapshot against the catalog.
+func readCoreChannelStage(candidate string) ([]byte, error) {
+	dir := coreChannelStageDir()
+	d, err := os.Lstat(dir)
+	if err != nil || !d.IsDir() || d.Mode().Perm()&0o077 != 0 || !releaseChannelIDRE.MatchString(candidate) {
+		return nil, errors.New("private Core stage unavailable")
+	}
+	name := filepath.Join(dir, candidate+".tar.gz")
+	info, err := os.Lstat(name)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || info.Size() <= 0 || info.Size() > coreSelectiveMaxPack {
+		return nil, errors.New("private Core pack unavailable or too large")
+	}
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if current, err := f.Stat(); err != nil || !os.SameFile(info, current) {
+		return nil, errors.New("private Core pack changed")
+	}
+	body, err := io.ReadAll(io.LimitReader(f, coreSelectiveMaxPack+1))
+	if err != nil || int64(len(body)) != info.Size() {
+		return nil, errors.New("private Core pack read failed")
+	}
+	return body, nil
+}
+
+type coreStageGrant struct {
+	conn     *agentConn
+	scope    coreSelectiveSelection
+	token    string
+	expires  time.Time
+	body     []byte
+	consumed bool // under coreStageGrantMu
+}
+
+var (
+	coreStageGrantMu      sync.Mutex
+	coreStageCurrentGrant *coreStageGrant // only one explicit apply at a time
+)
+
+func coreStageEnrolled(id, token string) bool {
+	agentRegMu.Lock()
+	defer agentRegMu.Unlock()
+	agents, _, err := agentRegistryLoad()
+	if err != nil {
+		return false
+	}
+	for _, rec := range agents {
+		if rec.ID == id && !rec.Revoked {
+			return token == "" || constantTimeHashEqual(rec.KeyHash, agentSha256Hex(token))
+		}
+	}
+	return false
+}
+
+// Bytes are served only once, to the originally selected enrolled Agent and
+// the exact still-current v2 session. Return the same miss for unauthorized,
+// missing, revoked, expired, replaced, or consumed grants.
+func handleSelectiveFRPStageGet(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	candidate := r.PathValue("candidate")
+	ids, keys, grants := r.Header.Values(agentIDHeader), r.Header.Values(agentKeyHeader), r.Header.Values(coreSelectiveHeader)
+	if r.Method != http.MethodGet || !isRequestHTTPS(r) || r.URL.RawQuery != "" || r.URL.ForceQuery ||
+		len(ids) != 1 || len(keys) != 1 || len(grants) != 1 || !coreSelectiveAgentID.MatchString(ids[0]) ||
+		len(keys[0]) != 2*agentKeyBytes || !releaseChannelIDRE.MatchString(grants[0]) || !releaseChannelIDRE.MatchString(candidate) ||
+		!coreStageEnrolled(ids[0], keys[0]) {
+		http.NotFound(w, r)
+		return
+	}
+	body := func() []byte {
+		coreStageGrantMu.Lock()
+		defer coreStageGrantMu.Unlock()
+		g := coreStageCurrentGrant
+		if g == nil || g.consumed || g.conn.id != ids[0] || g.scope.Candidate != candidate || !time.Now().Before(g.expires) ||
+			!constantTimeHashEqual(g.token, grants[0]) || coreSelectiveConn(ids[0], g.scope.Arch) != g.conn {
+			return nil
+		}
+		c, err := loadReleaseChannelCatalog()
+		if _, ok := g.scope.exact(c); err != nil || !ok || !time.Now().Before(g.expires) {
+			return nil
+		}
+		g.consumed = true
+		return g.body
+	}()
+	if len(body) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	_, _ = w.Write(body)
 }
 
 // sourceOf maps the additive response fields to the row's provenance
