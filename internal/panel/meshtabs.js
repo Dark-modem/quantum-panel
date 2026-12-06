@@ -3,8 +3,8 @@
 // FUNCTIONALITY returns here as native tabs inside the legacy dashboard's
 // design language (tunnel-card / tc-header / ent-tbl / badge / quantum-btn).
 //
-// Self-contained IIFE — no dependence on app.js internals. The integrator
-// loads it AFTER app.js: <script src="meshtabs.js"></script>. On load it:
+// The integrator loads it AFTER app.js (shared signed catalog and modal helpers).
+// On load it:
 //   1. injects one namespaced <style> (.mtb-*) into <head>;
 //   2. appends nav buttons (class "nav-item", data-tab="mtun|magt|
 //      malert|mbill") to #sideNav and clones them into #drawerNav;
@@ -3123,6 +3123,12 @@
     }).catch(function () {});
   }
   var agLastUpdUrl = '';
+  // The row action follows the server: the signed channel chooser where a
+  // catalog is published, the GitHub-first cards everywhere else.
+  function openAgtUpd(id) {
+    releaseChannels.detect().then(function (on) { if (on) openAgtUpdChannel(id); else openAgtUpdGitHub(id); });
+  }
+
   // Update-agent modal, GitHub-first (contract §2.20): one GET to
   // /api/agents/updates brings what GitHub has (stable / dev-rN prerelease
   // / dev commit) and THIS agent's outdatedness with the arch-resolved
@@ -3130,7 +3136,7 @@
   // still verifies the pinned signature + digest before the agent hears
   // anything, and the agent re-verifies on its own download. The manual
   // version+URL form stays as the advanced/fallback path.
-  function openAgtUpd(id) {
+  function openAgtUpdGitHub(id) {
     apiGet('api/agents/updates').then(function (disc) {
       var row = null;
       (disc.agents || []).forEach(function (r) { if (r.id === id) row = r; });
@@ -3226,8 +3232,96 @@
     }).catch(function () { openAgtUpdManual(id, '', ''); });
   }
 
-  // the manual fallback: the pre-34 form (version + URL), for when GitHub
-  // is unreachable or the operator wants an exact artifact
+  // The row action reviews only this agent's signed channel candidate.
+  // Manual version/URL entry remains a separate, deliberate legacy action.
+  function openAgtUpdChannel(id) {
+    if (document.getElementById('mtbAgtUpdate')) return;
+    var ov = document.createElement('div');
+    ov.id = 'mtbAgtUpdate';
+    ov.className = 'mtb-modal-ov';
+    ov.innerHTML = '<div class="mtb-modal mtb-ed-modal mtb-upd-modal" role="dialog" aria-modal="true" aria-labelledby="mtbUpdTitle">' +
+      '<div class="tc-header"><div><p class="tc-title" id="mtbUpdTitle">' + esc(L('agUpdT')) + '</p>' +
+      '<p class="qs-hint"><b id="mtbUpdAgent">' + esc(id) + '</b></p></div>' +
+      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('cancel')) + '">×</button></div>' +
+      '<div class="mtb-form"><label for="mtbUpdChannel">' + esc(tr('', 'Update channel')) + '</label>' +
+      '<select class="quantum-input" id="mtbUpdChannel">' + releaseChannels.options() + '</select>' +
+      '<div class="tu-upd-card"><div>' + esc(tr('', 'Reported version')) + ': <bdi dir="ltr" id="mtbUpdCurrent">—</bdi></div>' +
+      '<div>' + esc(L('agUpdVer')) + ': <bdi dir="ltr" id="mtbUpdTarget">—</bdi></div>' +
+      '<p class="qs-hint" id="mtbUpdStatus" role="status"></p></div>' +
+      '<div class="mtb-acts"><button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" id="mtbUpdManual">' + esc(tr('', 'Manual update (legacy)')) + '</button>' +
+      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" id="mtbUpdCheck">' + esc(tr('', 'Check again')) + '</button>' +
+      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbUpdConfirm" disabled>' + esc(tr('', 'Confirm update')) + '</button>' +
+      '<button type="button" class="quantum-btn quantum-btn-secondary" data-mtb-close>' + esc(L('cancel')) + '</button></div></div></div>';
+    document.body.appendChild(ov);
+    var channel = ov.querySelector('#mtbUpdChannel'), current = ov.querySelector('#mtbUpdCurrent');
+    var target = ov.querySelector('#mtbUpdTarget'), status = ov.querySelector('#mtbUpdStatus');
+    var check = ov.querySelector('#mtbUpdCheck'), go = ov.querySelector('#mtbUpdConfirm'), manual = ov.querySelector('#mtbUpdManual');
+    var reviewed = null, request = 0, busy = false, closed = false, version = '';
+    function close() {
+      if (busy) return;
+      closed = true;
+      modalHide(ov);
+      ov.remove();
+    }
+    async function read() {
+      if (busy || closed) return;
+      var my = ++request, ch = channel.value;
+      reviewed = null;
+      go.disabled = true;
+      target.textContent = '—';
+      status.textContent = tr('', 'Checking…');
+      try {
+        var data = await releaseChannels.get('agent', ch);
+        if (closed || my !== request) return;
+        var row = data.agents.find(function (a) { return a && a.id === id; });
+        if (!row) { status.textContent = releaseChannels.missing(); return; }
+        ov.querySelector('#mtbUpdAgent').textContent = row.name || id;
+        version = row.version || '';
+        current.textContent = version || '—';
+        var c = (!row.os || row.os === 'linux') && releaseChannels.candidate(data, row.candidate, 'agent', row.arch, id);
+        if (!c || row.status === 'revoked') { status.textContent = releaseChannels.missing(); return; }
+        target.textContent = c.version + ' · ' + c.os + '/' + c.arch + ' · ' + c.name;
+        if (row.update_available !== true) { status.textContent = tr('', 'No update available'); return; }
+        reviewed = { data: data, candidate: c };
+        go.disabled = false;
+        status.textContent = '';
+      } catch (e) {
+        if (!closed && my === request) status.textContent = e.message;
+      }
+    }
+    go.onclick = async function () {
+      if (!reviewed || busy || closed) return;
+      var choice = reviewed;
+      reviewed = null;
+      go.disabled = true;
+      if (channel.value !== choice.data.channel || !releaseChannels.fresh(choice.data)) {
+        status.textContent = releaseChannels.stale();
+        return;
+      }
+      busy = channel.disabled = check.disabled = manual.disabled = true;
+      status.textContent = tr('', 'Requesting update…');
+      try {
+        var r = await releaseChannels.post('agent', choice.data, choice.candidate, id);
+        if (!r || r.status !== 'queued') throw new Error(tr('', 'The server did not confirm that the update was queued.'));
+        // No optimistic version swap. Only subsequent agent reports say what is running.
+        status.textContent = tr('', 'Update queued; waiting for the agent to report its running version.');
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        busy = channel.disabled = check.disabled = manual.disabled = false;
+      }
+    };
+    ov.querySelectorAll('[data-mtb-close]').forEach(function (b) { b.onclick = close; });
+    ov.onclick = function (e) { if (e.target === ov) close(); };
+    manual.onclick = function () { if (!busy && !closed) { close(); openAgtUpdManual(id, version, agLastUpdUrl); } };
+    channel.onchange = check.onclick = read;
+    channel.value = 'stable';
+    modalShow(ov, close);
+    channel.focus();
+    read();
+  }
+
+  // Opt-in exact version/URL form; an unavailable catalog never opens it.
   function openAgtUpdManual(id, ver, lastUrl) {
     apiGet('api/ui/agents/' + encodeURIComponent(id)).then(function (d) {
       var ag = d.agent || {};
