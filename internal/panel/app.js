@@ -406,7 +406,7 @@ function goTab(name) {
   if (name === 'cboard') loadCtunBoard();
   if (name === 'netopt') loadKernelTuning();
   if (name === 'xray') loadXray();
-  if (name === 'update') loadVersion();
+  if (name === 'update') loadUpdateView();
   if (name === 'logs') { refreshLogPeers(); loadLogs(); loadErrors(); armLogFollow(); }
   if (name === 'terminal') termOnShow();
   if (name === 'dashboard') {
@@ -4742,7 +4742,63 @@ $('savePass').onclick = async () => {
   b.disabled = false;
 };
 // ---------- Panel update (tab-update): version overview, review-first flow, GitHub access ----------
+// Shared by the three explicit choosers, including meshtabs.js. A legacy
+// release response is not a catalog and never authorizes an explicit POST.
+const releaseChannels = {
+  labels: { stable: 'Latest / Stable', beta: 'Beta', dev: 'Dev' },
+  label(channel) { return tr('', this.labels[channel]); },
+  options() { return Object.keys(this.labels).map(ch => '<option value="' + ch + '">' + esc(this.label(ch)) + '</option>').join(''); },
+  // null until this server was asked: a Panel publishes a catalog only when
+  // its administrator provisioned one. Everything channel-shaped in the UI
+  // waits for this; without a catalog the UI is what it was before.
+  available: null,
+  async detect() {
+    if (this.available === null) {
+      try { await this.get('panel', 'stable'); this.available = true; }
+      catch (_) { this.available = false; }
+    }
+    return this.available;
+  },
+  arch(value) { return value === 'amd64' || value === 'arm64'; },
+  fresh(d) { return !!d && Date.parse(d.expires_at) > Date.now(); },
+  stale() { return tr('', 'This release selection is no longer current. Check the channel again.'); },
+  unavailable() { return tr('', 'Explicit release channels are unavailable on this server.'); },
+  missing() { return tr('', 'No signed release for this target in the selected channel.'); },
+  async get(kind, channel, arch) {
+    const path = { panel: '/api/update/available', agent: '/api/agents/updates', core: '/api/cores/available' }[kind];
+    if (!path || !Object.hasOwn(this.labels, channel) || (kind === 'core' && !this.arch(arch))) throw new Error(this.unavailable());
+    const d = await api(path + '?channel=' + channel + (kind === 'core' ? '&arch=' + arch : ''));
+    if (!d || d.channel !== channel || !Number.isSafeInteger(d.generation) || d.generation < 1 ||
+        typeof d.expires_at !== 'string' || !Number.isFinite(Date.parse(d.expires_at)) ||
+        !(kind === 'panel' ? typeof d.current === 'string' && typeof d.update_available === 'boolean' && Object.hasOwn(d, 'candidate')
+          : Array.isArray(d[kind === 'agent' ? 'agents' : 'cores']))) throw new Error(this.unavailable());
+    if (typeof d.error === 'string' && d.error) throw new Error(d.error);
+    if (!this.fresh(d)) throw new Error(this.stale());
+    return d;
+  },
+  candidate(d, c, component, arch, agentId) {
+    return d && c && typeof c === 'object' && !Object.hasOwn(c, 'url') &&
+      c.channel === d.channel && c.generation === d.generation && c.component === component &&
+      c.os === 'linux' && this.arch(c.arch) && (!arch || c.arch === arch) && (agentId ? c.agent_id === agentId : c.agent_id == null) &&
+      typeof c.candidate_id === 'string' && c.candidate_id.trim() && typeof c.version === 'string' && c.version &&
+      typeof c.name === 'string' && c.name && typeof c.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(c.sha256) ? c : null;
+  },
+  post(kind, d, c, id) {
+    if (!this.fresh(d) || !c || c.channel !== d.channel || c.generation !== d.generation) throw new Error(this.stale());
+    const body = { channel: d.channel, candidate_id: c.candidate_id };
+    if (kind === 'panel') {
+      if (d.apply_supported !== true) throw new Error(d.apply_blocked_reason || tr('', 'Applying this release is not supported.'));
+      return api('/api/update', body);
+    }
+    if (kind === 'agent') return api('/api/agents/' + encodeURIComponent(id) + '/update', body);
+    if (kind !== 'core') throw new Error(this.unavailable());
+    const fd = new FormData();
+    for (const [key, value] of Object.entries({ source: 'repo', ...body, core: id, arch: c.arch })) fd.append(key, value);
+    return apiForm('/api/mesh/engines/artifacts', fd);
+  },
+};
 let updState = { current: '', latest: '', avail: false, busy: false, channel: 'stable', checkedAt: 0, changes: [], error: '', rolledBack: '', cls: null };
+let updChoice = { channel: '', data: null, loading: false, message: '' };
 
 // Release notes are Markdown; render the few parts they use, escaped first.
 function mdLite(src) {
@@ -4898,9 +4954,99 @@ if ($('ghtokClearBtn')) $('ghtokClearBtn').onclick = async () => {
   } catch (e) { toastErr(tr('', 'Token remove failed'), e.message); }
 };
 
+// The Update tab is the signed channel view on a server that publishes a
+// catalog, and the GitHub view it had before on any other server.
+async function loadUpdateView() {
+  if (!await releaseChannels.detect()) { updChannelLegacy(); loadVersion(); return; }
+  $('updChannel').innerHTML = releaseChannels.options();
+  $('updChannel').onchange = () => loadUpdChannel($('updChannel').value);
+  const check = loadUpdChannel(updChoice.channel || 'stable');
+  loadGhToken();
+  await check;
+  loadPeerVersion();
+}
+// The switch of the legacy GitHub update channel (stable / dev).
+function updChannelLegacy() {
+  const sel = $('updChannel');
+  sel.innerHTML = '<option value="stable" data-i18n="upd_channel_stable">' + esc(tr('upd_channel_stable', 'Stable')) + '</option>' +
+    '<option value="dev" data-i18n="upd_channel_dev">' + esc(tr('upd_channel_dev', 'Dev')) + '</option>';
+  sel.onchange = async () => {
+    try {
+      await api('/api/update/channel', {channel: sel.value});
+      toastOk(tr('upd_channel', 'Update channel'), sel.value === 'dev' ? tr('upd_channel_dev', 'Dev') : tr('upd_channel_stable', 'Stable'));
+    } catch (e) { toastErr(tr('', 'Could not change the channel'), e.message); }
+    loadVersion(true);
+  };
+}
+async function loadUpdChannel(channel) {
+  if (updState.busy || !Object.hasOwn(releaseChannels.labels, channel)) return;
+  const choice = updChoice = { channel, data: null, loading: true, message: '' };
+  updRenderChannel();
+  try { choice.data = await releaseChannels.get('panel', channel); }
+  catch (e) { choice.message = e.message; }
+  if (updChoice !== choice) return;
+  choice.loading = false;
+  updRenderChannel();
+}
+function updChannelCandidate(d) { return releaseChannels.candidate(d, d && d.candidate, 'panel'); }
+function updChannelActionable(d, c) {
+  return !!c && d.update_available === true && d.apply_supported === true && releaseChannels.fresh(d);
+}
+function updRenderChannel() {
+  const { channel, data: d, loading, message } = updChoice;
+  const c = updChannelCandidate(d), canApply = updChannelActionable(d, c);
+  const name = releaseChannels.label(channel), current = (d && d.current) || updState.current;
+  $('updChannel').value = channel;
+  $('updChannel').disabled = updState.busy;
+  $('updChannelWarn').classList.toggle('hidden', channel !== 'dev');
+  $('updCheckBtn').disabled = updState.busy;
+  $('updCheckBtn').textContent = tr('', 'Check again');
+  $('updCacheHint').removeAttribute?.('data-i18n');
+  $('updCacheHint').textContent = tr('', 'Checking a channel does not change server settings.');
+  $('verCurrent').textContent = current || '—';
+  updChip($('updCurChip'), current);
+  $('verLatest').textContent = c ? c.version : '—';
+  $('updAvailLbl').textContent = tr('', 'Target release');
+  const chip = $('updAvailChip');
+  chip.hidden = !c;
+  chip.textContent = name;
+  chip.className = 'upd-chip' + (channel === 'beta' ? '' : ' ' + channel);
+  $('verRowsUpd').innerHTML = updRow(tr('', 'Release channel'), esc(name)) +
+    (c ? updRow(tr('', 'Asset'), '<bdi dir="ltr">' + esc(c.name) + '</bdi>') : '') +
+    '<div class="ver-row" id="updPeerRow" hidden></div>';
+  if (updPeerInfo) updRenderPeerVersion(updPeerInfo);
+  $('updSwitchWarn').hidden = true;
+  updRenderRollback(current);
+  // The old tag installer does not implement the explicit update transaction.
+  const legacyInstall = $('rbBtn');
+  legacyInstall.disabled = true;
+  const legacyDetails = legacyInstall.closest?.('details');
+  if (legacyDetails) legacyDetails.hidden = true;
+  $('updNotes').innerHTML = '';
+  $('updNotesEmpty').hidden = false;
+  const btn = $('updateBtn');
+  btn.hidden = !c || updState.busy;
+  btn.disabled = !canApply || updState.busy;
+  btn.textContent = tr('', 'Review update');
+  const badge = $('updBadge');
+  if (badge) badge.classList.toggle('hidden', !canApply);
+  if (typeof drawerSync === 'function') drawerSync();
+  const status = loading ? 'Checking…' : !d || !c ? 'Channel unavailable' : d.update_available ? 'Update available' : 'No update available';
+  updDot(d && c && !d.update_available ? 'ok' : 'warn', tr('', status));
+  if (!updState.busy) {
+    const blocker = d && d.apply_supported !== true ? tr('', d.apply_blocked_reason || 'Applying this release is not supported.') : '';
+    $('updateMsg').textContent = message || (loading ? tr('', 'Checking…') : !c ? releaseChannels.missing() + (blocker ? ' ' + blocker : '') : blocker);
+  }
+}
+function updRenderRollback(current) {
+  const rb = $('updRollback');
+  rb.hidden = !updState.rolledBack;
+  if (updState.rolledBack) rb.textContent = docTpl('Version {0} did not start, so the panel went back to {1} by itself. See the Logs tab before trying again.', [updState.rolledBack, current]);
+}
+
 async function loadVersion(force) {
   const chk = $('updCheckBtn');
-  if (force) { chk.disabled = true; chk.textContent = tr('', 'Checking…'); }
+  if (force && !updChoice.channel) { chk.disabled = true; chk.textContent = tr('', 'Checking…'); }
   let v = null;
   try {
     v = await api('/api/version' + (force ? '?refresh=1' : ''));
@@ -4912,17 +5058,22 @@ async function loadVersion(force) {
     updState.error = (!v.latest && v.error) ? String(v.error) : '';
     updState.rolledBack = v.rolled_back || '';
     updState.cls = updClassify(updState.current, updState.latest);
-    updRender();
+    if (updChoice.channel) updRenderChannel();
+    else updRender();
   } catch (e) {
     updState.cls = { state: 'none', failed: true };
-    updDot('warn', tr('', 'Check failed'));
-    if (!updState.busy) $('updateMsg').textContent = e.message;
+    if (!updChoice.channel) {
+      updDot('warn', tr('', 'Check failed'));
+      if (!updState.busy) $('updateMsg').textContent = e.message;
+    }
   } finally {
-    chk.disabled = updState.busy;
-    chk.textContent = tr('', 'Check again');
+    if (!updChoice.channel) {
+      chk.disabled = updState.busy;
+      chk.textContent = tr('', 'Check again');
+    }
   }
   loadGhToken(v || undefined); // the token state rides the same render; it is answered locally, not by GitHub
-  if (!$('tab-update').hidden) { loadRollback(); loadPeerVersion(); }
+  if (!updChoice.channel && !$('tab-update').hidden) { loadRollback(); loadPeerVersion(); }
 }
 
 function updRender() {
@@ -4969,9 +5120,7 @@ function updRender() {
   warn.hidden = !risky;
   if (risky) $('updSwitchWarnBody').textContent = updSwitchText(cls.state);
 
-  const rb = $('updRollback');
-  rb.hidden = !updState.rolledBack;
-  if (updState.rolledBack) rb.textContent = docTpl('Version {0} did not start, so the panel went back to {1} by itself. See the Logs tab before trying again.', [updState.rolledBack, updState.current]);
+  updRenderRollback(updState.current);
 
   const btn = $('updateBtn');
   if (cls.state === 'unverified') {
@@ -5016,9 +5165,12 @@ function updRelHTML(c) {
     '<div class="upd-md" data-no-i18n>' + (mdLite(text) || '<p>' + esc(tr('', 'No notes for this release.')) + '</p>') + '</div></details>';
 }
 
+let updPeerInfo = null;
 async function loadPeerVersion() {
-  let p;
-  try { p = await api('/api/update/peer'); } catch (_) { return; }
+  try { updPeerInfo = await api('/api/update/peer'); } catch (_) { return; }
+  updRenderPeerVersion(updPeerInfo);
+}
+function updRenderPeerVersion(p) {
   const row = $('updPeerRow');
   if (!row || !p.configured) return;
   let v;
@@ -5040,7 +5192,7 @@ async function loadRollback() {
       (x.date ? ' · ' + esc(new Date(x.date).toLocaleDateString()) : '') +
       (x.tag === cur ? ' · ' + esc(tr('', 'installed')) : '') + '</option>').join('') ||
       '<option value="">' + esc(tr('', 'No releases')) + '</option>';
-    const syncBtn = () => { b.disabled = !sel.value || sel.value === updState.current || updState.busy; };
+    const syncBtn = () => { b.disabled = !!updChoice.channel || !sel.value || sel.value === updState.current || updState.busy; };
     sel.onchange = syncBtn;
     syncBtn();
   } catch (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; b.disabled = true; }
@@ -5052,8 +5204,35 @@ function updStep(name, state) {
 }
 
 // ---- the review dialog: every install and every channel switch goes through it ----
-let _updReviewTag = null;
+let _updReview = null;
+function updOpenChannelReview() {
+  const d = updChoice.data, c = updChannelCandidate(d);
+  if (updState.busy || !updChannelActionable(d, c)) {
+    if (d && !releaseChannels.fresh(d)) $('updateMsg').textContent = releaseChannels.stale();
+    return;
+  }
+  const value = s => '<bdi dir="ltr">' + esc(s || '—') + '</bdi>';
+  $('updReviewTitle').textContent = docTpl('Update to {0}', [c.version]);
+  $('updReviewFacts').innerHTML =
+    updRow(tr('', 'Installed version'), value(d.current)) +
+    updRow(tr('', 'Target version'), value(c.version)) +
+    updRow(tr('', 'Target channel'), esc(releaseChannels.label(d.channel))) +
+    updRow(tr('', 'Asset'), value(c.name)) +
+    updRow(tr('', 'OS · Arch'), value(c.os + ' · ' + c.arch)) +
+    updRow('SHA-256', value(c.sha256)) +
+    updRow(tr('', 'Expected downtime'), esc(tr('', 'A few seconds while the panel restarts')));
+  const warn = $('updReviewWarn');
+  warn.hidden = d.channel === 'stable';
+  warn.textContent = tr('', 'Beta and Dev builds may be less stable than the installed build.');
+  $('updReviewNotesBox').hidden = true;
+  $('updReviewGo').textContent = tr('', 'Confirm update');
+  $('updReviewGo').className = 'quantum-btn ' + (warn.hidden ? 'quantum-btn-primary' : 'quantum-btn-danger');
+  _updReview = { data: d, candidate: c };
+  modalShow($('updReviewModal'), updReviewClose);
+  $('updReviewCancel').focus();
+}
 function updOpenReview() {
+  if (updChoice.channel) return updOpenChannelReview();
   const cls = updState.cls;
   if (!cls || cls.state === 'unverified' || cls.state === 'none') return;
   $('updReviewTitle').textContent = cls.state === 'normal' ? docTpl('Update to {0}', [updState.latest])
@@ -5089,27 +5268,43 @@ function updOpenReview() {
   go.textContent = cls.state === 'normal' ? tr('', 'Confirm update')
     : cls.state === 'switch-stable' ? tr('', 'Switch to stable') : tr('', 'Switch to development');
   go.className = 'quantum-btn ' + (cls.state === 'normal' ? 'quantum-btn-primary' : 'quantum-btn-danger');
-  _updReviewTag = updState.latest; // install exactly the version that was reviewed
+  _updReview = updState.latest; // install exactly the legacy version that was reviewed
   modalShow($('updReviewModal'), updReviewClose);
   $('updReviewCancel').focus();
 }
 $('updReviewGo').onclick = () => {
-  const tag = _updReviewTag;
-  _updReviewTag = null;
-  modalHide($('updReviewModal'));
-  if (tag) runUpdate(tag);
+  const target = _updReview;
+  updReviewClose();
+  if (target && (typeof target !== 'string' || !updChoice.channel)) return runUpdate(target);
 };
-const updReviewClose = () => { _updReviewTag = null; modalHide($('updReviewModal')); };
+const updReviewClose = () => { _updReview = null; modalHide($('updReviewModal')); };
 if ($('updReviewCancel')) $('updReviewCancel').onclick = updReviewClose;
 if ($('updReviewX')) $('updReviewX').onclick = updReviewClose;
 
-// Install `tag` and follow the restart until the panel answers with a
-// different version.
-async function runUpdate(tag) {
-  let before = '';
-  try { before = (await (await fetch(at('/api/health'), {cache: 'no-store'})).json()).version || ''; } catch (_) { /* unknown */ }
+// Install the reviewed candidate. The omitted/tag path is legacy only.
+async function runUpdate(target) {
+  if (updState.busy || !target) return;
+  const explicit = typeof target !== 'string';
+  if (!explicit && updChoice.channel) return;
+  if (explicit && (target.data !== updChoice.data || !updChannelActionable(target.data, target.candidate))) {
+    $('updateMsg').textContent = releaseChannels.stale();
+    return;
+  }
   updState.busy = true;
   ['updateBtn', 'updCheckBtn', 'rbBtn', 'updChannel'].forEach(id => { $(id).disabled = true; });
+  const restore = message => {
+    updState.busy = false;
+    if (updChoice.channel) {
+      updChoice.data = null;
+      updChoice.message = message;
+      updRenderChannel();
+    } else {
+      ['updCheckBtn', 'updChannel'].forEach(id => { $(id).disabled = false; });
+      loadVersion();
+    }
+  };
+  let before = '';
+  try { before = (await (await fetch(at('/api/health'), {cache: 'no-store'})).json()).version || ''; } catch (_) { /* unknown */ }
   const steps = $('updSteps');
   steps.hidden = false;
   steps.querySelectorAll('li').forEach(li => { delete li.dataset.state; });
@@ -5118,21 +5313,18 @@ async function runUpdate(tag) {
   msg.textContent = tr('', 'Downloading and verifying the new version. This can take a minute on slow links.');
   let r;
   try {
-    r = await api('/api/update', tag ? {tag} : {});
+    r = explicit ? await releaseChannels.post('panel', target.data, target.candidate) : await api('/api/update', {tag: target});
   } catch (e) {
     updStep('dl', 'fail');
     msg.textContent = e.message;
     toastErr(tr('', 'Update failed'), e.message);
-    updState.busy = false;
-    ['updCheckBtn', 'updChannel'].forEach(id => { $(id).disabled = false; });
-    loadVersion();
+    restore(e.message);
     return;
   }
   if (/already latest/.test(r.detail || '')) {
     steps.hidden = true;
-    updState.busy = false;
     msg.textContent = tr('', 'Already on the newest version.');
-    loadVersion();
+    restore(msg.textContent);
     return;
   }
   updStep('dl', 'done');
@@ -5145,10 +5337,10 @@ async function runUpdate(tag) {
   const tick = async () => {
     let h = null;
     try { h = await (await fetch(at('/api/health'), {cache: 'no-store'})).json(); } catch (_) { /* restarting */ }
-    if (h && h.status === 'ok' && h.version && h.version !== before) {
+    if (h && h.status === 'ok' && h.version && h.version !== before && (!explicit || h.version === target.candidate.version)) {
       updStep('restart', 'done');
       updStep('back', 'active');
-      msg.textContent = docTpl('Running {0}. Reloading…', [r.to || h.version]);
+      msg.textContent = docTpl('Running {0}. Reloading…', [h.version]);
       setTimeout(() => location.reload(), 1200);
       return;
     }
@@ -5161,9 +5353,7 @@ async function runUpdate(tag) {
     }
     if (secs > 150) {
       updStep('restart', 'fail');
-      updState.busy = false;
-      ['updCheckBtn', 'updChannel'].forEach(id => { $(id).disabled = false; });
-      loadVersion();
+      restore(msg.textContent);
       return;
     }
     setTimeout(tick, 2000);
@@ -5172,21 +5362,13 @@ async function runUpdate(tag) {
 }
 
 $('updateBtn').onclick = () => updOpenReview();
-$('updCheckBtn').onclick = () => loadVersion(true);
+$('updCheckBtn').onclick = () => updChoice.channel ? loadUpdChannel(updChoice.channel) : loadVersion(true);
 $('rbBtn').onclick = async () => {
-  const tag = $('rbTag').value; if (!tag) return;
+  const tag = $('rbTag').value; if (!tag || updState.busy || updChoice.channel) return;
   if (!await entConfirm(docTpl('Install {0}?', [tag]),
     docTpl('Installs {0} in place of {1}, even when it is older. Only the panel restarts; tunnels keep running. Install the same version on the other server too.', [tag, updState.current]),
     tr('', 'Install'))) return;
   runUpdate(tag);
-};
-$('updChannel').onchange = async () => {
-  const sel = $('updChannel');
-  try {
-    await api('/api/update/channel', {channel: sel.value});
-    toastOk(tr('upd_channel', 'Update channel'), sel.value === 'dev' ? tr('upd_channel_dev', 'Dev') : tr('upd_channel_stable', 'Stable'));
-  } catch (e) { toastErr(tr('', 'Could not change the channel'), e.message); }
-  loadVersion(true);
 };
 // ---------- interactive terminal (Phase 3: xterm.js + WS + PTY) ----------
 const termState = { ready: false, enabled: false, ws: null, term: null, fit: null, search: null, hb: null, fontSize: 14, libs: false, connecting: false };
@@ -14068,8 +14250,10 @@ let coresAvailErr = null;   // feed error (payload.cores=null distinguishes unre
 let coresAvailBusy = false;
 let coresAvailAt = 0;       // the feed's last successful check (unix)
 let artEdit = null;         // row being replaced, null = fresh add
-let artMode = 'repo';       // modal pane: 'repo' | 'upload'
+let artMode = 'repo';        // 'channel' (signed catalog, where one exists) | 'repo' | 'upload'; artModalOpen picks the first
 let artPick = { core: '', version: '', arch: '' };
+let artChannelFeed = null;
+let artChannelPick = '';
 let artBusy = false;
 const ART_ICO_REPO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>';
 const ART_ICO_UPL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>';
@@ -14246,6 +14430,10 @@ async function loadCoresAvailable(force, reread) {
       else coresAvailRetryN = 0;
     }
     renderArtStore();
+    if (artMode === 'repo') {
+      const picker = document.getElementById('artStoreModal');
+      if (picker && !picker.hidden) artModalRepoPane();
+    }
     coresMergeFeedGroups();
     renderCores();
   }
@@ -14275,15 +14463,30 @@ function artModalBuild() {
   ov = document.createElement('div');
   ov.id = 'artStoreModal';
   ov.className = 'ent-modal-ov';
+  ov.hidden = true;
   ov.innerHTML =
     '<div class="ent-modal"><div class="ent-card cores-pick-card art-modal">' +
     '<div class="art-modal-head"><b id="artMTitle"></b><button type="button" class="mtb-toast-x" data-art-close>\u00d7</button></div>' +
     '<div class="art-modal-modes">' +
-    '<button type="button" class="art-mode-btn" data-art-mode="repo">' + ART_ICO_REPO + esc(tr('', 'From repo')) + '</button>' +
+    // The signed-catalog mode is offered only where a catalog exists; there
+    // the repo pane is the exact-version legacy, elsewhere it is "From repo".
+    (releaseChannels.available
+      ? '<button type="button" class="art-mode-btn" data-art-mode="channel">' + ART_ICO_REPO + esc(tr('', 'From repo')) + '</button>' +
+        '<button type="button" class="art-mode-btn" data-art-mode="repo">' + esc(tr('', 'Exact version (legacy repo)')) + '</button>'
+      : '<button type="button" class="art-mode-btn" data-art-mode="repo">' + ART_ICO_REPO + esc(tr('', 'From repo')) + '</button>') +
     '<button type="button" class="art-mode-btn" data-art-mode="upload">' + ART_ICO_UPL + esc(tr('', 'Manual upload')) + '</button>' +
     '</div>' +
     '<div class="art-modal-body">' +
-    '<div id="artPaneRepo">' +
+    '<div id="artPaneChannel">' +
+    '<div class="art-field-row"><div class="art-field"><label for="artChannelSel">' + esc(tr('', 'Release channel')) + '</label><select id="artChannelSel">' + releaseChannels.options() + '</select></div>' +
+    '<div class="art-field"><label for="artChannelArch">' + esc(tr('', 'Architecture')) + '</label><select id="artChannelArch"><option>amd64</option><option>arm64</option></select></div></div>' +
+    '<div class="art-field"><label for="artChannelCore">' + esc(tr('', 'Core')) + '</label><select id="artChannelCore" disabled></select></div>' +
+    '<div class="art-sum" id="artChannelTarget" dir="ltr" data-no-i18n hidden></div>' +
+    '<p class="qs-hint">' + esc(tr('', 'Stage only; agents will not be updated.')) + '</p>' +
+    '<p class="qs-hint" id="artChannelStatus" role="status"></p>' +
+    '<button type="button" class="eng-act" id="artChannelCheck">' + esc(tr('', 'Check again')) + '</button>' +
+    '</div>' +
+    '<div id="artPaneRepo" hidden>' +
     '<div class="art-field"><label for="artCoreSel">' + esc(tr('', 'Core')) + '</label><select id="artCoreSel"></select></div>' +
     '<div class="art-field-row">' +
     '<div class="art-field"><label for="artVerSel">' + esc(tr('', 'Version')) + '</label><select id="artVerSel"></select></div>' +
@@ -14323,6 +14526,8 @@ function artModalBuild() {
     const retry = e.target.closest('[data-art-feed-retry]');
     if (retry) { loadCoresAvailable(true); return; }
   });
+  $('artChannelSel').onchange = $('artChannelArch').onchange = $('artChannelCheck').onclick = loadArtChannel;
+  $('artChannelCore').onchange = function () { artChannelPick = this.value; renderArtChannel(); };
   $('artCoreSel').addEventListener('change', function () {
     artPick.core = this.value || '';
     artPick.version = '';
@@ -14343,6 +14548,7 @@ function artModalBuild() {
 }
 function artModalClose() {
   if (artBusy) return; // never abandon an in-flight verify-then-store request
+  artChannelFeed = null;
   modalHide(document.getElementById('artStoreModal'));
 }
 function artModalErr(msg) {
@@ -14352,18 +14558,85 @@ function artModalErr(msg) {
   else { el.textContent = ''; el.hidden = true; }
 }
 function artModalMode(mode) {
-  artMode = mode === 'upload' ? 'upload' : 'repo';
+  if (artBusy) return;
   const ov = document.getElementById('artStoreModal');
   if (!ov) return;
+  artMode = mode;
+  artChannelFeed = null;
   ov.querySelectorAll('[data-art-mode]').forEach(b => {
     const on = b.getAttribute('data-art-mode') === artMode;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+  $('artPaneChannel').hidden = artMode !== 'channel';
   $('artPaneRepo').hidden = artMode !== 'repo';
   $('artPaneUpload').hidden = artMode !== 'upload';
-  $('artGo').textContent = tr('', artMode === 'repo' ? 'Fetch from repo' : 'Upload & verify');
+  $('artGo').disabled = artMode === 'channel';
+  $('artGo').textContent = tr('', { channel: 'Stage signed artifact', repo: 'Fetch from repo', upload: 'Upload & verify' }[artMode]);
+  $('artMTitle').textContent = artMode === 'channel' ? tr('', 'Stage signed artifact') : artEdit
+    ? tr('', 'Replace artifact') + ' — ' + (CORES_ENGINE_NAME[artEdit.engine] || artEdit.engine || '—') +
+      (artEdit.version ? ' v' + artEdit.version : '') + (artEdit.goarch ? ' · ' + artEdit.goarch : '')
+    : tr('', 'Add artifact');
   artModalErr('');
+  if (artMode === 'channel') loadArtChannel();
+  if (artMode === 'repo') {
+    artModalRepoPane();
+    if (!coresAvail && !coresAvailErr && !coresAvailBusy) loadCoresAvailable();
+  }
+}
+async function loadArtChannel() {
+  if (artMode !== 'channel' || artBusy) return;
+  const channel = $('artChannelSel').value, arch = $('artChannelArch').value;
+  const feed = artChannelFeed = { data: null, arch, rows: [], loading: true, message: '', used: false };
+  const select = $('artChannelCore');
+  select.innerHTML = '<option value="">—</option>';
+  renderArtChannel();
+  try {
+    feed.data = await releaseChannels.get('core', channel, arch);
+    feed.rows = feed.data.cores.filter(r => r && typeof r.core === 'string' && ART_ENG_RE.test(r.core) && r.arch === arch);
+  } catch (e) { feed.message = e.message; }
+  if (artChannelFeed !== feed) return;
+  feed.loading = false;
+  select.innerHTML = '<option value="">' + esc(tr('', 'Pick a core…')) + '</option>' + feed.rows.map(r =>
+    '<option value="' + esc(r.core) + '">' + esc(CORES_ENGINE_NAME[r.core] || r.core) + '</option>').join('');
+  select.value = feed.rows.some(r => r.core === artChannelPick) ? artChannelPick : '';
+  renderArtChannel();
+}
+function artStageCandidate(feed) {
+  if (!feed || !feed.data || feed.data.channel !== $('artChannelSel').value || feed.arch !== $('artChannelArch').value) return null;
+  const row = feed.rows.find(r => r.core === $('artChannelCore').value && r.active_status === 'unknown');
+  return row ? releaseChannels.candidate(feed.data, row.candidate, 'core/' + row.core, feed.arch) : null;
+}
+function renderArtChannel() {
+  const feed = artChannelFeed;
+  const c = artStageCandidate(feed), hasRows = !!feed?.rows.length;
+  const fresh = releaseChannels.fresh(feed?.data);
+  const target = $('artChannelTarget');
+  target.hidden = !c;
+  target.textContent = c ? c.version + ' · ' + c.os + '/' + c.arch + ' · ' + c.name : '';
+  $('artChannelCore').disabled = artBusy || !hasRows;
+  $('artChannelSel').disabled = $('artChannelArch').disabled = $('artChannelCheck').disabled = artBusy;
+  $('artGo').disabled = artBusy || !c || !fresh || !!feed?.used;
+  $('artChannelStatus').textContent = feed?.message || (feed?.loading ? tr('', 'Checking…')
+    : !feed?.data ? releaseChannels.unavailable() : !fresh ? releaseChannels.stale()
+    : !hasRows ? tr('', 'No cores for this channel and architecture.')
+    : $('artChannelCore').value && !c ? releaseChannels.missing() : '');
+}
+async function artStageChannel() {
+  const feed = artChannelFeed, c = artStageCandidate(feed);
+  if (artBusy || !c || feed.used) return;
+  if (!releaseChannels.fresh(feed.data)) { renderArtChannel(); return; }
+  const core = $('artChannelCore').value;
+  feed.used = artBusy = true;
+  feed.message = tr('', 'Downloading and verifying…');
+  renderArtChannel();
+  try {
+    const r = await releaseChannels.post('core', feed.data, c, core);
+    if (!r || r.status !== 'staged' || r.active_status !== 'unknown') throw new Error(tr('', 'The server did not confirm staging.'));
+    feed.message = tr('', 'Artifact staged; the running version has not been confirmed.');
+    loadArtStore(true);
+  } catch (e) { feed.message = e.message; }
+  finally { artBusy = false; renderArtChannel(); }
 }
 function artModalVersion() {
   const sel = $('artVerSel');
@@ -14413,32 +14686,30 @@ function artModalSum() {
     row(tr('', 'Size'), listed ? artSize(listed.size) : '—', false) +
     row(tr('', 'Published'), custom ? '—' : artDateISO(repo.published_at), false);
 }
-function artModalOpen(editRow) {
+async function artModalOpen(editRow) {
+  if (artBusy) return;
+  // The signed-catalog pane exists only on a server that publishes a catalog.
+  const catalog = await releaseChannels.detect();
+  if (artBusy) return;
   const ov = artModalBuild();
   artEdit = editRow || null;
-  artBusy = false;
   $('artBusy').hidden = true;
-  $('artGo').disabled = false;
-  $('artMTitle').textContent = artEdit
-    ? tr('', 'Replace artifact') + ' — ' + ((CORES_ENGINE_NAME[artEdit.engine] || artEdit.engine || '—')) +
-      (artEdit.version ? ' v' + artEdit.version : '') + (artEdit.goarch ? ' · ' + artEdit.goarch : '')
-    : tr('', 'Add artifact');
-  // preset: a repo-sourced row naturally continues from the repo; a manual
-  // upload row keeps its fields (the file itself always re-uploads — rows
-  // are immutable hash+signature pairs, there is no in-place edit)
-  artModalMode(artEdit && artEdit.source !== 'repo' ? 'upload' : 'repo');
-  artModalErr('');
-  if (artEdit && artEdit.source !== 'repo') {
+  artPick = { core: artEdit?.engine || '', version: artEdit?.version || '', arch: '' };
+  artChannelPick = CORES_ALIAS[artPick.core] || artPick.core;
+  $('artChannelSel').value = 'stable';
+  $('artChannelArch').value = releaseChannels.arch(artEdit?.goarch) ? artEdit.goarch : artAutoArch(['amd64', 'arm64']);
+  // A manual-upload row keeps its old form; a repo row enters signed staging
+  // where a catalog exists and stays on the repo pane otherwise.
+  const manual = artEdit && artEdit.source !== 'repo';
+  if (manual) {
     $('artUpEngine').value = artEdit.engine || '';
     $('artUpVersion').value = artEdit.version || '';
     $('artUpArch').value = artEdit.goarch || 'amd64';
     $('artUpName').value = artEdit.artifact || '';
     $('artUpSig').value = artEdit.signature || '';
     $('artUpFile').value = '';
-  } else {
-    artPick = { core: (artEdit && artEdit.engine) || '', version: (artEdit && artEdit.version) || '', arch: '' };
-    artModalRepoPane();
   }
+  artModalMode(manual ? 'upload' : catalog ? 'channel' : 'repo');
   modalShow(ov, artModalClose);
 }
 // (Re)fills the repo pane from the current feed data — including the honest
@@ -14482,6 +14753,7 @@ function artModalRepoPane() {
 }
 async function artModalSubmit() {
   if (artBusy) return;
+  if (artMode === 'channel') return artStageChannel();
   artModalErr('');
   const fd = new FormData();
   let label = '';
@@ -14592,7 +14864,7 @@ async function apiForm(path, fd) {
 }
 (function artStoreWire() {
   const add = $('engArtAdd');
-  if (add) add.addEventListener('click', () => { if (!coresAvail && !coresAvailErr && !coresAvailBusy) loadCoresAvailable(); artModalOpen(null); });
+  if (add) add.addEventListener('click', () => artModalOpen(null));
   const ref = $('engArtRefresh');
   if (ref) ref.addEventListener('click', () => { loadArtStore(true); loadCoresAvailable(true); });
   const card = $('engArtCard');
@@ -14600,7 +14872,7 @@ async function apiForm(path, fd) {
     const rep = e.target.closest('[data-art-replace]');
     if (rep) {
       const row = (artList || []).find(x => String(x.id) === rep.getAttribute('data-art-replace'));
-      if (row) { if (!coresAvail && !coresAvailErr && !coresAvailBusy) loadCoresAvailable(); artModalOpen(row); }
+      if (row) artModalOpen(row);
       return;
     }
     const del = e.target.closest('[data-art-del]');
