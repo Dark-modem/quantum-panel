@@ -346,11 +346,14 @@ sign "$OUT/bin/quantum-panel-linux-arm64"
 sign "$OUT/bin/checksums.txt"
 go="$GOTOOLCHAIN"; [ -z "${STUB_GO:-}" ] || go=go1.23.4
 python3 -I - "$OUT/MANIFEST.json" "$VERSION" "${STUB_PANEL_SHA:-$PANEL_SHA}" "$AGENT_SHA" "$go" <<'PY'
-import json, sys
+import json, os, sys
 path, version, panel, agent, go = sys.argv[1:6]
+protocol = "b663ea5" * 5 + "58ca8"   # a commit, in full
+if os.environ.get("STUB_PROTOCOL_SHORT"):
+    protocol = protocol[:12]         # what the builder writes without the protocol checkout
 json.dump({"release": version, "go_version": go, "engine_key_pin_fingerprint": "40ab0b9f1360cc99",
            "sources": {"panel": {"sha": panel}, "agent": {"sha": agent},
-                       "protocol": {"sha": "b663ea5" * 5 + "b663ea", "pin_mismatch": 0}}}, open(path, "w"), indent=1)
+                       "protocol": {"sha": protocol, "pin_mismatch": 0}}}, open(path, "w"), indent=1)
 PY
 sign "$OUT/MANIFEST.json"
 python3 -I - "$OUT" "$OUT.zip" <<'PY'
@@ -388,6 +391,8 @@ A1="$(sha_of agent-main)"; A2="$(sha_of agent-dev)"
 mkdir -p "$ROOT/cores" "$ROOT/agent"
 printf 'the engine ledger\n' > "$ROOT/cores/README.md"
 printf 'module github.com/Dark-modem/quantum-agent\n\ngo 1.23\n' > "$ROOT/agent/go.mod"
+# The protocol repository, where the workflow puts it: next to the panel's checkout.
+git init -q "$ROOT/quantum-protocol"
 for d in tools cores agent; do
     git init -q "$ROOT/$d"
     git -C "$ROOT/$d" config user.name test
@@ -864,6 +869,17 @@ assert_eq "…and the two commits to build" "$sha $AGENT_SHA" "$(grep -E '^PANEL
 assert_has "…the run prints the manifest it checked" "MANIFEST: release v1.0.0"
 assert_has "…and the verifier's word" "VERIFY OK"
 assert_has "…and the digests" "quantum-panel-linux-amd64"
+assert_has "…and the protocol commit, in full" "protocol b663ea5b663"
+fresh; mv "$ROOT/quantum-protocol" "$ROOT/protocol-away"
+build v1.0.0 SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=strict
+assert_rc 1 "without the protocol repository next to the panel nothing is built"
+assert_has "…and the run says where it has to be" "is not checked out next to the panel"
+[ ! -d "$ROOT/tools/dist" ] && ok "…and the builder never ran" || bad "…and the builder never ran" "it did"
+mv "$ROOT/protocol-away" "$ROOT/quantum-protocol"
+fresh; build v1.0.0 SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=strict STUB_PROTOCOL_SHORT=1
+assert_rc 1 "a bundle that does not name the protocol commit in full is refused"
+assert_has "…saying what it names instead" "protocol is b663ea5b663e, not a commit"
+[ ! -e "$ROOT/work/build.env" ] && ok "…and leaves no build.env" || bad "…and leaves no build.env" "there is one"
 fresh; cp "$key_b" "$ROOT/work/signing.key"; chmod 600 "$ROOT/work/signing.key"
 build v0.0.0-rehearsal.20261207.aaaaaaa SIGNING_KEY="$ROOT/work/signing.key" PIN_MODE=skip
 assert_rc 0 "a rehearsal builds with a throwaway key"
@@ -1235,7 +1251,15 @@ assert_line "a rehearsal's files go to the run's artifacts only" "        if: st
 assert_line "publishing waits for the plan" "        if: steps.plan.outputs.publish == '1'"
 assert_line "marking Latest waits for the plan" "        if: steps.plan.outputs.promote == '1'"
 assert_line "moving the file waits for the plan" "        if: steps.plan.outputs.marker == '1'"
-[ "$(grep -c -F -x -- "          persist-credentials: false" "$WORKFLOW")" -eq 4 ] && ok "the build's four checkouts carry no token" || bad "the build's four checkouts carry no token" "$(grep -c -F -x -- '          persist-credentials: false' "$WORKFLOW")"
+[ "$(grep -c -F -x -- "          persist-credentials: false" "$WORKFLOW")" -eq 5 ] && ok "the build's five checkouts carry no token" || bad "the build's five checkouts carry no token" "$(grep -c -F -x -- '          persist-credentials: false' "$WORKFLOW")"
+assert_line "the protocol repository sits next to the panel's checkout, where the builder reads it" "          path: quantum-protocol"
+top_env="$(awk '/^env:/{on=1; next} /^jobs:/{on=0} on' "$WORKFLOW")"
+if printf '%s\n' "$top_env" | grep -q -E '\$\{\{ *(runner|steps|env|job|needs|strategy|matrix)\.'; then
+    bad "the env block above the jobs reads nothing GitHub refuses there (a run whose file does never starts)" "$(printf '%s ' "$top_env")"
+else
+    ok "the env block above the jobs reads nothing GitHub refuses there"
+fi
+assert_line "…so the run's directory is the workspace's, not the runner's" '  WORK: ${{ github.workspace }}/release-work'
 grep -q -E '^ *pull_request:' "$WORKFLOW" && bad "nothing runs on a pull request" "it does" || ok "nothing runs on a pull request"
 grep -q -F -x -- "          path: marker" "$WORKFLOW" && ok "one checkout may push: main, for the version file" || bad "one checkout may push: main, for the version file" "none"
 assert_line "…only for a pre-release, a promotion or the moving of the file" "        if: (steps.plan.outputs.publish == '1' && steps.plan.outputs.kind == 'prerelease') || steps.plan.outputs.marker == '1' || steps.plan.outputs.promote == '1'"
@@ -1247,7 +1271,7 @@ for script in release-plan.sh release-build.sh release-publish.sh release-promot
     [ -f "$SCRIPTS/$script" ] && ok "…which exists" || bad "…which exists" "missing"
 done
 [ "$(grep -c -F "run: bash panel/.github/scripts/" "$WORKFLOW")" -eq 5 ] && ok "and runs these five scripts and no other file" || bad "and runs these five scripts and no other file" "$(grep -c -F 'run: bash panel/.github/scripts/' "$WORKFLOW")"
-for step in "Check out the agent commit" "Check out the release tools" "Check out the engine ledger" "Set up Go" "Build, verify and lay out the release"; do
+for step in "Check out the agent commit" "Check out the release tools" "Check out the engine ledger" "Check out the protocol repository" "Set up Go" "Build, verify and lay out the release"; do
     n="$(grep -n -F -x -- "      - name: $step" "$WORKFLOW" | cut -d: -f1)"
     [ -n "$n" ] && [ "$(sed -n "$((n + 1))p" "$WORKFLOW")" = "        if: steps.plan.outputs.build == '1'" ] && ok "\"$step\" waits for the plan" || bad "\"$step\" waits for the plan" "line $n"
 done

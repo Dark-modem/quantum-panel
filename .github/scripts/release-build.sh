@@ -7,6 +7,7 @@
 #   VERSION PANEL_SHA AGENT_SHA   what to build: the bundle's name, the commits
 #   PANEL_DIR AGENT_DIR           checkouts of those commits
 #   RELEASE_TOOLS CORES_DIR       checkouts of quantum-release and quantum-cores
+#                                 (the protocol repository must sit next to PANEL_DIR)
 #   WORK                          the run's directory
 #   SIGNING_KEY                   the file the workflow wrote the release key to
 #   PIN_MODE                      strict (a publishable build) or skip (a rehearsal)
@@ -38,6 +39,11 @@ esac
 [ -f "$RELEASE_TOOLS/scripts/build-release.sh" ] || rel_fail "RELEASE_TOOLS does not hold the quantum-release repository"
 [ -s "$RELEASE_TOOLS/keys/engine-pub.b64" ] || rel_fail "keys/engine-pub.b64 is missing from quantum-release"
 [ -d "$CORES_DIR" ] || rel_fail "CORES_DIR is not a checkout of quantum-cores"
+# The builder records the protocol commit both go.mod files pin, and reads it
+# from a checkout of the protocol repository next to the panel's. Without that
+# checkout it writes the short pin instead — caught here, before anything is built.
+protocol_dir="$(cd "$PANEL_DIR/.." && pwd)/quantum-protocol"
+[ -d "$protocol_dir/.git" ] || rel_fail "the protocol repository is not checked out next to the panel ($protocol_dir), so the bundle could not record the protocol commit"
 [ -f "$SIGNING_KEY" ] || rel_fail "the signing key file is missing — the secret QUANTUM_SIGNING_KEY is not set; the owner has to allow it once"
 perm="$(stat -c %a "$SIGNING_KEY")"
 [ "$perm" = 600 ] || [ "$perm" = 400 ] || rel_fail "the signing key file is readable by others (mode $perm)"
@@ -69,7 +75,7 @@ bash "$RELEASE_TOOLS/scripts/verify-bundle.sh" "$ZIP" "$ZIP_SHA256"
 
 # What the bundle says about itself must be what this run was asked for.
 python3 -I - "$RELEASE_TOOLS/dist/quantum-bundle-$VERSION/MANIFEST.json" "$VERSION" "$PANEL_SHA" "$AGENT_SHA" "$EXPECT_GO" <<'PY' || exit 1
-import json, sys
+import json, re, sys
 manifest = json.load(open(sys.argv[1]))
 version, panel, agent, go = sys.argv[2:6]
 sources = manifest.get("sources", {})
@@ -82,6 +88,8 @@ if sources.get("agent", {}).get("sha") != agent:
     wrong.append("agent is %s" % sources.get("agent", {}).get("sha"))
 if sources.get("protocol", {}).get("pin_mismatch") not in (0, False):
     wrong.append("panel and agent pin different protocol commits")
+if not re.fullmatch(r"[0-9a-f]{40}", sources.get("protocol", {}).get("sha") or ""):
+    wrong.append("protocol is %s, not a commit" % sources.get("protocol", {}).get("sha"))
 if manifest.get("go_version") != go:
     wrong.append("built with %s, not %s" % (manifest.get("go_version"), go))
 if wrong:

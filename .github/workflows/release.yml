@@ -18,8 +18,12 @@ name: release
 # first asks release-plan.sh what to do; the same pair of commits is never
 # built twice.
 #
-# The release key is the secret QUANTUM_SIGNING_KEY of this repository; it
-# was put there with the owner's consent. Without it only a rehearsal runs.
+# The release key is the secret QUANTUM_SIGNING_KEY of this repository. It is
+# put there once, with the owner's consent; until then only a rehearsal runs.
+#
+# What GitHub accepts where is narrow: the env block below the triggers may
+# read the repository (github.*) and the secrets, and nothing of the runner or
+# of a step — a run whose file breaks that rule never starts at all.
 on:
   push:
     branches: [main]
@@ -51,8 +55,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WORK: ${{ runner.temp }}/quantum-release
-  KEY_FILE: ${{ runner.temp }}/quantum-release/signing.key
+  WORK: ${{ github.workspace }}/release-work
+  KEY_FILE: ${{ github.workspace }}/release-work/signing.key
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
@@ -112,6 +116,18 @@ jobs:
           repository: Dark-modem/quantum-cores
           ref: main
           path: cores
+          persist-credentials: false
+
+      # Next to the panel's checkout, because that is where the builder reads
+      # the protocol commit from — the one commit both go.mod files pin.
+      - name: Check out the protocol repository
+        if: steps.plan.outputs.build == '1'
+        uses: actions/checkout@v4
+        with:
+          repository: Dark-modem/quantum-protocol
+          ref: main
+          path: quantum-protocol
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Go
