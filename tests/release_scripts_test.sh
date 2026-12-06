@@ -1375,6 +1375,32 @@ for script in release-plan.sh release-build.sh release-publish.sh release-promot
     [ -f "$SCRIPTS/$script" ] && ok "…which exists" || bad "…which exists" "missing"
 done
 [ "$(grep -c -F "run: bash panel/.github/scripts/" "$WORKFLOW")" -eq 5 ] && ok "and runs these five scripts and no other file" || bad "and runs these five scripts and no other file" "$(grep -c -F 'run: bash panel/.github/scripts/' "$WORKFLOW")"
+# What each script says it needs is handed to it by its step. The test runs
+# the scripts with everything they need, so it cannot see a step that hands
+# too little — a run started by hand on 2026-12-07 did: a promotion was not
+# told where the release tools are.
+step_env() { # step name → the variables the env block of that step sets
+    local n
+    n="$(grep -n -F -x -- "      - name: $1" "$WORKFLOW" | cut -d: -f1)"
+    [ -n "$n" ] || return 1
+    sed -n "$((n + 1)),\$p" "$WORKFLOW" | sed -n -e '/^      - /Q' -e '/^        run:/Q' -e '/^        uses:/Q' -e 'p' | sed -n 's/^          \([A-Z_0-9]*\):.*/\1/p'
+}
+needs_env() { # step name variable…
+    local step="$1" have; shift
+    have="$(step_env "$step")" || { bad "$step has a step" "no step of that name"; return; }
+    for v in "$@"; do
+        if printf '%s\n' "$have" | grep -q -x -- "$v"; then ok "$step hands the script $v"; else bad "$step hands the script $v" "its env block sets: $(printf '%s ' $have)"; fi
+    done
+}
+needs_env "Decide what this run does" KIND EVENT_NAME GITHUB_REF GITHUB_SHA PAYLOAD_SHA INPUT_VERSION PANEL_DIR WORK
+needs_env "Put the release key in a file" RELEASE_KEY
+needs_env "Build, verify and lay out the release" VERSION PANEL_SHA AGENT_SHA PANEL_DIR AGENT_DIR RELEASE_TOOLS CORES_DIR WORK SIGNING_KEY PIN_MODE
+needs_env "Publish the release" KIND TAG PANEL_SHA AGENT_SHA WORK RELEASE_TOOLS MARKER_DIR
+needs_env "Mark the release Latest (the owner's confirmation)" TAG WORK RELEASE_TOOLS MARKER_DIR
+needs_env "Move latest-release.txt to the published release" TAG MARKER_DIR
+for line in '  WORK: ${{ github.workspace }}/release-work' '  KEY_FILE: ${{ github.workspace }}/release-work/signing.key' '  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'; do
+    assert_line "the whole run gets: $line" "$line"
+done
 for step in "Check out the agent commit" "Check out the engine ledger" "Check out the protocol repository" "Set up Go" "Build, verify and lay out the release"; do
     n="$(grep -n -F -x -- "      - name: $step" "$WORKFLOW" | cut -d: -f1)"
     [ -n "$n" ] && [ "$(sed -n "$((n + 1))p" "$WORKFLOW")" = "        if: steps.plan.outputs.build == '1'" ] && ok "\"$step\" waits for the plan" || bad "\"$step\" waits for the plan" "line $n"

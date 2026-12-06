@@ -223,6 +223,7 @@ jobs:
         env:
           TAG: ${{ steps.plan.outputs.tag }}
           WORK: ${{ env.WORK }}
+          RELEASE_TOOLS: ${{ github.workspace }}/release-tools
           MARKER_DIR: ${{ github.workspace }}/marker
         run: bash panel/.github/scripts/release-promote.sh
 
