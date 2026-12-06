@@ -664,6 +664,35 @@ assert_eq "…the last commit changed only the file" "latest-release.txt" "$(ori
 assert_eq "…and stands on the other change" "other.txt" "$(origin_changed "$(git -C "$ROOT/origin.git" rev-parse refs/heads/main^)")"
 assert_has "…the run says it wrote again" "writing it again on top of main"
 assert_eq "…and the author is the workflow's" "github-actions[bot]" "$(git -C "$ROOT/origin.git" log -1 --format=%an refs/heads/main)"
+# The guard is asked inside every attempt, after the fetch. Something lands
+# under the first push — here only a file the guard looks at: the move stops
+# on the second attempt, and that is not an error. Nothing was written.
+rm "$ROOT/marker/.git/hooks/pre-push"
+lib -- "seen() { [ ! -e '$ROOT/guard-no' ]; }; rel_marker_commit '$ROOT/marker' v1.2.6 seen"
+assert_rc 0 "control: a guard that says yes lets the move through"
+assert_eq "…the file names the release" v1.2.6 "$(origin_marker)"
+rm -f "$ROOT/guard-no"
+cat > "$ROOT/marker/.git/hooks/pre-push" <<HOOK
+#!/bin/sh
+[ -e "$ROOT/hook-used" ] && exit 0
+touch "$ROOT/hook-used" "$ROOT/guard-no"
+git -C "$ROOT/push" pull -q --ff-only origin main
+printf 'someone else\n' >> "$ROOT/push/other.txt"
+git -C "$ROOT/push" commit -q -am "a change from someone else"
+git -C "$ROOT/push" push -q origin main
+HOOK
+chmod +x "$ROOT/marker/.git/hooks/pre-push"
+rm -f "$ROOT/hook-used"
+lib -- "seen() { [ ! -e '$ROOT/guard-no' ]; }; rel_marker_commit '$ROOT/marker' v1.2.7 seen"
+assert_rc 0 "a guard that turns no under the first push ends the move, and that is not an error"
+assert_eq "…the file was not moved" v1.2.6 "$(origin_marker)"
+assert_has "…the run says it was not moved" "latest-release.txt was not moved"
+lib -- "answer() { return 2; }; rel_marker_commit '$ROOT/marker' v1.2.8 answer"
+assert_rc 2 "a guard that gets no answer from GitHub → 2, and nothing is written"
+assert_eq "…the file was not moved on a guess" v1.2.6 "$(origin_marker)"
+lib -- "never() { return 2; }; rel_marker_commit '$ROOT/marker' v1.2.6 never"
+assert_rc 0 "…but a file that names the release already is left alone before any question"
+rm "$ROOT/marker/.git/hooks/pre-push"
 
 # =============================================================================
 echo "# the plan: a push to main"
@@ -999,6 +1028,32 @@ assert_rc 0 "a pre-release that is not the newest is published all the same"
 assert_eq "…but the version file does not go backwards" v0.9.0 "$(origin_marker)"
 assert_has "…the run says it is not the newest" "not the newest release"
 world; git_world
+sha="$(panel_commit "a change")"
+stage="$(make_stage v1.0.0 "$key_a" "$sha" "$A1")"
+# A promotion lands while the file is being moved — its label, and its own
+# line in the file (it runs in a group of its own, so it can): the question
+# is asked again after the push was refused, and the promotion wins.
+cat > "$ROOT/marker/.git/hooks/pre-push" <<HOOK
+#!/bin/sh
+[ -e "$ROOT/hook-used" ] && exit 0
+touch "$ROOT/hook-used"
+PATH="$ROOT/bin:$PATH" GH_STATE="$ROOT/state" GH_LOG="$ROOT/log" \\
+    gh release create v9.9.9 --repo "$PANEL" --target "$P3" --title v9.9.9 --notes-file "$ROOT/empty.md" --draft=false --prerelease=false --latest >/dev/null 2>&1
+git -C "$ROOT/push" pull -q --ff-only origin main
+printf 'v9.9.9\n' > "$ROOT/push/latest-release.txt"
+git -C "$ROOT/push" commit -q -am "latest-release.txt: v9.9.9"
+git -C "$ROOT/push" push -q origin main
+HOOK
+chmod +x "$ROOT/marker/.git/hooks/pre-push"
+rm -f "$ROOT/hook-used"
+pre
+assert_rc 0 "a promotion that lands under the moving of the version file"
+assert_eq "…the pre-release is out" "false true" "$(release_field v1.0.0 draft) $(release_field v1.0.0 prerelease)"
+assert_eq "…the file keeps the promotion's line, not the pre-release's" v9.9.9 "$(origin_marker)"
+assert_has "…the run says what it saw on asking again" "the release marked Latest is v9.9.9"
+assert_has "…and that it wrote nothing" "latest-release.txt was not moved"
+world; git_world
+world; git_world
 printf 'v1.0.0\n' > "$ROOT/push/latest-release.txt"
 git -C "$ROOT/push" commit -q -am "someone moved the file"
 git -C "$ROOT/push" push -q origin main
@@ -1007,6 +1062,33 @@ publish KIND=prerelease TAG=v1.0.0 "PANEL_SHA=$P1" "AGENT_SHA=$A1" "MARKER_DIR=$
 assert_rc 0 "a pre-release the file already names"
 assert_has "…the run says so" "already names v1.0.0"
 assert_eq "…and nothing is committed" "$before" "$(origin_head)"
+
+echo "# when the version file may move"
+world; git_world
+seed v1.0.0 "$P1" "$seed_stage" "$ROOT/empty.md" --prerelease --latest=false
+lib -- 'rel_marker_wanted v1.0.0'; assert_rc 0 "no release marked Latest and the release is the newest → yes"
+lib -- 'rel_marker_wanted v0.9.9'; assert_rc 1 "another release than the newest → no"
+assert_has "…and the reason is logged" "v0.9.9 is not the newest release"
+seed v9.9.9 "$P3" "$seed_stage" "$ROOT/empty.md" --draft=false --prerelease=false --latest
+lib -- 'rel_marker_wanted v9.9.9'; assert_rc 1 "a release is marked Latest → no, not even for that release"
+assert_has "…and the reason is logged" "the release marked Latest is v9.9.9"
+run TAG=v1.0.0 MARKER_DIR="$ROOT/marker" -- bash "$SCRIPTS/release-marker.sh"
+assert_rc 0 "so the repair of the version file moves nothing while a release is marked Latest"
+assert_eq "…the file stays" v0.9.0 "$(origin_marker)"
+assert_has "…and the run says why" "the release marked Latest is v9.9.9"
+world
+seed v1.0.0 "$P1" "$seed_stage" "$ROOT/empty.md" --prerelease --latest=false
+GH_FAIL=releases/latest lib -- 'rel_marker_wanted v1.0.0'; assert_rc 2 "GitHub not answering about Latest → 2, never read as none"
+GH_FAIL=releases lib -- 'rel_marker_wanted v1.0.0'; assert_rc 2 "…nor about the releases → 2"
+world; git_world
+seed v1.0.0 "$P1" "$seed_stage" "$ROOT/empty.md" --prerelease --latest=false
+lib "GH_FAIL=releases/latest" -- "rel_marker_commit $ROOT/marker v1.0.0 rel_marker_wanted"; assert_rc 2 "so nothing is written to main while GitHub will not say what is Latest"
+lib "GH_FAIL=releases?per_page" -- "rel_marker_commit $ROOT/marker v1.0.0 rel_marker_wanted"; assert_rc 2 "…nor which release is the newest"
+assert_eq "…the file stays" v0.9.0 "$(origin_marker)"
+run "GH_FAIL=releases/latest" TAG=v1.0.0 MARKER_DIR="$ROOT/marker" -- bash "$SCRIPTS/release-marker.sh"
+assert_rc 1 "and the repair of the file fails then, instead of guessing"
+assert_has "…saying to start the workflow again" "start the workflow again"
+assert_eq "…the file still stays" v0.9.0 "$(origin_marker)"
 
 echo "# a Dev build"
 world; git_world
@@ -1260,8 +1342,11 @@ assert_line "a notification from the agent repository triggers it" "    types: [
 assert_line "by hand, with the four kinds" "        options: [prerelease, dev, latest, rehearsal]"
 assert_line "…and a rehearsal as the default: the button does nothing public" "        default: rehearsal"
 assert_line "it may create releases and push to main" "  contents: write"
-assert_line "one run at a time" "  group: release"
-assert_line "…and a run is never cancelled halfway" "  cancel-in-progress: false"
+IFS= read -r -d '' want_group <<'Y' || true
+  group: ${{ format('release-{0}{1}', github.event.inputs.kind || 'pre', github.event.inputs.kind == 'rehearsal' && github.run_id || '') }}
+Y
+assert_line "one publication of a kind at a time, each kind in a group of its own (GitHub cancels a waiting run when a second one arrives in its group)" "$want_group"
+assert_line "…and a run in progress is never cancelled" "  cancel-in-progress: false"
 assert_line "the release key is the owner's secret, nothing else" '          RELEASE_KEY: ${{ secrets.QUANTUM_SIGNING_KEY }}'
 assert_line "a notification run waits for a following panel merge" "        if: github.event_name == 'repository_dispatch'"
 assert_line "…five minutes" "        run: sleep 300"
@@ -1290,10 +1375,17 @@ for script in release-plan.sh release-build.sh release-publish.sh release-promot
     [ -f "$SCRIPTS/$script" ] && ok "…which exists" || bad "…which exists" "missing"
 done
 [ "$(grep -c -F "run: bash panel/.github/scripts/" "$WORKFLOW")" -eq 5 ] && ok "and runs these five scripts and no other file" || bad "and runs these five scripts and no other file" "$(grep -c -F 'run: bash panel/.github/scripts/' "$WORKFLOW")"
-for step in "Check out the agent commit" "Check out the release tools" "Check out the engine ledger" "Check out the protocol repository" "Set up Go" "Build, verify and lay out the release"; do
+for step in "Check out the agent commit" "Check out the engine ledger" "Check out the protocol repository" "Set up Go" "Build, verify and lay out the release"; do
     n="$(grep -n -F -x -- "      - name: $step" "$WORKFLOW" | cut -d: -f1)"
     [ -n "$n" ] && [ "$(sed -n "$((n + 1))p" "$WORKFLOW")" = "        if: steps.plan.outputs.build == '1'" ] && ok "\"$step\" waits for the plan" || bad "\"$step\" waits for the plan" "line $n"
 done
+# A promotion checks the release's files before it changes the label: it
+# needs the release tools although it builds nothing (a run started by hand
+# on 2026-12-07 showed the tools missing there).
+n="$(grep -n -F -x -- "      - name: Check out the release tools" "$WORKFLOW" | cut -d: -f1)"
+if [ -n "$n" ] && [ "$(sed -n "$((n + 1))p" "$WORKFLOW")" = "        if: steps.plan.outputs.build == '1' || steps.plan.outputs.promote == '1'" ]; then
+    ok "the release tools are checked out for a build and for a promotion"
+else bad "the release tools are checked out for a build and for a promotion" "line ${n:-none}: $(sed -n "$((n + 1))p" "$WORKFLOW")"; fi
 [ -f "$(dirname "$WORKFLOW")/dev-runtime.yml" ] && bad "the dormant dev-runtime.yml is gone" "it is still there" || ok "the dormant dev-runtime.yml is gone"
 
 printf '== release workflow scripts: %d passed, %d failed ==\n' "$PASS" "$FAIL"

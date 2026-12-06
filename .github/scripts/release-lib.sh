@@ -186,6 +186,27 @@ for page in json.load(sys.stdin):
     esac
 }
 
+# Whether latest-release.txt on main may name TAG: it is the release a plain
+# install gets — no release is marked Latest, and TAG is the newest one.
+#   returns 0 yes · 1 no (the reason is logged) · 2 GitHub did not answer
+# Publish asks this, and the repair of a run that died before moving the file.
+# A promotion never does: there the owner has said which release it is.
+rel_marker_wanted() { # tag
+    local rc=0 latest newest
+    latest="$(rel_latest)" || rc=$?
+    [ "$rc" -ne 2 ] || return 2
+    if [ "$rc" -eq 0 ]; then
+        rel_log "the release marked Latest is $latest: latest-release.txt stays where it is"
+        return 1
+    fi
+    newest="$(rel_newest_release)" || return 2
+    if [ "$newest" != "$1" ]; then
+        rel_log "$1 is not the newest release: latest-release.txt stays where it is"
+        return 1
+    fi
+    return 0
+}
+
 # The release that was built from exactly these two commits.
 #   returns 0 and prints its tag · 3 when there is none · 4 when one exists but
 #   is incomplete (a draft, or not twelve assets; its tag on stderr) · 2 no answer
@@ -409,9 +430,14 @@ rel_need_checkout() { # directory what-for
 }
 
 # latest-release.txt on main names TAG — the version a plain install gets.
+# GUARD, when one is given, is a function asked inside every attempt, after
+# main was fetched and before anything is written: 1 from it ends the move
+# with nothing wrong (the file is right where it is), 2 as "GitHub did not
+# answer". Asked there and not once before, a promotion that lands meanwhile
+# always wins — its line in the file is never overwritten by a pre-release's.
 # The commit carries [skip ci]: it must not start another run.
-rel_marker_commit() { # checkout-dir tag
-    local dir="$1" tag="$2" attempt current
+rel_marker_commit() { # checkout-dir tag [guard]
+    local dir="$1" tag="$2" guard="${3:-}" attempt current rc=0
     for attempt in 1 2 3; do
         git -C "$dir" fetch --quiet origin main
         git -C "$dir" checkout --quiet -B main FETCH_HEAD
@@ -419,6 +445,15 @@ rel_marker_commit() { # checkout-dir tag
         if [ "$current" = "$tag" ]; then
             rel_log "latest-release.txt on main already names $tag"
             return 0
+        fi
+        if [ -n "$guard" ]; then
+            rc=0
+            "$guard" "$tag" || rc=$?
+            [ "$rc" -ne 2 ] || return 2
+            if [ "$rc" -ne 0 ]; then
+                rel_log "latest-release.txt was not moved"
+                return 0
+            fi
         fi
         printf '%s\n' "$tag" > "$dir/latest-release.txt"
         git -C "$dir" add latest-release.txt

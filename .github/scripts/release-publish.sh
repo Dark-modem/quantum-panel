@@ -111,20 +111,11 @@ rel_log "published $tag: https://github.com/$REL_REPO/releases/tag/$tag"
 
 if [ "$KIND" = prerelease ]; then
     # The version a plain install gets: until a release is marked Latest the
-    # newest pre-release, and only the newest — never an older one.
-    rc=0
-    latest="$(rel_latest)" || rc=$?
-    [ "$rc" -ne 2 ] || rel_fail "published $tag, but GitHub did not say which release is marked Latest, so latest-release.txt was not moved — start the workflow again (kind prerelease) to move it"
-    if [ "$rc" -eq 0 ]; then
-        rel_log "the release marked Latest is $latest: latest-release.txt stays where it is"
-    else
-        newest="$(rel_newest_release)" || rel_fail "published $tag, but the releases could not be read, so latest-release.txt was not moved — start the workflow again (kind prerelease) to move it"
-        if [ "$newest" = "$tag" ]; then
-            rel_marker_commit "$MARKER_DIR" "$tag"
-        else
-            rel_log "$tag is not the newest release: latest-release.txt stays where it is"
-        fi
-    fi
+    # newest pre-release, and only the newest — never an older one. The
+    # question is answered inside the commit, after main was fetched, so a
+    # promotion that lands meanwhile wins.
+    rel_marker_commit "$MARKER_DIR" "$tag" rel_marker_wanted \
+        || rel_fail "published $tag, but GitHub did not say which release is marked Latest or which is the newest, so latest-release.txt was not moved — start the workflow again (kind prerelease) to move it"
 else
     rel_prune_dev "$tag"
 fi

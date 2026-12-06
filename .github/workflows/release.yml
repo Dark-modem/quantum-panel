@@ -49,9 +49,15 @@ on:
 permissions:
   contents: write
 
-# One run at a time: a second one waits for the first; none is cancelled halfway.
+# One publication of a kind at a time — and never a run by hand in the way
+# of another. GitHub keeps ONE waiting run per group and cancels it when a
+# second one arrives (seen on 2026-12-07: a run started by hand cancelled a
+# waiting one), so a promotion, a Dev build and a rehearsal each wait in a
+# group of their own, a rehearsal even alone per run, for it only reads. A
+# run in progress is never cancelled; where a waiting pre-release run is
+# replaced, the newer one builds what main is then — the same, or more.
 concurrency:
-  group: release
+  group: ${{ format('release-{0}{1}', github.event.inputs.kind || 'pre', github.event.inputs.kind == 'rehearsal' && github.run_id || '') }}
   cancel-in-progress: false
 
 env:
@@ -102,8 +108,10 @@ jobs:
           path: agent
           persist-credentials: false
 
+      # A promotion needs the release tools too: the release's files are
+      # checked once more before its label changes.
       - name: Check out the release tools
-        if: steps.plan.outputs.build == '1'
+        if: steps.plan.outputs.build == '1' || steps.plan.outputs.promote == '1'
         uses: actions/checkout@v7
         with:
           repository: Dark-modem/quantum-release
