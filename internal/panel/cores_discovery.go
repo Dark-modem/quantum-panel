@@ -14,20 +14,32 @@
 // engine-artifact key — BEFORE anything is stored or served to agents
 // (finishEngineArtifactStore, shared verbatim with the manual upload
 // path). Agents still download + re-verify against their build-pinned key
-// on their side. The manual upload path stays working UNCHANGED; repo
-// resolution is strictly additive (POST /api/mesh/engines/artifacts with
-// source=repo and no file field).
+// on their side. Explicit signed-channel candidates use separate private
+// staging: importing them must not change what a legacy agent can pick.
+// The manual upload and omitted-channel repo paths stay unchanged.
 
 package panel
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"debug/elf"
 	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -319,19 +331,30 @@ func discoverCores(rels []ghRelease) []coreRow {
 	return rows
 }
 
-// handleCoresAvailable is GET /api/cores/available (§2.22): the cores the
-// quantum-cores repository has published, on the §2.20 feed mechanism.
-// Honest partial answers: cores is null when nothing is discoverable
-// (empty repo / no contract-shaped tags / unreachable — the error field
-// distinguishes unreachable), a row carries error when that core's latest
-// release is unusable. checked_at = the last SUCCESSFUL fetch.
-//
-// BACKEND-43 addendum: each row additionally carries the core's
-// MANIFEST.json methods[] VERBATIM (null = not published / unreachable)
-// and the installed_version/outdated pair from the enrolled agents'
-// reported engine versions (null = unknown on either side). Both fills are
-// best-effort — a manifest miss or a closed store never fails the row.
+// Only an explicit selector invokes strict parsing. The legacy handler
+// deliberately ignores malformed refresh values, but a malformed channel
+// pair must not accidentally trigger its live feed. Scan keys even when
+// url.ParseQuery would drop a pair (for example an invalid value escape).
+func coreChannelQueryPresent(raw string) bool {
+	for _, pair := range strings.FieldsFunc(raw, func(r rune) bool { return r == '&' || r == ';' }) {
+		key, _, _ := strings.Cut(pair, "=")
+		if key, err := url.QueryUnescape(key); err == nil && strings.EqualFold(key, "channel") {
+			return true
+		}
+	}
+	return false
+}
+
+// handleCoresAvailable is GET /api/cores/available (§2.22). An explicit
+// channel selects only that signed catalog scope. Without a channel, this
+// retains the legacy GitHub feed and its best-effort manifest/status fields.
 func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
+	if coreChannelQueryPresent(r.URL.RawQuery) {
+		if channel, invalid := releaseChannelQuery(w, r.URL.RawQuery); !invalid {
+			handleCoreChannelAvailable(w, r, channel)
+		}
+		return
+	}
 	if r.URL.Query().Get("refresh") == "1" {
 		dropCoresReleaseCache()
 		dropCoresManifestCache()
@@ -365,7 +388,470 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, resp)
 }
 
-// ---- repo-source resolution for the artifacts store (§2.22) ---------------
+// ---- one-agent selective FRP activation ----------------------------------
+
+const (
+	coreSelectiveProbeOp = "core.frp.selective.probe.v1"
+	coreSelectiveApplyOp = "core.frp.selective.apply.v1"
+	coreSelectiveCap     = "frp-single-server-exec-v1"
+	coreSelectiveHeader  = "X-Quantum-Core-Grant"
+	coreSelectiveMaxPack = 32 << 20 // bounded on both sides of the enrolled transport
+)
+
+var (
+	coreSelectiveAgentID  = regexp.MustCompile(`^agt_[0-9a-f]{12}$`)
+	coreSelectiveTunnelID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	coreSelectiveApplyMu  sync.Mutex
+	coreScopedCommand     = func(c *agentConn, op string, p map[string]string, budget time.Duration) (agentCommandResult, error) {
+		return c.command(op, p, budget, true)
+	}
+)
+
+type coreSelectiveSelection struct {
+	Channel   string `json:"channel"`
+	Arch      string `json:"arch"`
+	Candidate string `json:"candidate_id"`
+}
+
+type coreSelectiveProof struct {
+	Status     string `json:"status"`
+	Capability string `json:"capability"`
+	AgentID    string `json:"agent_id"`
+	Arch       string `json:"arch"`
+	InstanceID string `json:"instance_id"`
+	PID        int    `json:"pid"`
+	ExecSHA    string `json:"exec_sha256"`
+	Candidate  string `json:"candidate_id"`
+	ArchiveSHA string `json:"archive_sha256"`
+}
+
+func (s coreSelectiveSelection) exact(c *releaseChannelCatalog) (releaseChannelEntry, bool) {
+	if c == nil || !time.Now().Before(c.ExpiresAt) {
+		return releaseChannelEntry{}, false
+	}
+	e, ok := selectCoreChannelEntry(c, "frp", s.Channel, s.Arch)
+	return e, ok && c.candidate(e, "").ID == s.Candidate
+}
+
+func coreSelectiveParseProof(res agentCommandResult, agentID, arch string) (coreSelectiveProof, bool) {
+	var p coreSelectiveProof
+	_, err := decodeReleaseChannelObject(res.Data, &p, "status", "capability", "agent_id", "arch", "instance_id", "pid", "exec_sha256", "candidate_id", "archive_sha256")
+	return p, err == nil && p.Capability == coreSelectiveCap && p.AgentID == agentID && p.Arch == arch &&
+		coreSelectiveTunnelID.MatchString(p.InstanceID) && p.PID > 0 && releaseChannelIDRE.MatchString(p.ExecSHA)
+}
+
+func handleSelectiveFRPApply(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	var s coreSelectiveSelection
+	_, decodeErr := decodeReleaseChannelObject(data, &s, "channel", "arch", "candidate_id")
+	if err != nil || decodeErr != nil || r.URL.RawQuery != "" || r.URL.ForceQuery || !coreSelectiveAgentID.MatchString(id) ||
+		!isReleaseChannel(s.Channel) || !coreChannelArchValid(s.Arch) || !releaseChannelIDRE.MatchString(s.Candidate) {
+		writeReleaseChannelError(w, http.StatusBadRequest, "E-CHANNEL-01", "FRP apply requires one Agent ID and exactly channel, arch and candidate_id from discovery")
+		return
+	}
+	if !coreSelectiveApplyMu.TryLock() {
+		writeReleaseChannelError(w, http.StatusConflict, "E-CHANNEL-07", "another selective FRP activation is in progress")
+		return
+	}
+	defer coreSelectiveApplyMu.Unlock()
+	c := loadReleaseChannelForRequest(w)
+	if c == nil {
+		return
+	}
+	e, ok := s.exact(c)
+	if !ok {
+		refuseStaleReleaseChannelCandidate(w)
+		return
+	}
+	body, err := readCoreChannelStage(s.Candidate)
+	if err != nil {
+		writeReleaseChannelError(w, http.StatusConflict, "E-CHANNEL-05", "the exact FRP pack is not privately staged")
+		return
+	}
+	key, keyErr := engineArtifactVerifyKey()
+	sig, sigErr := base64.StdEncoding.Strict().DecodeString(e.Signature)
+	roles := make(map[string]string, 2)
+	if keyErr != nil || sigErr != nil {
+		writeReleaseChannelError(w, http.StatusServiceUnavailable, "E-CHANNEL-05", "FRP staging verification is unavailable")
+		return
+	}
+	sha, err := verifyEngineArtifactBytes(body, key, sig, e.SHA256)
+	if err != nil || inspectCoreChannelPack(body, "frp", s.Arch, roles) != nil {
+		writeReleaseChannelError(w, http.StatusConflict, "E-CHANNEL-06", "the private FRP stage does not match the signed pack")
+		return
+	}
+	out := map[string]any{"status": "staged", "active_status": coreChannelActiveUnknown, "agent_id": id,
+		"core": "frp", "arch": s.Arch, "channel": s.Channel, "candidate_id": s.Candidate, "sha256": sha, "generation": c.Generation}
+	staged := func(reason string) {
+		out["reason"] = reason
+		writeReleaseChannelJSON(w, http.StatusAccepted, out)
+	}
+	conn := coreSelectiveConn(id, s.Arch)
+	if conn == nil || !coreStageEnrolled(id, "") {
+		staged("target Linux v2 session or architecture is unknown")
+		return
+	}
+	probe, err := coreScopedCommand(conn, coreSelectiveProbeOp, map[string]string{"agent_id": id, "arch": s.Arch}, 6*time.Second)
+	before, valid := coreSelectiveParseProof(probe, id, s.Arch)
+	if err != nil || !probe.OK || !valid || before.Status != "ready" || before.Candidate != "" || before.ArchiveSHA != "" {
+		staged("target did not prove a supported managed FRP process and rollback pin")
+		return
+	}
+	if r.Context().Err() != nil {
+		return
+	}
+	if coreSelectiveConn(id, s.Arch) != conn || !coreStageEnrolled(id, "") {
+		staged("target session changed during capability check")
+		return
+	}
+	c = loadReleaseChannelForRequest(w)
+	if c == nil {
+		return
+	}
+	if _, ok := s.exact(c); !ok {
+		refuseStaleReleaseChannelCandidate(w)
+		return
+	}
+	until := time.Unix(min(c.ExpiresAt.Unix(), time.Now().Add(40*time.Second).Unix()), 0)
+	if time.Until(until) < time.Second {
+		refuseStaleReleaseChannelCandidate(w)
+		return
+	}
+	var token [32]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		staged("private transfer grant could not be created")
+		return
+	}
+	grant := &coreStageGrant{conn: conn, scope: s, token: hex.EncodeToString(token[:]), expires: until, body: body}
+	coreStageGrantMu.Lock()
+	coreStageCurrentGrant = grant
+	coreStageGrantMu.Unlock()
+	defer func() {
+		coreStageGrantMu.Lock()
+		coreStageCurrentGrant = nil
+		coreStageGrantMu.Unlock()
+	}()
+	LogSecurityAudit("core_frp_selective_requested", cfg.Username, ClientIP(r), "agent="+id+" candidate="+s.Candidate)
+	res, err := coreScopedCommand(conn, coreSelectiveApplyOp, map[string]string{
+		"agent_id": id, "arch": s.Arch, "candidate_id": s.Candidate, "sha256": sha, "signature": e.Signature,
+		"grant": grant.token, "instance_id": before.InstanceID, "previous_pid": strconv.Itoa(before.PID),
+		"previous_exec_sha256": before.ExecSHA, "expires_at": strconv.FormatInt(until.Unix(), 10),
+	}, time.Until(until)+12*time.Second) // wait for bounded rollback even after the fetch grant expires
+	coreStageGrantMu.Lock()
+	consumed := grant.consumed
+	coreStageGrantMu.Unlock()
+	after, valid := coreSelectiveParseProof(res, id, s.Arch)
+	if err != nil || !consumed || !valid || after.Candidate != s.Candidate || after.ArchiveSHA != sha ||
+		after.InstanceID != before.InstanceID || coreSelectiveConn(id, s.Arch) != conn || !coreStageEnrolled(id, "") {
+		staged("no exact current-process proof from the selected Agent session")
+		return
+	}
+	if !res.OK && after.Status == "rolled_back" && after.ExecSHA == before.ExecSHA && after.PID != before.PID {
+		out["status"] = "rolled_back"
+		LogSecurityAudit("core_frp_selective_rolled_back", cfg.Username, ClientIP(r), "agent="+id+" candidate="+s.Candidate)
+		staged("candidate not activated; previous executable restored")
+		return
+	}
+	if !res.OK || after.Status != "active" || after.ExecSHA != roles["frps"] ||
+		(before.ExecSHA != after.ExecSHA && before.PID == after.PID) {
+		staged("candidate executable and bounded health were not proved")
+		return
+	}
+	out["status"], out["active_status"] = "active", "active"
+	out["instance_id"], out["pid"], out["exec_sha256"] = after.InstanceID, after.PID, after.ExecSHA
+	LogSecurityAudit("core_frp_selective_active", cfg.Username, ClientIP(r), "agent="+id+" candidate="+s.Candidate)
+	writeReleaseChannelJSON(w, http.StatusOK, out)
+}
+
+// ---- explicit signed channel discovery and staging ------------------------
+
+// Canonical quantum-cores pack IDs and the executable roles consumed by
+// the corresponding drivers. Matrix and WireGuard are builtins, not packs.
+var coreChannelPackRoles = map[string][]string{
+	"backhaul": {"backhaul"}, "chisel": {"chisel"}, "ctunnel": {"ctunnel-engine"},
+	"easytier": {"easytier-core"}, "frp": {"frpc", "frps"}, "gost": {"gost"},
+	"hysteria": {"hysteria"}, "naive": {"naive"}, "rathole": {"rathole"},
+	"sing-box": {"sing-box"}, "udp2raw": {"udp2raw"}, "waterwall": {"waterwall"},
+	"wstunnel": {"wstunnel"}, "xray": {"xray"},
+}
+
+const coreChannelActiveUnknown = "unknown"
+
+// A verified pack can be large. Allow one explicit import in memory at a
+// time; do not queue more downloads or affect any legacy upload.
+var coreChannelImportMu sync.Mutex
+
+func coreChannelArchValid(arch string) bool { return arch == "amd64" || arch == "arm64" }
+
+func selectCoreChannelEntry(c *releaseChannelCatalog, core, channel, arch string) (releaseChannelEntry, bool) {
+	e, ok := c.Select("core/"+core, channel, "linux", arch)
+	return e, ok && e.Name == core+"-linux-"+arch+".tar.gz"
+}
+
+func handleCoreChannelAvailable(w http.ResponseWriter, r *http.Request, channel string) {
+	q := r.URL.Query()
+	arches := q["arch"]
+	for key := range q {
+		if key != "arch" && strings.EqualFold(key, "arch") {
+			arches = nil
+			break
+		}
+	}
+	if len(arches) != 1 || !coreChannelArchValid(arches[0]) {
+		writeReleaseChannelError(w, http.StatusBadRequest, "E-CHANNEL-01", "arch must be exactly one of amd64 or arm64")
+		return
+	}
+	arch := arches[0]
+	c := loadReleaseChannelForRequest(w)
+	if c == nil {
+		return
+	}
+	type coreCandidateRow struct {
+		Core         string                  `json:"core"`
+		Arch         string                  `json:"arch"`
+		Candidate    releaseChannelCandidate `json:"candidate"`
+		ActiveStatus string                  `json:"active_status"`
+	}
+	rows := make([]coreCandidateRow, 0, len(coreChannelPackRoles))
+	for core := range coreChannelPackRoles {
+		if e, ok := selectCoreChannelEntry(c, core, channel, arch); ok {
+			// Agent hello and artifact/cache records do not identify the
+			// executable actually running. Never infer active from them.
+			rows = append(rows, coreCandidateRow{core, arch, c.candidate(e, ""), coreChannelActiveUnknown})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Core < rows[j].Core })
+	writeReleaseChannelJSON(w, http.StatusOK, map[string]any{
+		"channel": channel, "generation": c.Generation, "expires_at": c.ExpiresAt, "cores": rows,
+	})
+}
+
+// Detect presence, not truthiness, before either legacy source switch. A
+// malformed, mixed, or query-supplied selector cannot resolve legacy latest.
+func coreChannelImportRequested(r *http.Request) bool {
+	isSelector := func(k string) bool {
+		return strings.EqualFold(k, "channel") || strings.EqualFold(k, "candidate_id")
+	}
+	for k := range r.Form {
+		if isSelector(k) {
+			return true
+		}
+	}
+	for k := range r.MultipartForm.File {
+		if isSelector(k) {
+			return true
+		}
+	}
+	return false
+}
+
+// handleCoreChannelImport is an internal dispatch after multipart parsing,
+// not an independently registered route.
+func handleCoreChannelImport(w http.ResponseWriter, r *http.Request, form *multipart.Form) {
+	values := form.Value
+	valid := r.URL.RawQuery == "" && len(form.File) == 0 && len(values) == 5
+	for _, k := range []string{"source", "channel", "candidate_id", "core", "arch"} {
+		valid = valid && len(values[k]) == 1
+	}
+	if !valid || values["source"][0] != "repo" || !isReleaseChannel(values["channel"][0]) ||
+		!releaseChannelIDRE.MatchString(values["candidate_id"][0]) || len(coreChannelPackRoles[values["core"][0]]) == 0 ||
+		!coreChannelArchValid(values["arch"][0]) {
+		writeReleaseChannelError(w, http.StatusBadRequest, "E-CHANNEL-01", "multipart import requires only source=repo, channel, candidate_id, core and arch from discovery")
+		return
+	}
+	channel, id, core, arch := values["channel"][0], values["candidate_id"][0], values["core"][0], values["arch"][0]
+	if !coreChannelImportMu.TryLock() {
+		writeReleaseChannelError(w, http.StatusConflict, "E-CHANNEL-07", "another Core channel import is in progress")
+		return
+	}
+	defer coreChannelImportMu.Unlock()
+
+	loadExact := func() (releaseChannelEntry, *releaseChannelCatalog) {
+		c := loadReleaseChannelForRequest(w)
+		if c == nil {
+			return releaseChannelEntry{}, nil
+		}
+		e, ok := selectCoreChannelEntry(c, core, channel, arch)
+		if !ok || !time.Now().Before(c.ExpiresAt) || c.candidate(e, "").ID != id {
+			refuseStaleReleaseChannelCandidate(w)
+			return releaseChannelEntry{}, nil
+		}
+		return e, c
+	}
+	e, c := loadExact()
+	if c == nil {
+		return
+	}
+	key, err := engineArtifactVerifyKey()
+	if err != nil {
+		writeReleaseChannelError(w, http.StatusServiceUnavailable, "E-CHANNEL-05", "Core artifact signing key is unavailable or invalid")
+		return
+	}
+	sig, err := base64.StdEncoding.Strict().DecodeString(e.Signature)
+	if err != nil {
+		writeReleaseChannelError(w, http.StatusServiceUnavailable, "E-CHANNEL-05", "Core catalog artifact signature is not valid base64")
+		return
+	}
+	body, err := fetchCoreChannelArtifact(r.Context(), e.URL)
+	if err == nil {
+		_, err = verifyEngineArtifactBytes(body, key, sig, e.SHA256)
+	}
+	if err == nil {
+		err = verifyCoreChannelPack(body, core, arch)
+	}
+	if err != nil {
+		// Do not echo a CDN query, internal file path or artifact content.
+		writeReleaseChannelError(w, http.StatusBadGateway, "E-CHANNEL-06", "Core pack could not be downloaded and verified for the selected name and architecture")
+		return
+	}
+	if r.Context().Err() != nil {
+		return
+	}
+	// Re-open the signed catalog after the bounded download: a stale or
+	// replaced publisher proof must not result in anything persisted.
+	if _, c = loadExact(); c == nil {
+		return
+	}
+	if err := stageCoreChannelArtifact(id, body); err != nil {
+		writeReleaseChannelError(w, http.StatusServiceUnavailable, "E-CHANNEL-05", "cannot persist the verified Core pack in private staging")
+		return
+	}
+	LogSecurityAudit("core_channel_artifact_staged", cfg.Username, ClientIP(r),
+		fmt.Sprintf("core=%s arch=%s channel=%s generation=%d candidate=%s", core, arch, channel, c.Generation, id))
+	writeReleaseChannelJSON(w, http.StatusOK, map[string]any{
+		"status": "staged", "active_status": coreChannelActiveUnknown, "channel": channel,
+		"candidate_id": id, "core": core, "arch": arch, "generation": c.Generation, "sha256": e.SHA256,
+	})
+}
+
+// The URL comes only from the verified catalog's exact entry. The legacy
+// downloader accepts proxy mirrors and does not restrict redirects or bound
+// response bytes during the download, so it must not be used for this path.
+func fetchCoreChannelArtifact(ctx context.Context, rawURL string) ([]byte, error) {
+	transport := http.DefaultTransport
+	if base, ok := transport.(*http.Transport); ok {
+		direct := base.Clone()
+		direct.Proxy = nil
+		direct.DisableCompression = true
+		defer direct.CloseIdleConnections()
+		transport = direct
+	}
+	client := &http.Client{
+		Transport: transport, Timeout: 45 * time.Second,
+		CheckRedirect: func(r *http.Request, via []*http.Request) error {
+			u := r.URL
+			if len(via) >= 4 || u.Scheme != "https" || u.User != nil || u.Opaque != "" ||
+				(u.Host != "release-assets.githubusercontent.com" && u.Host != "objects.githubusercontent.com") {
+				return errors.New("untrusted Core release asset redirect")
+			}
+			return nil
+		},
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept-Encoding", "identity")
+	req.Header.Set("User-Agent", "quantum-panel-core-channel/"+panelVersion)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength > engineArtifactMaxUpload {
+		return nil, errors.New("Core release asset response was unsuccessful or too large")
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, engineArtifactMaxUpload+1))
+	if err != nil || len(body) == 0 || int64(len(body)) > engineArtifactMaxUpload {
+		return nil, errors.New("Core release asset is unreadable, empty or too large")
+	}
+	return body, nil
+}
+
+// Inspect signed tar.gz bytes, never extract or execute them. Require the
+// expected executable roles exactly once with the requested ELF64 machine.
+// Limit expanded reads independently of the compressed download size.
+func verifyCoreChannelPack(body []byte, core, arch string) error {
+	return inspectCoreChannelPack(body, core, arch, nil)
+}
+
+// For selective FRP the expected executable digest comes from the signed
+// archive itself, independently of the Agent's proof or archive digest.
+func inspectCoreChannelPack(body []byte, core, arch string, digests map[string]string) error {
+	gz, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	stream := &io.LimitedReader{R: gz, N: (512 << 20) + 1}
+	tr := tar.NewReader(stream)
+	wanted := make(map[string]bool, len(coreChannelPackRoles[core]))
+	for _, role := range coreChannelPackRoles[core] {
+		wanted[role] = false
+	}
+	machine := elf.EM_X86_64
+	if arch == "arm64" {
+		machine = elf.EM_AARCH64
+	}
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if h.Typeflag == tar.TypeDir {
+			continue
+		}
+		if h.Typeflag != tar.TypeReg || h.Size > 256<<20 {
+			return errors.New("unsupported or oversized Core pack entry")
+		}
+		role := path.Base(h.Name)
+		seen, required := wanted[role]
+		if !required {
+			continue
+		}
+		if seen {
+			return errors.New("duplicate Core executable role")
+		}
+		var hdr [64]byte
+		if _, err := io.ReadFull(tr, hdr[:]); err != nil {
+			return err
+		}
+		kind := elf.Type(binary.LittleEndian.Uint16(hdr[16:]))
+		if string(hdr[:7]) != "\x7fELF\x02\x01\x01" || (kind != elf.ET_EXEC && kind != elf.ET_DYN) ||
+			elf.Machine(binary.LittleEndian.Uint16(hdr[18:])) != machine {
+			return errors.New("Core executable role has the wrong ELF format or architecture")
+		}
+		if digests != nil {
+			if h.Size > 64<<20 {
+				return errors.New("oversized selective FRP executable")
+			}
+			sum := sha256.New()
+			_, _ = sum.Write(hdr[:])
+			if _, err := io.Copy(sum, tr); err != nil {
+				return err
+			}
+			digests[role] = hex.EncodeToString(sum.Sum(nil))
+		}
+		wanted[role] = true
+	}
+	// Reading to EOF checks the gzip checksum and the expansion bound even
+	// when tar's end-of-archive marker preceded the gzip trailer.
+	if _, err := io.Copy(io.Discard, stream); err != nil || stream.N == 0 {
+		return errors.New("invalid or oversized expanded Core pack")
+	}
+	for _, seen := range wanted {
+		if !seen {
+			return errors.New("missing required Core executable role")
+		}
+	}
+	return nil
+}
+
+// ---- repo-source resolution for the legacy artifacts store (§2.22) ---------
 
 // coresAssetDownloader is swapped in tests (prod = the generic GitHub
 // release-asset downloader with its domain allow-list and mirror

@@ -417,6 +417,9 @@ func updateAvailable(current, latest, ch string) bool {
 }
 
 func handleVersion(w http.ResponseWriter, r *http.Request) {
+	if maybeHandleReleaseChannelPanelDiscovery(w, r.URL.RawQuery) {
+		return
+	}
 	if r.URL.Query().Get("refresh") == "1" {
 		dropReleaseCache()
 	}
@@ -482,7 +485,12 @@ func releaseChanges(ch, current, latest string) []map[string]string {
 }
 
 // handleReleases lists every release of a channel (newest first) for the UI.
+// Once a catalog is configured, an explicit ?channel= is an exact catalog
+// discovery instead of a GitHub feed selector.
 func handleReleases(w http.ResponseWriter, r *http.Request) {
+	if maybeHandleReleaseChannelPanelDiscovery(w, r.URL.RawQuery) {
+		return
+	}
 	ch := r.URL.Query().Get("channel")
 	if ch == "" {
 		ch = updateChannel()

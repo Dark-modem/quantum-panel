@@ -225,6 +225,23 @@ func TestAgentUpdateVersionReAcceptsDevTags(t *testing.T) {
 	}
 }
 
+func TestAgentUpdateGroupReportSnapshotDoesNotAliasWorker(t *testing.T) {
+	resetGroupState(t)
+	agentGroupMu.Lock()
+	agentGroupLast = &agentGroupUpdateReport{Results: []agentGroupUpdateResult{{Status: "ok"}}}
+	agentGroupMu.Unlock()
+
+	before := agentGroupUpdateSnapshot()
+	agentGroupMu.Lock()
+	agentGroupLast.FinishedAt = 1
+	agentGroupLast.Results[0].Status = "failed"
+	agentGroupMu.Unlock()
+
+	if before.FinishedAt != 0 || before.Results[0].Status != "ok" {
+		t.Fatal("the worker changed an already returned group report")
+	}
+}
+
 // TestAgentUpdateOutdatedGroupQueue: only outdated, non-revoked agents
 // with a reported version and a known arch are queued; the queue drives
 // the unchanged verify-then-hand-off dispatch one agent at a time.
@@ -246,7 +263,7 @@ func TestAgentUpdateOutdatedGroupQueue(t *testing.T) {
 	}
 	t.Cleanup(func() { agentUpdateDispatch = old })
 
-	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{"channel":"stable"}`))
+	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
 	handleAgentUpdateOutdatedPost(w, req)
 	if w.Code != 200 {
@@ -323,7 +340,10 @@ func TestAgentUpdateOutdatedDevChannel(t *testing.T) {
 	}
 	t.Cleanup(func() { agentUpdateDispatch = old })
 
-	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{"channel":"dev"}`))
+	if err := saveUpdateChannel(channelDev); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
 	handleAgentUpdateOutdatedPost(w, req)
 	if w.Code != 200 {
@@ -371,7 +391,7 @@ func TestAgentUpdateOutdatedFailureRecorded(t *testing.T) {
 	}
 	t.Cleanup(func() { agentUpdateDispatch = old })
 
-	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{"channel":"stable"}`))
+	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
 	handleAgentUpdateOutdatedPost(w, req)
 	if w.Code != 200 {
@@ -410,7 +430,7 @@ func TestAgentUpdateOutdatedAlreadyRunning(t *testing.T) {
 	agentGroupRun = true
 	agentGroupMu.Unlock()
 
-	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{"channel":"stable"}`))
+	req := httptest.NewRequest("POST", "/api/agents/update-outdated", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
 	handleAgentUpdateOutdatedPost(w, req)
 	if w.Code != 409 {
@@ -462,12 +482,18 @@ func TestAgentUpdateOutdatedHostileInput(t *testing.T) {
 		{"array body", `["stable"]`},
 		{"string body", `"stable"`},
 		{"wrong type", `{"channel":123}`},
+		{"null channel", `{"channel":null}`},
+		{"bare explicit stable", `{"channel":"stable"}`},
 		{"hostile channel", `{"channel":"stable; rm -rf /"}`},
 		{"channel with newline", "{\"channel\":\"stable\n\"}"},
 		{"channel with nul", "{\"channel\":\"stab\u0000le\"}"},
 		{"channel lookalike", `{"channel":"stable "}`},
 		{"oversized body", `{"channel":"stable","pad":"` + strings.Repeat("x", 4096) + `"}`},
 	}
+	// Once a catalog directory is configured, a bare channel or a candidate
+	// ID in the group body is refused. Without one these bodies keep their
+	// legacy meaning (TestReleaseChannelUnconfiguredKeepsTheLegacyContract).
+	t.Setenv(releaseChannelCatalogEnv, t.TempDir())
 	for _, c := range reject {
 		w := post(c.body)
 		if w.Code != 400 {
@@ -476,6 +502,10 @@ func TestAgentUpdateOutdatedHostileInput(t *testing.T) {
 		if !strings.Contains(w.Body.String(), "E-AGENT-08") {
 			t.Errorf("%s: missing E-AGENT-08 envelope: %.120s", c.name, w.Body.String())
 		}
+	}
+	w := post(`{"candidate_id":"` + strings.Repeat("a", 64) + `"}`)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "E-AGENT-08") {
+		t.Fatalf("a candidate ID in the group body: status = %d, want 400 E-AGENT-08: %s", w.Code, w.Body.String())
 	}
 	select {
 	case id := <-dispatched:
@@ -488,7 +518,6 @@ func TestAgentUpdateOutdatedHostileInput(t *testing.T) {
 	// (channel defaults to the active channel = stable in the temp dir).
 	for _, c := range []struct{ name, body string }{
 		{"json null", `null`},
-		{"null channel", `{"channel":null}`},
 		{"empty object", `{}`},
 		{"unknown fields only", `{"foo":{"bar":1}}`},
 	} {
@@ -516,8 +545,8 @@ func TestAgentUpdateOutdatedHostileInput(t *testing.T) {
 }
 
 // TestDiscoveryQueryHostileInput: hostile/inert query values on the
-// discovery GETs are harmless — the endpoints answer 200 with the same
-// shape, and only refresh=1 acts.
+// discovery GETs are harmless — without a configured catalog the endpoints
+// answer 200 with the same shape, and only refresh=1 acts.
 func TestDiscoveryQueryHostileInput(t *testing.T) {
 	swapDiscoverSeams(t, fakeDiscoverReleases(), nil)
 	seedAgents(t, sampleAgents())

@@ -169,11 +169,20 @@ func sha256HexBytes(b []byte) string {
 // POST /api/agents/{id}/update {"version":"v1.28.1","url":"https://…"}
 func handleAgentUpdatePost(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	data, catalog, err := readReleaseChannelApplyBody(w, r, 8<<10)
+	if err != nil {
+		writeReleaseChannelError(w, http.StatusBadRequest, "E-AGENT-05", "invalid update body or query")
+		return
+	}
+	if catalog {
+		handleReleaseChannelAgentApply(w, r, data)
+		return
+	}
 	var q struct {
 		Version string `json:"version"`
 		URL     string `json:"url"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&q); err != nil {
+	if err := json.Unmarshal(data, &q); err != nil {
 		agentAPIError(w, r, "E-AGENT-05", http.StatusBadRequest, "body must be {\"version\",\"url\"}")
 		return
 	}
@@ -199,6 +208,10 @@ func handleAgentUpdatePost(w http.ResponseWriter, r *http.Request) {
 // into a dedicated directory.
 func handleAgentArtifactGet(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
+	if strings.HasPrefix(name, releaseChannelAgentPrefix) {
+		handleReleaseChannelAgentArtifact(w, r, name)
+		return
+	}
 	if !agentArtifactNameRe.MatchString(name) {
 		http.Error(w, "invalid artifact name", http.StatusBadRequest)
 		return

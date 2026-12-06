@@ -90,19 +90,27 @@ func ghFetchAsset(tag, name string, tmp *os.File) error {
 }
 
 func handleUpdate(w http.ResponseWriter, r *http.Request) {
-	arch, asset, err := panelAsset()
+	data, catalog, err := readReleaseChannelApplyBody(w, r, 1<<10)
+	if err != nil {
+		writeReleaseChannelError(w, http.StatusBadRequest, "E-CHANNEL-01", "invalid update body or query")
+		return
+	}
+	if catalog {
+		handleReleaseChannelPanelApply(w, r, data)
+		return
+	}
+	_, asset, err := panelAsset()
 	if err != nil {
 		writeAPIError(w, r, "E-UPDATE-05", err.Error())
 		return
 	}
-	_ = arch
-	// Optional {"tag":"vX.Y.Z"}: install that exact release, older included
-	// (downgrade). No body = newest of the channel, as before.
+	// Optional {"tag":"vX.Y.Z"}: install that exact legacy release, older
+	// included (downgrade). No body = newest of the legacy channel.
 	var req struct {
 		Tag string `json:"tag"`
 	}
-	if r.Body != nil {
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req)
+	if len(data) != 0 {
+		_ = json.Unmarshal(data, &req)
 	}
 	explicit := req.Tag != ""
 	if explicit && !validTag(req.Tag) {
