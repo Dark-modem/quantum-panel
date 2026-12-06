@@ -268,7 +268,7 @@
     tuNoMatch: ['تانلی مطابق جستوجو/فیلتر نیست', 'No tunnels match the search/filters'],
     tuExp: ['آزمایشی', 'experimental'],
     tuShare: ['سهم حل‌شده در توپولوژی: {n}%', 'Resolved share of the topology: {n}%'],
-    tuNoShare: ['بدون سهم حل‌شده — تانل قطع یا غیرفعال است', 'No resolved share — tunnel is down or disabled'],
+    tuNoShare: ['سهم حل‌شده‌ای گزارش نشده است', 'No resolved share was reported'],
     tuWeightT: ['ویرایش وزن', 'Edit weight'],
     tuWRange: ['وزن باید عددی بین ۰ تا ۱۰۰۰ باشد', 'Weight must be a number between 0 and 1000'],
     tuWSaved: ['وزن ذخیره شد', 'Weight saved'],
@@ -322,6 +322,10 @@
     retry: ['تلاش دوباره', 'Retry'],
     expired: ['نشست منقضی شده است — صفحه را دوباره بارگذاری کنید.', 'Session expired — reload the page.'],
     netDown: ['پنل در دسترس نیست — اتصال را بررسی کنید.', 'The panel is unreachable — check your connection.'],
+    tunnelsLoadFailed: ['فهرست تونل‌ها بارگیری نشد', 'Tunnel list could not be loaded'],
+    tunnelsPartial: ['فهرست تونل‌ها ناقص است', 'Tunnel list is incomplete'],
+    tunnelsPartialWhy: ['فهرست تونل‌های بعضی توپولوژی‌ها بارگیری نشد', 'Some topology tunnel lists could not be loaded'],
+    tuLoaded: ['بارگیری‌شده', 'Loaded'],
     justNow: ['همین حالا', 'just now'], minAgo: ['دقیقه پیش', 'min ago'],
     hourAgo: ['ساعت پیش', 'h ago'], dayAgo: ['روز پیش', 'd ago']
   };
@@ -893,8 +897,12 @@
       var topos = (j && j.topologies) || [];
       return Promise.all(topos.map(function (tp) {
         return apiGet('api/mesh/topologies/' + tp.id).catch(function () { return null; }).then(function (det) {
-          return apiGet('api/ui/topologies/' + tp.id).catch(function () { return null; }).then(function (ui) {
+          return apiGet('api/ui/topologies/' + tp.id).then(function (ui) {
             return { tp: tp, det: det, ui: ui };
+          }, function () {
+            // a list that could not be read stays a FAILED read: dropped, it
+            // would read as "this topology has no tunnels"
+            return { tp: tp, det: det, ui: null, failed: true };
           });
         });
       })).then(function (packs) {
@@ -1204,7 +1212,9 @@
       '</button>' +
       '<div class="mtb-cdd-pop" hidden>' + list.join('') + '</div></div>';
   }
-  function tuStats(filtered) {
+  // loadedCount is passed only while some topology's tunnel list is missing:
+  // the strip then says how many rows it really holds
+  function tuStats(filtered, loadedCount) {
     var c = { healthy: 0, degraded: 0, down: 0 };
     filtered.forEach(function (r) {
       if (r.state === 'healthy') c.healthy++;
@@ -1219,7 +1229,21 @@
       item('ok', MTB_ICO.okc, c.healthy, L('st_healthy')) +
       item('warn', MTB_ICO.alerc, c.degraded, L('st_degraded')) +
       item('err', MTB_ICO.act, c.down, L('st_down')) +
+      (loadedCount != null ? item('all', MTB_ICO.stack, loadedCount, L('tuLoaded')) : '') +
       '</div>';
+  }
+
+  // the Tunnels page's own error block: entError describes the request that
+  // failed, this one describes the rows that are missing
+  function tuLoadError(title, detail) {
+    return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ICO_ERR + '</span>' +
+      '<b>' + esc(title) + '</b>' +
+      (detail ? '<span class="ent-err-text">' + esc(detail) + '</span>' : '') +
+      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('retry')) + '</button></div>';
+  }
+  function tuWireRetry(root) {
+    var b = root && root.querySelector('[data-mtb-retry]');
+    if (b) b.onclick = loadTun;
   }
 
   function renderTun(my) {
@@ -1238,6 +1262,16 @@
       return;
     }
     try { if (location.hash !== '#t=mtun') history.replaceState(null, '', '#t=mtun'); } catch (e) { /* non-fatal */ }
+    var packs = cache.mtun || [];
+    // topologies whose tunnel list could not be read. When every list is
+    // missing there is nothing to show but the error; otherwise the rows that
+    // did load stay, and the page says the list is incomplete
+    var missing = packs.filter(function (pk) { return pk && pk.tp && pk.failed; });
+    if (packs.length && missing.length === packs.length) {
+      setBody('mtun', tuLoadError(L('tunnelsLoadFailed')));
+      wireRetry('mtun', tuWireRetry);
+      return;
+    }
     var rows = tuAllRows();
     var filtered = tuFiltered(rows);
     var PS = tuPerPage;
@@ -1261,7 +1295,7 @@
     // one row: title — stats — button, all on the same level (like the agents head)
     var head = '<div class="tunnel-card mtb-tunhead"><div class="mtb-agintro-row">' +
       '<div class="mtb-tunhead-id"><p class="tc-title dcard-title">' + MTB_ICO.tun + esc(L('mtun')) + '</p></div>' +
-      tuStats(filtered) +
+      tuStats(filtered, missing.length ? rows.length : null) +
       '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbNewTunnel">+ ' + esc(L('tuNew')).replace('+ ', '') + '</button>' +
       '</div></div>';
 
@@ -1298,7 +1332,8 @@
         ? esc(Lf('tuShare', { n: String(Math.round(r.resolved * 10) / 10) }))
         : esc(L('tuNoShare'));
       var wt = r.weight != null ? num0(r.weight) : '\u2014';
-      return '<tr data-tu-row="' + esc(r.key) + '">' +
+      // keys and server names are machine text: the Persian phrase pass leaves the row alone
+      return '<tr data-tu-row="' + esc(r.key) + '" data-no-i18n>' +
         // the copy button went away on request — the key still opens the
         // tunnel's page on click and keeps its hover tooltip
         '<td data-l="' + esc(L('tuNameCol')) + '"><b class="mono mtb-tun-key tu-open" dir="ltr" data-tuopen="' + esc(r.key) + '" title="' + esc(r.key) + '">' + esc(r.key) + '</b></td>' +
@@ -1349,6 +1384,7 @@
     setBody('mtun',
       head +
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
+      (missing.length ? '<div class="tunnel-card">' + tuLoadError(L('tunnelsPartial'), L('tunnelsPartialWhy')) + '</div>' : '') +
       '<div class="tunnel-card">' +
       '<div class="ent-tbl-wrap"><table class="ent-tbl mtb-tun-tbl"><thead><tr>' +
       '<th><span class="mtb-th">' + MTB_ICO.tag + esc(L('tuNameCol')) + '</span></th>' +
@@ -1365,6 +1401,7 @@
       '</tbody></table></div>' +
       pager +
       '</div>');
+    wireRetry('mtun', tuWireRetry);
 
     // search box keeps focus/-caret across re-renders (same as the agents page)
     var si = document.getElementById('mtbTuSearch');
@@ -1530,10 +1567,12 @@
     return out;
   }
 
+  // an absent window is unknown, not zero traffic: only a reported number is printed
   function tuTotalTile(lbl, rx, tx) {
+    var one = v => v == null ? '\u2014' : esc(bytes(v));
     return '<div class="tu-tile"><span class="tu-tile-lbl">' + esc(lbl) + '</span>' +
-      '<div class="tu-tile-vals"><span class="tu-dl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v12"/><path d="M7 12l5 5 5-5"/></svg>' + esc(bytes(rx || 0)) + '</span>' +
-      '<span class="tu-ul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V7"/><path d="M7 12l5-5 5 5"/></svg>' + esc(bytes(tx || 0)) + '</span></div></div>';
+      '<div class="tu-tile-vals"><span class="tu-dl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v12"/><path d="M7 12l5 5 5-5"/></svg>' + one(rx) + '</span>' +
+      '<span class="tu-ul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V7"/><path d="M7 12l5-5 5 5"/></svg>' + one(tx) + '</span></div></div>';
   }
 
   function tuVital(lbl, v, icon) {
@@ -1566,10 +1605,15 @@
     var shareV = (t.resolved_percent != null) ? num(t.resolved_percent, 1) + '%' : '\u2014';
     var shareTip = (t.resolved_percent != null) ? esc(L('tuShareTip')) : esc(L('tuNoShareTip'));
 
-    var ipOf = function (side) {
-      var id = (side === 'iran' ? t.local_server : t.remote_server || {}).id;
-      return addr[id] || '';
+    // the two ends sit by the role each server REPORTS; a tunnel's
+    // local/remote order is the request's, not the geography
+    var ends = [t.local_server, t.remote_server];
+    var ofRole = function (role) {
+      return ends.filter(function (s) { return s && s.role === role; })[0] || null;
     };
+    var iranEnd = ofRole('iran'), foreignEnd = ofRole('foreign');
+    if (!iranEnd && !foreignEnd) { iranEnd = t.local_server; foreignEnd = t.remote_server; }
+    var ipOf = function (s) { return s ? (addr[s.id] || '') : ''; };
 
     // the channel toggle: payload only when the backend actually recorded
     // payload bytes for this tunnel
@@ -1580,8 +1624,8 @@
     if (tunChannel === 'payload' && !payloadOk) tunChannel = 'wire';
     var chanF = tunChannel === 'payload' ? ['payload_rx_bytes', 'payload_tx_bytes'] : ['wire_rx_bytes', 'wire_tx_bytes'];
     var chanTile = function (k, lbl) {
-      var v = tot[k] || {};
-      return tuTotalTile(lbl, v[chanF[0]], v[chanF[1]]);
+      var v = tot[k];
+      return tuTotalTile(lbl, v ? v[chanF[0]] : null, v ? v[chanF[1]] : null);
     };
 
     var overheadV = (rat.overhead_ratio != null) ? '\u00d7' + num(rat.overhead_ratio, 2) : '\u2014';
@@ -1673,9 +1717,9 @@
       '<div class="tunnel-card">' +
       '<p class="tc-title dcard-title">' + MTB_ICO.tun + esc(L('tuEndsT')) + '</p>' +
       '<div class="tu-route">' +
-      tuSideCard('iran', t.local_server, ipOf('iran'), L('tuSideIran')) +
+      tuSideCard('iran', iranEnd, ipOf(iranEnd), L('tuSideIran')) +
       tuConnector(state) +
-      tuSideCard('foreign', t.remote_server, ipOf('foreign'), L('tuSideForeign')) +
+      tuSideCard('foreign', foreignEnd, ipOf(foreignEnd), L('tuSideForeign')) +
       '</div>' +
       '</div>' +
 

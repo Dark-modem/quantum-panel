@@ -2043,6 +2043,7 @@ html[dir="rtl"] .eng-search input { padding:9px 38px 9px 14px; }
 .cores-pick-state { color:var(--mu); font-size:12px; white-space:nowrap; }
 .cores-pick-state.ok { color:var(--ok); }
 .cores-pick-state.dim { color:var(--mu); }
+.cores-pick-state.err { color:var(--er); }
 .cores-pick-state.na { color:var(--mu); }
 .cores-pick-ver { color:var(--tx2); font-size:12px; }
 .cores-pick-ver bdi { direction:ltr; unicode-bidi:isolate; }
