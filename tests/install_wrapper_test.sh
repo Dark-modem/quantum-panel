@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline contract test: run a disposable wrapper copy as an unprivileged user.
-# The wrapper installs the PANEL only (v1.2.3). The agent has its own
+# The wrapper installs the PANEL only (v1.2.4). The agent has its own
 # installer, so --agent is refused before sudo and before any download, and
 # the stored installer is never run in place of a release. Under the
 # publication rule of 2026-12-06 the version file on raw names the version a
@@ -174,7 +174,7 @@ calls_lack() { ! grep -Fq -- "$1" "$case_dir/calls"; }
 no_calls() { [[ ! -s "$case_dir/calls" ]]; }
 version_only() {
     [[ $status == 0 && ! -s "$case_dir/calls" && ! -e "$case_dir/handoff" ]] &&
-        diff -u <(printf 'install.sh v1.2.3\n') "$case_dir/output"
+        diff -u <(printf 'install.sh v1.2.4\n') "$case_dir/output"
 }
 handoff() {
     [[ $status == 0 && -f "$case_dir/handoff" ]] &&
@@ -217,6 +217,7 @@ check 'openable controlling tty with redirected stdin opens the same online menu
 run tty available
 check 'tty stdin opens the same online menu' bundle_handoff panel "$latest" bundle --menu
 check 'wrapper prints progress with no terminal rendering or installed probe' plain_progress
+check 'the bundle download reports its size when it finishes' output_has 'downloaded '
 run no-tty available
 check 'no tty means a noninteractive online handoff' bundle_handoff panel "$latest" bundle
 run force available --version "$pinned"

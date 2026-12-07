@@ -56,7 +56,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.2.3"
+SCRIPT_VERSION="v1.2.4"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -72,6 +72,90 @@ download() {
     # short connect timeout + a single retry so a dead mirror fails fast.
     if have curl; then trun 300 curl -fsSL --retry 1 --connect-timeout 8 "$1" -o "$2"
     else trun 300 wget -qO "$2" "$1"; fi
+}
+
+# ---------------------------------------------------------------------------
+# Progress for the bundle (about 25 MB): a percentage and a moving marker, so
+# a slow or filtered link never looks frozen (owner's report 2026-12-07: on an
+# Iranian server the download looked stuck). Only the bundle gets it; the small
+# files stay silent. With no terminal: one plain line per 10 %. Every tool used
+# here is one the wrapper already needs, and a missing one costs the percentage
+# only — never the download. No ANSI escapes: carriage returns and plain text.
+# ---------------------------------------------------------------------------
+size_of() { find "$1" -maxdepth 0 -printf '%s' 2>/dev/null || true; }
+mib()     { awk -v b="${1:-0}" 'BEGIN{printf "%.1f", b/1048576}'; }
+
+download_progress() { # url dest
+    local url="$1" dest="$2" dir total="" got=0 pct=-1 pid status=0
+    local step=0 last_step=-1 frames='|/-\' i=0 start=$SECONDS elapsed=0
+    local can_size=0 tty=0 drew=0 line
+    if [[ -t 1 ]]; then tty=1; fi
+    dir="${dest%/*}"
+    if [[ -z "$dir" || "$dir" == "$dest" ]]; then dir="."; fi
+    if [[ -n "$(size_of "$dir")" ]]; then can_size=1; fi
+
+    if have curl; then
+        # The total comes from one bounded HEAD; a filtered HEAD costs the
+        # percentage only — the download itself is untouched. An answer that is
+        # not a success (an error page has a Content-Length too) is not believed.
+        total="$(trun 20 curl -fsSLI --connect-timeout 8 --retry 0 "$url" 2>/dev/null \
+            | tr -d '\r' | awk 'tolower($1)=="content-length:"{v=$2} END{if(v)print v}')" || total=""
+        if [[ ! "$total" =~ ^[0-9]+$ ]]; then total=""; fi
+        trun 300 curl -fsSL --retry 1 --connect-timeout 8 "$url" -o "$dest" &
+    else
+        trun 300 wget -qO "$dest" "$url" &
+    fi
+    pid=$!
+
+    # Without a way to pace the polling, wait for the download instead of
+    # spinning: the caller already printed what is being downloaded.
+    if have sleep; then
+        while kill -0 "$pid" 2>/dev/null; do
+            elapsed=$((SECONDS - start))
+            got=0
+            if (( can_size )); then
+                got="$(size_of "$dest")"
+                if [[ ! "$got" =~ ^[0-9]+$ ]]; then got=0; fi
+            fi
+            pct=-1
+            if [[ -n "$total" ]] && (( can_size )) && (( total > 0 )); then
+                pct=$(( got * 100 / total ))
+                if (( pct > 100 )); then pct=100; fi
+            fi
+            i=$(( (i + 1) % 4 ))
+            if (( tty )); then
+                if (( pct >= 0 )); then
+                    line="[quantum] ${frames:i:1} downloading ${pct}% - $(mib "$got") / $(mib "$total") MB (${elapsed}s)"
+                elif (( can_size )); then
+                    line="[quantum] ${frames:i:1} downloading - $(mib "$got") MB (${elapsed}s)"
+                else
+                    line="[quantum] ${frames:i:1} downloading - ${elapsed}s"
+                fi
+                printf '\r%-78.78s' "$line"
+                drew=1
+            elif (( pct >= 0 )); then
+                step=$(( pct / 10 ))
+                if (( step != last_step )); then
+                    last_step=$step
+                    info "downloading ${pct}% - $(mib "$got") / $(mib "$total") MB (${elapsed}s)"
+                fi
+            fi
+            sleep 1
+        done
+    fi
+
+    wait "$pid" || status=$?
+    elapsed=$((SECONDS - start))
+    got=0
+    if (( can_size )); then
+        got="$(size_of "$dest")"
+        if [[ ! "$got" =~ ^[0-9]+$ ]]; then got=0; fi
+    fi
+    if (( drew )); then printf '\r%-78.78s\r' ''; fi
+    if (( status == 0 )); then
+        info "downloaded $(mib "$got") MB in ${elapsed}s"
+    fi
+    return "$status"
 }
 
 arch_tag() {
@@ -234,7 +318,7 @@ fetch_bundle() {
         return 1
     fi
     info "downloading $ZIP"
-    download "$BASE/$ZIP" "$TMP/$ZIP" || { warn "download failed: $ZIP"; rm -rf "$TMP"; return 1; }
+    download_progress "$BASE/$ZIP" "$TMP/$ZIP" || { warn "download failed: $ZIP"; rm -rf "$TMP"; return 1; }
     download "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || { warn "download failed: SHA256SUMS (refusing an unverified bundle)"; rm -rf "$TMP"; return 1; }
     WANT="$(trun 10 awk -v a="$ZIP" '$2==a || $2=="*"a {print $1}' "$TMP/SHA256SUMS")"
     [[ -n "$WANT" ]] || die "SHA256SUMS has no entry for $ZIP"
