@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline contract test: run a disposable wrapper copy as an unprivileged user.
-# The wrapper installs the PANEL only (v1.2.4). The agent has its own
+# The wrapper installs the PANEL only (v1.2.5). The agent has its own
 # installer, so --agent is refused before sudo and before any download, and
 # the stored installer is never run in place of a release. Under the
 # publication rule of 2026-12-06 the version file on raw names the version a
@@ -24,9 +24,16 @@ real_mktemp=$(command -v mktemp)
     grep -Fxq 'if [[ $TEST_UID -ne 0 ]]; then' "$tmp/install.sh"
     grep -Fxq 'STORED_INSTALLER="$FIXTURES/stored.sh"' "$tmp/install.sh"
 }
-for tool in bash timeout awk grep head sed tr sha256sum cp rm uname unzip df find; do
+real_timeout=$(command -v timeout)
+for tool in bash awk grep head sed tr sha256sum cp rm uname unzip df find; do
     ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
 done
+cat > "$tmp/bin/timeout" <<MOCK
+#!/bin/bash
+printf 'timeout %s\n' "\$*" >> "\$CASE_DIR/calls"
+exec "$real_timeout" "\$@"
+MOCK
+chmod +x "$tmp/bin/timeout"
 # The real mktemp, plus a record of the bundle directory the wrapper stages
 # (under /var/tmp, which the test cannot tell apart from anyone else's).
 cat > "$tmp/bin/mktemp" <<MOCK
@@ -42,6 +49,7 @@ MOCK
 cat > "$tmp/bin/curl" <<'MOCK'
 #!/bin/bash
 shopt -s extglob
+raw_args="$*"
 url= dest=
 while (($#)); do
     case "$1" in
@@ -51,6 +59,11 @@ while (($#)); do
     shift
 done
 printf 'curl %s\n' "$url" >> "$CASE_DIR/calls"
+if [[ $url == *.zip && -z $dest ]]; then
+    :
+elif [[ $url == *.zip ]]; then
+    printf 'curl-bundle-opts %s\n' "$raw_args" >> "$CASE_DIR/calls"
+fi
 [[ $MODE != offline ]] || exit 1
 case "$url" in
     https://github.com/Dark-modem/quantum-panel/releases.atom)
@@ -137,11 +150,14 @@ run() {
     : > "$case_dir/calls"
     rm -f "$tmp/staged-dirs"
     [[ $terminal != force ]] || force=1
-    local -a env_cmd=(env -i "PATH=$tmp/bin" "TMPDIR=$case_dir/scratch" "FIXTURES=$tmp"
+    local -a env_cmd=(env -i "PATH=${test_path:-$tmp/bin}" "TMPDIR=$case_dir/scratch" "FIXTURES=$tmp"
         "CASE_DIR=$case_dir" "LATEST=$latest" "MODE=$mode" "TEST_UID=${test_uid:-0}"
         "MARKER_VERSION=${marker_version:-}" "FEED_TAGS=${feed_tags:-}" "STAGED_LOG=$tmp/staged-dirs"
         "API_LINES=${api_lines:-}" "FEED_LINES=${feed_lines:-}"
         "QUANTUM_FORCE_MENU=$force" SHELL=/bin/bash)
+    [[ -z ${dl_min_bps:-} ]] || env_cmd+=("QUANTUM_DOWNLOAD_MIN_BPS=$dl_min_bps")
+    [[ -z ${dl_stall_s:-} ]] || env_cmd+=("QUANTUM_DOWNLOAD_STALL_SECONDS=$dl_stall_s")
+    [[ -z ${dl_max_s:-} ]] || env_cmd+=("QUANTUM_BUNDLE_TIMEOUT=$dl_max_s")
     case "$terminal" in
         tty|controlling-tty)
             printf -v command '%q ' /bin/bash "$tmp/install.sh" "$@"
@@ -174,7 +190,7 @@ calls_lack() { ! grep -Fq -- "$1" "$case_dir/calls"; }
 no_calls() { [[ ! -s "$case_dir/calls" ]]; }
 version_only() {
     [[ $status == 0 && ! -s "$case_dir/calls" && ! -e "$case_dir/handoff" ]] &&
-        diff -u <(printf 'install.sh v1.2.4\n') "$case_dir/output"
+        diff -u <(printf 'install.sh v1.2.5\n') "$case_dir/output"
 }
 handoff() {
     [[ $status == 0 && -f "$case_dir/handoff" ]] &&
@@ -333,6 +349,104 @@ run force offline --agent --server https://example.invalid
 check '…also when the network is down, with no request made' no_calls
 test_uid=1000 run no-tty available --agent --version bogus
 check '…and before any other argument is judged' refused "$agent_url"
+
+# Smart download speed/stall guards: never cut off an active slow transfer
+# at 300s, and abort 0 B/s stalls or ~1 KB/s crawls quickly.
+bundle_opts_ok() {
+    calls_has "3600 curl" && calls_lack "300 curl" &&
+        calls_has "--speed-limit 10240" && calls_has "--speed-time 30"
+}
+run no-tty available
+check 'bundle curl uses speed-limit 10240, speed-time 30, and 3600s ceiling (not 300s)' bundle_opts_ok
+
+dl_min_bps=0 run no-tty available
+check 'invalid zero speed limit is refused' refused 'invalid download limit'
+dl_min_bps=''; dl_stall_s=abc run no-tty available
+check 'invalid non-numeric stall window is refused' refused 'invalid download limit'
+dl_stall_s=''
+
+# Build an incompressible ~90 KB bundle fixture + wget-only bin (with sleep)
+# to exercise the real polling watchdog against 0 B/s, 1 KB/s, and >10 KB/s.
+slow_rel=v2.3.4
+slow_bundle="quantum-bundle-$slow_rel"
+slow_root="$tmp/$slow_rel/$slow_bundle"
+mkdir -p "$slow_root/bin" "$tmp/wgetbin"
+cp "$tmp/stored.sh" "$slow_root/install-panel.sh"
+head -c 90000 /dev/urandom > "$slow_root/bin/quantum-panel-linux-$arch"
+(cd "$slow_root/bin" && sha256sum quantum-* > checksums.txt)
+(cd "$tmp/$slow_rel" && if command -v zip >/dev/null; then zip -qr "$slow_bundle.zip" "$slow_bundle"
+ else python3 -I -m zipfile -c "$slow_bundle.zip" "$slow_bundle"; fi
+ sha256sum "$slow_bundle.zip" > SHA256SUMS)
+touch "$tmp/$slow_rel/signing-public.pem" "$tmp/$slow_rel/SHA256SUMS.sig"
+
+for f in "$tmp/bin"/*; do
+    base=${f##*/}
+    [[ $base == curl ]] || ln -s "$f" "$tmp/wgetbin/$base"
+done
+ln -s "$(command -v sleep)" "$tmp/wgetbin/sleep"
+ln -s "$(command -v dd)" "$tmp/wgetbin/dd"
+cat > "$tmp/wgetbin/wget" <<'MOCK'
+#!/bin/bash
+url= dest=
+while (($#)); do
+    case "$1" in
+        -O) dest=$2; shift;;
+        https://*) url=$1;;
+    esac
+    shift
+done
+printf 'wget %s\n' "$url" >> "$CASE_DIR/calls"
+case "$url" in
+    https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/latest-release.txt)
+        printf '%s\n' "$LATEST";;
+    https://github.com/Dark-modem/quantum-panel/releases/download/*)
+        asset=${url#*/releases/download/}
+        src="$FIXTURES/$asset"
+        if [[ $asset != *.zip ]]; then
+            cp "$src" "$dest"
+            exit 0
+        fi
+        case "$MODE" in
+            wget-stall)
+                : > "$dest"
+                sleep 15;;
+            wget-slow1k)
+                : > "$dest"
+                for _ in 1 2 3 4 5 6 7 8 9 10; do
+                    dd if="$src" bs=1024 count=1 status=none >> "$dest" 2>/dev/null || break
+                    sleep 1
+                done;;
+            wget-slow-ok)
+                : > "$dest"
+                part=0
+                total=$(find "$src" -maxdepth 0 -printf '%s')
+                while (( part * 25000 < total )); do
+                    dd if="$src" bs=25000 skip="$part" count=1 status=none >> "$dest" 2>/dev/null || break
+                    part=$(( part + 1 ))
+                    if (( part * 25000 < total )); then sleep 1; fi
+                done;;
+            *) cp "$src" "$dest";;
+        esac;;
+    *) exit 1;;
+esac
+MOCK
+chmod +x "$tmp/wgetbin/wget"
+
+prev_latest=$latest
+latest=$slow_rel
+test_path=$tmp/wgetbin dl_min_bps=10240 dl_stall_s=2 dl_max_s=30 run no-tty wget-stall
+check '0 B/s stalled download is aborted with stall warning' refused 'cannot download'
+check '…and reports the stall reason' output_has 'download stalled or too slow'
+
+test_path=$tmp/wgetbin dl_min_bps=10240 dl_stall_s=2 dl_max_s=30 run no-tty wget-slow1k
+check '1 KB/s crawl below floor is aborted quickly' refused 'cannot download'
+check '…and reports the slow-speed reason' output_has 'download stalled or too slow'
+
+test_path=$tmp/wgetbin dl_min_bps=10240 dl_stall_s=2 dl_max_s=30 run no-tty wget-slow-ok
+check 'active ~25 KB/s download past stall window finishes cleanly' bundle_handoff panel "$slow_rel" bundle
+check '…and logs KB/s speed summary' output_has 'KB/s)'
+latest=$prev_latest
+test_path=''; dl_min_bps=''; dl_stall_s=''; dl_max_s=''
 
 printf '%d cases, %d checks, %d failures\n' "$count" "$checks" "$failures"
 ((failures == 0))

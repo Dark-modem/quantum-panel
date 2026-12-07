@@ -56,7 +56,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.2.4"
+SCRIPT_VERSION="v1.2.5"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -67,28 +67,53 @@ die()   { printf '[quantum] ERROR: %s\n' "$*" >&2; exit 1; }
 have()  { command -v "$1" >/dev/null 2>&1; }
 trun()  { timeout --kill-after=5 "$1" "${@:2}"; }
 
+# Download speed / stall guards (Iran field: never cut off an active slow
+# transfer at 300s, and never hang on a dead 0 B/s link or a ~1 KB/s crawl).
+DOWNLOAD_MIN_BPS="${QUANTUM_DOWNLOAD_MIN_BPS:-10240}"           # 10 KB/s sustained floor
+DOWNLOAD_STALL_SECONDS="${QUANTUM_DOWNLOAD_STALL_SECONDS:-30}"  # abort after 30s below floor
+BUNDLE_TIMEOUT="${QUANTUM_BUNDLE_TIMEOUT:-3600}"                # 60 min ceiling for bundle
+SMALL_TIMEOUT="${QUANTUM_SMALL_TIMEOUT:-120}"                   # 2 min ceiling for small files
+for _v in "$DOWNLOAD_MIN_BPS" "$DOWNLOAD_STALL_SECONDS" "$BUNDLE_TIMEOUT" "$SMALL_TIMEOUT"; do
+    [[ "$_v" =~ ^[1-9][0-9]*$ ]] || die "invalid download limit: $_v"
+done
+unset _v
+
 download() {
     # Iran field: mirrors may be FILTERED (packets dropped, not refused) —
-    # short connect timeout + a single retry so a dead mirror fails fast.
-    if have curl; then trun 300 curl -fsSL --retry 1 --connect-timeout 8 "$1" -o "$2"
-    else trun 300 wget -qO "$2" "$1"; fi
+    # short connect timeout, one retry, and abort if stalled.
+    if have curl; then
+        trun "$SMALL_TIMEOUT" curl -fsSL --retry 1 --connect-timeout 8 \
+            --speed-limit 1024 --speed-time "$DOWNLOAD_STALL_SECONDS" "$1" -o "$2"
+    else
+        trun "$SMALL_TIMEOUT" wget -q -T "$DOWNLOAD_STALL_SECONDS" -O "$2" "$1"
+    fi
 }
 
 # ---------------------------------------------------------------------------
-# Progress for the bundle (about 25 MB): a percentage and a moving marker, so
-# a slow or filtered link never looks frozen (owner's report 2026-12-07: on an
-# Iranian server the download looked stuck). Only the bundle gets it; the small
-# files stay silent. With no terminal: one plain line per 10 %. Every tool used
-# here is one the wrapper already needs, and a missing one costs the percentage
-# only — never the download. No ANSI escapes: carriage returns and plain text.
+# Progress for the bundle (about 25 MB): percentage, live speed, elapsed time,
+# and a moving marker, plus smart stall/low-speed detection. Only the bundle
+# gets it; the small files stay silent. With no terminal: one plain line per
+# 10 %. Every tool used here is one the wrapper already needs, and a missing
+# one costs the percentage/watchdog only — never the download. No ANSI escapes.
 # ---------------------------------------------------------------------------
 size_of() { find "$1" -maxdepth 0 -printf '%s' 2>/dev/null || true; }
 mib()     { awk -v b="${1:-0}" 'BEGIN{printf "%.1f", b/1048576}'; }
+fmt_speed() { # bytes_per_sec -> "75 KB/s" or "1.4 MB/s"
+    local bps="${1:-0}"
+    if (( bps >= 1048576 )); then
+        awk -v b="$bps" 'BEGIN{printf "%.1f MB/s", b/1048576}'
+    else
+        printf '%d KB/s' "$(( (bps + 512) / 1024 ))"
+    fi
+}
 
 download_progress() { # url dest
-    local url="$1" dest="$2" dir total="" got=0 pct=-1 pid status=0
-    local step=0 last_step=-1 frames='|/-\' i=0 start=$SECONDS elapsed=0
-    local can_size=0 tty=0 drew=0 line
+    local url="$1" dest="$2" dir total="" got=0 prev_got=0 pct=-1 pid status=0
+    local step=0 last_step=-1 frames='|/-\' i=0 start=$SECONDS elapsed=0 now=0
+    local can_size=0 tty=0 drew=0 line errfile="${2}.err" aborted_slow=0
+    local watch_win=$DOWNLOAD_STALL_SECONDS ring_cap=0 win_n=0 speed_win=10
+    local span=0 idx=0 old_idx=0 dt=0 bps=0 spd_str="" delta=0 min_delta=0 err_msg=""
+    local -a hist=() time_hist=()
     if [[ -t 1 ]]; then tty=1; fi
     dir="${dest%/*}"
     if [[ -z "$dir" || "$dir" == "$dest" ]]; then dir="."; fi
@@ -101,22 +126,56 @@ download_progress() { # url dest
         total="$(trun 20 curl -fsSLI --connect-timeout 8 --retry 0 "$url" 2>/dev/null \
             | tr -d '\r' | awk 'tolower($1)=="content-length:"{v=$2} END{if(v)print v}')" || total=""
         if [[ ! "$total" =~ ^[0-9]+$ ]]; then total=""; fi
-        trun 300 curl -fsSL --retry 1 --connect-timeout 8 "$url" -o "$dest" &
+        # Give curl's native --speed-limit + --retry 1 time to run first; the
+        # bash watchdog below acts as a backstop if curl freezes outside transfer.
+        watch_win=$(( DOWNLOAD_STALL_SECONDS * 2 + (DOWNLOAD_STALL_SECONDS + 1) / 2 ))
+        timeout --kill-after=5 "$BUNDLE_TIMEOUT" curl -fsSL --retry 1 --connect-timeout 8 \
+            --speed-limit "$DOWNLOAD_MIN_BPS" --speed-time "$DOWNLOAD_STALL_SECONDS" \
+            "$url" -o "$dest" </dev/null >/dev/null 2>"$errfile" &
     else
-        trun 300 wget -qO "$dest" "$url" &
+        watch_win=$DOWNLOAD_STALL_SECONDS
+        timeout --kill-after=5 "$BUNDLE_TIMEOUT" wget -q -T "$DOWNLOAD_STALL_SECONDS" -O "$dest" "$url" </dev/null >/dev/null 2>"$errfile" &
     fi
     pid=$!
+    ring_cap=$(( watch_win + 1 ))
 
     # Without a way to pace the polling, wait for the download instead of
     # spinning: the caller already printed what is being downloaded.
     if have sleep; then
         while kill -0 "$pid" 2>/dev/null; do
-            elapsed=$((SECONDS - start))
+            now=$SECONDS
+            elapsed=$((now - start))
             got=0
             if (( can_size )); then
                 got="$(size_of "$dest")"
                 if [[ ! "$got" =~ ^[0-9]+$ ]]; then got=0; fi
+                if (( got < prev_got )); then
+                    # A retry truncated and restarted the output file; reset window.
+                    win_n=0
+                    hist=()
+                    time_hist=()
+                fi
+                prev_got=$got
+                idx=$(( win_n % ring_cap ))
+                hist[$idx]=$got
+                time_hist[$idx]=$now
+                win_n=$(( win_n + 1 ))
             fi
+
+            spd_str=""
+            if (( can_size )) && (( win_n >= 2 )); then
+                span=$(( win_n - 1 ))
+                if (( span > speed_win )); then span=$speed_win; fi
+                if (( span > watch_win )); then span=$watch_win; fi
+                old_idx=$(( (win_n - 1 - span) % ring_cap ))
+                dt=$(( now - ${time_hist[$old_idx]:-$now} ))
+                if (( dt > 0 )); then
+                    bps=$(( (got - ${hist[$old_idx]:-$got}) / dt ))
+                    if (( bps < 0 )); then bps=0; fi
+                    spd_str=" - $(fmt_speed "$bps")"
+                fi
+            fi
+
             pct=-1
             if [[ -n "$total" ]] && (( can_size )) && (( total > 0 )); then
                 pct=$(( got * 100 / total ))
@@ -125,9 +184,9 @@ download_progress() { # url dest
             i=$(( (i + 1) % 4 ))
             if (( tty )); then
                 if (( pct >= 0 )); then
-                    line="[quantum] ${frames:i:1} downloading ${pct}% - $(mib "$got") / $(mib "$total") MB (${elapsed}s)"
+                    line="[quantum] ${frames:i:1} downloading ${pct}% - $(mib "$got") / $(mib "$total") MB${spd_str} (${elapsed}s)"
                 elif (( can_size )); then
-                    line="[quantum] ${frames:i:1} downloading - $(mib "$got") MB (${elapsed}s)"
+                    line="[quantum] ${frames:i:1} downloading - $(mib "$got") MB${spd_str} (${elapsed}s)"
                 else
                     line="[quantum] ${frames:i:1} downloading - ${elapsed}s"
                 fi
@@ -137,7 +196,23 @@ download_progress() { # url dest
                 step=$(( pct / 10 ))
                 if (( step != last_step )); then
                     last_step=$step
-                    info "downloading ${pct}% - $(mib "$got") / $(mib "$total") MB (${elapsed}s)"
+                    info "downloading ${pct}% - $(mib "$got") / $(mib "$total") MB${spd_str} (${elapsed}s)"
+                fi
+            elif (( can_size )) && (( elapsed > 0 )) && (( elapsed % 30 == 0 )); then
+                info "downloading - $(mib "$got") MB${spd_str} (${elapsed}s)"
+            fi
+
+            if (( can_size )) && (( win_n > watch_win )) && ! { [[ -n "$total" ]] && (( total > 0 && got >= total )); }; then
+                old_idx=$(( (win_n - 1 - watch_win) % ring_cap ))
+                dt=$(( now - ${time_hist[$old_idx]:-$now} ))
+                if (( dt >= watch_win )); then
+                    delta=$(( got - ${hist[$old_idx]:-$got} ))
+                    min_delta=$(( DOWNLOAD_MIN_BPS * dt ))
+                    if (( delta < min_delta )); then
+                        aborted_slow=1
+                        kill "$pid" 2>/dev/null || true
+                        break
+                    fi
                 fi
             fi
             sleep 1
@@ -153,8 +228,19 @@ download_progress() { # url dest
     fi
     if (( drew )); then printf '\r%-78.78s\r' ''; fi
     if (( status == 0 )); then
-        info "downloaded $(mib "$got") MB in ${elapsed}s"
+        if (( can_size && elapsed > 0 )); then
+            bps=$(( got / elapsed ))
+            info "downloaded $(mib "$got") MB in ${elapsed}s ($(fmt_speed "$bps"))"
+        else
+            info "downloaded $(mib "$got") MB in ${elapsed}s"
+        fi
+    elif (( aborted_slow )); then
+        warn "download stalled or too slow (< $(fmt_speed "$DOWNLOAD_MIN_BPS") over ${watch_win}s)"
+    elif [[ -s "$errfile" ]]; then
+        err_msg="$(head -n 1 "$errfile" | tr -d '\r' || true)"
+        if [[ -n "$err_msg" ]]; then warn "$err_msg"; fi
     fi
+    rm -f "$errfile"
     return "$status"
 }
 
