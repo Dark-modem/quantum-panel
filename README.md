@@ -30,6 +30,23 @@ and a generated admin password stored at
 the file). The login URL is printed at the end. This command installs the
 panel only.
 
+### Which version a plain install gets
+
+The release marked **Latest** — and until there is one, the newest
+**Pre-release**. [`latest-release.txt`](latest-release.txt) on `main` names
+it. Every merge into `main` is built and published as a Pre-release by
+GitHub alone (`.github/workflows/release.yml`); when its release is
+confirmed bug-free it is marked Latest — the same files, nothing is rebuilt.
+
+For a test server there is the newest **Dev build**, built from `dev` and
+never what a plain install takes:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/install.sh) --dev
+```
+
+`--version vX.Y.Z` installs one named release.
+
 **Agents** have their own installer, separate from the panel's. The Panel's
 **Add agent** dialog prints this command with its own address and a fresh
 token; run it on each tunnel server as any user who may use sudo:
