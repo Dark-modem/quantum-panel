@@ -1329,7 +1329,9 @@ assert_eq "…and the version file was not moved" v0.9.0 "$(origin_marker)"
 
 # =============================================================================
 echo "# the workflow file"
-assert_line() { if grep -q -F -x -- "$2" "$WORKFLOW"; then ok "$1"; else bad "$1" "no line: $2"; fi; }
+assert_line() { # name line — an empty expectation would match every blank line: never one
+    if [ -z "$2" ]; then bad "$1" "the expected line is empty"; return; fi
+    if grep -q -F -x -- "$2" "$WORKFLOW"; then ok "$1"; else bad "$1" "no line: $2"; fi; }
 yline() { grep -n -F -x -- "$1" "$WORKFLOW" | head -n 1 | cut -d: -f1; }
 assert_order() { # name earlier-line later-line
     local a b
@@ -1342,9 +1344,10 @@ assert_line "a notification from the agent repository triggers it" "    types: [
 assert_line "by hand, with the four kinds" "        options: [prerelease, dev, latest, rehearsal]"
 assert_line "…and a rehearsal as the default: the button does nothing public" "        default: rehearsal"
 assert_line "it may create releases and push to main" "  contents: write"
-IFS= read -r -d '' want_group <<'Y' || true
+want_group="$(cat <<'Y'
   group: ${{ format('release-{0}{1}', github.event.inputs.kind || 'pre', github.event.inputs.kind == 'rehearsal' && github.run_id || '') }}
 Y
+)"
 assert_line "one publication of a kind at a time, each kind in a group of its own (GitHub cancels a waiting run when a second one arrives in its group)" "$want_group"
 assert_line "…and a run in progress is never cancelled" "  cancel-in-progress: false"
 assert_line "the release key is the owner's secret, nothing else" '          RELEASE_KEY: ${{ secrets.QUANTUM_SIGNING_KEY }}'
