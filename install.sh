@@ -13,8 +13,11 @@
 #        --server https://<panel-host>[:7443]/<base> --token TOKEN
 #
 # What it does:
-#   1. resolves the release version — the NEWEST published release on
-#      Dark-modem/quantum-panel INCLUDING pre-releases (override: --version vX.Y.Z);
+#   1. resolves the release version — the one a plain install gets: the
+#      release marked Latest, or — until there is one — the newest
+#      pre-release of Dark-modem/quantum-panel. The version file on main
+#      names it (override: --version vX.Y.Z). A Dev build is never that
+#      version; --dev installs the newest Dev build, for a test server;
 #   2. downloads the offline bundle zip + SHA256SUMS from that release,
 #      verifies the bundle sha256 against SHA256SUMS, and — when openssl is
 #      present — verifies the SHA256SUMS ed25519 signature against the
@@ -43,7 +46,7 @@
 # The wrapper has its OWN version (SCRIPT_VERSION), independent of the panel
 # release it fetches; --script-version prints it.
 # Iran field: probes are bounded. The release version is resolved from the
-# public releases feed, then a version file on raw, then the GitHub API —
+# version file on raw, then the public releases feed, then the GitHub API —
 # a filtered probe never falls back to an old stored installer.
 # The stored installer is only ever run when the operator invokes it directly.
 ###############################################################################
@@ -53,7 +56,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.2.2"
+SCRIPT_VERSION="v1.2.3"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -79,39 +82,67 @@ arch_tag() {
     esac
 }
 
-# The panel channel includes prereleases. All probes are bounded. When none
-# of them answers there is no target: never a guess, never the stable-only
-# redirect, never the stored installer.
-resolve_version() {
-    local out
-    if have curl; then
-        # Prefer the atom feed and the raw file: a filtered network can cache
-        # api.github.com and hand back an older tag (seen 2026-12-01: the API
-        # said alpha.22 while alpha.23 was the current release).
-        out="$(trun 20 curl -fsSL --connect-timeout 8 --retry 0 "https://github.com/${REPO}/releases.atom" 2>/dev/null \
-            | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        out="$(trun 15 curl -fsSL --connect-timeout 8 --retry 0 "https://raw.githubusercontent.com/${REPO}/main/latest-release.txt" 2>/dev/null \
-            | head -n1 | tr -d ' \r' || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        out="$(trun 25 curl -fsSL --connect-timeout 8 --retry 0 "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
-            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-    elif have wget; then
-        out="$(trun 20 wget -qO- "https://github.com/${REPO}/releases.atom" 2>/dev/null \
-            | sed -n 's:.*/releases/tag/\([^"<]*\)".*:\1:p' | head -n1 || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        out="$(trun 15 wget -qO- "https://raw.githubusercontent.com/${REPO}/main/latest-release.txt" 2>/dev/null \
-            | head -n1 | tr -d ' \r' || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-        out="$(trun 25 wget -qO- "https://api.github.com/repos/${REPO}/releases?per_page=1" 2>/dev/null \
-            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
-        if [[ "$out" =~ ^v[0-9] ]]; then printf '%s' "$out"; return 0; fi
-    fi
+# resolve_pick KIND: ask GitHub for a release tag and print it, or return 1
+# — never a guess. KIND "release" is the version a plain install gets; KIND
+# "dev" is the newest Dev build. A Dev build is tagged v0.0.0-dev.<date>.<sha>
+# (publication rule of 2026-12-06) and is never what a plain install takes.
+# All probes are bounded; a filtered one is skipped:
+#   release — the version file on raw (kept by the release workflow at the
+#             version a plain install gets), the public feed, then the API;
+#   dev     — the public feed, then the API.
+# In a feed or an API listing "release" takes the first tag that is not a
+# Dev build, "dev" the first tag that is one. Only vX.Y.Z with an optional
+# pre-release part is believed.
+resolve_pick() { # kind
+    local kind="$1" out url probe tag
+    local -a tags probes=(
+        "marker|https://raw.githubusercontent.com/${REPO}/main/latest-release.txt"
+        "feed|https://github.com/${REPO}/releases.atom"
+        "api|https://api.github.com/repos/${REPO}/releases?per_page=30"
+    )
+    [[ "$kind" == dev ]] && probes=("${probes[@]:1}")
+    for probe in "${probes[@]}"; do
+        url="${probe#*|}"
+        if have curl; then
+            out="$(trun 20 curl -fsSL --connect-timeout 8 --retry 0 "$url" 2>/dev/null || true)"
+        elif have wget; then
+            out="$(trun 20 wget -qO- --timeout=15 "$url" 2>/dev/null || true)"
+        else
+            return 1
+        fi
+        if [[ "${probe%%|*}" == marker ]]; then
+            out="$(printf '%s' "$out" | head -n1 | tr -d ' \r' || true)"
+            if [[ "$out" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && "$out" != *-dev.* ]]; then
+                printf '%s' "$out"; return 0
+            fi
+            continue
+        fi
+        # Every tag of the listing, in its order — whether GitHub spreads the
+        # entries over lines or puts them all on one.
+        if [[ "${probe%%|*}" == feed ]]; then
+            mapfile -t tags < <(printf '%s' "$out" | grep -o '/releases/tag/[^"<]*"' | sed 's|^/releases/tag/||; s|"$||')
+        else
+            mapfile -t tags < <(printf '%s' "$out" | grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' \
+                | sed 's/^"tag_name"[[:space:]]*:[[:space:]]*"\(.*\)"$/\1/')
+        fi
+        for tag in "${tags[@]:-}"; do
+            [[ -n "$tag" ]] || continue
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || continue
+            if [[ "$kind" == dev ]]; then
+                [[ "$tag" == *-dev.* ]] || continue
+            else
+                [[ "$tag" != *-dev.* ]] || continue
+            fi
+            printf '%s' "$tag"; return 0
+        done
+    done
     return 1
 }
 
-usage() { sed -n '3,48p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+resolve_version()     { resolve_pick release; }
+resolve_version_dev() { resolve_pick dev; }
+
+usage() { sed -n '3,51p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
 AGENT_INSTALL_URL="https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh"
 
@@ -125,6 +156,7 @@ while [[ $# -gt 0 ]]; do
   bash <(curl -fsSL $AGENT_INSTALL_URL) --server https://<panel-host>[:7443]/<base> --token TOKEN";;
         --version)  [[ -n "${2:-}" ]] || die "--version needs a value (e.g. v1.0.0-alpha.1)"
                     FORCE_VERSION="$2"; shift 2;;
+        --dev)      FORCE_VERSION="dev"; shift;;   # the newest Dev build, for a test server
         --script-version) printf '%s %s\n' "$SCRIPT_NAME" "$SCRIPT_VERSION"; exit 0;;
         -h|--help)  usage; exit 0;;
         *)          PASSTHROUGH+=("$1"); shift;;
@@ -166,6 +198,11 @@ if [[ -z "$VERSION" ]]; then
     if ! VERSION="$(resolve_version)"; then
         warn "cannot resolve the newest release (network? mirrors filtered?)"
         VERSION=""
+    fi
+elif [[ "$VERSION" == "dev" ]]; then
+    if ! VERSION="$(resolve_version_dev)"; then
+        die "cannot resolve the newest Dev build (none is published, or the network filters GitHub).
+  Nothing was changed. Use --version vX.Y.Z for one release, or the plain command for the current one."
     fi
 fi
 if [[ -n "$VERSION" ]]; then
@@ -240,7 +277,7 @@ fetch_bundle() {
 STORED_INSTALLER="/etc/quantum-panel/install-panel.sh"
 
 if [[ -z "$VERSION" ]]; then
-    die "cannot resolve the newest release (api.github.com, the releases feed and the raw version file are unreachable).
+    die "cannot resolve the newest release (the raw version file, the releases feed and api.github.com are unreachable).
   Nothing was changed. Use a verified offline bundle (see --help), or run the stored installer explicitly for local actions:
     sudo bash $STORED_INSTALLER --menu"
 fi

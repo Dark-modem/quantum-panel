@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Offline contract test: run a disposable wrapper copy as an unprivileged user.
-# The wrapper installs the PANEL only (v1.2.2). The agent has its own
+# The wrapper installs the PANEL only (v1.2.3). The agent has its own
 # installer, so --agent is refused before sudo and before any download, and
-# the stored installer is never run in place of a release.
+# the stored installer is never run in place of a release. Under the
+# publication rule of 2026-12-06 the version file on raw names the version a
+# plain install gets and a Dev build is never it; --dev asks for one.
 set -euo pipefail
 [[ $EUID -ne 0 ]] || { printf 'Run this test without root.\n' >&2; exit 1; }
 
@@ -53,13 +55,26 @@ printf 'curl %s\n' "$url" >> "$CASE_DIR/calls"
 case "$url" in
     https://github.com/Dark-modem/quantum-panel/releases.atom)
         [[ $MODE != @(feed-filtered|api-only) ]] || exit 1
-        printf '<feed><entry><link href="https://github.com/Dark-modem/quantum-panel/releases/tag/%s"/></entry></feed>\n' "$LATEST";;
+        out='<feed>'
+        nl=
+        [[ -z $FEED_LINES ]] || nl=$'\n'
+        for tag in ${FEED_TAGS:-$LATEST}; do
+            out+="${nl}<entry><link href=\"https://github.com/Dark-modem/quantum-panel/releases/tag/$tag\"/></entry>"
+        done
+        printf '%s</feed>\n' "$out";;
     https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/latest-release.txt)
         [[ $MODE != @(marker-filtered|api-only) ]] || exit 1
         printf '%s\n' "${MARKER_VERSION:-$LATEST}";;
-    'https://api.github.com/repos/Dark-modem/quantum-panel/releases?per_page=1')
+    https://api.github.com/repos/Dark-modem/quantum-panel/releases?per_page=+([0-9]))
         [[ $MODE != api-unavailable ]] || exit 1
-        printf '[{"tag_name":"%s"}]\n' "$LATEST";;
+        out=
+        nl=
+        [[ -z $API_LINES ]] || nl=$'\n'
+        for tag in ${FEED_TAGS:-$LATEST}; do
+            # GitHub answers one release per line; a proxy may fold them.
+            out+="${out:+,}${nl}  {\"tag_name\":\"$tag\",\"prerelease\":true}"
+        done
+        printf '[%s]\n' "$out";;
     https://github.com/Dark-modem/quantum-panel/releases/download/*)
         asset=${url#*/releases/download/}
         if [[ $MODE == bad-digest && $asset == */SHA256SUMS ]]; then
@@ -91,13 +106,13 @@ printf '%s\n' "${0##*/}" "${QUANTUM_INSTALLER_SOURCE:-unset}" "$@" > "$CASE_DIR/
 MOCK
 chmod +x "$tmp/bin/"{curl,openssl,sudo,quantum-panel,mktemp} "$tmp/stored.sh"
 
-latest=v1.2.3 pinned=v9.8.7
+latest=v1.2.3 pinned=v9.8.7 dev=v0.0.0-dev.20261207.abc1234
 case "$(uname -m)" in
     x86_64) arch=amd64;;
     aarch64|arm64) arch=arm64;;
     *) printf 'Unsupported test architecture.\n' >&2; exit 1;;
 esac
-for release in "$latest" "$pinned"; do
+for release in "$latest" "$pinned" "$dev"; do
     bundle="quantum-bundle-$release"
     root="$tmp/$release/$bundle"
     mkdir -p "$root/bin"
@@ -110,7 +125,7 @@ for release in "$latest" "$pinned"; do
     touch "$tmp/$release/signing-public.pem" "$tmp/$release/SHA256SUMS.sig"
 done
 marker=https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/latest-release.txt
-api='https://api.github.com/repos/Dark-modem/quantum-panel/releases?per_page=1'
+api='https://api.github.com/repos/Dark-modem/quantum-panel/releases?per_page=30'
 
 count=0 checks=0 failures=0
 run() {
@@ -124,7 +139,8 @@ run() {
     [[ $terminal != force ]] || force=1
     local -a env_cmd=(env -i "PATH=$tmp/bin" "TMPDIR=$case_dir/scratch" "FIXTURES=$tmp"
         "CASE_DIR=$case_dir" "LATEST=$latest" "MODE=$mode" "TEST_UID=${test_uid:-0}"
-        "MARKER_VERSION=${marker_version:-}" "STAGED_LOG=$tmp/staged-dirs"
+        "MARKER_VERSION=${marker_version:-}" "FEED_TAGS=${feed_tags:-}" "STAGED_LOG=$tmp/staged-dirs"
+        "API_LINES=${api_lines:-}" "FEED_LINES=${feed_lines:-}"
         "QUANTUM_FORCE_MENU=$force" SHELL=/bin/bash)
     case "$terminal" in
         tty|controlling-tty)
@@ -158,7 +174,7 @@ calls_lack() { ! grep -Fq -- "$1" "$case_dir/calls"; }
 no_calls() { [[ ! -s "$case_dir/calls" ]]; }
 version_only() {
     [[ $status == 0 && ! -s "$case_dir/calls" && ! -e "$case_dir/handoff" ]] &&
-        diff -u <(printf 'install.sh v1.2.2\n') "$case_dir/output"
+        diff -u <(printf 'install.sh v1.2.3\n') "$case_dir/output"
 }
 handoff() {
     [[ $status == 0 && -f "$case_dir/handoff" ]] &&
@@ -222,21 +238,54 @@ test_uid=1000 run force available
 check 'implicit menu survives sudo staging' bundle_handoff panel "$latest" bundle --menu
 check '…and took sudo' calls_has sudo
 
-# Resolution order: feed, then the raw marker, then the API. Each is skipped
-# only when it is filtered; none is consulted when an earlier one answered.
+# Resolution order: the version file on raw, then the feed, then the API
+# (publication rule of 2026-12-06). Each is skipped only when it is
+# filtered; none is consulted when an earlier one answered.
 run no-tty available
-check 'an answering feed is enough: the raw marker is not consulted' calls_lack "$marker"
-run no-tty feed-filtered
-check 'a filtered feed falls back to the raw marker' bundle_handoff panel "$latest" bundle
-check '…which was consulted' calls_has "$marker"
+check 'an answering version file is enough: the feed is not consulted' calls_lack 'releases.atom'
+check '…nor the API' calls_lack "$api"
+run no-tty marker-filtered
+check 'a filtered version file falls back to the feed' bundle_handoff panel "$latest" bundle
+check '…which was consulted' calls_has 'releases.atom'
 marker_version=v0.0.1-marker run no-tty available
-check 'the feed wins over a different marker value' bundle_handoff panel "$latest" bundle
+check 'a different value in the version file is used as it is: the file names the version' \
+    output_has 'release v0.0.1-marker'
+check '…and the feed is not asked to overrule it' calls_lack 'releases.atom'
 run no-tty api-only
-check 'feed and marker filtered fall back to the API' bundle_handoff panel "$latest" bundle
+check 'version file and feed filtered fall back to the API' bundle_handoff panel "$latest" bundle
 check '…which was consulted' calls_has "$api"
 run no-tty api-only --version "$pinned"
 check 'an explicit pin needs no lookup at all' bundle_handoff panel "$pinned" bundle
 check '…and makes no lookup request' calls_lack "$api"
+
+# A Dev build is never what a plain install takes; --dev asks for one.
+# Each listing arrives twice: folded onto one line (a proxy may do that) and
+# the way GitHub itself prints it, one entry per line.
+for shape in folded lines; do
+    [[ $shape != lines ]] || { feed_lines=1; api_lines=1; }
+    feed_tags="$dev $latest"
+    run no-tty marker-filtered
+    check "a Dev build ahead of the release in the feed is skipped ($shape)" bundle_handoff panel "$latest" bundle
+    run no-tty api-only
+    check "…and in the API ($shape)" bundle_handoff panel "$latest" bundle
+    marker_version=$dev run no-tty available
+    check "a version file that names a Dev build is not believed: the feed answers ($shape)" bundle_handoff panel "$latest" bundle
+    marker_version=
+    run no-tty available --dev
+    check "--dev resolves the newest Dev build ($shape)" bundle_handoff panel "$dev" bundle
+    check '…without consulting the version file' calls_lack "$marker"
+    run no-tty feed-filtered --dev
+    check "a filtered feed → the API for a Dev build too ($shape)" bundle_handoff panel "$dev" bundle
+    check '…which was consulted' calls_has "$api"
+    run no-tty available --version dev
+    check "--version dev is the same request ($shape)" bundle_handoff panel "$dev" bundle
+    feed_lines=; api_lines=
+done
+feed_tags=$latest
+run no-tty marker-filtered --dev
+check '--dev with no Dev build published refuses' refused 'cannot resolve the newest Dev build'
+check '…and downloads nothing' no_stored_fallback
+feed_tags=
 
 # No release target means no install — never the stored installer, never a guess.
 for args in "" "--menu" "--check" "--uninstall --purge-ssl" "--purge"; do
@@ -249,7 +298,7 @@ run no-tty offline --menu
 check 'a menu flag does not turn an unresolvable release into the stored menu' \
     refused 'cannot resolve the newest release'
 run no-tty api-unavailable
-check 'an unavailable API changes nothing when the feed answers' bundle_handoff panel "$latest" bundle
+check 'an unavailable API changes nothing when the version file answers' bundle_handoff panel "$latest" bundle
 check '…and nothing guesses through the stable-only redirect' calls_lack 'releases/latest'
 
 run no-tty offline --version "$pinned"

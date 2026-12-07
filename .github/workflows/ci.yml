@@ -34,3 +34,9 @@ jobs:
         run: go test -count=1 ./...
       - name: Test (legacy tag)
         run: go test -count=1 -tags legacy ./...
+      # The two shell suites of the installer and of the Release workflow:
+      # no root, no network, no real GitHub (they bring their own stand-ins).
+      - name: Installer wrapper (no root, no network)
+        run: bash tests/install_wrapper_test.sh
+      - name: Release workflow scripts (no network)
+        run: bash tests/release_scripts_test.sh
