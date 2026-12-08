@@ -127,6 +127,7 @@
     agPage: ['صفحه', 'Page'], agOf: ['از', 'of'],
     agSearchPh: ['جستوجوی ایجنت‌ها...', 'Search agents...'], agAllF: ['همه', 'All'],
     agNoMatch: ['ایجنتی مطابق جستوجو/فیلتر نیست', 'No agents match the search/filters'],
+    agNone: ['هنوز ایجنتی وصل نشده', 'No agents connected yet'],
     agRoleH: ['موقعیت سرور', 'Server location'], agRoleF: ['نقش', 'Role'],
     agToposH: ['توپولوژی‌ها', 'Topologies'], agLastConn: ['آخرین ارتباط', 'Last contact'],
     agNoTopoS: ['بدون توپولوژی', 'No topology'],
@@ -2719,6 +2720,20 @@
       '<div class="mtb-cdd-pop" hidden>' + opts.join('') + '</div>' +
       '</div>';
   }
+  // The table head is shared so the empty deployment keeps the exact same
+  // columns it will fill once an agent enrolls (the table never vanishes).
+  function agtThead() {
+    return '<thead><tr>' +
+      '<th><span class="mtb-th">' + ICO_AGT + esc(L('agentCol')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.act + esc(L('stateCol')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.clock + esc(L('agLastConn')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.glob2 + esc(L('agRoleH')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.tag + esc(L('versionCol')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.chip + esc(L('archCol')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.mesh + esc(L('agToposH')) + '</span></th>' +
+      '<th><span class="mtb-th">' + MTB_ICO.sliders + esc(L('agActs')) + '</span></th>' +
+      '</tr></thead>';
+  }
   function renderAgt() {
     if (agtView.view === 'detail') { renderAgtDetail(agtView.id); return; }
     window.mtbAgtDetail = null;
@@ -2733,7 +2748,9 @@
       setBody('magt', mtbHero({
         title: L('heroAgT'), desc: L('heroAgD'), docQ: L('heroDocAg'),
         cta: '<button type="button" class="quantum-btn quantum-btn-primary mtb-hero-cta" id="mtbNewAgent">+ ' + esc(L('newAgent')).replace('+ ', '') + '</button>'
-      }));
+      }) +
+      '<div class="tunnel-card"><div class="ent-tbl-wrap"><table class="ent-tbl">' + agtThead() +
+      '<tbody><tr><td colspan="8">' + entEmpty(L('agNone')) + '</td></tr></tbody></table></div></div>');
       return;
     }
     var header = agentHeader();
@@ -2781,16 +2798,8 @@
       header +
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
       '<div class="tunnel-card">' +
-      '<div class="ent-tbl-wrap"><table class="ent-tbl"><thead><tr>' +
-      '<th><span class="mtb-th">' + ICO_AGT + esc(L('agentCol')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.act + esc(L('stateCol')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.clock + esc(L('agLastConn')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.glob2 + esc(L('agRoleH')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.tag + esc(L('versionCol')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.chip + esc(L('archCol')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.mesh + esc(L('agToposH')) + '</span></th>' +
-      '<th><span class="mtb-th">' + MTB_ICO.sliders + esc(L('agActs')) + '</span></th>' +
-      '</tr></thead><tbody>' + (emptyRow || trs) + '</tbody></table></div>' +
+      '<div class="ent-tbl-wrap"><table class="ent-tbl">' + agtThead() +
+      '<tbody>' + (emptyRow || trs) + '</tbody></table></div>' +
       (function () {
         var pages;
         if (maxPg <= 7) { pages = []; for (var i3 = 1; i3 <= maxPg; i3++) pages.push(i3); }

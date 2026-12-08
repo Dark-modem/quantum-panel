@@ -143,6 +143,17 @@ test('opening Agents loads current status badges, contact ages, and agent action
   assert.match(row(html, 'agt_e'), /badge dim.*>unknown<.*>—</s);
 });
 
+test('an empty Agents list keeps the table instead of hiding it', async () => {
+  const h = harness(({ url, method }) => url === listURL && method === 'GET' ? { data: { agents: [] } } : null);
+  h.open();
+  await settle();
+  const html = h.list().innerHTML;
+  assert.match(html, /Connect your first agent/);
+  assert.match(html, /<table class="ent-tbl">/);
+  assert.match(html, /No agents connected yet/);
+  assert.equal((html.match(/<th>/g) || []).length, 8, 'all eight columns stay visible');
+});
+
 test('a failed Agents load shows a retry instead of the empty-state onboarding', async () => {
   let available = false;
   const h = harness(({ url, method }) => url === listURL && method === 'GET'
