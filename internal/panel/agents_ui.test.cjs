@@ -143,6 +143,14 @@ test('opening Agents loads current status badges, contact ages, and agent action
   assert.match(row(html, 'agt_e'), /badge dim.*>unknown<.*>—</s);
 });
 
+test('the country picker starts hidden for the default Iran side', async () => {
+  const h = harness(({ url, method }) => url === listURL && method === 'GET' ? { data: { agents: [] } } : null);
+  h.open();
+  await settle();
+  h.addAgent();
+  assert.match(h.id('mtbAgentModal').innerHTML, /<label id="mtbCountryRow" style="display:none">/);
+});
+
 test('a failed Agents load shows a retry instead of the empty-state onboarding', async () => {
   let available = false;
   const h = harness(({ url, method }) => url === listURL && method === 'GET'

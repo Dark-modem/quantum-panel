@@ -2397,7 +2397,7 @@
       '<span class="mtb-agc-ico"><span class="mtb-glob">' + GLOBE + '</span></span>' +
       '<span class="mtb-agc-tx"><b>' + esc(L('roleForeign')) + '</b><i>' + esc(L('agRoleForeignD')) + '</i></span></label>' +
       '</div>' +
-      '<label id="mtbCountryRow">' + esc(L('agentCountry')) + ' ' +
+      '<label id="mtbCountryRow" style="display:none">' + esc(L('agentCountry')) + ' ' +
       '<div class="mtb-cdd" id="mtbCdd">' +
       '<button type="button" class="mtb-cdd-btn" id="mtbCddBtn">' +
       '<span class="mtb-cdd-cur" id="mtbCddCur">' + GLOBE_IC + esc(L('noneOpt')) + '</span>' +
