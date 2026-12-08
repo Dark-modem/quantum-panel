@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Offline contract test: run a disposable wrapper copy as an unprivileged user.
-# The wrapper installs the PANEL only (v1.2.5). The agent has its own
+# The wrapper installs the PANEL only (v1.2.6). The agent has its own
 # installer, so --agent is refused before sudo and before any download, and
 # the stored installer is never run in place of a release. Under the
 # publication rule of 2026-12-06 the version file on raw names the version a
-# plain install gets and a Dev build is never it; --dev asks for one.
+# plain install gets and a Dev build is never it: --dev-build asks for one,
+# --dev takes the dev branch's own installer (owner's rule 2026-12-08).
 set -euo pipefail
 [[ $EUID -ne 0 ]] || { printf 'Run this test without root.\n' >&2; exit 1; }
 
@@ -95,6 +96,12 @@ case "$url" in
         else
             cp "$FIXTURES/$asset" "$dest"
         fi;;
+    https://raw.githubusercontent.com/Dark-modem/quantum-panel/dev/install.sh)
+        case "$MODE" in
+            dev-filtered) exit 1;;
+            dev-not-installer) printf '<html>404: Not Found</html>\n';;
+            *) cp "$FIXTURES/dev-install.sh" "$dest";;
+        esac;;
     *) exit 1;;
 esac
 MOCK
@@ -158,6 +165,7 @@ run() {
     [[ -z ${dl_min_bps:-} ]] || env_cmd+=("QUANTUM_DOWNLOAD_MIN_BPS=$dl_min_bps")
     [[ -z ${dl_stall_s:-} ]] || env_cmd+=("QUANTUM_DOWNLOAD_STALL_SECONDS=$dl_stall_s")
     [[ -z ${dl_max_s:-} ]] || env_cmd+=("QUANTUM_BUNDLE_TIMEOUT=$dl_max_s")
+    [[ -z ${dev_script:-} ]] || env_cmd+=("QUANTUM_DEV_SCRIPT=$dev_script")
     case "$terminal" in
         tty|controlling-tty)
             printf -v command '%q ' /bin/bash "$tmp/install.sh" "$@"
@@ -190,7 +198,7 @@ calls_lack() { ! grep -Fq -- "$1" "$case_dir/calls"; }
 no_calls() { [[ ! -s "$case_dir/calls" ]]; }
 version_only() {
     [[ $status == 0 && ! -s "$case_dir/calls" && ! -e "$case_dir/handoff" ]] &&
-        diff -u <(printf 'install.sh v1.2.5\n') "$case_dir/output"
+        diff -u <(printf 'install.sh v1.2.6\n') "$case_dir/output"
 }
 handoff() {
     [[ $status == 0 && -f "$case_dir/handoff" ]] &&
@@ -288,10 +296,10 @@ for shape in folded lines; do
     marker_version=$dev run no-tty available
     check "a version file that names a Dev build is not believed: the feed answers ($shape)" bundle_handoff panel "$latest" bundle
     marker_version=
-    run no-tty available --dev
-    check "--dev resolves the newest Dev build ($shape)" bundle_handoff panel "$dev" bundle
+    run no-tty available --dev-build
+    check "--dev-build resolves the newest Dev build ($shape)" bundle_handoff panel "$dev" bundle
     check '…without consulting the version file' calls_lack "$marker"
-    run no-tty feed-filtered --dev
+    run no-tty feed-filtered --dev-build
     check "a filtered feed → the API for a Dev build too ($shape)" bundle_handoff panel "$dev" bundle
     check '…which was consulted' calls_has "$api"
     run no-tty available --version dev
@@ -299,10 +307,44 @@ for shape in folded lines; do
     feed_lines=; api_lines=
 done
 feed_tags=$latest
-run no-tty marker-filtered --dev
-check '--dev with no Dev build published refuses' refused 'cannot resolve the newest Dev build'
+run no-tty marker-filtered --dev-build
+check '--dev-build with no Dev build published refuses' refused 'cannot resolve the newest Dev build'
 check '…and downloads nothing' no_stored_fallback
 feed_tags=
+
+# --dev: the dev branch's OWN installer (owner's rule 2026-12-08 — a script
+# change needs no rebuild). It is fetched once and continued with; the release
+# a plain install gets is unchanged, and an answer that is not the installer
+# is never run.
+cp "$tmp/install.sh" "$tmp/dev-install.sh"
+dev_url=https://raw.githubusercontent.com/Dark-modem/quantum-panel/dev/install.sh
+dev_url_once() {
+    local n
+    n="$(grep -Fc "curl $dev_url" "$case_dir/calls" || true)"
+    [[ $n == 1 ]]
+}
+run no-tty available --dev
+check '--dev fetches the dev branch installer and continues with it' bundle_handoff panel "$latest" bundle
+check '…and fetches it exactly once (never a loop)' dev_url_once
+check '…and names the dev script it switched to' output_has 'switching to the dev branch installer v1.2.6'
+run no-tty available --dev --version "$pinned"
+check '--dev keeps an explicit version pin' bundle_handoff panel "$pinned" bundle
+run no-tty available --dev --domain panel.example.test
+check '--dev keeps the install options' bundle_handoff panel "$latest" bundle --domain panel.example.test
+test_uid=1000 run no-tty available --dev
+check '--dev survives sudo staging' bundle_handoff panel "$latest" bundle
+check '…and took sudo' calls_has sudo
+dev_script=1 run no-tty available --dev
+check 'an installer that is already the dev one does not fetch again' bundle_handoff panel "$latest" bundle
+check '…and says so' output_has 'already the dev branch installer'
+check '…and made no dev request at all' calls_lack "$dev_url"
+dev_script=''
+run no-tty dev-filtered --dev
+check '--dev refuses when the dev branch installer cannot be fetched' refused 'cannot fetch the dev branch installer'
+check '…and downloads nothing' no_stored_fallback
+run no-tty dev-not-installer --dev
+check '--dev refuses an answer that is not the installer' refused 'is not the installer'
+check '…and downloads nothing' no_stored_fallback
 
 # No release target means no install — never the stored installer, never a guess.
 for args in "" "--menu" "--check" "--uninstall --purge-ssl" "--purge"; do

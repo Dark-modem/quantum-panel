@@ -42,6 +42,14 @@ For a test server there is the newest **Dev build**, built from `dev` and
 never what a plain install takes:
 
 ```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/install.sh) --dev-build
+```
+
+A script change needs no rebuild, so `--dev` fetches the `dev` branch's own
+installer and continues with it — the release a plain install gets is
+unchanged:
+
+```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/Dark-modem/quantum-panel/main/install.sh) --dev
 ```
 

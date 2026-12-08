@@ -17,7 +17,8 @@
 #      release marked Latest, or — until there is one — the newest
 #      pre-release of Dark-modem/quantum-panel. The version file on main
 #      names it (override: --version vX.Y.Z). A Dev build is never that
-#      version; --dev installs the newest Dev build, for a test server;
+#      version: --dev-build installs the newest Dev build (test server),
+#      --dev fetches the dev branch's own installer and continues with it;
 #   2. downloads the offline bundle zip + SHA256SUMS from that release,
 #      verifies the bundle sha256 against SHA256SUMS, and — when openssl is
 #      present — verifies the SHA256SUMS ed25519 signature against the
@@ -56,7 +57,7 @@ export LC_ALL=C
 SCRIPT_NAME="install.sh"
 # The wrapper's OWN version — independent of the panel release it fetches
 # (human order 2026-11-30). Bump on every wrapper change.
-SCRIPT_VERSION="v1.2.5"
+SCRIPT_VERSION="v1.2.6"
 REPO="Dark-modem/quantum-panel"
 INSTALL_SH_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -312,11 +313,12 @@ resolve_pick() { # kind
 resolve_version()     { resolve_pick release; }
 resolve_version_dev() { resolve_pick dev; }
 
-usage() { sed -n '3,51p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,52p' "$0" | grep -E '^#' | sed 's/^# \{0,1\}//'; }
 
 AGENT_INSTALL_URL="https://raw.githubusercontent.com/Dark-modem/quantum-agent/main/install-agent.sh"
 
 FORCE_VERSION=""
+DEV_SCRIPT=0
 PASSTHROUGH=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -326,12 +328,42 @@ while [[ $# -gt 0 ]]; do
   bash <(curl -fsSL $AGENT_INSTALL_URL) --server https://<panel-host>[:7443]/<base> --token TOKEN";;
         --version)  [[ -n "${2:-}" ]] || die "--version needs a value (e.g. v1.0.0-alpha.1)"
                     FORCE_VERSION="$2"; shift 2;;
-        --dev)      FORCE_VERSION="dev"; shift;;   # the newest Dev build, for a test server
+        --dev)      DEV_SCRIPT=1; shift;;           # the dev branch's own installer
+        --dev-build) FORCE_VERSION="dev"; shift;;   # the newest published Dev build
         --script-version) printf '%s %s\n' "$SCRIPT_NAME" "$SCRIPT_VERSION"; exit 0;;
         -h|--help)  usage; exit 0;;
         *)          PASSTHROUGH+=("$1"); shift;;
     esac
 done
+
+# ---------------------------------------------------------------------------
+# --dev: the dev branch's OWN installer (owner's rule 2026-12-08 — a script
+# change needs no rebuild, so the dev script is fetched and continued with;
+# the release a plain install gets is unchanged). The fetched copy runs
+# WITHOUT --dev and QUANTUM_DEV_SCRIPT=1 keeps a second fetch from ever
+# starting: a dev installer that is already running simply installs.
+# An answer that is not the installer is never run.
+# ---------------------------------------------------------------------------
+if (( DEV_SCRIPT )); then
+    if [[ "${QUANTUM_DEV_SCRIPT:-}" == 1 ]]; then
+        info "already the dev branch installer ($SCRIPT_VERSION) — continuing"
+    else
+        DEV_SH_URL="https://raw.githubusercontent.com/${REPO}/dev/install.sh"
+        have curl || have wget || die "cannot fetch the dev branch installer (no curl, no wget)"
+        DEV_SELF="$(mktemp -t quantum-dev-install.XXXXXX.sh)" \
+            || die "cannot create a temp file for the dev branch installer"
+        download "$DEV_SH_URL" "$DEV_SELF" || die "cannot fetch the dev branch installer ($DEV_SH_URL).
+  Nothing was changed. Run the plain command for the current release, or --dev-build for a published Dev build."
+        grep -Fq 'SCRIPT_NAME="install.sh"' "$DEV_SELF" \
+            || die "the answer from $DEV_SH_URL is not the installer (filtered, or the file moved) — nothing was changed"
+        DEV_VER="$(sed -n 's/^SCRIPT_VERSION="\(.*\)"$/\1/p' "$DEV_SELF" | head -n1 || true)"
+        info "switching to the dev branch installer ${DEV_VER:-(version unknown)}"
+        DEV_ARGS=()
+        if [[ ${#PASSTHROUGH[@]} -gt 0 ]]; then DEV_ARGS+=("${PASSTHROUGH[@]}"); fi
+        if [[ -n "$FORCE_VERSION" ]]; then DEV_ARGS+=("--version" "$FORCE_VERSION"); fi
+        QUANTUM_DEV_SCRIPT=1 exec bash "$DEV_SELF" ${DEV_ARGS[@]+"${DEV_ARGS[@]}"}
+    fi
+fi
 
 # A version pin selects the bundle; it is not an install action. Preserve
 # menu entry with no operator actions, even if stdin is redirected.
@@ -372,7 +404,7 @@ if [[ -z "$VERSION" ]]; then
 elif [[ "$VERSION" == "dev" ]]; then
     if ! VERSION="$(resolve_version_dev)"; then
         die "cannot resolve the newest Dev build (none is published, or the network filters GitHub).
-  Nothing was changed. Use --version vX.Y.Z for one release, or the plain command for the current one."
+  Nothing was changed. Use --dev for the dev branch's own installer, --version vX.Y.Z for one release, or the plain command for the current one."
     fi
 fi
 if [[ -n "$VERSION" ]]; then
