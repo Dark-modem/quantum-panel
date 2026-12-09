@@ -156,15 +156,15 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 	if int(out["pairs"].(float64)) != 2 {
 		t.Fatalf("pairs = %v, want 2", out["pairs"])
 	}
-	// no engine picked: no tunnels at all
+	// engine=matrix picked, push=true: 2 tunnels (2 iran servers × 1 foreign)
 	tuns, _ := out["tunnels"].([]any)
-	if len(tuns) != 0 {
-		t.Fatalf("tunnels = %d, want 0 (no engine picked)", len(tuns))
+	if len(tuns) != 2 {
+		t.Fatalf("tunnels = %d, want 2 (matrix picked)", len(tuns))
 	}
 	for _, raw := range tuns {
 		tun := raw.(map[string]any)
 		if tun["engine"] != "matrix" {
-			t.Fatalf("default engine = %v, want matrix", tun["engine"])
+			t.Fatalf("engine = %v, want matrix", tun["engine"])
 		}
 		if tun["engine_params"] != "{}" {
 			t.Fatalf("engine_params = %v, want the {} default", tun["engine_params"])
@@ -179,8 +179,8 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 	// pushes: every selected agent gets a row; never-connected agents QUEUE
 	// (designed outcome) → status ok + the queued note rides warnings.
 	pushes, _ := out["pushes"].([]any)
-	if len(pushes) != 0 {
-		t.Fatalf("pushes = %d rows, want 0 (no engine picked, nothing pushed)", len(pushes))
+	if len(pushes) != 3 {
+		t.Fatalf("pushes = %d rows, want 3 (every selected agent pushed)", len(pushes))
 	}
 	for _, raw := range pushes {
 		row := raw.(map[string]any)
@@ -195,8 +195,8 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 			queued++
 		}
 	}
-	if queued != 0 {
-		t.Fatalf("queued warnings = %d, want 0 (nothing pushed): %v", queued, warns)
+	if queued != 3 {
+		t.Fatalf("queued warnings = %d, want 3 (never-connected agents queue): %v", queued, warns)
 	}
 	// store side: the topology exists enabled with exactly the 3 servers
 	s := meshStoreMust(t)
@@ -431,7 +431,7 @@ func TestDCWizardPushFailureReportedPerAgent(t *testing.T) {
 
 	body := `{"name":"dc-pushfail","iran":{"datacenter_id":` + itoa26(dc["dcA"]) +
 		`,"agent_ids":["` + ag["iran1"] + `"]},"foreign":{"datacenter_id":` + itoa26(dc["dcF"]) +
-		`,"agent_ids":["` + ag["fr1"] + `"]}}`
+		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"matrix","push":true}`
 	code, out := dcPost(t, srv, c, body)
 	if code != 200 {
 		t.Fatalf("a push failure must not fail the creation: HTTP %d: %v", code, out)
