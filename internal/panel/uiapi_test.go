@@ -305,8 +305,8 @@ func TestUIAgentDetailAndEngines(t *testing.T) {
 		chisel["instances"].(float64) != 2 {
 		t.Fatalf("chisel engine row: %v", chisel)
 	}
-	if matrix == nil || matrix["desired_enabled"] != true {
-		t.Fatalf("matrix must be desired-on by default: %v", matrix)
+	if matrix == nil || matrix["desired_enabled"] != false {
+		t.Fatalf("matrix must be OFF by default (enabled per agent by hand): %v", matrix)
 	}
 	if rathole == nil || rathole["last_error"] == nil {
 		t.Fatalf("rathole row: %v", rathole)

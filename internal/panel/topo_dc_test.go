@@ -139,7 +139,8 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 	c := meshSession(t)
 	body := `{"name":"dc-wiz-1","iran":{"datacenter_id":` + itoa26(dc["dcA"]) +
 		`,"agent_ids":["` + ag["iran1"] + `","` + ag["iran2"] + `"]},` +
-		`"foreign":{"datacenter_id":` + itoa26(dc["dcF"]) + `,"agent_ids":["` + ag["fr1"] + `"]}}`
+		`"foreign":{"datacenter_id":` + itoa26(dc["dcF"]) +
+		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"matrix","push":true}`
 	code, out := dcPost(t, srv, c, body)
 	if code != 200 {
 		t.Fatalf("happy path: HTTP %d: %v", code, out)
@@ -155,10 +156,10 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 	if int(out["pairs"].(float64)) != 2 {
 		t.Fatalf("pairs = %v, want 2", out["pairs"])
 	}
-	// tunnels = pairs × 1 (default tunnels_per_pair)
+	// no engine picked: no tunnels at all
 	tuns, _ := out["tunnels"].([]any)
-	if len(tuns) != 2 {
-		t.Fatalf("tunnels = %d, want 2 (default matrix, one per pair)", len(tuns))
+	if len(tuns) != 0 {
+		t.Fatalf("tunnels = %d, want 0 (no engine picked)", len(tuns))
 	}
 	for _, raw := range tuns {
 		tun := raw.(map[string]any)
@@ -178,8 +179,8 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 	// pushes: every selected agent gets a row; never-connected agents QUEUE
 	// (designed outcome) → status ok + the queued note rides warnings.
 	pushes, _ := out["pushes"].([]any)
-	if len(pushes) != 3 {
-		t.Fatalf("pushes = %d rows, want 3 (both sides' selected agents)", len(pushes))
+	if len(pushes) != 0 {
+		t.Fatalf("pushes = %d rows, want 0 (no engine picked, nothing pushed)", len(pushes))
 	}
 	for _, raw := range pushes {
 		row := raw.(map[string]any)
@@ -194,8 +195,8 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 			queued++
 		}
 	}
-	if queued != 3 {
-		t.Fatalf("queued warnings = %d, want 3 (never-connected agents queue): %v", queued, warns)
+	if queued != 0 {
+		t.Fatalf("queued warnings = %d, want 0 (nothing pushed): %v", queued, warns)
 	}
 	// store side: the topology exists enabled with exactly the 3 servers
 	s := meshStoreMust(t)
@@ -267,7 +268,7 @@ func TestDCWizardValidationMatrix(t *testing.T) {
 		{"agent on both sides", `{"name":"dc-v","iran":{"datacenter_id":` + irDC + `,"agent_ids":["` + ag["fr1"] + `"]},"foreign":{"datacenter_id":` + frDC + `,"agent_ids":["` + ag["fr1"] + `"]}}`, "E-VALIDATION", "iran.agent_ids", "sits in datacenter"},
 		{"agent role mismatch", `{"name":"dc-v","iran":{"datacenter_id":` + irDC + `,"agent_ids":["` + ag["roleX"] + `"]},"foreign":{"datacenter_id":` + frDC + `,"agent_ids":["` + ag["fr1"] + `"]}}`, "E-VALIDATION", "iran.agent_ids", "agent role"},
 		{"invalid engine", `{"name":"dc-v","iran":{"datacenter_id":` + irDC + `,"agent_ids":["` + ag["iran1"] + `"]},"foreign":{"datacenter_id":` + frDC + `,"agent_ids":["` + ag["fr1"] + `"]},"engine":"Bad Engine"}`, "E-VALIDATION", "engine", ""},
-		{"tunnels_per_pair 27", `{"name":"dc-v","iran":{"datacenter_id":` + irDC + `,"agent_ids":["` + ag["iran1"] + `"]},"foreign":{"datacenter_id":` + frDC + `,"agent_ids":["` + ag["fr1"] + `"]},"tunnels_per_pair":27}`, "E-VALIDATION", "tunnels_per_pair", ""},
+		{"tunnels_per_pair 27", `{"name":"dc-v","iran":{"datacenter_id":` + irDC + `,"agent_ids":["` + ag["iran1"] + `"]},"foreign":{"datacenter_id":` + frDC + `,"agent_ids":["` + ag["fr1"] + `"]},"engine":"matrix","tunnels_per_pair":27}`, "E-VALIDATION", "tunnels_per_pair", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

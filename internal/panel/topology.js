@@ -2546,7 +2546,7 @@ function topoCreateRender() {
               '</button>';
           }).join('') + '</div>';
         if (!members.length) html += '<p class="qs-hint u-m-0">' + esc(tr('', 'No agents in this datacenter yet.')) + '</p>';
-        else if (step === 3) html += `<p class="qs-hint topo-create-dflt u-m-0">${esc(tr('', 'The engine is Matrix with 1 tunnel per pair; the desired state pushes to every selected agent right after creation.'))}</p>`;
+        else if (step === 3) html += `<p class="qs-hint topo-create-dflt u-m-0">${esc(tr('', 'This creates the topology only — no tunnels, no engine install, no push. Add tunnels and enable the engine per agent afterwards.'))}</p>`;
       }
     }
     $('topoCreateBody').innerHTML = html;

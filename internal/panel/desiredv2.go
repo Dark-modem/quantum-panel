@@ -196,10 +196,13 @@ func compileDesiredEngines(s *store.Store, ag store.Agent, specs []protocol.Tunn
 
 	// Engines (Phase 11): a tunnel's engine is always enabled; the
 	// per-agent DESIRED flags (the enable/disable endpoints) also enable
-	// engines with no tunnels yet — matrix is desired-on by default.
+	// engines with no tunnels yet. NO engine is on by default — matrix
+	// is only enabled after the operator enables it on that agent (the
+	// legacy rowless state installs whatever the stored flag says, and a
+	// rowless engine is off unless tunnels already use it).
 	// Catalog engines nobody desires stay disabled (idle engines consume
 	// zero resources).
-	engEnabled := map[string]bool{"matrix": true}
+	engEnabled := map[string]bool{}
 	for e := range engineUsed {
 		engEnabled[e] = true
 	}
