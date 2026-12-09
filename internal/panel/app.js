@@ -13216,7 +13216,7 @@ window.loadClusterStatus = loadClusterStatus;
     return { iran_dl: ir + ' · ' + dl, iran_ul: ir + ' · ' + ul, foreign_dl: fo + ' · ' + dl, foreign_ul: fo + ' · ' + ul }[key] || key;
   }
   function renderMtr(host, points) {
-    if (!points.length) { host.innerHTML = '<div class="empty">—</div>'; return; }
+    if (!points.length) { host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>'; return; }
     var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = 260, pad = { l: 46, r: 18, t: 12, b: 34 };
     var vis = SERIES.filter(function (s) { return !mtrHidden[s.key]; });
     var maxV = 1;
@@ -13309,7 +13309,7 @@ window.loadClusterStatus = loadClusterStatus;
     } catch (e) {
       if (request !== mtrRequest) return;
       mtrPoints = [];
-      host.innerHTML = '<div class="empty">—</div>';
+      host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>';
     }
   }
   function mtrRedraw() {
