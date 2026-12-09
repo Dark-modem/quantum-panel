@@ -572,6 +572,11 @@ func handleMeshServerDelete(w http.ResponseWriter, r *http.Request) {
 
 // ---- topologies -------------------------------------------------------------
 
+// handleMeshTopoList is the managed topology list the topologies page
+// paints. Each row carries its stored tunnel count so a fresh topology
+// with zero tunnels reads as "No tunnels" without opening it — the count
+// is the store's own ListTunnels length, the same source the overview
+// uses (handleMeshOverview).
 func handleMeshTopoList(w http.ResponseWriter, r *http.Request) {
 	s := meshStoreOr503(w, r)
 	if s == nil {
@@ -582,7 +587,16 @@ func handleMeshTopoList(w http.ResponseWriter, r *http.Request) {
 		meshErr(w, r, err)
 		return
 	}
-	writeJSON(w, map[string]any{"topologies": nonNil(topos)})
+	type topoListView struct {
+		store.Topology
+		TunnelCount int `json:"tunnel_count"`
+	}
+	views := make([]topoListView, 0, len(topos))
+	for _, tp := range topos {
+		tunnels, _ := s.ListTunnels(tp.ID)
+		views = append(views, topoListView{Topology: tp, TunnelCount: len(tunnels)})
+	}
+	writeJSON(w, map[string]any{"topologies": nonNil(views)})
 }
 
 func handleMeshTopoGet(w http.ResponseWriter, r *http.Request) {

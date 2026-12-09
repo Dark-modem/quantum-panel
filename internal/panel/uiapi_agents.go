@@ -617,13 +617,25 @@ func uiPushAgent(w http.ResponseWriter, r *http.Request, st *store.Store, agentI
 	return res
 }
 
-// knownEngineName: the engine is known from the agent's catalog, the
-// stored rows, or the built-in set.
+// knownEngineName: the engine is known from the panel's own set
+// (uiKnownEngines — the same list the engines grid renders install rows
+// from), from the agent's hello catalog, or from its stored rows.
+// The catalog check is what admits the cores engines the panel list
+// has never carried (ctunnel): the Cores page offers Install for every
+// engine the agent itself reported, so enable must accept the same set
+// the list shows — a shorter hand list here rejected ctunnel with
+// E-ENGINE-UNKNOWN after the grid had offered it.
 func knownEngineName(s *store.Store, agentID, engine string) bool {
-	switch engine {
-	case "matrix", "wireguard", "frp", "backhaul", "xray", "chisel", "wst", "gost", "rathole",
-		"wireguard@udp2raw":
-		return true
+	for _, known := range uiKnownEngines {
+		if known == engine {
+			return true
+		}
+	}
+	h := uiStoreHandle{s}
+	for _, entry := range h.uiCatalogEntries(agentID) {
+		if entry.ID == engine {
+			return true
+		}
 	}
 	rows, _ := s.AgentEngines(agentID)
 	for _, row := range rows {

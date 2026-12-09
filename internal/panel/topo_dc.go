@@ -19,6 +19,11 @@ package panel
 // enabled topologies/tunnels only, so an disabled creation would push an
 // empty document and defeat the wizard's purpose.
 //
+// No engine is chosen by default: a body without `engine` creates the
+// topology and its membership only. The operator picks the engine (and
+// whether anything is pushed) per agent from the panel, like every other
+// engine. Matrix is not special here either: it is enabled by hand.
+//
 // Response: {status, topology_id, pairs, tunnels, pushes, warnings} — the
 // tunnel rows carry stripped engine params (the §2.8 secret discipline) and
 // the pushes[] rows use the contract's exact two shapes; designed skips
@@ -43,7 +48,7 @@ type topoDcSide struct {
 }
 
 // topoDcRequest is the §2.21.2 body. engine/tunnels_per_pair/push are
-// optional (defaults: "matrix" / 1 / true).
+// optional (defaults: none — no engine, no tunnels, no push).
 type topoDcRequest struct {
 	Name           string     `json:"name"`
 	Iran           topoDcSide `json:"iran"`
@@ -82,18 +87,18 @@ func handleMeshTopoCreateDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Defaults (§2.21.2): engine "matrix", tunnels_per_pair 1, push true.
-	engine := req.Engine
-	if engine == "" {
-		engine = "matrix"
-	}
-	tpp := req.TunnelsPerPair
-	if tpp == 0 {
-		tpp = 1
-	}
-	push := true
+	// Defaults: NONE. The wizard asks for an engine only when the operator
+	// picks one; an empty engine creates the topology and its membership
+	// with zero tunnels, and nothing is pushed. Push stays opt-in too:
+	// it runs only when the body asks for it AND tunnels were created.
+	push := false
 	if req.Push != nil {
 		push = *req.Push
+	}
+	engine := req.Engine
+	tpp := req.TunnelsPerPair
+	if engine != "" && tpp == 0 {
+		tpp = 1
 	}
 
 	// Body-level validation (400 E-VALIDATION, the field named).
@@ -103,13 +108,13 @@ func handleMeshTopoCreateDC(w http.ResponseWriter, r *http.Request) {
 		}, "")
 		return
 	}
-	if !engineIDRe.MatchString(engine) {
+	if engine != "" && !engineIDRe.MatchString(engine) {
 		uiErrWrite(w, r, "E-VALIDATION", map[string]any{
 			"field": "engine", "reason": "invalid engine id",
 		}, "")
 		return
 	}
-	if tpp < 1 || tpp > 26 {
+	if engine != "" && (tpp < 1 || tpp > 26) {
 		uiErrWrite(w, r, "E-VALIDATION", map[string]any{
 			"field": "tunnels_per_pair", "reason": "tunnels_per_pair must be 1-26",
 		}, "")
@@ -190,28 +195,47 @@ func handleMeshTopoCreateDC(w http.ResponseWriter, r *http.Request) {
 
 	// The EXISTING generation orchestration: same slug keys, same
 	// idempotency (unique keys — re-running the same body converges), and
-	// its own single-DC check as the last belt. Enabled=true (addendum).
-	engines := make([]string, tpp)
-	for i := range engines {
-		engines[i] = engine
-	}
-	res, err := GenerateTopology(TopoGenRequest{
-		Name:           req.Name,
-		IranServers:    serverIDsOf(iranServers),
-		ForeignServers: serverIDsOf(foreignServers),
-		TunnelsPerPair: tpp,
-		Engines:        engines,
-		Enabled:        true,
-	})
-	if err != nil {
-		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "generate topology"}, err.Error())
-		return
+	// its own single-DC check as the last belt. With no engine this only
+	// upserts the topology + membership (zero tunnels). Enabled=true.
+	var res *topoGenResult
+	if engine == "" {
+		topoID, gerr := s.UpsertTopology(store.Topology{Name: req.Name, Enabled: true})
+		if gerr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "generate topology"}, gerr.Error())
+			return
+		}
+		for _, sv := range append(append([]store.Server{}, iranServers...), foreignServers...) {
+			if gerr := s.AddTopologyMember(topoID, sv.ID); gerr != nil {
+				uiErrWrite(w, r, "E-STORE", map[string]any{"op": "add topology member"}, gerr.Error())
+				return
+			}
+		}
+		res = &topoGenResult{TopologyID: topoID}
+		push = false // no tunnels to push
+	} else {
+		engines := make([]string, tpp)
+		for i := range engines {
+			engines[i] = engine
+		}
+		var gerr error
+		res, gerr = GenerateTopology(TopoGenRequest{
+			Name:           req.Name,
+			IranServers:    serverIDsOf(iranServers),
+			ForeignServers: serverIDsOf(foreignServers),
+			TunnelsPerPair: tpp,
+			Engines:        engines,
+			Enabled:        true,
+		})
+		if gerr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "generate topology"}, gerr.Error())
+			return
+		}
 	}
 
-	// Push (default true): the EXISTING compile+push per selected agent —
-	// both sides, dedup'd, in selection order — behind the same
-	// enable-before-use gate the push endpoint applies. Failures are
-	// reported per agent and never roll the topology back.
+	// Push (explicitly requested only): the EXISTING compile+push per
+	// selected agent — both sides, dedup'd, in selection order — behind
+	// the same enable-before-use gate the push endpoint applies.
+	// Failures are reported per agent and never roll the topology back.
 	pushes := []map[string]any{}
 	warnings := append([]string{}, res.Warnings...)
 	if push {

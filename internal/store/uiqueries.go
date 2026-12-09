@@ -100,8 +100,10 @@ func (s *Store) SetAgentEngineDesired(agentID, engine string, desired bool) erro
 }
 
 // AgentEngineDesired reads the stored desired flag. Back-compat rule:
-// a rowless engine is desired iff it is the matrix default or the agent
-// already runs tunnels of it (legacy agents never wrote desired rows).
+// a rowless engine is desired iff the agent already runs tunnels of it
+// (legacy agents never wrote desired rows). NO engine — matrix included
+// — is on by default: an engine runs only after the operator enables it
+// on that agent or a tunnel of it exists.
 func (s *Store) AgentEngineDesired(agentID, engine string) (bool, error) {
 	var d int
 	err := s.db.QueryRow(`SELECT desired FROM agent_engines WHERE agent_id=? AND engine=?`,
@@ -111,9 +113,6 @@ func (s *Store) AgentEngineDesired(agentID, engine string) (bool, error) {
 	}
 	if !isNoRows(err) {
 		return false, err
-	}
-	if engine == "matrix" {
-		return true, nil // enabled by default on every agent
 	}
 	// Legacy: engines with existing tunnels count as enabled.
 	var n int

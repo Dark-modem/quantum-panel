@@ -409,6 +409,21 @@ CREATE TABLE IF NOT EXISTS traffic_rollup_state (
 	`
 ALTER TABLE engine_artifacts ADD COLUMN source TEXT NOT NULL DEFAULT 'upload';
 `,
+	// 13: Matrix is no longer on by default anywhere. Clear the desired
+	// flag wherever it was written without the operator ever asking for
+	// it — in practice the only flag that was set implicitly. An agent
+	// whose stored matrix flag is 1 but which runs NO enabled matrix
+	// tunnel is returned to the off state, so the next compile turns
+	// the engine off and the agent removes it. Engines the operator
+	// enabled by hand, and any agent with a live matrix tunnel, keep
+	// exactly what they had.
+	`
+UPDATE agent_engines SET desired=0, updated_at=strftime('%s','now')
+WHERE engine='matrix' AND desired=1 AND NOT EXISTS (
+  SELECT 1 FROM tunnels t
+  JOIN agents a ON a.server_id=t.local_server_id OR a.server_id=t.remote_server_id
+  WHERE a.id=agent_engines.agent_id AND t.engine='matrix' AND t.enabled=1);
+`,
 }
 
 func (s *Store) migrate() error {

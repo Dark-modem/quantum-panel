@@ -95,7 +95,7 @@ func uiAgentOnline(ag store.Agent) bool {
 }
 
 // uiEngineList is the union the detail endpoints show: catalog + desired
-// rows + matrix default, each with the agent-reported state merged in.
+// rows, each with the agent-reported state merged in.
 // schemas carries the agents' hello-catalog params_schema per engine id
 // (BACKEND-45: the engines-catalog passthrough — the UI builds the wizard
 // fields against the agent's OWN schema; nil for engines the agent did
@@ -159,7 +159,7 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 			"params_schema":   schema,
 		})
 	}
-	add("matrix") // desired-by-default first
+	add("matrix") // listed first; off until the operator enables it
 	for _, c := range v2Catalog {
 		add(c)
 	}
