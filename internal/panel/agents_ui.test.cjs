@@ -154,6 +154,14 @@ test('an empty Agents list keeps the table instead of hiding it', async () => {
   assert.equal((html.match(/<th>/g) || []).length, 8, 'all eight columns stay visible');
 });
 
+test('the country picker starts hidden for the default Iran side', async () => {
+  const h = harness(({ url, method }) => url === listURL && method === 'GET' ? { data: { agents: [] } } : null);
+  h.open();
+  await settle();
+  h.addAgent();
+  assert.match(h.id('mtbAgentModal').innerHTML, /<label id="mtbCountryRow" style="display:none">/);
+});
+
 test('a failed Agents load shows a retry instead of the empty-state onboarding', async () => {
   let available = false;
   const h = harness(({ url, method }) => url === listURL && method === 'GET'
