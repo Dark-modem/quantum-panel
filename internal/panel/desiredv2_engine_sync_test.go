@@ -326,6 +326,32 @@ func TestEngineEnableFreshEngineNormalFlow(t *testing.T) {
 	}
 }
 
+func TestEngineEnableAcceptsCatalogEngineCtunnel(t *testing.T) {
+	s := engineSyncFixture(t)
+	// The agent reported ctunnel in its hello catalog (ctunnel is not in
+	// the old hand list in knownEngineName) — the Cores page offers
+	// Install for it, so enable must accept it, not E-ENGINE-UNKNOWN.
+	if err := s.SetAgentV2Session("agt_es", protocol.ProtoVersionV2,
+		`[{"id":"ctunnel","version":"2.0.0"}]`); err != nil {
+		t.Fatal(err)
+	}
+	w := engineEnableRequest(t, "agt_es", "ctunnel")
+	if w.Code != http.StatusOK {
+		t.Fatalf("enable ctunnel (catalog engine): status=%d body=%s", w.Code, w.Body.String())
+	}
+	if desired, _ := s.AgentEngineDesired("agt_es", "ctunnel"); !desired {
+		t.Fatal("enable must set the ctunnel desired flag")
+	}
+	// A name in neither the panel set nor the catalog stays rejected.
+	w = engineEnableRequest(t, "agt_es", "no-such-engine-xyz")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown engine must stay 400: status=%d body=%s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "E-ENGINE-UNKNOWN") {
+		t.Fatalf("unknown engine code: %s", w.Body.String())
+	}
+}
+
 func TestEngineEnableWithTunnelsNoCycle(t *testing.T) {
 	s := engineSyncFixture(t)
 	seedStaleIdleEngine(t, s, "agt_es")
