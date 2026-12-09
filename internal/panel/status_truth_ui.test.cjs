@@ -40,7 +40,7 @@ function fixture(lang = 'en') {
 const anchor = {id: 'topo_demo', name: 'Demo', local_ip: '192.0.2.10', remote_ip: '198.51.100.20', role: 'iran', country: 'de', tunnel_ids: []};
 const ir = {id: 1, name: 'Iran alpha', role: 'iran', datacenter: 'تهران', datacenter_en: 'Tehran'};
 const fo = {id: 2, name: 'Foreign beta', role: 'foreign', datacenter: 'فرانکفورت', datacenter_en: 'Frankfurt', country: 'de'};
-const meshTopo = (id, name) => ({id, name, enabled: true});
+const meshTopo = (id, name, tunnel_count) => ({id, name, enabled: true, ...(tunnel_count === undefined ? {} : {tunnel_count})});
 function meshDetail(id, name, tunnels = []) {
   return {topology: meshTopo(id, name), members: {iran: [{...ir, agent: {id: 'a1', status: 'online'}}], foreign: [{...fo, agent: {id: 'a2', status: 'offline'}}]}, tunnels};
 }
@@ -83,6 +83,14 @@ test('a missing linked inventory row is unverified, not down or evidence of no t
   assert.match(f.el('topologyHeadPillTx').textContent, /Unknown/);
   assert.doesNotMatch(f.el('topologyHeadStats').innerHTML, /Overall uptime/);
   assert.match(f.el('topologyError').innerHTML, /Linked tunnel inventory is incomplete/);
+});
+
+test('a fresh managed topology with tunnel_count 0 reads No tunnels in the list, never Unknown', async () => {
+  const f = topology('en', {'/api/ui/topologies': {topologies: [meshTopo(9, 'Fresh', 0)]}});
+  await f.ctx.topologyReload();
+  assert.match(f.el('topologiesList').innerHTML, /No tunnels/);
+  assert.doesNotMatch(f.el('topologiesList').innerHTML, /Unknown/);
+  assert.match(f.el('topologiesList').innerHTML, />0</);
 });
 
 test('managed topology detail uses the real verdicts and both server roles in Persian', async () => {

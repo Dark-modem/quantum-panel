@@ -69,6 +69,7 @@ function harness({ fa = false, topologies = [], tunnels = [], failOn } = {}) {
       if (url === '/api/ui/agents' && !body) return { agents: AGENTS };
       if (url === '/api/mesh/servers' && !body) return { servers: SERVERS };
       if (url === '/api/mesh/datacenters' && !body) return { datacenters: DATACENTERS };
+      if (url === '/api/ui/engines/templates' && !body) return { templates: [{ engine: 'gost' }, { engine: 'matrix' }, { engine: 'wireguard' }] };
       if (url === '/api/mesh/topologies/dc' && body) {
         const iran = SERVERS.filter(s => s.datacenter_id === body.iran.datacenter_id);
         const foreign = SERVERS.filter(s => s.datacenter_id === body.foreign.datacenter_id);
@@ -115,16 +116,16 @@ test('add topology opens the DC wizard and never creates a topology before the l
   assert.equal(h.calls.filter(c => c.url === '/api/mesh/topologies/dc').length, 0, 'still no creation');
 });
 
-test('the circular counter shows 1/3 and fills as steps advance', () => {
+test('the circular counter shows 1/4 and fills as steps advance', () => {
   const h = harness();
   h.sandbox.topologyCreate();
-  assert.ok(h.el('topoCreateRing').innerHTML.includes('>1/3<'), 'ring reads 1/3 at the start');
+  assert.ok(h.el('topoCreateRing').innerHTML.includes('>1/4<'), 'ring reads 1/4 at the start');
   assert.ok(h.el('topoCreateRing').innerHTML.includes('stroke-dasharray='), 'the arc carries a dash array');
   h.sandbox.topoCreateNext(); // invalid: empty name blocks
-  assert.ok(h.el('topoCreateRing').innerHTML.includes('>1/3<'), 'an empty name blocks the step');
+  assert.ok(h.el('topoCreateRing').innerHTML.includes('>1/4<'), 'an empty name blocks the step');
   h.el('topoCreateName').value = 'main-mesh';
   h.sandbox.topoCreateNext();
-  assert.ok(h.el('topoCreateRing').innerHTML.includes('>2/3<'), 'ring reads 2/3 on the Iran DC step');
+  assert.ok(h.el('topoCreateRing').innerHTML.includes('>2/4<'), 'ring reads 2/4 on the Iran DC step');
   assert.ok(h.el('topoCreateDots').innerHTML.includes('topo-create-dot on'), 'the current step dot is highlighted');
   assert.equal(h.el('topoCreateBack').hidden, false, 'Back appears after the first step');
 });
@@ -193,7 +194,10 @@ test('completing the wizard makes ONE §2.21.2 call and records the display row'
   h.wiz('topoCreate.values.dcIran = 1; topoCreate.values.agentsIran = ["agt_a1", "agt_a2"];');
   h.sandbox.topoCreateNext();
   h.wiz('topoCreate.values.dcForeign = 3; topoCreate.values.agentsForeign = ["agt_f1"];');
-  assert.equal(h.wiz('topoCreate.step'), 3, 'the review-free flow reaches Create on step 3');
+  h.sandbox.topoCreateNext(); // step 3 -> engine step (no engine picked: the default)
+  assert.equal(h.wiz('topoCreate.step'), 4, 'the review-free flow reaches the engine step');
+  assert.ok(h.el('topoCreateBody').innerHTML.includes('No engine'), 'the engine step offers the no-engine card');
+  assert.ok(h.el('topoCreateBody').innerHTML.includes('data-createeng="gost"'), 'the engine step offers the template engines');
   // the final next IS the create: finish is async (§2.21.2 call + anchor row), await it
   await h.sandbox.topoCreateNext();
   const dc = h.calls.find(c => c.url === '/api/mesh/topologies/dc');
@@ -202,7 +206,8 @@ test('completing the wizard makes ONE §2.21.2 call and records the display row'
     name: 'main-mesh',
     iran: { datacenter_id: 1, agent_ids: ['agt_a1', 'agt_a2'] },
     foreign: { datacenter_id: 3, agent_ids: ['agt_f1'] }
-  }, 'the body carries the two DCs and the agent subsets (engine/tpp/push stay the server defaults)');
+  }, 'the body carries the two DCs and the agent subsets (no engine picked: no engine/push keys, so the server creates zero tunnels)');
+  assert.ok(!('engine' in dc.body) && !('push' in dc.body), 'no engine picked sends no engine and no push');
   const post = h.calls.find(c => c.url === '/api/topologies' && c.body);
   assert.ok(post, 'the display anchor row is recorded after the create succeeds');
   assert.equal(post.body.name, 'main-mesh');
@@ -232,7 +237,8 @@ test('a §2.21.2 failure keeps the wizard open and renders the structured packet
   h.wiz('topoCreate.values.dcIran = 1; topoCreate.values.agentsIran = ["agt_a1"];');
   h.sandbox.topoCreateNext();
   h.wiz('topoCreate.values.dcForeign = 3; topoCreate.values.agentsForeign = ["agt_f1"];');
-  await h.sandbox.topoCreateNext();
+  h.sandbox.topoCreateNext(); // foreign step -> engine step
+  await h.sandbox.topoCreateNext(); // engine step: create (no engine picked)
   assert.equal(h.el('topoCreateModal').hidden, false, 'the modal stays open');
   const strip = h.el('topoCreateErr').innerHTML;
   assert.ok(strip.includes('One datacenter per side'), 'the packet title renders in the inline strip');
@@ -259,7 +265,8 @@ test('a per-agent validation 400 names the field and the offending agent', async
   h.wiz('topoCreate.values.dcIran = 1; topoCreate.values.agentsIran = ["agt_a1"];');
   h.sandbox.topoCreateNext();
   h.wiz('topoCreate.values.dcForeign = 3; topoCreate.values.agentsForeign = ["agt_f1"];');
-  await h.sandbox.topoCreateNext();
+  h.sandbox.topoCreateNext(); // foreign step -> engine step
+  await h.sandbox.topoCreateNext(); // engine step: create (no engine picked)
   const strip = h.el('topoCreateErr').innerHTML;
   assert.ok(strip.includes('Foreign agents'), 'the offending field renders translated');
   assert.ok(strip.includes('agent has no linked server'), 'the reason renders');

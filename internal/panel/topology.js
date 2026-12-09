@@ -152,6 +152,28 @@ function topoManagedTwin(t) {
   if (topoIsMesh(t)) return topoManaged.find(m => String(m.id) === String(t.id.slice(5))) || null;
   return topoManaged.find(m => String(m.name || '').toLowerCase() === String(t.name || '').toLowerCase()) || null;
 }
+// Whether the managed list proves this row has zero tunnels. The list endpoint
+// carries no tunnel count of its own, so an unknown row is one whose managed
+// detail was never read ok — except that a row with no tunnels anywhere (no
+// linked inventory ids, no live agent tunnels, and a managed detail that read
+// ok with an empty tunnels array) is proven empty. A fresh wizard topology
+// lands here once its detail is read: it has no tunnels by construction, and
+// calling it "Unknown" reads like a failed probe.
+function topoKnownEmpty(t) {
+  if (!t) return false;
+  const twin = topoManagedTwin(t);
+  if (twin && typeof twin.tunnel_count === 'number') return twin.tunnel_count === 0;
+  if (topoMissingIds(t).length) return false;
+  if (topoAllTunnels(t).length) return false;
+  if (twin) {
+    const d = topoManagedDetail[t.id];
+    return !!(d && d.state === 'ok' && !(d.data && (d.data.tunnels || []).length));
+  }
+  return true;
+}
+function topoRowUnread(t) {
+  return !!topoManagedTwin(t) && !topoKnownEmpty(t) && !(topoManagedDetail[t.id] && topoManagedDetail[t.id].state === 'ok');
+}
 // the rows of the managed topologies that have no display anchor row
 function topoMeshRows() {
   return topoManaged.filter(m => !topoAnchorOf(m))
@@ -212,6 +234,7 @@ function topoMissingIds(topo) {
 // null once the tunnel set of a row is known; otherwise why it is not
 function topoTunnelsUnknown(topo) {
   if (!topo) return null;
+  if (topoKnownEmpty(topo)) return null;
   if (topoMissingIds(topo).length) return tr('', 'Linked tunnel inventory is incomplete');
   if (topoManagedTwin(topo)) {
     const d = topoManagedDetail[topo.id];
@@ -1384,7 +1407,7 @@ function topologyRender() {
         // like a failed probe when the pair simply has nothing to probe yet.
         // A managed topology's tunnels live in its detail, which the list has
         // not read for a row that was never opened: that one is unknown.
-        const unread = !!topoManagedTwin(t) && !(topoManagedDetail[t.id] && topoManagedDetail[t.id].state === 'ok');
+        const unread = topoRowUnread(t);
         const healthLabel = unread
           ? tr('', 'Unknown')
           : !remaining ? tr('', 'No tunnels')
@@ -2282,9 +2305,12 @@ function topologySelectForTunnel(kind) {
 }
 function topologyDisplayMode() { topologyRender(); }
 
-// ---- Add-topology wizard: three DC-centric steps (name -> Iran DC ->
-// foreign DC), each DC listing the agents the operator enrolled with it.
-const TOPO_CREATE_STEPS = ['Topology name', 'Iran datacenter', 'Foreign datacenter'];
+// ---- Add-topology wizard: four DC-centric steps (name -> Iran DC ->
+// foreign DC -> engine), each DC listing the agents the operator enrolled
+// with it. The engine step defaults to NO engine: no pick means no tunnels
+// and no push, so a topology never starts life running a tunnel the
+// operator did not ask for.
+const TOPO_CREATE_STEPS = ['Topology name', 'Iran datacenter', 'Foreign datacenter', 'Engine'];
 let topoCreate = null;
 let topoCreateBusy = false;
 function topoCreateShow() {
@@ -2308,16 +2334,19 @@ function topoCreateDefaultName() {
 }
 // The DC-centric create flow (contract §2.21): a topology lives between TWO
 // datacenters, built with ONE call to POST /api/mesh/topologies/dc (§2.21.2 —
-// topology + membership + tunnels + push in a single request). The wizard is
-// the contract's default path (§2.21.3): name -> Iran DC + agent subset ->
-// foreign DC + agent subset. The DC lists come from GET /api/mesh/datacenters
+// topology + membership; tunnels + push only when an engine is picked).
+// The wizard: name -> Iran DC + agent subset -> foreign DC + agent subset ->
+// engine. The DC lists come from GET /api/mesh/datacenters
 // (§2.21.1) — the real datacenter rows, not an agent-derived group-by — and
 // the agent checklists build client-side from /api/ui/agents, pinned to the
 // chosen DC by the linked server's datacenter_id (the same match the endpoint
-// itself validates). The engine/tunnels-per-pair/push knobs stay the server
-// defaults (matrix / 1 / push) — the wizard's three contracted steps carry no
-// engine step. Agents without a linked server cannot join a DC topology and
-// never reach the checklists (the endpoint would reject them per-agent).
+// itself validates). The engine step lists the engines templates exist for
+// (GET /api/ui/engines/templates), plus a "No engine" card that stays the
+// default: no engine -> the call carries no `engine`/`push`, so the topology
+// is created with zero tunnels and nothing is pushed. A picked engine
+// creates one enabled tunnel per server pair and pushes, as before. Agents
+// without a linked server cannot join a DC topology and never reach the
+// checklists (the endpoint would reject them per-agent).
 // After the §2.21.2 call succeeds the wizard records the DISPLAY anchor row
 // the page list renders from (POST /api/topologies, the legacy surface the
 // topologies page reads; members/tunnels render from the agent layer by
@@ -2325,14 +2354,15 @@ function topoCreateDefaultName() {
 // wizard (the endpoint is idempotent by unique keys) never duplicates.
 function topoCreateOpen() {
   if (topoCreate) { topoCreateShow(); topoCreateRender(); return; }
-  topoCreate = { step: 1, values: { name: '', dcIran: 0, dcForeign: 0, agentsIran: [], agentsForeign: [] }, pool: null };
+  topoCreate = { step: 1, values: { name: '', dcIran: 0, dcForeign: 0, agentsIran: [], agentsForeign: [], engine: '' }, pool: null };
   topoCreateShow();
   topoCreateRender();
-  Promise.all([api('/api/ui/agents'), api('/api/mesh/servers'), api('/api/mesh/datacenters')]).then(([ag, sv, dc]) => {
+  Promise.all([api('/api/ui/agents'), api('/api/mesh/servers'), api('/api/mesh/datacenters'), api('/api/ui/engines/templates')]).then(([ag, sv, dc, tpls]) => {
     if (!topoCreate) return;
     topoCreate.pool = {
       agents: (ag.agents || []).filter(a => a.linked && a.server),
       dcs: (dc && dc.datacenters) || [],
+      engines: ((tpls && tpls.templates) || []).map(t => t.engine).filter(Boolean),
       addr: {}, dcOfServer: {}
     };
     (sv.servers || []).forEach(s => {
@@ -2510,6 +2540,37 @@ function topoCreateRender() {
       const slug = $('topoCreateSlug');
       if (slug) slug.textContent = topoCreateSlugify(topoCreate.values.name) || '—';
     };
+  } else if (step === 4) {
+    // the engine step: "No engine" stays the default (value ''), so no pick
+    // means the create call carries no engine and no push — a topology with
+    // zero tunnels. A picked engine creates one enabled tunnel per pair
+    // and pushes. Choices are the engines the panel has templates for
+    // (GET /api/ui/engines/templates), the same set the tunnel wizard
+    // offers; the display names reuse the Tunnels tab's table when present.
+    const disp = (typeof TU_ENG_DISP !== 'undefined' && TU_ENG_DISP) || {};
+    const engName = en => disp[String(en || '').toLowerCase()] || (en ? en.charAt(0).toUpperCase() + String(en).slice(1) : '—');
+    const engines = (topoCreate.pool && topoCreate.pool.engines) || [];
+    let html = `<p class="qs-hint u-m-0">${esc(tr('', 'Choose an engine for the tunnels — or none'))}</p>`;
+    if (!topoCreate.pool) {
+      html += '<div class="u-grid u-gap-8">' + '<div class="ent-skel u-h-14"></div>'.repeat(3) + '</div>';
+    } else {
+      const noneCard = `<button type="button" class="mtb-agent-card topo-create-eng${!v.engine ? ' on' : ''}" data-createeng="">` +
+        `<span class="mtb-agc-tx"><b>${esc(tr('', 'No engine'))}</b><i>${esc(tr('', 'Topology only — no tunnels, no push'))}</i></span>` +
+        (!v.engine ? '<span class="tu-pick-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>' : '') + '</button>';
+      html += '<div class="tu-cards">' + noneCard + engines.map(en => {
+        const on = v.engine === en;
+        return `<button type="button" class="mtb-agent-card topo-create-eng${on ? ' on' : ''}" data-createeng="${esc(en)}">` +
+          `<span class="mtb-agc-tx"><b>${esc(engName(en))}</b></span>` +
+          (on ? '<span class="tu-pick-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>' : '') + '</button>';
+      }).join('') + '</div>';
+      html += `<p class="qs-hint topo-create-dflt u-m-0">${esc(tr('', v.engine
+        ? 'One tunnel per server pair with this engine, pushed to every selected agent right after creation.'
+        : 'This creates the topology only — no tunnels, no engine install, no push. Add tunnels and enable the engine per agent afterwards.'))}</p>`;
+    }
+    $('topoCreateBody').innerHTML = html;
+    document.querySelectorAll('#topoCreateBody [data-createeng]').forEach(b => {
+      b.onclick = () => { v.engine = b.getAttribute('data-createeng') || ''; topoCreateRender(); };
+    });
   } else {
     const side = step === 2 ? 'iran' : 'foreign';
     const sel = Number(step === 2 ? v.dcIran : v.dcForeign) || 0;
@@ -2546,7 +2607,6 @@ function topoCreateRender() {
               '</button>';
           }).join('') + '</div>';
         if (!members.length) html += '<p class="qs-hint u-m-0">' + esc(tr('', 'No agents in this datacenter yet.')) + '</p>';
-        else if (step === 3) html += `<p class="qs-hint topo-create-dflt u-m-0">${esc(tr('', 'This creates the topology only — no tunnels, no engine install, no push. Add tunnels and enable the engine per agent afterwards.'))}</p>`;
       }
     }
     $('topoCreateBody').innerHTML = html;
@@ -2591,6 +2651,7 @@ function topoCreateNext() {
   } else if (topoCreate.step === 3) {
     if (!v.dcForeign) { topoCreateError(tr('', 'Choose the foreign datacenter')); return; }
     if (!v.agentsForeign.length) { topoCreateError(tr('', 'Pick at least one agent from this datacenter')); return; }
+  } else if (topoCreate.step === 4) {
     return topoCreateFinish();
   }
   topoCreate.step = Math.min(n, topoCreate.step + 1);
@@ -2601,11 +2662,12 @@ function topoCreateBack() {
   topoCreate.step--;
   topoCreateRender();
 }
-// The create call (§2.21.2): ONE request builds the topology, its membership
-// and the tunnels, and pushes the desired state to every selected agent
-// (push defaults true server-side; engine/tunnels_per_pair stay the server
-// defaults — the wizard's contracted three steps carry no engine step).
+// The create call (§2.21.2): ONE request builds the topology and its
+// membership. `engine`/`push` ride along ONLY when the operator picked an
+// engine on the engine step — with no engine the body carries neither, so
+// the server creates the topology with zero tunnels and pushes nothing.
 // Push failures ride the response's pushes[] rows and never roll the
+// topology back — they surface as their own honest toast. After the create
 // topology back — they surface as their own honest toast. After the create
 // succeeds the page's display anchor row is recorded (POST /api/topologies;
 // PATCHed when the name already has one) so the topologies list shows the
@@ -2620,11 +2682,13 @@ async function topoCreateFinish() {
   btn.innerHTML = '<span class="ent-spinner"></span> ' + esc(tr('', 'Creating…'));
   const v = topoCreate.values;
   try {
-    const r = await api('/api/mesh/topologies/dc', {
+    const body = {
       name: v.name,
       iran: { datacenter_id: v.dcIran, agent_ids: v.agentsIran.slice() },
       foreign: { datacenter_id: v.dcForeign, agent_ids: v.agentsForeign.slice() }
-    });
+    };
+    if (v.engine) { body.engine = v.engine; body.push = true; }
+    const r = await api('/api/mesh/topologies/dc', body);
     // the display anchor row: reuse (PATCH) when the name already sits in the
     // list, else create — the wizard re-run converges like the endpoint does
     let anchorId = null, anchorName = v.name;
