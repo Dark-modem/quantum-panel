@@ -95,8 +95,8 @@ func TestDesiredV2RetiresLastTunnel(t *testing.T) {
 			for _, e := range retired.Engines {
 				engines[e.ID] = e.Enabled
 			}
-			if !engines["fake"] || engines["matrix"] != (name != "disable-topology") {
-				t.Fatal("retirement must preserve explicit engine settings and defaults")
+			if !engines["fake"] || engines["matrix"] {
+				t.Fatal("retirement must preserve explicit engine settings; matrix has no default-on")
 			}
 			fa.ack(retired, true, "")
 			waitApplied(retired.Revision)
