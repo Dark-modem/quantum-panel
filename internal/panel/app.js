@@ -13771,17 +13771,22 @@ function coresPickerOpen(engine) {
         : '<span class="eng-upd ok">' + esc(tr('', 'Up to date')) + '</span>')
       : '<span class="eng-upd na">—</span>';
     const role = d && d.role === 'iran' ? tr('', 'Iran side') : d && d.role === 'foreign' ? tr('', 'Foreign side') : (a.role === 'iran' ? tr('', 'Iran side') : tr('', 'Foreign side'));
+    // one trailing cell: the version and its update mark for an installed
+    // agent, a single dash for one that is not installed (never two)
+    const trail = d && d.installed
+      ? '<span class="cores-pick-ver">' + ver + '</span>' + upd
+      : '<span class="cores-pick-ver na">—</span>';
     return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (precheck && d && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
       '<b>' + esc(a.name) + '</b><span class="cores-pick-role">' + esc(role) + '</span>' +
       '<span class="cores-pick-state ' + kind + '">' + esc(state) + '</span>' +
-      '<span class="cores-pick-ver">' + ver + '</span>' + upd + '</label>';
+      '<span class="cores-pick-trail">' + trail + '</span></label>';
   }).join('') || '<div class="ent-empty"><b>' + esc(tr('', 'No agents enrolled yet')) + '</b></div>';
   let ov = document.getElementById('coresPickModal');
   if (!ov) {
     ov = document.createElement('div');
     ov.id = 'coresPickModal';
     ov.className = 'ent-modal-ov';
-    ov.innerHTML = '<div class="ent-modal"><div class="ent-card cores-pick-card"><div class="cores-pick-head"><b></b><button type="button" class="mtb-toast-x" data-cores-pick-close>\u00d7</button></div><div class="cores-pick-list"></div><div class="cores-pick-foot"><span class="cores-pick-count" data-cores-pick-count></span><button type="button" class="quantum-btn quantum-btn-primary" data-cores-pick-go>' + esc(tr('', 'Install')) + '</button><button type="button" class="quantum-btn quantum-btn-secondary" data-cores-pick-close>' + esc(tr('', 'Cancel')) + '</button></div></div></div>';
+    ov.innerHTML = '<div class="ent-modal cores-pick-modal"><div class="ent-card cores-pick-card"><div class="cores-pick-head"><b></b><button type="button" class="mtb-toast-x" data-cores-pick-close>\u00d7</button></div><div class="cores-pick-list"></div><div class="cores-pick-foot"><span class="cores-pick-count" data-cores-pick-count></span><button type="button" class="quantum-btn quantum-btn-primary" data-cores-pick-go>' + esc(tr('', 'Install')) + '</button><button type="button" class="quantum-btn quantum-btn-secondary" data-cores-pick-close>' + esc(tr('', 'Cancel')) + '</button></div></div></div>';
     document.body.appendChild(ov);
   }
   ov.querySelector('.cores-pick-head b').textContent = disp + ' — ' + tr('', 'Manage installation');

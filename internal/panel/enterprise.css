@@ -2033,12 +2033,16 @@ html[dir="rtl"] .eng-search input { padding:9px 38px 9px 14px; }
 .eng-error details { max-width:560px; text-align:start; }
 .eng-error summary { cursor:pointer; color:var(--tx2); font-size:12.5px; }
 .eng-error pre { white-space:pre-wrap; word-break:break-word; font-size:12px; color:var(--mu); background:var(--sunk); border:1px solid var(--ln); border-radius:8px; padding:10px; max-height:140px; overflow:auto; margin:8px 0 0; }
-.cores-pick-card { width:min(560px, 92vw); }
+/* the modal box, not the inner card, owns the width: a card wider than its
+   .ent-modal scrolled the dialog and cut the close button and footer off */
+.ent-modal.cores-pick-modal { width:min(94vw, 620px); }
+.cores-pick-card { width:100%; min-width:0; }
 .cores-pick-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
 .cores-pick-head b { color:var(--tx); font-size:14px; }
 .cores-pick-list { max-height:360px; overflow:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
-.cores-pick-row { display:grid; grid-template-columns:auto 1fr auto auto auto; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--ln); border-radius:9px; cursor:pointer; }
-.cores-pick-row b { color:var(--tx); font-size:13px; }
+.cores-pick-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:6px 10px; padding:8px 10px; border:1px solid var(--ln); border-radius:9px; cursor:pointer; min-width:0; }
+.cores-pick-row b { color:var(--tx); font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cores-pick-trail { display:flex; align-items:center; justify-content:flex-end; gap:8px; white-space:nowrap; }
 .cores-pick-role { color:var(--mu); font-size:12px; }
 .cores-pick-state { color:var(--mu); font-size:12px; white-space:nowrap; }
 .cores-pick-state.ok { color:var(--ok); }
@@ -2047,6 +2051,7 @@ html[dir="rtl"] .eng-search input { padding:9px 38px 9px 14px; }
 .cores-pick-state.na { color:var(--mu); }
 .cores-pick-ver { color:var(--tx2); font-size:12px; }
 .cores-pick-ver bdi { direction:ltr; unicode-bidi:isolate; }
+.cores-pick-ver.na { color:var(--mu); }
 .eng-upd { font-size:12px; font-weight:600; white-space:nowrap; }
 .eng-upd.avail { color:var(--wr); }
 .eng-upd.ok { color:var(--ok); }
