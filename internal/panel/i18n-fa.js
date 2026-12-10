@@ -3235,6 +3235,7 @@ window.FA_TEXT = {
  "Delete topology": "حذف توپولوژی",
  "Delete topology?": "حذف توپولوژی؟",
  "This empty topology will be removed.": "این توپولوژی خالی حذف می‌شود.",
+ "This topology will be removed.": "این توپولوژی حذف می‌شود.",
  "Delete all tunnels in this topology first": "ابتدا همه تونل‌های این توپولوژی را حذف کنید",
  "{n} tunnel(s) still exist. Delete all tunnels in this topology first, including stopped tunnels.": "هنوز {n} تونل وجود دارد. ابتدا همه تونل‌های این توپولوژی، از جمله تونل‌های متوقف‌شده، را حذف کنید.",
  "No topology yet": "هنوز توپولوژی ایجاد نشده",

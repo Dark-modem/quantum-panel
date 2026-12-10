@@ -1668,10 +1668,52 @@ async function topologyDetach(id) {
     await topologyReload();
   } catch(e) { toastErr(tr('', 'Topology save failed'), e.message); }
 }
+// Remove one managed (mesh) topology, with the same confirm-token retry the
+// display-row delete uses: the server refuses a destructive call that still
+// has dependants (tunnels, weights, forward rules, members) and mints the
+// token on the dependency report.
+async function topoManagedDelete(meshId) {
+  const url = '/api/ui/topologies/' + encodeURIComponent(meshId);
+  try {
+    await api(url, {}, 'DELETE');
+  } catch (e) {
+    if (!e || e.code !== 'E-CONFIRM-REQUIRED') throw e;
+    const rep = await api(url + '/dependencies');
+    await api(url, {}, 'DELETE', { 'X-Confirm-Token': (rep && rep.confirm_token) || '' });
+  }
+}
+// The managed topology of this row's name, read from the server when the
+// cached list cannot prove none exists: a list that failed to load must not
+// turn the delete into a no-op that leaves the row on the page.
+async function topoManagedFind(t) {
+  const cached = topoManagedTwin(t);
+  if (cached) return cached;
+  try {
+    const r = await api('/api/ui/topologies');
+    topoManaged = (r && r.topologies) || topoManaged;
+  } catch (e) { return null; }
+  return topoManagedTwin(t);
+}
 async function topologyDelete(id) {
   const topo = topologyData.topologies.find(t => t.id === id);
-  // a managed-only row has no display row to delete
-  if (topoIsMesh(topo)) { toastWarn(tr('', 'Delete topology'), topoMeshWhy()); return; }
+  // A managed-only row has no display row of its own: the managed topology IS
+  // the row, so deleting it must delete that record — refusing here left the
+  // row un-deletable from the page.
+  if (topoIsMesh(topo)) {
+    if (!await entConfirm(tr('', 'Delete topology?'), tr('', 'This topology will be removed.'), tr('', 'Delete topology'))) return;
+    try {
+      await topoManagedDelete(String(topo.id).slice(5));
+      if (topologySelected === id) {
+        topologySelected = null;
+        _tunnelDetail = null;
+        try { history.replaceState(null, '', '#t=tunnel'); } catch (_) {}
+      }
+      await topologyReload(true);
+      if (typeof topTitleSync === 'function') topTitleSync('tunnel');
+      toastOk(tr('', 'Topology deleted'), topo.name);
+    } catch(e) { toastErr(tr('', 'Topology delete failed'), e.message); }
+    return;
+  }
   // The server refuses a delete only while a tunnel of its own inventory is
   // still bound to the topology. Tunnels the agents keep reporting after
   // their row was removed on the Tunnels page are not that: counting them
@@ -1685,7 +1727,12 @@ async function topologyDelete(id) {
     return;
   }
   if (!await entConfirm(tr('', 'Delete topology?'), tr('', 'This empty topology will be removed.'), tr('', 'Delete topology'))) return;
+  // The managed topology with the same name is the same topology. Deleting
+  // only the display row left it in the store, and the list showed it again at
+  // once as a managed row — the delete looked like it did nothing.
   try {
+    const twin = await topoManagedFind(topo);
+    if (twin) await topoManagedDelete(twin.id);
     try {
       await api('/api/topologies/' + encodeURIComponent(id), {}, 'DELETE');
     } catch (e) {
@@ -1706,8 +1753,9 @@ async function topologyDelete(id) {
       _tunnelDetail = null;
       try { history.replaceState(null, '', '#t=tunnel'); } catch (_) {}
     }
-    // the display row is gone; the managed list it was shown with is not changed by that
-    await topologyReload(false);
+    // Re-read the managed list too: a stale copy would rebuild the row that
+    // was just deleted from the display side.
+    await topologyReload(true);
     if (typeof topTitleSync === 'function') topTitleSync('tunnel');
     toastOk(tr('', 'Topology deleted'), topo ? topo.name : '');
   }

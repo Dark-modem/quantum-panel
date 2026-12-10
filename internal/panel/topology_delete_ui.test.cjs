@@ -11,7 +11,7 @@ const notice = '{n} tunnel(s) still exist. Delete all tunnels in this topology f
 const guardToast = 'The topology must be off or empty before it can be deleted';
 const emptyBody = 'This empty topology will be removed.';
 
-function harness(topologies, tunnels, { fa = false, confirm = true, conflict = false } = {}) {
+function harness(topologies, tunnels, { fa = false, confirm = true, conflict = false, managed = [] } = {}) {
   const elements = new Map();
   const calls = [], confirms = [], warnings = [], errors = [], oks = [];
   function el(id) {
@@ -41,8 +41,14 @@ function harness(topologies, tunnels, { fa = false, confirm = true, conflict = f
         topologies = topologies.filter(t => t.id !== id);
         return {};
       }
+      if (method === 'DELETE' && /^\/api\/ui\/topologies\/[^/]+$/.test(url)) {
+        const id = String(decodeURIComponent(url.slice('/api/ui/topologies/'.length)));
+        managed = managed.filter(m => String(m.id) !== id);
+        return {};
+      }
       if (method === undefined && body === undefined) {
         if (url === '/api/topologies') return { topologies, tunnels };
+        if (url === '/api/ui/topologies') return { topologies: managed };
         if (url === '/api/ui/agents') return { agents: [] };
         if (url === '/api/mesh/servers') return { servers: [] };
       }
@@ -145,12 +151,14 @@ for (const ids of [[], ['deleted-matrix', 'peer:99']]) {
     assert.deepEqual(h.errors, [], 'the delete and the subsequent refresh succeed');
     assert.deepEqual(h.oks, [['Topology deleted', 'Pair']]);
     assert.deepEqual(h.calls.map(c => [c.url, c.method]), [
+      ['/api/ui/topologies', undefined],
       ['/api/topologies/pair', 'DELETE'],
       ['/api/topologies', undefined],
+      ['/api/ui/topologies', undefined],
       ['/api/ui/agents', undefined],
       ['/api/mesh/servers', undefined]
     ], 'only the topology is mutated; inventory refreshes are read-only');
-    assert.equal(Object.keys(h.calls[0].body).length, 0);
+    assert.equal(Object.keys(h.calls.find(c => c.method === 'DELETE').body).length, 0);
     assert.equal(h.el('topoStatPairs').textContent, '0', 'the refreshed list no longer counts the deleted topology');
     assert.equal(h.el('topologyError').hidden, true, 'inventory refresh did not surface an error');
   });
@@ -186,7 +194,10 @@ test('cancelled empty-group confirmation sends no DELETE request', async () => {
 test('backend conflict remains handled without retrying or removing engines', async () => {
   const h = harness([topo()], [], { conflict: true });
   await h.sandbox.topologyDelete('pair');
-  assert.deepEqual(h.calls.map(c => [c.url, c.method]), [['/api/topologies/pair', 'DELETE']]);
+  assert.deepEqual(h.calls.map(c => [c.url, c.method]), [
+    ['/api/ui/topologies', undefined],
+    ['/api/topologies/pair', 'DELETE']
+  ]);
   assert.deepEqual(h.errors, [['Topology delete failed', '409: topology still contains tunnels']]);
 });
 
@@ -226,4 +237,24 @@ test('a tunnel removed from the Tunnels page no longer blocks the delete, even w
   assert.deepEqual(h.warnings, [], 'a stale agent row is not the off-or-empty guard');
   assert.deepEqual(h.confirms, [['Delete topology?', emptyBody, 'Delete topology']]);
   assert.ok(h.calls.some(c => c.method === 'DELETE' && c.url === '/api/topologies/pair'), 'the delete reaches the server');
+});
+
+test('an anchor row deletes its managed twin too, so the row cannot come back', async () => {
+  const h = harness([topo()], [], { managed: [{ id: 7, name: 'Pair', enabled: true, tunnel_count: 0 }] });
+  await h.sandbox.topologyDelete('pair');
+  assert.deepEqual(h.errors, [], 'no request failed');
+  assert.deepEqual(h.calls.filter(c => c.method === 'DELETE').map(c => c.url), [
+    '/api/ui/topologies/7', '/api/topologies/pair'
+  ], 'the managed topology goes first, then the display row');
+  assert.deepEqual(h.oks, [['Topology deleted', 'Pair']]);
+  assert.ok(!h.el('topologiesList').innerHTML.includes('Pair'), 'the refreshed list does not show the deleted topology again');
+});
+
+test('a managed-only row is deleted instead of refused', async () => {
+  const h = harness([], [], { managed: [{ id: 9, name: 'Demo', enabled: true, tunnel_count: 0 }] });
+  vm.runInContext(`topologyData = { topologies: [{ id: 'mesh:9', name: 'Demo', mesh: true, tunnel_ids: [] }], tunnels: [] };`, h.sandbox);
+  await h.sandbox.topologyDelete('mesh:9');
+  assert.deepEqual(h.warnings, [], 'the delete is not refused');
+  assert.deepEqual(h.calls.filter(c => c.method === 'DELETE').map(c => c.url), ['/api/ui/topologies/9']);
+  assert.deepEqual(h.errors, []);
 });

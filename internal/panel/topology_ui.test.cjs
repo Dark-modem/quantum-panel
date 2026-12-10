@@ -185,7 +185,7 @@ assert.ok(/\.topo-flag-svg\s*\{[^}]*width\s*:\s*20px[^}]*height\s*:\s*14px/.test
  assert.equal(calls.length,0,'configured tunnel blocks topology deletion');
  vm.runInContext('topologyData.tunnels=[]',sandbox);
  await sandbox.topologyDelete('t');
- assert.equal(calls[0].path,'/api/topologies/t');assert.equal(calls[0].method,'DELETE');
+ const del=calls.find(c=>c.method==='DELETE');assert.ok(del);assert.equal(del.path,'/api/topologies/t');
  assert.ok(!calls.some(c=>/api\/action|matrix\/remove/.test(c.path)));
  vm.runInContext("topologyData={topologies:[topo],tunnels:one};topologySelected='t'",sandbox);
  el('topologyName').value='Renamed';el('topologyRole').value='iran';el('topologyLocalIP').value='192.0.2.1';
