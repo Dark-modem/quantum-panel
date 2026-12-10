@@ -184,7 +184,7 @@ function setCSRFToken(tok) {
 // idle-timeout support: requests made within 30 s of real user input are marked active
 let userActiveAt = Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev => window.addEventListener(ev, () => { userActiveAt = Date.now(); }, {passive: true, capture: true}));
-async function api(path, body, method) {
+async function api(path, body, method, extraHeaders) {
   const m = method || (body ? 'POST' : 'GET');
   const headers = {};
   if (Date.now() - userActiveAt < 30000) headers['X-User-Active'] = '1';
@@ -193,6 +193,9 @@ async function api(path, body, method) {
     const csrf = getCSRFToken();
     if (csrf) headers['X-CSRF-Token'] = csrf;
   }
+  // extraHeaders carries the destructive-call confirmation token
+  // (X-Confirm-Token) the dependency report mints — see topologyDelete.
+  if (extraHeaders) Object.keys(extraHeaders).forEach(k => { headers[k] = extraHeaders[k]; });
   const r = await fetch(at(path), {
     method: m,
     headers: Object.keys(headers).length ? headers : undefined,

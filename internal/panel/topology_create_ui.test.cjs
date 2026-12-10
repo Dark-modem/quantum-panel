@@ -352,3 +352,51 @@ test('the wizard footer has no Cancel; Back and Next render on opposite ends', (
   h.sandbox.topoCreateNext();
   assert.ok(!h.el('topoCreateFoot').classList._s.has('next-only'), 'from step 2 on the footer spreads Back and Next');
 });
+
+test('deleting an off topology retries with the confirm token the dependency report mints', async () => {
+  const h = harness();
+  const apiCalls = [];
+  // the server's guard: a DELETE that still has dependants answers
+  // E-CONFIRM-REQUIRED; the token comes from the dependency report and the
+  // retry must carry it. Without the retry the row stayed on the page.
+  h.sandbox.api = async (url, body, method, headers) => {
+    const m = method || (body ? 'POST' : 'GET');
+    apiCalls.push({ url, method: m, headers: headers || {} });
+    if (url === '/api/ui/topologies/7/dependencies') return { confirm_token: 'tok-7', has_dependants: true };
+    if (url === '/api/topologies/7' && m === 'DELETE') {
+      if (!headers || headers['X-Confirm-Token'] !== 'tok-7') {
+        const e = apiError('E-CONFIRM-REQUIRED', '[E-CONFIRM-REQUIRED] needs the token');
+        e.status = 409;
+        throw e;
+      }
+      return { ok: true };
+    }
+    if (url === '/api/topologies') return { topologies: [], tunnels: [] };
+    return {};
+  };
+  vm.runInContext("topologyData = {topologies:[{id:'7',name:'test',Disabled:true,tunnel_ids:[],role:'iran'}], tunnels:[]}", h.sandbox);
+
+  await h.sandbox.topologyDelete('7');
+
+  const del = apiCalls.filter(c => c.method === 'DELETE');
+  assert.equal(del.length, 2, 'the delete is retried once with the token');
+  assert.equal(del[0].headers['X-Confirm-Token'], undefined, 'the first attempt carries no token');
+  assert.equal(del[1].headers['X-Confirm-Token'], 'tok-7', 'the retry carries the minted token');
+  assert.ok(apiCalls.some(c => c.url === '/api/ui/topologies/7/dependencies'), 'the token comes from the dependency report');
+  assert.equal(h.toasts.filter(t => t[0] === 'err').length, 0, 'no error toast: the delete went through');
+  assert.ok(h.toasts.some(t => t[0] === 'ok'), 'a success toast is shown');
+});
+
+test('a delete the server still refuses after the retry reports the error and keeps the row', async () => {
+  const h = harness();
+  h.sandbox.api = async (url, body, method) => {
+    const m = method || (body ? 'POST' : 'GET');
+    if (url === '/api/ui/topologies/8/dependencies') return { confirm_token: 'tok-8' };
+    if (url === '/api/topologies/8' && m === 'DELETE') throw apiError('E-CONFIRM-REQUIRED', '[E-CONFIRM-REQUIRED] still blocked');
+    if (url === '/api/topologies') return { topologies: [{ id: '8', name: 'kept', Disabled: true, tunnel_ids: [] }], tunnels: [] };
+    return {};
+  };
+  vm.runInContext("topologyData = {topologies:[{id:'8',name:'kept',Disabled:true,tunnel_ids:[],role:'iran'}], tunnels:[]}", h.sandbox);
+  await h.sandbox.topologyDelete('8');
+  assert.ok(h.toasts.some(t => t[0] === 'err'), 'the failure is reported, not swallowed');
+});

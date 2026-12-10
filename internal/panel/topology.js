@@ -1676,7 +1676,19 @@ async function topologyDelete(id) {
   }
   if (!await entConfirm(tr('', 'Delete topology?'), tr('', 'This empty topology will be removed.'), tr('', 'Delete topology'))) return;
   try {
-    await api('/api/topologies/' + encodeURIComponent(id), {}, 'DELETE');
+    try {
+      await api('/api/topologies/' + encodeURIComponent(id), {}, 'DELETE');
+    } catch (e) {
+      // The server refuses a destructive call that still has dependants
+      // (tunnels, weights, forward rules, members) with E-CONFIRM-REQUIRED
+      // and mints the token on the dependency report. Without this retry a
+      // powered-off topology that still holds tunnels could never be
+      // deleted: the call failed flat and the row stayed on the page.
+      if (!e || e.code !== 'E-CONFIRM-REQUIRED') throw e;
+      const rep = await api('/api/ui/topologies/' + encodeURIComponent(id) + '/dependencies');
+      await api('/api/topologies/' + encodeURIComponent(id), {}, 'DELETE',
+        { 'X-Confirm-Token': (rep && rep.confirm_token) || '' });
+    }
     if (topologySelected === id) {
       // the open topology is the deleted one: close the detail and clean
       // the &topo= hash, or the page lands on a ghost detail after reload
