@@ -466,6 +466,12 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !found {
+			// A job left running from an earlier attempt would keep showing a
+			// step that can never advance: close it with the real reason.
+			if _, changed, err := h.FailEngineInstallJob(agentID, engine,
+				"no signed artifact for "+arch+" — upload it on the Cores page"); err == nil && changed {
+				uiEngineInstallNote(agentID, engine, "failed", 0, "no signed artifact for "+arch)
+			}
 			uiErrWrite(w, r, "E-ENGINE-NO-ARTIFACT",
 				map[string]any{"engine": engine, "agent": agentID, "arch": arch}, "")
 			return

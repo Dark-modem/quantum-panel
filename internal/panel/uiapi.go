@@ -29,6 +29,10 @@ var uiKernelEngines = map[string]bool{"matrix": true, "wireguard": true}
 var uiArtifactEngines = map[string]bool{
 	"frp": true, "backhaul": true, "chisel": true, "wst": true,
 	"gost": true, "rathole": true, "xray": true,
+	// ctunnel runs the signed ctunnel-engine binary. Without this entry its
+	// enable skipped the artifact gate and started an install job that could
+	// never finish — the card sat at 40% with no way forward.
+	"ctunnel": true,
 }
 
 // uiKnownEngines is the full panel-known engine set. The agent engines

@@ -146,6 +146,7 @@
     agNotInstalled: ['نصب نشده', 'Not installed'], agEnable: ['فعال‌سازی', 'Enable'], agDisable: ['غیرفعال‌سازی', 'Disable'],
     engStateRun: ['در حال اجرا', 'Running'], engStateStop: ['متوقف', 'Stopped'], engStateNot: ['نصب نشده', 'Not installed'],
     engInstalling: ['در حال نصب', 'Installing'],
+    engInstFailed: ['نصب ناموفق', 'Install failed'],
     engInstall: ['نصب', 'Install'], engStart: ['اجرای', 'Start'], engStop: ['توقف', 'Stop'],
     engUninstall: ['حذف', 'Uninstall'],
     engUninstQ: ['حذف {eng} از این ایجنت؟', 'Uninstall {eng} from this agent?'],
@@ -3106,15 +3107,21 @@
         // An install the panel asked for is a JOB the store keeps: the card
         // shows the step it reached as a percentage, and the same percentage
         // comes back after a refresh or a reopened page.
-        var job = en.install && en.install.state === 'running' ? en.install : null;
-        var pct = job ? Math.max(0, Math.min(99, parseInt(job.percent, 10) || 0)) : 0;
+        var job = en.install || null;
+        var jobRun = !!job && job.state === 'running';
+        var jobFail = !!job && job.state === 'failed';
+        // A step is honest only while the install runs: a failed install shows
+        // why, so the card never sits at a percentage that cannot advance.
+        var pct = jobRun ? Math.max(0, Math.min(99, parseInt(job.percent, 10) || 0)) : 0;
         var disp = engDisp[en.engine] || en.engine || '';
-        var pill = job
+        var pill = jobRun
           ? '<span class="mtb-eng-state inst"><i></i>' + esc(L('engInstalling')) + ' · ' + pct + '%</span>'
+          : jobFail
+          ? '<span class="mtb-eng-state stop" title="' + esc(job.note || '') + '"><i></i>' + esc(L('engInstFailed')) + '</span>'
           : (st === 'run'
             ? '<span class="mtb-eng-state run">' + MTB_ICO.okmark + esc(L('engStateRun')) + '</span>'
             : '<span class="mtb-eng-state ' + (st === 'stopped' ? 'stop' : 'notinst') + '"><i></i>' + esc(st === 'stopped' ? L('engStateStop') : L('engStateNot')) + '</span>');
-        var act = job ? '' : (st === 'notinst'
+        var act = jobRun ? '' : (st === 'notinst'
           ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>'
           : (st === 'run'
             ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="disable">' + MTB_ICO.stop + esc(L('engStop')) + '</button>'
@@ -3122,9 +3129,9 @@
         // An installed engine can be removed completely: stopping it and
         // turning its desired flag off is what makes the agent delete the
         // engine, its files and its settings (the panel only asks).
-        var uninst = (st === 'notinst' || job) ? '' :
+        var uninst = (st === 'notinst' || jobRun) ? '' :
           '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn mtb-eng-uninst" data-engtoggle="' + esc(en.engine || '') + '" data-engto="uninstall">' + esc(L('engUninstall')) + '</button>';
-        var prog = job ? '<div class="mtb-eng-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + esc(L('engInstalling')) + '">' +
+        var prog = jobRun ? '<div class="mtb-eng-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + esc(L('engInstalling')) + '">' +
           '<div class="mtb-eng-prog-bar"><i style="width:' + pct + '%"></i></div>' +
           '<div class="mtb-eng-prog-tx"><span>' + esc(L('engInstalling')) + '</span><b>' + pct + '%</b></div></div>' : '';
         return '<div class="mtb-eng-card' + (st === 'run' ? ' run' : '') + '" data-no-i18n>' +

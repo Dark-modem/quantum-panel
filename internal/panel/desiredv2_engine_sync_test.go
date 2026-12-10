@@ -326,18 +326,29 @@ func TestEngineEnableFreshEngineNormalFlow(t *testing.T) {
 	}
 }
 
-func TestEngineEnableAcceptsCatalogEngineCtunnel(t *testing.T) {
+func TestEngineEnableCatalogEngineCtunnelNeedsItsArtifact(t *testing.T) {
 	s := engineSyncFixture(t)
 	// The agent reported ctunnel in its hello catalog (ctunnel is not in
 	// the old hand list in knownEngineName) — the Cores page offers
-	// Install for it, so enable must accept it, not E-ENGINE-UNKNOWN.
+	// Install for it, so the name resolves; but the binary arrives through
+	// the artifact flow, so a missing artifact must be refused: the old
+	// accept-without-artifact path left an install job stuck at 40%.
 	if err := s.SetAgentV2Session("agt_es", protocol.ProtoVersionV2,
 		`[{"id":"ctunnel","version":"2.0.0"}]`); err != nil {
 		t.Fatal(err)
 	}
 	w := engineEnableRequest(t, "agt_es", "ctunnel")
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "E-ENGINE-NO-ARTIFACT") {
+		t.Fatalf("enable ctunnel without an artifact: status=%d body=%s", w.Code, w.Body.String())
+	}
+	if desired, _ := s.AgentEngineDesired("agt_es", "ctunnel"); desired {
+		t.Fatal("a refused enable must not set the desired flag")
+	}
+	// With the signed artifact in place the catalog engine enables normally.
+	seedArtifact(t, s, "ctunnel", "amd64", "2.0.0", 100)
+	w = engineEnableRequest(t, "agt_es", "ctunnel")
 	if w.Code != http.StatusOK {
-		t.Fatalf("enable ctunnel (catalog engine): status=%d body=%s", w.Code, w.Body.String())
+		t.Fatalf("enable ctunnel (catalog engine with artifact): status=%d body=%s", w.Code, w.Body.String())
 	}
 	if desired, _ := s.AgentEngineDesired("agt_es", "ctunnel"); !desired {
 		t.Fatal("enable must set the ctunnel desired flag")
