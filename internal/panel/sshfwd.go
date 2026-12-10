@@ -47,7 +47,7 @@ var (
 )
 
 func defaultSSHFwdKeyPath() string {
-	if os.Geteuid() != 0 || strings.Contains(configDir, "gre-panel-test-") {
+	if os.Geteuid() != 0 || strings.Contains(configDir, "gre-panel-test-") || strings.Contains(configDir, "quantum-panel-test-") {
 		return filepath.Join(configDir, "quantum-fwd")
 	}
 	return "/root/.ssh/quantum-fwd"
@@ -269,11 +269,11 @@ func bagherCarrierBin() string {
 			exe = p
 		}
 		if b := filepath.Base(exe); strings.HasSuffix(b, ".test") || strings.HasSuffix(b, ".test.exe") { // unit tests
-			return "/usr/local/bin/gre-panel"
+			return "/usr/local/bin/quantum-panel"
 		}
 		return exe
 	}
-	return "/usr/local/bin/gre-panel"
+	return "/usr/local/bin/quantum-panel"
 }
 
 // buildSSHFwdService generates the systemd unit of link 1's carrier.
@@ -348,16 +348,20 @@ webServer.password = "%s"
 `, cfg.FRPBindPort, frpAuthToken(), dashPort, frpDashboardPass())
 }
 
+// bagherDir is the Bagher engine config dir under the resolved panel
+// config dir (quantum-panel after migration, legacy gre-panel before).
+func bagherDir() string { return filepath.Join(configDir, "bagher") }
+
 // buildFRPSService generates the systemd unit for frps on Iran host.
 func buildFRPSService() string {
-	return `[Unit]
+	return fmt.Sprintf(`[Unit]
 Description=Quantum Bagher Engine server (Iran)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/frps -c /etc/gre-panel/bagher/frps.toml
+ExecStart=/usr/local/bin/frps -c %s/frps.toml
 Restart=always
 RestartSec=10
 StartLimitIntervalSec=60
@@ -366,7 +370,7 @@ LimitNOFILE=1048576
 
 [Install]
 WantedBy=multi-user.target
-`
+`, bagherDir())
 }
 
 // bagherFRPCNoTLS turns off frp's own TLS (on by default since frp 0.50): frpc
@@ -424,8 +428,8 @@ func buildForeignSetupCommand(cfg SSHFwdConfig) string {
 		return ""
 	}
 	frpcToml := buildFRPCConfig(cfg.FRPBindPort, cfg.PoolCount, cfg.Ports, cfg.UDP)
-	return fmt.Sprintf(`mkdir -p /etc/gre-panel/bagher
-cat > /etc/gre-panel/bagher/frpc.toml <<'EOF'
+	return fmt.Sprintf(`mkdir -p %s
+cat > %s/frpc.toml <<'EOF'
 %sEOF
 cat > /etc/systemd/system/quantum-bagher-frpc.service <<'EOF'
 [Unit]
@@ -435,7 +439,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/frpc -c /etc/gre-panel/bagher/frpc.toml
+ExecStart=/usr/local/bin/frpc -c %s/frpc.toml
 Restart=always
 RestartSec=10
 StartLimitIntervalSec=60
@@ -445,7 +449,7 @@ LimitNOFILE=1048576
 [Install]
 WantedBy=multi-user.target
 EOF
-systemctl daemon-reload && systemctl enable --now quantum-bagher-frpc.service`, strings.TrimSpace(frpcToml))
+systemctl daemon-reload && systemctl enable --now quantum-bagher-frpc.service`, bagherDir(), bagherDir(), bagherDir(), strings.TrimSpace(frpcToml))
 }
 
 // bagherBundle encapsulates all connection, authentication, and port parameters
@@ -579,20 +583,20 @@ func applyBagherBundle(b *bagherBundle) error {
 		return err
 	}
 
-	_ = os.MkdirAll("/etc/gre-panel/bagher", 0755)
+	_ = os.MkdirAll(bagherDir(), 0755)
 	frpcToml := buildFRPCConfig(b.FRPPort, b.PoolCount, b.Ports, b.UDP)
-	if err := writeTokenFile("/etc/gre-panel/bagher/frpc.toml", []byte(frpcToml)); err != nil {
+	if err := writeTokenFile(filepath.Join(bagherDir(), "frpc.toml"), []byte(frpcToml)); err != nil {
 		return fmt.Errorf("failed writing frpc.toml: %w", err)
 	}
 
-	frpcUnit := `[Unit]
+	frpcUnit := fmt.Sprintf(`[Unit]
 Description=Quantum Bagher Engine client (Foreign)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/frpc -c /etc/gre-panel/bagher/frpc.toml
+ExecStart=/usr/local/bin/frpc -c %s/frpc.toml
 Restart=always
 RestartSec=10
 StartLimitIntervalSec=60
@@ -601,7 +605,7 @@ LimitNOFILE=1048576
 
 [Install]
 WantedBy=multi-user.target
-`
+`, bagherDir())
 	if err := os.WriteFile("/etc/systemd/system/quantum-bagher-frpc.service", []byte(frpcUnit), 0644); err != nil {
 		return fmt.Errorf("failed writing frpc service: %w", err)
 	}
@@ -840,9 +844,9 @@ func enableSSHFwd(cfg SSHFwdConfig) error {
 	legacyUnitRetire("quantum-bagher-frps.service")
 	legacyUnitRetire("quantum-bagher-frpc.service")
 	if isBagher {
-		_ = os.MkdirAll("/etc/gre-panel/bagher", 0755)
+		_ = os.MkdirAll(bagherDir(), 0755)
 		frpsToml := buildFRPSConfig(cfg)
-		if err := writeTokenFile("/etc/gre-panel/bagher/frps.toml", []byte(frpsToml)); err != nil {
+		if err := writeTokenFile(filepath.Join(bagherDir(), "frps.toml"), []byte(frpsToml)); err != nil {
 			return fmt.Errorf("failed writing frps.toml: %w", err)
 		}
 		if err := os.WriteFile("/etc/systemd/system/quantum-bagher-frps.service", []byte(buildFRPSService()), 0644); err != nil {
@@ -919,8 +923,8 @@ func cleanSSHFwd() error {
 	_, _ = runCmd("systemctl", "daemon-reload")
 	_, _ = runCmd("systemctl", "reset-failed")
 
-	_ = os.Remove("/etc/gre-panel/bagher/frps.toml")
-	_ = os.Remove("/etc/gre-panel/bagher/frpc.toml")
+	_ = os.Remove(filepath.Join(bagherDir(), "frps.toml"))
+	_ = os.Remove(filepath.Join(bagherDir(), "frpc.toml"))
 	_, _ = runCmd("nft", "delete", "table", "inet", "quantum_dnat")
 
 	cfg := loadSSHFwdConfigLocked()

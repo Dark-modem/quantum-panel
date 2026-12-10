@@ -71,27 +71,33 @@ panel install. The agent repository is
 After install, control it from SSH with:
 
 ```bash
-grepanel status     # panel + tunnel state
-grepanel url        # print panel URL
-grepanel logs       # panel logs
-grepanel restart    # restart panel
-grepanel password   # reset password (prints new one)
-grepanel uninstall  # remove panel (keeps /etc/gre-panel config)
+quantum status     # panel + tunnel state
+quantum url        # print panel URL
+quantum logs       # panel logs
+quantum restart    # restart panel
+quantum password   # reset password (prints new one)
+quantum uninstall  # remove panel (keeps /etc/quantum-panel config)
 ```
+
+(The pre-rename `grepanel` script and `gre-panel` unit/config names are
+legacy: hosts installed before the rename keep working — the panel reads
+`/etc/gre-panel` in place until the installer migrates it, and the old
+`grepanel` commands still resolve.)
 
 ## Manual build & run
 
 ```bash
 cd panel
-go build -o gre-panel .
-sudo ./gre-panel            # listens on :7777 under a secret path
-sudo GRE_PANEL_DIR=/etc/gre-panel ./gre-panel
+go build -o quantum-panel .
+sudo ./quantum-panel            # listens on :7777 under a secret path
+sudo QUANTUM_PANEL_DIR=/etc/quantum-panel ./quantum-panel
 ```
+The legacy `GRE_PANEL_DIR` env var is still honored.
 
 First start prints an 8-digit password (`admin` user). Change it from Settings.
-For tests/dev: `GRE_PANEL_PASSWORD=... ./gre-panel` sets a fixed password.
+For tests/dev: `GRE_PANEL_PASSWORD=... ./quantum-panel` sets a fixed password.
 
-Get the URL: `sudo cat /etc/gre-panel/panel.json` → open
+Get the URL: `sudo cat /etc/quantum-panel/panel.json` (pre-rename hosts: `/etc/gre-panel/panel.json`) → open
 `http://<server-ip>:7777/<base_path>`.
 
 ## Tunnel setup walkthrough

@@ -36,7 +36,7 @@ func withTempConfig(t *testing.T) {
 }
 
 func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "gre-panel-test-*")
+	dir, err := os.MkdirTemp("", "quantum-panel-test-*")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot create test configDir:", err)
 		os.Exit(1)

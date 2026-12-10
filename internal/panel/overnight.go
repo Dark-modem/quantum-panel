@@ -43,7 +43,7 @@ const overnightCacheTTL = 10 * time.Second
 // overnightCoordDir resolves the coordination directory: the explicit env
 // override first (the laptop lab points it at 00-ADMIN/overnight), else
 // coordination data lives next to the panel's own config (deployment:
-// /etc/gre-panel/overnight). Empty/missing is legal everywhere — the
+// <configDir>/overnight). Empty/missing is legal everywhere — the
 // endpoint degrades to the empty shape.
 func overnightCoordDir() string {
 	if v := strings.TrimSpace(os.Getenv("GRE_PANEL_OVERNIGHT_DIR")); v != "" {

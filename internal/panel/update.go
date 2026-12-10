@@ -514,7 +514,7 @@ func copyFile(src, dst string) error {
 // the new binary in place (dev / non-systemd environments).
 func restartSelf() {
 	if _, err := exec.LookPath("systemctl"); err == nil {
-		_ = exec.Command("systemctl", "restart", "--no-block", "gre-panel").Run()
+		_ = runSystemctl("restart", "--no-block", resolvePanelUnit())
 		return
 	}
 	exe, err := os.Executable()

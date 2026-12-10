@@ -26,7 +26,7 @@ Type=exec
 ExitType=main
 User=23001
 Group=23002
-Environment=GRE_PANEL_DIR=/etc/quantum-panel GRE_PANEL_HTTP_BIND=127.0.0.1 GRE_PANEL_PORT=%d QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels
+Environment=QUANTUM_PANEL_DIR=/etc/quantum-panel GRE_PANEL_DIR=/etc/quantum-panel GRE_PANEL_HTTP_BIND=127.0.0.1 GRE_PANEL_PORT=%d QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels
 WorkingDirectory=/
 ExecStart=/usr/local/bin/quantum-panel
 Slice=system.slice
@@ -86,7 +86,7 @@ func newManagedSystemdTestHost(port uint16) *managedSystemdTestHost {
 			"User": "23001", "Group": "23002", "DynamicUser": "no", "Type": "exec", "ExitType": "main", "Restart": "no", "Delegate": "no",
 			"KillMode": "control-group", "SendSIGKILL": "yes", "Slice": "system.slice", "NoNewPrivileges": "yes", "ProtectControlGroups": "yes",
 			"RootDirectory": "", "RootImage": "", "WorkingDirectory": "/", "PassEnvironment": "", "UnsetEnvironment": "",
-			"Environment": "GRE_PANEL_DIR=/etc/quantum-panel GRE_PANEL_HTTP_BIND=127.0.0.1 GRE_PANEL_PORT=" + strconv.Itoa(int(port)) + " QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels",
+			"Environment": "QUANTUM_PANEL_DIR=/etc/quantum-panel GRE_PANEL_DIR=/etc/quantum-panel GRE_PANEL_HTTP_BIND=127.0.0.1 GRE_PANEL_PORT=" + strconv.Itoa(int(port)) + " QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels",
 			"ExecStart":   "{ path=/usr/local/bin/quantum-panel ; argv[]=/usr/local/bin/quantum-panel ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }",
 			"TriggeredBy": "", "UpheldBy": "", "Job": "", "ControlPID": "0", "FreezerState": "running",
 			"Requires": "system.slice sysinit.target", "Conflicts": "shutdown.target",
@@ -338,7 +338,7 @@ func TestManagedPanelSystemdKernelEvidence(t *testing.T) {
 	write("status", "Uid:\t23001\t23001\t23001\t23001\nGid:\t23002\t23002\t23002\t23002\nNoNewPrivs:\t1\nCapEff:\t0000000000000000\n", 0600)
 	write("cgroup", "0::/system.slice/quantum-panel.service\n", 0600)
 	write("cmdline", file+"\x00", 0600)
-	write("environ", "GRE_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_HTTP_BIND=127.0.0.1\x00GRE_PANEL_PORT=17777\x00QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels\x00PATH=/usr/bin\x00", 0600)
+	write("environ", "QUANTUM_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_HTTP_BIND=127.0.0.1\x00GRE_PANEL_PORT=17777\x00QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels\x00PATH=/usr/bin\x00", 0600)
 	if err := os.Symlink(file, filepath.Join(dir, "exe")); err != nil {
 		t.Fatal(err)
 	}
@@ -378,11 +378,11 @@ func TestManagedPanelSystemdKernelEvidence(t *testing.T) {
 		t.Fatal("accepted a PID from another unit")
 	}
 	write("cgroup", "0::/system.slice/quantum-panel.service\n", 0600)
-	write("environ", "GRE_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_HTTP_BIND=127.0.0.1\x00GRE_PANEL_PORT=17777\x00QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels\x00LD_PRELOAD=/unexpected.so\x00", 0600)
+	write("environ", "QUANTUM_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_HTTP_BIND=127.0.0.1\x00GRE_PANEL_PORT=17777\x00QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels\x00LD_PRELOAD=/unexpected.so\x00", 0600)
 	if _, err := p.identity(); err == nil {
 		t.Fatal("accepted an unexpected effective process environment")
 	}
-	write("environ", "GRE_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_HTTP_BIND=127.0.0.1\x00GRE_PANEL_PORT=17777\x00QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels\x00", 0600)
+	write("environ", "QUANTUM_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_DIR=/etc/quantum-panel\x00GRE_PANEL_HTTP_BIND=127.0.0.1\x00GRE_PANEL_PORT=17777\x00QUANTUM_CHANNEL_CATALOG_DIR=/etc/quantum/channels\x00", 0600)
 	write("status", "Uid:\t23001\t0\t23001\t23001\nGid:\t23002\t23002\t23002\t23002\nNoNewPrivs:\t1\nCapEff:\t0000000000000000\n", 0600)
 	if _, err := p.identity(); err == nil {
 		t.Fatal("accepted the wrong effective UID")

@@ -439,9 +439,9 @@ func handleReverseProxyConfig(w http.ResponseWriter, r *http.Request) {
 
 	nginxConf := fmt.Sprintf(`# Nginx Reverse Proxy Configuration for Quantum Panel
 # The panel only trusts X-Forwarded-* from listed proxies. Allow this local one:
-#   systemctl edit gre-panel   ->  [Service]
+#   systemctl edit quantum-panel   ->  [Service]
 #                                  Environment=TRUSTED_PROXY_IPS=127.0.0.1
-#   systemctl restart gre-panel
+#   systemctl restart quantum-panel
 server {
     listen 80;
     server_name %s;
@@ -453,8 +453,8 @@ server {
     server_name %s;
 
     # SSL Certificates
-    ssl_certificate /etc/gre-panel/tls/server.crt; # or /etc/letsencrypt/live/%s/fullchain.pem
-    ssl_certificate_key /etc/gre-panel/tls/server.key; # or /etc/letsencrypt/live/%s/privkey.pem
+    ssl_certificate /etc/quantum-panel/tls/server.crt; # or /etc/letsencrypt/live/%s/fullchain.pem
+    ssl_certificate_key /etc/quantum-panel/tls/server.key; # or /etc/letsencrypt/live/%s/privkey.pem
 
     # Proxy Performance & Timeouts
     client_max_body_size 50M;
@@ -480,7 +480,7 @@ server {
 `, domain, domain, domain, domain, httpPort)
 
 	caddyConf := fmt.Sprintf(`# Caddyfile Configuration for Quantum Panel
-# Also set Environment=TRUSTED_PROXY_IPS=127.0.0.1 on gre-panel (systemctl edit gre-panel).
+# Also set Environment=TRUSTED_PROXY_IPS=127.0.0.1 on quantum-panel (systemctl edit quantum-panel).
 %s {
     reverse_proxy 127.0.0.1:%d {
         header_up Host {host}
@@ -505,7 +505,7 @@ server {
 }
 
 // In-process HTTPS listener management:
-// Avoids restarting the gre-panel systemd service, thus never dropping tunnels.
+// Avoids restarting the quantum-panel systemd service, thus never dropping tunnels.
 var (
 	httpsSrv     *http.Server
 	httpsSrvPort int
@@ -530,7 +530,7 @@ func stopHTTPSListener() {
 // server first, which cut the very request (issue/renew/upload over HTTPS)
 // that asked for the reload, so the UI showed a network error (M7).
 func startHTTPSListener() {
-	if cliMode { // gre-panel tls ...: the service restart serves the new files
+	if cliMode { // quantum-panel tls ...: the service restart serves the new files
 		return
 	}
 	httpsSrvMu.Lock()

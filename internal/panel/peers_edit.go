@@ -30,7 +30,7 @@ func handlePeersGet(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, "bash", script, "peer-token", "--id", strconv.Itoa(id))
-		cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+		cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			writeAPIError(w, r, "E-PEER-04", strings.TrimSpace(string(out)))
@@ -466,7 +466,7 @@ func editPeerViaInstaller(body peerPatchRequest) (string, error) {
 	ctxPatch, cancelPatch := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelPatch()
 	cmd := exec.CommandContext(ctxPatch, "bash", args...)
-	cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+	cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 	out, runErr := cmd.CombinedOutput()
 	o := strings.TrimSpace(stripANSI(string(out)))
 	if runErr != nil {
@@ -479,7 +479,7 @@ func editPeerViaInstaller(body peerPatchRequest) (string, error) {
 					strs[i] = strconv.Itoa(p)
 				}
 				cmdLegacy := exec.CommandContext(ctxPatch, "bash", script, "edit-peer-ports", "--id", strconv.Itoa(body.ID), "--ports", strings.Join(strs, ","))
-				cmdLegacy.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+				cmdLegacy.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 				outLegacy, errLegacy := cmdLegacy.CombinedOutput()
 				if errLegacy == nil {
 					return strings.TrimSpace(stripANSI(string(outLegacy))), nil

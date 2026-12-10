@@ -1,6 +1,6 @@
 package panel
 
-// gre-panel tls ...: the Settings tab's Domain & HTTPS card for the terminal.
+// quantum-panel tls ...: the Settings tab's Domain & HTTPS card for the terminal.
 // quantum.sh calls it, so both run the same checks and fixes (tls_acme.go).
 // The running panel service is restarted by the caller to pick the files up;
 // this process never opens the HTTPS port itself (cliMode).
@@ -24,9 +24,7 @@ var cliMode bool
 // log lines (command errors, audit echo) stay out of the terminal; the audit
 // file still gets its entries. false: the panel is not installed here.
 func cliStart() bool {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	cliMode = true
 	if _, err := os.Stat(cfgPath()); err != nil {
 		fmt.Fprintln(os.Stderr, "The panel is not installed on this server ("+cfgPath()+" is missing). Install it first: quantum")
@@ -111,7 +109,7 @@ func cliTLS(args []string) int {
 			}
 		}
 		if domain == "" {
-			fmt.Fprintln(os.Stderr, "Usage: gre-panel tls issue DOMAIN [EMAIL] [--port N] [--skip-dns]")
+			fmt.Fprintln(os.Stderr, "Usage: quantum-panel tls issue DOMAIN [EMAIL] [--port N] [--skip-dns]")
 			return 2
 		}
 		if !tlsDomainRe.MatchString(strings.ToLower(CleanHost(domain))) {
@@ -148,7 +146,7 @@ func cliTLS(args []string) int {
 		}
 		ip := net.ParseIP(CleanHost(ipStr))
 		if ip == nil {
-			fmt.Fprintln(os.Stderr, "Usage: gre-panel tls ip [IP] (the server IP could not be detected)")
+			fmt.Fprintln(os.Stderr, "Usage: quantum-panel tls ip [IP] (the server IP could not be detected)")
 			return 2
 		}
 		if _, msg := tlsIssueIPCert(ip); msg != "" {
@@ -159,7 +157,7 @@ func cliTLS(args []string) int {
 		return 0
 	case "custom":
 		if len(args) != 2 {
-			fmt.Fprintln(os.Stderr, "Usage: gre-panel tls custom CERT_FILE KEY_FILE")
+			fmt.Fprintln(os.Stderr, "Usage: quantum-panel tls custom CERT_FILE KEY_FILE")
 			return 2
 		}
 		crt, err1 := os.ReadFile(args[0])
@@ -174,6 +172,6 @@ func cliTLS(args []string) int {
 		fmt.Printf("Certificate installed, expires %v. HTTPS: %v\n", out["expiry"], out["https_url"])
 		return 0
 	}
-	fmt.Fprintln(os.Stderr, "Usage: gre-panel tls [status | issue DOMAIN [EMAIL] [--port N] [--skip-dns] | renew | remove | ip [IP] | custom CERT KEY]")
+	fmt.Fprintln(os.Stderr, "Usage: quantum-panel tls [status | issue DOMAIN [EMAIL] [--port N] [--skip-dns] | renew | remove | ip [IP] | custom CERT KEY]")
 	return 2
 }

@@ -480,7 +480,7 @@ func portConflicts() []map[string]any {
 		}
 		proc := strings.ToLower(l.Process)
 		if proc == "" ||
-			strings.Contains(proc, "quantum") || strings.Contains(proc, "gre-panel") ||
+			strings.Contains(proc, "quantum") || strings.Contains(proc, "quantum") || strings.Contains(proc, "gre-panel") ||
 			strings.Contains(proc, "xray") || strings.Contains(proc, "frp") ||
 			strings.Contains(proc, "backhaul") || strings.Contains(proc, "tinc") {
 			continue

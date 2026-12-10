@@ -185,7 +185,7 @@ func handleReleaseChannelPanelApply(w http.ResponseWriter, r *http.Request, data
 		refuseStaleReleaseChannelCandidate(w)
 		return
 	}
-	// Explicit channel apply never enters the legacy gre-panel updater. The
+	// Explicit channel apply never enters the legacy panel updater. The
 	// managed executor alone owns verification, staging and service mutation.
 	err := errManagedPanelUnavailable
 	if managedPanelClient != nil {

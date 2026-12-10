@@ -49,9 +49,7 @@ func cliSetUsername(args []string) int {
 // provisioning, recovery or environment password override. The console
 // handles the restart and reports a revocation failure as a partial update.
 func cliChangeLocalCredential(field, value string) int {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	path := cfgPath()
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {

@@ -34,7 +34,8 @@ var netProbeDial = func(network, addr string, timeout time.Duration) (net.Conn, 
 }
 
 const (
-	netOwnedMarker = "# managed by `gre-panel netopt` — do not edit; revert with `gre-panel netopt revert`"
+	legacyNetOwnedMarker = "# managed by `gre-panel netopt` — do not edit; revert with `gre-panel netopt revert`"
+	netOwnedMarker       = "# managed by `quantum-panel netopt` — do not edit; revert with `quantum-panel netopt revert`"
 )
 
 // Owned file paths are vars so hermetic tests can redirect them into the
@@ -378,7 +379,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/gre-panel netopt apply-nic
+ExecStart=/usr/local/bin/quantum-panel netopt apply-nic
 RemainAfterExit=yes
 
 [Install]
@@ -565,7 +566,7 @@ func netRevert() (string, error) {
 	default:
 		// No baseline stored: only remove files this subsystem owns.
 		for _, f := range []string{netOwnedSysctlFile, netOwnedUnitFile} {
-			if b, err := netReadFile(f); err == nil && strings.HasPrefix(string(b), netOwnedMarker) {
+			if b, err := netReadFile(f); err == nil && (strings.HasPrefix(string(b), netOwnedMarker) || strings.HasPrefix(string(b), legacyNetOwnedMarker)) {
 				if err := os.Remove(f); err != nil {
 					errs = append(errs, "remove "+f+": "+err.Error())
 				}

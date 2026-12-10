@@ -2,7 +2,7 @@ package panel
 
 // Panel access settings: HTTP port, login username, and URL base path.
 // Changed only through POST /api/access (auth + CSRF, current password
-// required); applied by restarting ONLY the gre-panel service — tunnels
+// required); applied by restarting ONLY the panel service (quantum-panel; legacy gre-panel on old hosts) — tunnels
 // (FRP/Backhaul/GRE) are never touched. The response carries the new URL so
 // the UI can redirect after the restart.
 
@@ -47,7 +47,7 @@ var accessTunnelPorts = func() map[int]string {
 }
 
 // accessRestarter restarts only the panel service (var for tests).
-var accessRestarter = func() error { return runSystemctl("restart", "gre-panel") }
+var accessRestarter = func() error { return restartPanelUnit() }
 
 func validBasePath(s string) bool { return basePathRe.MatchString(s) }
 func validUsername(s string) bool { return usernameRe.MatchString(s) }
@@ -175,7 +175,7 @@ func handleAccessPost(w http.ResponseWriter, r *http.Request) {
 	LogSecurityAudit("access_changed", respUser, clientIP(r), "changed "+changes)
 	recordError("E-ACCESS-00", r.Method+" "+r.URL.Path, "access settings changed: "+changes)
 
-	// Respond first (the UI redirects to newURL), then restart only gre-panel.
+	// Respond first (the UI redirects to newURL), then restart only the panel.
 	writeJSON(w, map[string]any{
 		"status":     "ok",
 		"http_url":   newURL,

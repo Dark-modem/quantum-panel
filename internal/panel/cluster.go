@@ -31,7 +31,7 @@ import (
 	"time"
 )
 
-// ClusterConfig is /etc/gre-panel/cluster.json (version 2).
+// ClusterConfig is <configDir>/cluster.json (version 2).
 type ClusterConfig struct {
 	Version    int       `json:"version"`
 	Pools      []LBPool  `json:"pools"`
@@ -134,7 +134,7 @@ var (
 	clusterMu    sync.Mutex
 	clusterCache *ClusterConfig
 	// clusterMod is cluster.json's mtime when it was read or written here: a
-	// change by the CLI (gre-panel cluster ...) is picked up on the next read.
+	// change by the CLI (quantum-panel cluster ...) is picked up on the next read.
 	clusterMod time.Time
 )
 
@@ -1741,9 +1741,7 @@ func cliCluster(args []string) int {
 		sub = args[0]
 	}
 	if sub == "reset" { // uninstall: works even when panel.json is gone
-		if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-			configDir = v
-		}
+		applyEnvPanelConfigDir()
 		lbClearRules(lbChainsIn(readFileString(lbRulesFile())))
 		lbClearLegacyV1()
 		_ = lbEnsureAddrs(nil)
@@ -1760,7 +1758,7 @@ func cliCluster(args []string) int {
 		fmt.Printf("Hub:          %s (%s)\n", cfg.Name, cfg.NodeID)
 		fmt.Printf("Health check: every %d ms, out after %d failures, back after %d passes\n", cfg.Health.IntervalMs, cfg.Health.Fall, cfg.Health.Rise)
 		if len(cfg.Pools) == 0 {
-			fmt.Println("Pools:        none (gre-panel cluster pool add PORT)")
+			fmt.Println("Pools:        none (quantum-panel cluster pool add PORT)")
 		}
 		for _, p := range cfg.Pools {
 			state := ""
@@ -1824,7 +1822,7 @@ func cliCluster(args []string) int {
 		return 0
 	case "add-hub":
 		if len(args) < 2 {
-			fmt.Println("Usage: gre-panel cluster add-hub <join code from the other hub>")
+			fmt.Println("Usage: quantum-panel cluster add-hub <join code from the other hub>")
 			return 1
 		}
 		h, err := meshAddHub(args[1])
@@ -1836,7 +1834,7 @@ func cliCluster(args []string) int {
 		return 0
 	case "remove-hub":
 		if len(args) < 2 {
-			fmt.Println("Usage: gre-panel cluster remove-hub <id>")
+			fmt.Println("Usage: quantum-panel cluster remove-hub <id>")
 			return 1
 		}
 		if !meshRemoveHub(args[1]) {
@@ -1846,7 +1844,7 @@ func cliCluster(args []string) int {
 		fmt.Println("[OK] Hub removed.")
 		return 0
 	}
-	fmt.Println("Usage: gre-panel cluster [status | pool add|set|rm|mode|enable|disable|failback | member add|rm|drain|resume|set | rules | events | join-code | add-hub CODE | remove-hub ID | reset]")
+	fmt.Println("Usage: quantum-panel cluster [status | pool add|set|rm|mode|enable|disable|failback | member add|rm|drain|resume|set | rules | events | join-code | add-hub CODE | remove-hub ID | reset]")
 	return 1
 }
 
@@ -1945,12 +1943,12 @@ func cliPoolOptions(p *LBPool, fl map[string]string) error {
 }
 
 func cliClusterPool(args []string) int {
-	usage := "Usage: gre-panel cluster pool add PORTS [--proto tcp|udp|both] [--mode " + strings.ReplaceAll(lbModes, ", ", "|") + "]\n" +
+	usage := "Usage: quantum-panel cluster pool add PORTS [--proto tcp|udp|both] [--mode " + strings.ReplaceAll(lbModes, ", ", "|") + "]\n" +
 		"            [--links 0,2,3] [--name N] [--check tcp|off] [--check-every SEC] [--no-failback yes|no]\n" +
 		"         PORTS: 443, or 443,8443, or 2000-2005 (one pool per port)\n" +
-		"       gre-panel cluster pool set PORT [--mode M] [--name N] [--check tcp|off] [--check-every SEC] [--no-failback yes|no]\n" +
-		"       gre-panel cluster pool rm|enable|disable|failback PORT [--proto P]\n" +
-		"       gre-panel cluster pool mode PORT MODE [--proto P]"
+		"       quantum-panel cluster pool set PORT [--mode M] [--name N] [--check tcp|off] [--check-every SEC] [--no-failback yes|no]\n" +
+		"       quantum-panel cluster pool rm|enable|disable|failback PORT [--proto P]\n" +
+		"       quantum-panel cluster pool mode PORT MODE [--proto P]"
 	pos, fl := cliFlags(args)
 	if len(pos) < 2 {
 		fmt.Println(usage)
@@ -2067,7 +2065,7 @@ func cliClusterPool(args []string) int {
 }
 
 func cliClusterMember(args []string) int {
-	usage := "Usage: gre-panel cluster member add|rm|drain|resume|set PORT LINK [--weight N] [--priority N] [--port N]\n" +
+	usage := "Usage: quantum-panel cluster member add|rm|drain|resume|set PORT LINK [--weight N] [--priority N] [--port N]\n" +
 		"            [--backup yes|no] [--max-conn N] [--proto P]"
 	pos, fl := cliFlags(args)
 	if len(pos) < 3 {

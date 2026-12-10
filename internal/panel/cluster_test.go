@@ -695,7 +695,7 @@ func TestClusterCLIChangeIsSeen(t *testing.T) {
 	newClusterFixture(t)
 	_ = saveClusterConfig(defaultClusterConfig())
 	_ = loadClusterConfig()
-	// another process (gre-panel cluster ...) rewrites the file
+	// another process (quantum-panel cluster ...) rewrites the file
 	c := defaultClusterConfig()
 	c.Pools = []LBPool{{Port: 443, Proto: "tcp", Mode: lbFailover}}
 	data, _ := json.Marshal(c)

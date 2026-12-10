@@ -2,7 +2,7 @@ package panel
 
 // bagher-carrier: the SSH leg of a Bagher tunnel, in place of `ssh -N -R`.
 //
-//	gre-panel bagher-carrier [-link N] [-known-hosts FILE]
+//	quantum-panel bagher-carrier [-link N] [-known-hosts FILE]
 //
 // The Iran server dials the Foreign server's sshd, asks it to listen on
 // 127.0.0.1:FRP (the frpc there connects to it) and pipes every forwarded
@@ -97,9 +97,7 @@ func bagherCarrierCmd(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	cfg := loadSSHFwdConfigLocked() // read-only here; the panel owns the file
 	t, ok := bagherCarrierTargetFor(cfg, *link)
 	if !ok {

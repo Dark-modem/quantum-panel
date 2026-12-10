@@ -99,7 +99,7 @@ func TestUpdateGuardScript(t *testing.T) {
 	called := filepath.Join(dir, "restarted")
 	_ = os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\necho \"$@\" > "+called+"\n"), 0755)
 	run := func() {
-		cmd := exec.Command("/bin/sh", "-c", updateGuardScript, "guard", "0", exe, marker, rb)
+		cmd := exec.Command("/bin/sh", "-c", updateGuardScript, "guard", "0", exe, marker, rb, resolvePanelUnit())
 		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("guard: %v %s", err, out)
@@ -121,7 +121,7 @@ func TestUpdateGuardScript(t *testing.T) {
 	if fileExists(marker) || !fileExists(rb) {
 		t.Fatal("marker must move to the rollback record")
 	}
-	if b, _ := os.ReadFile(called); string(b) != "restart gre-panel\n" {
+	if b, _ := os.ReadFile(called); string(b) != "restart "+resolvePanelUnit()+"\n" {
 		t.Fatalf("systemctl not called right: %q", b)
 	}
 }

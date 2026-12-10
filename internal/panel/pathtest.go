@@ -424,7 +424,7 @@ func (s *ptSession) ptEnsureCores(names ...string) map[string]string {
 		s.mu.Unlock()
 		ctx, cancel := context.WithTimeout(s.ctx, 5*time.Minute)
 		cmd := exec.CommandContext(ctx, "bash", script, "download-cores")
-		cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+		cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 		_ = cmd.Run()
 		cancel()
 		s.mu.Lock()
@@ -1569,20 +1569,18 @@ func handlePathTestPost(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.view())
 }
 
-// ---------- CLI: gre-panel pathtest serve|join ----------
+// ---------- CLI: quantum-panel pathtest serve|join ----------
 
 func cliPathTest(args []string) int {
 	usage := func() int {
-		fmt.Fprintln(os.Stderr, "usage: gre-panel pathtest serve [-port 41000] [-foreign IP] [-ip THIS_IP] [-ip6 THIS_IPV6|-] [-ssh 22] [-minutes 10]")
-		fmt.Fprintln(os.Stderr, "       gre-panel pathtest join CODE")
+		fmt.Fprintln(os.Stderr, "usage: quantum-panel pathtest serve [-port 41000] [-foreign IP] [-ip THIS_IP] [-ip6 THIS_IPV6|-] [-ssh 22] [-minutes 10]")
+		fmt.Fprintln(os.Stderr, "       quantum-panel pathtest join CODE")
 		return 2
 	}
 	if len(args) == 0 {
 		return usage()
 	}
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	loadOrInit()
 	if d, err := time.ParseDuration(envQuantum("QUANTUM_PT_GRACE", "HASHEM_PT_GRACE")); err == nil && d > 0 {
 		ptGrace = d // labs: settle sooner on blocked transports
@@ -1604,7 +1602,7 @@ func cliPathTest(args []string) int {
 		}
 		if s, err = ptStartHub(req); err == nil {
 			fmt.Println("CODE " + s.code)
-			fmt.Println("Paste the code on the foreign server: gre-panel pathtest join CODE")
+			fmt.Println("Paste the code on the foreign server: quantum-panel pathtest join CODE")
 		}
 	case "join":
 		if len(args) < 2 {

@@ -2432,7 +2432,7 @@ window.FA_TEXT = {
  "Installed. Restarting the panel.": "نصب شد. پنل در حال ری‌استارت است.",
  "Running {0}. Reloading…": "نسخه‌ی {0} اجرا شد. در حال بارگذاری دوباره…",
  "The new version has not answered yet. If it does not start, the previous version comes back by itself; this page follows.": "نسخه‌ی جدید هنوز جواب نداده. اگر اجرا نشود، نسخه‌ی قبلی خودش برمی‌گردد و این صفحه هم دنبالش می‌کند.",
- "The panel has not come back yet. If this lasts, run \\\"systemctl status gre-panel\\\" on the server.": "پنل هنوز برنگشته. اگر طول کشید، روی سرور دستور «systemctl status gre-panel» را اجرا کنید.",
+ "The panel has not come back yet. If this lasts, run \\\"systemctl status quantum-panel\\\" on the server.": "پنل هنوز برنگشته. اگر طول کشید، روی سرور دستور «systemctl status quantum-panel» را اجرا کنید.",
  "Install {0}?": "{0} نصب شود؟",
  "Installs {0} in place of {1}, even when it is older. Only the panel restarts; tunnels keep running. Install the same version on the other server too.": "نسخه‌ی {0} به‌جای {1} نصب می‌شود، حتی اگر قدیمی‌تر باشد. فقط پنل ری‌استارت می‌شود و تونل‌ها کار می‌کنند. همین نسخه را روی سرور دیگر هم نصب کنید.",
  "Could not change the channel": "تغییر کانال انجام نشد",

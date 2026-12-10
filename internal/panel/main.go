@@ -32,7 +32,10 @@ import (
 //go:embed index.html app.js i18n-fa.js meshtabs.js matrix_edit.js topology.js tunnel_overview.js fonts.css tokens.css base.css enterprise.css quantum-mesh.css favicon.png favicon.svg apple-touch-icon.png xterm.js xterm-fit.js xterm-search.js xterm.css fonts/vazirmatn.woff2 fonts/OFL.txt fonts/SOURCE.txt mesh.html mesh.js wizard.html wizard.js img/engines/*
 var panelFS embed.FS
 
-var configDir = "/etc/gre-panel"
+// configDir defaults via resolveDefaultConfigDir (service_unit.go):
+// /etc/quantum-panel, falling back to the legacy /etc/gre-panel on a
+// pre-migration host so its live state is read in place.
+var configDir = quantumConfigDir
 
 // frpDir / backhaulDir hold the FRP and Backhaul configs; tests point them at
 // throwaway dirs. Overridable with GRE_FRP_DIR / GRE_BACKHAUL_DIR.
@@ -560,9 +563,7 @@ func cliSetPassword(args []string) int {
 		fmt.Fprintln(os.Stderr, "Usage: quantum-panel password --stdin")
 		return 2
 	}
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	loadOrInit()
 
 	newPass := ""
@@ -596,9 +597,7 @@ func cliSetPassword(args []string) int {
 }
 
 func cliShowInfo() int {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	loadOrInit()
 	ip := getOutboundIP()
 	fmt.Println("==================================================")
@@ -660,7 +659,7 @@ func mainDispatchSubcommand(args []string) (int, bool) {
 		}
 		return 0, true
 	case "--help", "-h", "help":
-		fmt.Println("Usage: gre-panel [backup --out F --passphrase-file F | restore --in F --passphrase-file F [--force] | password --stdin | set-username NEW | info | version | tls [status|issue|renew|remove|ip|custom] | settings [show|2fa off|terminal on|off|idle N] | doctor [check|fix] | tls-proxy | pathtest | cluster [status|pool|member|join-code|add-hub|events|rules|reset] | firewall [detect|snapshot|plan|apply|teardown] | ports [list|check]]")
+		fmt.Println("Usage: quantum-panel [backup --out F --passphrase-file F | restore --in F --passphrase-file F [--force] | password --stdin | set-username NEW | info | version | tls [status|issue|renew|remove|ip|custom] | settings [show|2fa off|terminal on|off|idle N] | doctor [check|fix] | tls-proxy | pathtest | cluster [status|pool|member|join-code|add-hub|events|rules|reset] | firewall [detect|snapshot|plan|apply|teardown] | ports [list|check]]")
 		return 0, true
 	case "tls-proxy":
 		os.Exit(tlsProxyCmd(args[1:]))
@@ -673,21 +672,17 @@ func mainDispatchSubcommand(args []string) (int, bool) {
 	case "cluster", "mesh":
 		os.Exit(cliCluster(args[1:]))
 	case "backup":
-		// The backup/restore CLIs must honor GRE_PANEL_DIR like the
+		// The backup/restore CLIs must honor the config-dir env like the
 		// other subcommands do — otherwise the documented env-driven
-		// workflow backs up /etc/gre-panel regardless.
-		if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-			configDir = v
-		}
+		// workflow backs up the resolved config dir regardless.
+		applyEnvPanelConfigDir()
 		return BackupCmd(args[1:]), true
 	case "report":
 		return cliReport(args[1:]), true
 	case "selfcheck":
 		return cliSelfcheck(args[1:]), true
 	case "restore":
-		if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-			configDir = v
-		}
+		applyEnvPanelConfigDir()
 		return RestoreCmd(args[1:]), true
 	case "password", "pass", "set-password":
 		return cliSetPassword(args[1:]), true
@@ -715,17 +710,19 @@ func mainDispatchSubcommand(args []string) (int, bool) {
 		// would silently start a full second panel instance and look
 		// exactly like a hang to any caller probing a subcommand this
 		// binary does not have (the reported installer "detect hang").
-		fmt.Fprintf(os.Stderr, "unknown command %q — see: gre-panel --help\n", args[0])
+		fmt.Fprintf(os.Stderr, "unknown command %q — see: quantum-panel --help\n", args[0])
 		os.Exit(2)
 	}
 	return 0, true // unreachable: every case above returns or exits
 }
 
-// mainLoadEnvDirs honors the GRE_PANEL_DIR / GRE_FRP_DIR / GRE_BACKHAUL_DIR
+// mainLoadEnvDirs honors the QUANTUM_PANEL_DIR (legacy GRE_PANEL_DIR)
+// / GRE_FRP_DIR / GRE_BACKHAUL_DIR
 // / GRE_SYSCTL_CONF overrides before any file is touched.
 func mainLoadEnvDirs() {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
+	applyEnvPanelConfigDir()
+	if envPanelConfigDir() == "" {
+		configDir = resolveDefaultConfigDir()
 	}
 	if v := os.Getenv("GRE_FRP_DIR"); v != "" {
 		frpDir = v
@@ -748,7 +745,7 @@ func mainInitSubsystems() {
 	} else if n > 0 {
 		log.Printf("bagher: locked down %d Bagher key(s) in %s (no commands, no -L forwards)", n, authorizedKeysPath)
 	}
-	if ok, err := migrateBagherFRPCTLS("/etc/gre-panel/bagher/frpc.toml"); err != nil {
+	if ok, err := migrateBagherFRPCTLS(filepath.Join(configDir, "bagher", "frpc.toml")); err != nil {
 		log.Printf("bagher: turning off frp TLS inside the SSH tunnel: %v", err)
 	} else if ok {
 		log.Printf("bagher: frp TLS turned off inside the SSH tunnel (it encrypted everything twice)")
@@ -1063,7 +1060,7 @@ func buildPanelMux(base string) *http.ServeMux {
 // until SIGTERM (the systemd stop flushes history, then shuts down).
 func mainServe(mux *http.ServeMux) int {
 	addr := panelHTTPBindAddr(cfg.Port)
-	log.Printf("gre-panel listening on %s under /%s", addr, cfg.BasePath)
+	log.Printf("quantum-panel listening on %s under /%s", addr, cfg.BasePath)
 	histStop := make(chan struct{})
 	startHistoryPersistence(histStop)
 	startUsagePersistence(histStop)

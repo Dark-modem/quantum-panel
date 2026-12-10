@@ -94,7 +94,7 @@ func labPorts(t *testing.T, env string) []int {
 	return ports
 }
 
-// TestBagherLabCarrier runs the panel's carrier (gre-panel bagher-carrier)
+// TestBagherLabCarrier runs the panel's carrier (quantum-panel bagher-carrier)
 // from the test binary, so the lab needs no separate build. It runs until
 // killed:
 //

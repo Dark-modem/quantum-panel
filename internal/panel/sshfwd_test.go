@@ -65,7 +65,7 @@ func TestSSHFwdBuildService(t *testing.T) {
 	}
 
 	svc := buildSSHFwdService(cfg)
-	if !strings.Contains(svc, "ExecStart=/usr/local/bin/gre-panel bagher-carrier -link 1\n") {
+	if !strings.Contains(svc, "ExecStart=/usr/local/bin/quantum-panel bagher-carrier -link 1\n") {
 		t.Fatalf("bagher service must run the panel's carrier for link 1: %s", svc)
 	}
 	if !strings.Contains(svc, "Quantum Bagher Engine") {
@@ -242,7 +242,7 @@ func TestSSHFwdServiceBackoff(t *testing.T) {
 		RemoteHost:    "1.2.3.4",
 		RemoteUser:    "root",
 		RemoteSSHPort: 22,
-		KeyPath:       "/etc/gre-panel/sshfwd_id_ed25519",
+		KeyPath:       "/etc/quantum-panel/sshfwd_id_ed25519",
 		Ports:         []int{443, 8443},
 		BindAddr:      "127.0.0.1",
 		FRPBindPort:   55400,

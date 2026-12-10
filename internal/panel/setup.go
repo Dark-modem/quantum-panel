@@ -50,7 +50,7 @@ const (
 
 // scriptPath finds the installer: QUANTUM_SCRIPT env wins, legacy
 // GRE_SCRIPT still accepted, else <bindir>/quantum.sh (servers: alongside
-// /usr/local/bin/gre-panel), else legacy <bindir>/gre.sh or
+// /usr/local/bin/quantum-panel), else legacy <bindir>/gre.sh or
 // /usr/local/bin/gre.sh, else ./quantum.sh (repo dev).
 // update_all() migrates servers to the new name; old paths are read-only
 // fallbacks so already-installed servers never break.
@@ -843,7 +843,7 @@ func runInstaller(b setupRequest, ports []int, rawPorts []string) (string, strin
 	ctx, cancel := context.WithTimeout(context.Background(), installerTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
-	cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+	cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 	out, runErr := cmd.CombinedOutput()
 	steps := []string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
