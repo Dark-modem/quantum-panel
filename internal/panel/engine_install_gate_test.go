@@ -75,16 +75,19 @@ func TestUIEngineUntestedGate(t *testing.T) {
 		t.Fatalf("matrix enable: %d %s", resp.StatusCode, body)
 	}
 
-	// 3. Ctunnel stays installable exactly as today: it is not an
-	// artifact-gated engine in the panel (no E-ENGINE-NO-ARTIFACT), and the
-	// agent's hello catalog is what admits its name here.
+	// 3. Ctunnel stays installable: it is allowlisted in the tested-engine
+	// gate (no E-ENGINE-UNTESTED) and the agent's hello catalog admits its
+	// name here. It IS artifact-gated (uiArtifactEngines, like its binary
+	// the install job needs) — seed the signed artifact so the enable
+	// passes the artifact gate too.
 	if err := s.SetAgentV2Session(agIr, 2,
 		`[{"id":"chisel"},{"id":"matrix"},{"id":"rathole"},{"id":"ctunnel","version":"2.0.0"}]`); err != nil {
 		t.Fatal(err)
 	}
+	seedArtifact(t, s, "ctunnel", "amd64", "2.0.0", 100)
 	resp, body = enable(agIr, "ctunnel")
 	if resp.StatusCode != 200 {
-		t.Fatalf("ctunnel enable (today's behaviour): %d %s", resp.StatusCode, body)
+		t.Fatalf("ctunnel enable: %d %s", resp.StatusCode, body)
 	}
 
 	// 4. An engine ALREADY installed on the agent keeps its enable path
