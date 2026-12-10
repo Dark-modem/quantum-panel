@@ -1156,14 +1156,17 @@ function fillHeadCard(topo) {
   const tx = $('topologyHeadPillTx');
   if (tx) tx.textContent = lbl;
   // The delete guard (owner rule): a topology can only be deleted while it
-  // is powered off or holds no tunnels at all — otherwise the button is
-  // disabled with the reason on its title. A managed-only row has no
-  // display row to delete.
+  // is powered off or holds no tunnels at all. "Holds" is the panel
+  // inventory the server itself refuses on — a tunnel the agents still
+  // report after it was removed from the Tunnels page is stale and must not
+  // lock this button for good. A managed-only row has no display row to
+  // delete.
   const del = $('topologyDeleteBtn');
   if (del) {
-    const canDelete = !topoIsMesh(topo) && (topo.Disabled === true || !own.length);
+    const bound = topologyExistingTunnels(topo);
+    const canDelete = !topoIsMesh(topo) && (topo.Disabled === true || !bound.length);
     del.disabled = !canDelete;
-    del.title = !canDelete ? (topoIsMesh(topo) ? topoMeshWhy() : tr('', 'The topology must be off or empty before it can be deleted')) : '';
+    del.title = !canDelete ? (topoIsMesh(topo) ? topoMeshWhy() : topologyDeleteNotice(bound.length)) : '';
   }
 }
 
@@ -1400,8 +1403,11 @@ function topologyRender() {
         // a managed-only row has no display row to edit, power or delete
         const meshWhy = topoIsMesh(t) ? topoMeshWhy() : '';
         const meshDis = meshWhy ? ' disabled' : '';
-        const meshTitle = meshWhy ? ` title="${esc(meshWhy)}"` : remaining ? ` title="${esc(tr('', 'Delete all tunnels in this topology first'))}"` : '';
-        const deleteTitle = meshWhy || (remaining ? topologyDeleteNotice(remaining) : tr('', 'Delete topology'));
+        // the delete affordance speaks about the inventory bindings, the only
+        // set the server checks on DELETE (see topologyDelete)
+        const boundCount = topologyExistingTunnels(t).length;
+        const meshTitle = meshWhy ? ` title="${esc(meshWhy)}"` : boundCount ? ` title="${esc(tr('', 'Delete all tunnels in this topology first'))}"` : '';
+        const deleteTitle = meshWhy || (boundCount ? topologyDeleteNotice(boundCount) : tr('', 'Delete topology'));
         const health = topologyHealthOf(t, tunnels);
         // No attached tunnel is a state of its own: calling it "Unknown" reads
         // like a failed probe when the pair simply has nothing to probe yet.
@@ -1666,9 +1672,13 @@ async function topologyDelete(id) {
   const topo = topologyData.topologies.find(t => t.id === id);
   // a managed-only row has no display row to delete
   if (topoIsMesh(topo)) { toastWarn(tr('', 'Delete topology'), topoMeshWhy()); return; }
-  const tunnelsNow = topo ? topoAllTunnels(topo) : [];
+  // The server refuses a delete only while a tunnel of its own inventory is
+  // still bound to the topology. Tunnels the agents keep reporting after
+  // their row was removed on the Tunnels page are not that: counting them
+  // here left a dead topology permanently un-deletable.
+  const boundNow = topo ? topologyExistingTunnels(topo) : [];
   const off = !topo || topo.Disabled === true;
-  if (tunnelsNow.length && !off) {
+  if (boundNow.length && !off) {
     // The owner rule: delete needs the topology powered off or empty. A live
     // topology answers with a visible warning instead of a silent no-op.
     toastWarn(tr('', 'Delete topology'), tr('', 'The topology must be off or empty before it can be deleted'));

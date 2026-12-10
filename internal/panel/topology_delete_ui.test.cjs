@@ -212,3 +212,18 @@ test('Persian title, count notice, guard toast and empty confirmation are transl
   assert.ok(!source.includes('Its tunnels and services keep running.'));
   assert.ok(!faSource.includes('Only the topology grouping is removed. Its tunnels and services keep running.'));
 });
+
+test('a tunnel removed from the Tunnels page no longer blocks the delete, even while an agent still reports it', async () => {
+  const h = harness([topo(['matrix'])], []);
+  // the agents keep reporting the tunnel they ran before its row was deleted
+  vm.runInContext("window.__topoTunnels = [{ key: 'matrix', topology: 'Pair', state: 'down' }]", h.sandbox);
+  vm.runInContext("topologySelected = 'pair';", h.sandbox);
+  h.sandbox.fillHeadCard(h.sandbox.topologyCurrent());
+  assert.equal(h.sandbox.topologyExistingTunnels(topo(['matrix'])).length, 0, 'the inventory no longer holds the tunnel');
+  assert.equal(h.el('topologyDeleteBtn').disabled, false, 'the head card offers the delete');
+  assert.equal(h.el('topologyDeleteBtn').title, '', 'no blocked-reason tooltip is left on it');
+  await h.sandbox.topologyDelete('pair');
+  assert.deepEqual(h.warnings, [], 'a stale agent row is not the off-or-empty guard');
+  assert.deepEqual(h.confirms, [['Delete topology?', emptyBody, 'Delete topology']]);
+  assert.ok(h.calls.some(c => c.method === 'DELETE' && c.url === '/api/topologies/pair'), 'the delete reaches the server');
+});
