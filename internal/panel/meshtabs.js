@@ -3190,10 +3190,10 @@
       setBody('magt', c.html); wireRetry('magt', c.wire);
     });
   }
-  // A filter chip only narrows what the page already shows: re-render without
-  // the skeleton and put the operator back where they were, so the list below
-  // the head card does not look like it jumped to the top.
-  function agtFilterRerender() {
+  // An in-place action (a filter chip, an engine install/stop) re-renders the
+  // same page: do it without the skeleton and put the operator back where they
+  // were, so the page does not jump to the top.
+  function agtRerenderKeepScroll() {
     var y = window.scrollY || window.pageYOffset || 0;
     var back = function () { try { window.scrollTo(0, y); } catch (_e) { /* best effort */ } };
     var p = renderAgtDetail(agtView.id, { keepBody: true });
@@ -3952,13 +3952,13 @@
     var ef = e.target && e.target.closest ? e.target.closest('[data-engfilter]') : null;
     if (ef) {
       engFilter = ef.getAttribute('data-engfilter') || 'all';
-      agtFilterRerender();
+      agtRerenderKeepScroll();
       return;
     }
     var tf = e.target && e.target.closest ? e.target.closest('[data-tunfilter]') : null;
     if (tf) {
       tunFilter = tf.getAttribute('data-tunfilter') || 'all';
-      agtFilterRerender();
+      agtRerenderKeepScroll();
       return;
     }
     var egt = e.target && e.target.closest ? e.target.closest('[data-engtoggle]') : null;
@@ -3972,7 +3972,7 @@
       var go = function () {
       egt.disabled = true;
       apiSend('POST', 'api/ui/agents/' + encodeURIComponent(agtView.id) + '/engines/' + encodeURIComponent(eng) + '/' + ep).then(function () {
-        renderAgtDetail(agtView.id);
+        agtRerenderKeepScroll();
       }).catch(function (e2) {
         egt.disabled = false;
         toastErr(L('agEngT'), (e2.body && (e2.body.error || e2.body.message)) || (e2.message || ('HTTP ' + e2.status)));
