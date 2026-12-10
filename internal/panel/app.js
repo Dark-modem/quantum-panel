@@ -5372,7 +5372,7 @@ async function runUpdate(target) {
       warned = true;
       msg.textContent = r.guarded
         ? tr('', 'The new version has not answered yet. If it does not start, the previous version comes back by itself; this page follows.')
-        : tr('', 'The panel has not come back yet. If this lasts, run "systemctl status gre-panel" on the server.');
+        : tr('', 'The panel has not come back yet. If this lasts, run "systemctl status quantum-panel" on the server.');
     }
     if (secs > 150) {
       updStep('restart', 'fail');
@@ -8915,7 +8915,7 @@ document.addEventListener('visibilitychange', () => {
 const RS_SRC = [
   [/^frps/, 'FRPS', 'src-frps'], [/^frpc/, 'FRPC', 'src-frpc'],
   [/^backhaul/, 'BH', 'src-bh'], [/^gre-tunnel|^ip$/, 'GRE', 'src-gre'],
-  [/^quantum-watchdog|watchdog/, 'WD', 'src-wd'], [/^gre-panel|^quantum/, 'PANEL', ''],
+  [/^quantum-watchdog|watchdog/, 'WD', 'src-wd'], [/^gre-panel|^quantum-panel|^quantum-agent|^quantum/, 'PANEL', ''],
 ];
 function rsParse(line) {
   // journalctl short format: "Oct 18 03:54:17 host unit[pid]: message"
@@ -8924,7 +8924,7 @@ function rsParse(line) {
   if (m) { time = m[1]; unit = m[2]; msg = m[3]; }
   else { const t = line.match(/\b(\d{2}:\d{2}:\d{2})\b/); if (t) time = t[1]; }
   // systemd's own lines ("Started frps.service") belong to the unit they name.
-  if (unit === 'systemd') { const u = msg.match(/\b(frps|frpc|backhaul[\w-]*|gre-tunnel|gre-panel|quantum-watchdog)\b/); unit = u ? u[1] : 'systemd'; }
+  if (unit === 'systemd') { const u = msg.match(/\b(frps|frpc|backhaul[\w-]*|gre-tunnel|gre-panel|quantum-panel|gre-agent|quantum-agent|quantum-watchdog)\b/); unit = u ? u[1] : 'systemd'; }
   let level = '';
   const lv = msg.match(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)? \[([A-Z])\]/);
   if (lv) level = lv[1] === 'E' ? 'err' : lv[1] === 'W' ? 'warn' : '';

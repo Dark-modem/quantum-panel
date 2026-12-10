@@ -1,6 +1,6 @@
 package panel
 
-// gre-panel doctor: the Diagnostics tab from the terminal. `quantum doctor fix`
+// quantum-panel doctor: the Diagnostics tab from the terminal. `quantum doctor fix`
 // runs it so the terminal repair is the panel's Quick Repair (MTU, forwarding,
 // FRP limits, GRE interface, stopped engine), not only the sysctl tuning.
 
@@ -16,7 +16,7 @@ func cliDoctor(args []string) int {
 		sub = args[0]
 	}
 	if sub != "check" && sub != "fix" {
-		fmt.Fprintln(os.Stderr, "Usage: gre-panel doctor [check | fix]")
+		fmt.Fprintln(os.Stderr, "Usage: quantum-panel doctor [check | fix]")
 		return 2
 	}
 	if !cliStart() {

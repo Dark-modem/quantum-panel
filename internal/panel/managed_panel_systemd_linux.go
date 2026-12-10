@@ -53,6 +53,7 @@ func (s managedPanelSystemdSpec) valid() bool {
 
 func (s managedPanelSystemdSpec) environment() []string {
 	return []string{
+		"QUANTUM_PANEL_DIR=" + managedPanelSystemdData,
 		"GRE_PANEL_DIR=" + managedPanelSystemdData,
 		"GRE_PANEL_HTTP_BIND=127.0.0.1",
 		"GRE_PANEL_PORT=" + strconv.Itoa(int(s.port)),

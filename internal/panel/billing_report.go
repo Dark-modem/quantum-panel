@@ -170,9 +170,7 @@ func (r *BillingReport) RenderBillingCSV() string {
 // cliReport implements `quantum-panel report --month 1405-08
 // --format csv|json [--out FILE]` (or --from/--to Tehran dates).
 func cliReport(args []string) int {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	month, format, out := "", "json", ""
 	var fromSpec, toSpec string
 	for i := 0; i < len(args); i++ {

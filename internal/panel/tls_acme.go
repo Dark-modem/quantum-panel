@@ -1,7 +1,7 @@
 package panel
 
 // Let's Encrypt for the panel, shared by the Settings tab (/api/tls) and the
-// terminal (gre-panel tls ..., which quantum.sh calls). What used to go wrong:
+// terminal (quantum-panel tls ..., which quantum.sh calls). What used to go wrong:
 // certbot missing (the panel only said "install it"), a firewall dropping port
 // 80 or the HTTPS port, the certbot error buried in its full log, and "Renew"
 // or the hourly auto-renew calling certbot for an IP or custom certificate.

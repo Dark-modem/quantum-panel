@@ -1,19 +1,19 @@
 package panel
 
-// netcli.go — the `gre-panel netopt` command line, agent-aware. Works on a
+// netcli.go — the `quantum-panel netopt` command line, agent-aware. Works on a
 // full controller (panel.json) AND on a lightweight Agent-only endpoint
 // (agent.json), never requiring — and never creating — a fake panel.json.
 // All operations go through the structured layer in netops_api.go whose
 // results have stable JSON shapes for the Agent protocol (Session 3 owns
 // routes/protocol transport; this file is CLI only).
 //
-//	gre-panel netopt detect [--json]
-//	gre-panel netopt plan [--role R] [--profile P] [--justify TEXT] [--json]
-//	gre-panel netopt apply [--profile P] [--role R] [--justify TEXT] [--json]
-//	gre-panel netopt status [--json]
-//	gre-panel netopt rollback [--json]
-//	gre-panel netopt revert [--json]
-//	gre-panel netopt apply-nic              boot hook (owned unit)
+//	quantum-panel netopt detect [--json]
+//	quantum-panel netopt plan [--role R] [--profile P] [--justify TEXT] [--json]
+//	quantum-panel netopt apply [--profile P] [--role R] [--justify TEXT] [--json]
+//	quantum-panel netopt status [--json]
+//	quantum-panel netopt rollback [--json]
+//	quantum-panel netopt revert [--json]
+//	quantum-panel netopt apply-nic              boot hook (owned unit)
 //
 // Privileges: apply/rollback/revert/apply-nic require root; detect/plan/
 // status are read-only and work on an un-enrolled box too (installer
@@ -36,9 +36,7 @@ import (
 // QA flagged). Read-only ops work on an uninstalled box; mutating ops are
 // refused later by netRequireWritableInstall.
 func netCliStart() bool {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	cliMode = true
 	log.SetOutput(io.Discard)
 	switch netInstallRoleOf() {
@@ -107,7 +105,7 @@ func cliNetOpt(args []string) int {
 }
 
 const cliNetOptUsage = `
-Usage: gre-panel netopt <command> [flags]
+Usage: quantum-panel netopt <command> [flags]
   detect [--json]                measure hardware/network (works agent-only)
   plan [--role R] [--profile P] [--justify TEXT] [--json]
   apply [--profile P] [--role R] [--justify TEXT] [--json]   (root)

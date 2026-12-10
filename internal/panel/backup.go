@@ -391,7 +391,7 @@ func RestoreCmd(args []string) int {
 		return 2
 	}
 	if !force && panelRunning() {
-		fmt.Fprintln(os.Stderr, "restore: the panel is RUNNING — stop it (systemctl stop gre-panel) or pass --force")
+		fmt.Fprintln(os.Stderr, "restore: the panel is RUNNING — stop it (systemctl stop "+resolvePanelUnit()+") or pass --force")
 		return 1
 	}
 	pass, err := readPassphraseFile(passFile)
@@ -537,17 +537,14 @@ func readPassphraseFile(path string) ([]byte, error) {
 // (nil = the real systemctl check).
 var panelRunningHook func() bool
 
-// panelRunning reports whether the gre-panel systemd unit is active.
+// panelRunning reports whether the panel systemd unit is active
+// (quantum-panel, legacy gre-panel on a pre-migration host).
 // Best effort: without systemctl (containers) it reports false.
 func panelRunning() bool {
 	if panelRunningHook != nil {
 		return panelRunningHook()
 	}
-	systemctl, err := exec.LookPath("systemctl")
-	if err != nil {
-		return false
-	}
-	return exec.Command(systemctl, "is-active", "--quiet", "gre-panel").Run() == nil
+	return panelUnitIsActive()
 }
 
 func fileSizeOf(path string) int64 {

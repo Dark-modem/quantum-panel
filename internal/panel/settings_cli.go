@@ -1,8 +1,8 @@
 package panel
 
-// gre-panel settings ...: the Settings tab items that live in panel.json, for
+// quantum-panel settings ...: the Settings tab items that live in panel.json, for
 // the terminal. The running panel reads most of them only at start, so the
-// caller (quantum.sh) restarts gre-panel after a change; tunnels keep running.
+// caller (quantum.sh) restarts the panel after a change; tunnels keep running.
 
 import (
 	"fmt"
@@ -22,7 +22,7 @@ func cliSettings(args []string) int {
 		return "off"
 	}
 	usage := func() int {
-		fmt.Fprintln(os.Stderr, "Usage: gre-panel settings [show | 2fa off | terminal on|off | terminal-allow [IP/CIDR ...] | idle MINUTES]")
+		fmt.Fprintln(os.Stderr, "Usage: quantum-panel settings [show | 2fa off | terminal on|off | terminal-allow [IP/CIDR ...] | idle MINUTES]")
 		return 2
 	}
 	sub := "show"
@@ -49,7 +49,7 @@ func cliSettings(args []string) int {
 		return 0
 	case "2fa", "totp":
 		if len(args) != 1 || args[0] != "off" {
-			fmt.Fprintln(os.Stderr, "Usage: gre-panel settings 2fa off   (turn it on in the panel: it needs your authenticator app)")
+			fmt.Fprintln(os.Stderr, "Usage: quantum-panel settings 2fa off   (turn it on in the panel: it needs your authenticator app)")
 			return 2
 		}
 		cfg.TOTPEnabled, cfg.TOTPSecret, cfg.RecoveryHashes = false, "", nil

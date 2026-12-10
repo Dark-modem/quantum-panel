@@ -2,7 +2,7 @@ package panel
 
 // Update guard: after a binary swap the old binary is kept as <exe>.bak. If
 // the new binary does not come up, nothing used to put the old one back and
-// the panel stayed down. Now a transient systemd unit (outside gre-panel's
+// the panel stayed down. Now a transient systemd unit (outside the panel's
 // cgroup, so the restart does not kill it) waits, and if the new binary has
 // not cleared the pending marker by then, restores the .bak and restarts.
 
@@ -20,12 +20,13 @@ import (
 const updateGuardDelay = 60 * time.Second
 
 // updateGuardScript: $1 delay, $2 binary, $3 pending marker, $4 rollback
-// record. Paths go in as arguments, never into the script text.
+// record, $5 panel unit (resolved: quantum-panel, legacy gre-panel).
+// Paths go in as arguments, never into the script text.
 const updateGuardScript = `sleep "$1"
 [ -f "$3" ] || exit 0
 if [ -f "$2.bak" ]; then cp -f "$2.bak" "$2.rollback" && chmod 755 "$2.rollback" && mv -f "$2.rollback" "$2"; fi
 mv -f "$3" "$4"
-systemctl restart gre-panel`
+systemctl restart "$5"`
 
 type updateMarker struct {
 	From string `json:"from"`
@@ -52,7 +53,7 @@ func guardUpdate(exe, from, to string) bool {
 	}
 	unit := "quantum-update-guard-" + strconv.FormatInt(m.At, 10)
 	cmd := exec.Command(run, "--unit", unit, "--collect", "--quiet", "/bin/sh", "-c", updateGuardScript, "guard",
-		strconv.Itoa(int(updateGuardDelay/time.Second)), exe, updatePendingPath(), updateRollbackPath())
+		strconv.Itoa(int(updateGuardDelay/time.Second)), exe, updatePendingPath(), updateRollbackPath(), resolvePanelUnit())
 	return cmd.Run() == nil
 }
 

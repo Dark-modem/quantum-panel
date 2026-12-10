@@ -551,9 +551,7 @@ func checkDisk(rep *selfcheckReport) {
 
 // cliSelfcheck implements `quantum-panel selfcheck`.
 func cliSelfcheck(args []string) int {
-	if v := os.Getenv("GRE_PANEL_DIR"); v != "" {
-		configDir = v
-	}
+	applyEnvPanelConfigDir()
 	s, err := MeshStore()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "selfcheck: store:", err)

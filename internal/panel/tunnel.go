@@ -98,7 +98,7 @@ func handleLogs(w http.ResponseWriter, r *http.Request) {
 	// Stream / All activity mode for right sidebar
 	if svc == "" || svc == "stream" || svc == "all" {
 		// Every engine the panel runs; journalctl skips units that do not exist.
-		units := []string{"frps", "frpc", "gre-panel", "quantum-watchdog", "gre-tunnel",
+		units := []string{"frps", "frpc", "quantum-panel", "gre-panel", "quantum-agent", "gre-agent", "quantum-watchdog", "gre-tunnel",
 			"backhaul", "backhaul-server", "backhaul-client"}
 		var args []string
 		for _, u := range units {
@@ -121,7 +121,7 @@ func handleLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// allowed units: legacy frps/frpc, per-peer frps-N, GRE units, panel itself
-	allowed := map[string]bool{"frps": true, "frpc": true, "gre-panel": true,
+	allowed := map[string]bool{"frps": true, "frpc": true, "quantum-panel": true, "gre-panel": true, "quantum-agent": true, "gre-agent": true,
 		"gre-tunnel": true, "gre-tunnel.service": true, "quantum-watchdog": true,
 		"backhaul": true, "backhaul-server": true, "backhaul-client": true}
 	if !allowed[svc] {
@@ -281,7 +281,7 @@ func tuneViaInstaller(action string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", script, arg)
-	cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+	cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 	out, runErr := cmd.CombinedOutput()
 	o := strings.TrimSpace(string(out))
 	if o == "" {
@@ -304,7 +304,7 @@ func removeViaInstaller() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", script, "remove-tunnel", "--force")
-	cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+	cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 	out, runErr := cmd.CombinedOutput()
 	o := strings.TrimSpace(string(out))
 	if o == "" {
@@ -537,7 +537,7 @@ func removePeerViaInstaller(id int) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", script, "remove-peer", "--id", fmt.Sprint(id), "--force")
-	cmd.Env = append(os.Environ(), "GRE_SKIP_PANEL=1", "TERM=dumb", "GRE_PANEL_DIR="+configDir)
+	cmd.Env = append(os.Environ(), append([]string{"GRE_SKIP_PANEL=1", "TERM=dumb"}, consumerEnvPanel()...)...)
 	out, runErr := cmd.CombinedOutput()
 	o := strings.TrimSpace(stripANSI(string(out)))
 	if o == "" {

@@ -48,7 +48,7 @@ func agentTunnelRegistryLookup(id string) (agentTunnelAgentInfo, bool) {
 
 // wireAgentSubsystem connects the hub functions and hooks to the tunnel
 // orchestration. Called once from main() on the controller path; the
-// headless agent path (gre-panel agent) never runs it.
+// headless agent path (quantum-agent) never runs it.
 func wireAgentSubsystem() {
 	agentHubDeliverDesiredFn.set(agentHubDeliverDesired)
 	agentHubCommandFn.set(agentHubCommand)
