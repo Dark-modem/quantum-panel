@@ -2956,10 +2956,12 @@
     }
     return '<span class="mtb-oslogo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20"/><path d="M6 6.5h.01M9 6.5h.01"/></svg></span>';
   }
-  function renderAgtDetail(id) {
+  function renderAgtDetail(id, opts) {
     var my = (seq.magt = seq.magt + 1);
-    setBody('magt', skel(3));
-    apiGet('api/ui/agents/' + encodeURIComponent(id)).then(function (d) {
+    // A filter click re-renders the same page: the skeleton used to shrink the
+    // page and throw the operator to the top, so that path keeps the body.
+    if (!(opts && opts.keepBody)) setBody('magt', skel(3));
+    return apiGet('api/ui/agents/' + encodeURIComponent(id)).then(function (d) {
       if (seq.magt !== my) return;
       var ag = d.agent || {};
       var topos = d.topologies || d.topos || [];
@@ -3187,6 +3189,15 @@
       var c = entError(e, function () { renderAgtDetail(id); });
       setBody('magt', c.html); wireRetry('magt', c.wire);
     });
+  }
+  // A filter chip only narrows what the page already shows: re-render without
+  // the skeleton and put the operator back where they were, so the list below
+  // the head card does not look like it jumped to the top.
+  function agtFilterRerender() {
+    var y = window.scrollY || window.pageYOffset || 0;
+    var back = function () { try { window.scrollTo(0, y); } catch (_e) { /* best effort */ } };
+    var p = renderAgtDetail(agtView.id, { keepBody: true });
+    if (p && typeof p.then === 'function') p.then(back).catch(back); else back();
   }
   function agtUpdProgress(id, my) {
     apiGet('api/agents/' + encodeURIComponent(id)).then(function (d) {
@@ -3941,13 +3952,13 @@
     var ef = e.target && e.target.closest ? e.target.closest('[data-engfilter]') : null;
     if (ef) {
       engFilter = ef.getAttribute('data-engfilter') || 'all';
-      renderAgtDetail(agtView.id);
+      agtFilterRerender();
       return;
     }
     var tf = e.target && e.target.closest ? e.target.closest('[data-tunfilter]') : null;
     if (tf) {
       tunFilter = tf.getAttribute('data-tunfilter') || 'all';
-      renderAgtDetail(agtView.id);
+      agtFilterRerender();
       return;
     }
     var egt = e.target && e.target.closest ? e.target.closest('[data-engtoggle]') : null;
