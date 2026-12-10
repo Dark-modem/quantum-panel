@@ -12902,6 +12902,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.conn-side{align-content:center}',
     '.conn-side{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--sunk)}',
     '.conn-k{font-size:13px;color:var(--tx2)}',
+    '.conn-side .dkpi-val{font-size:18px;font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}',
     '.res-rows{display:grid;gap:12px;flex:1;align-content:center}',
     '.res-row{display:grid;grid-template-columns:44px 48px 1fr;align-items:center;gap:10px;font-size:13px}',
     '.res-k{color:var(--tx2)}',
@@ -13373,7 +13374,14 @@ window.loadClusterStatus = loadClusterStatus;
   var connHist = [];
   function drawConn() {
     var host = $('agtConnChart'); if (!host || !connHist.length) return;
-    var Wc = Math.round(host.getBoundingClientRect().width) || 300, Hc = 90, pad = { l: 26, r: 8, t: 8, b: 18 };
+    var rect = host.getBoundingClientRect();
+    var Wc = Math.round(rect.width) || 300;
+    // Draw at the host's real height (the .mini CSS stretches the svg to 100%);
+    // a fixed 90px viewBox in a taller/shorter host scales the axis text 1:1
+    // with the mismatch, which is what made the labels blurry. Clamped so a
+    // collapsed host still gets a readable plot, like renderMtr's fixed Hc.
+    var Hc = Math.max(52, Math.min(110, Math.round(rect.height) || 90));
+    var pad = { l: 26, r: 8, t: 8, b: 18 };
     // bucket the live samples into ~14 groups → two rounded bars per group
     var buckets = Math.min(14, connHist.length);
     var per = Math.ceil(connHist.length / buckets);
@@ -13395,7 +13403,7 @@ window.loadClusterStatus = loadClusterStatus;
     for (var gi = 0; gi <= 2; gi++) {
       var gy = pad.t + gi * (Hc - pad.t - pad.b) / 2;
       g += '<line class="mtr-grid" x1="' + pad.l + '" y1="' + Math.round(gy) + '" x2="' + (Wc - pad.r) + '" y2="' + Math.round(gy) + '"/>';
-      g += '<text class="mtr-axis" x="' + (pad.l - 6) + '" y="' + (Math.round(gy) + 4) + '" text-anchor="end" font-size="9">' + Math.round(maxV * (2 - gi) / 2) + '</text>';
+      g += '<text class="mtr-axis" x="' + (pad.l - 6) + '" y="' + (Math.round(gy) + 4) + '" text-anchor="end">' + Math.round(maxV * (2 - gi) / 2) + '</text>';
     }
     for (var i = 0; i < ir.length; i++) {
       var xC = pad.l + bw * i + bw / 2, base = Hc - pad.b;
@@ -13408,10 +13416,12 @@ window.loadClusterStatus = loadClusterStatus;
     var step2 = Math.ceil(ir.length / 4);
     for (var i = 0; i < ir.length; i += step2) {
       var dt = new Date(ts[i] * 1000);
-      g += '<text class="mtr-axis" x="' + Math.round(pad.l + bw * i + bw / 2) + '" y="' + (Hc - 4) + '" text-anchor="middle" font-size="9">' +
+      // clamp like renderMtr: the first label must not sit on the y-axis numbers
+      var lx = Math.min(Math.max(pad.l + bw * i + bw / 2, pad.l + 16), Wc - pad.r - 16);
+      g += '<text class="mtr-axis" x="' + Math.round(lx) + '" y="' + (Hc - 4) + '" text-anchor="middle">' +
         ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + '</text>';
     }
-    host.innerHTML = '<svg viewBox="0 0 ' + Wc + ' ' + Hc + '" width="' + Wc + '" height="' + Hc + '">' + g + '</svg>';
+    host.innerHTML = '<svg viewBox="0 0 ' + Wc + ' ' + Hc + '" preserveAspectRatio="none" width="' + Wc + '" height="' + Hc + '">' + g + '</svg>';
   }
   async function sampleConns() {
     try {
