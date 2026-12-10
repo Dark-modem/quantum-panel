@@ -424,6 +424,23 @@ WHERE engine='matrix' AND desired=1 AND NOT EXISTS (
   JOIN agents a ON a.server_id=t.local_server_id OR a.server_id=t.remote_server_id
   WHERE a.id=agent_engines.agent_id AND t.engine='matrix' AND t.enabled=1);
 `,
+	// 14: engine install jobs. An install runs on the agent, so a browser
+	// refresh (or a closed page) used to lose every sign of it: the card
+	// flipped straight back to «not installed». The job row keeps the
+	// request time and the progress step the panel can prove from what the
+	// agent reports, so the card shows the same percentage after a reload.
+	`
+CREATE TABLE IF NOT EXISTS engine_install_jobs (
+  agent_id TEXT NOT NULL,
+  engine TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'running',   -- running | done | failed
+  percent INTEGER NOT NULL DEFAULT 0,
+  started_at INTEGER NOT NULL,
+  finished_at INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (agent_id, engine)
+);
+`,
 }
 
 func (s *Store) migrate() error {

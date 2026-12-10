@@ -623,6 +623,20 @@ func (e *meshAlertEngine) dispatchLocked(ev meshAlertEvent, recovery bool) {
 	}
 }
 
+// note records one operator-action line in the history — the bell's activity
+// list. It opens no alert: a note is information, and information has no
+// cleared state to recover from.
+func (e *meshAlertEngine) note(rule, key, target, sev, text string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.history = append(e.history, meshAlertHistoryItem{
+		At: time.Now().Unix(), Key: key, Rule: rule, Sev: sev, Text: text,
+	})
+	if len(e.history) > meshAlertMaxHistory {
+		e.history = e.history[len(e.history)-meshAlertMaxHistory:]
+	}
+}
+
 // Run starts the tick loop (one goroutine per process).
 func (e *meshAlertEngine) Run() {
 	e.loadMeshAlertSettings()

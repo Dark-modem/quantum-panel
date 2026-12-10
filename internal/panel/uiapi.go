@@ -108,6 +108,9 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 	}
 	seen := map[string]bool{}
 	out := []map[string]any{}
+	// install jobs: the progress the store keeps, so a reload shows the same
+	// percentage instead of dropping straight back to «not installed»
+	jobs, _ := h.EngineInstallJobs(ag.ID)
 	add := func(engine string) {
 		if engine == "" || seen[engine] {
 			return
@@ -145,8 +148,16 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 		if s, ok := schemas[engine]; ok && len(s) > 0 {
 			schema = json.RawMessage(s)
 		}
+		var install any
+		if job, ok := jobs[engine]; ok {
+			install = map[string]any{
+				"state": job.State, "percent": job.Percent,
+				"started_at": job.StartedAt, "finished_at": job.FinishedAt, "note": job.Note,
+			}
+		}
 		out = append(out, map[string]any{
 			"engine":          engine,
+			"install":         install,
 			"installed":       row.Installed,
 			"version":         version,
 			"bytes_on_disk":   bytes,

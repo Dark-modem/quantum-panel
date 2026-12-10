@@ -518,6 +518,18 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 		}
 		push = uiPushAgent(w, r, h.Store, agentID)
 	}
+	// A fresh install is a job the store keeps: the card shows its step as a
+	// percentage and the same percentage survives a refresh. An engine that
+	// is already installed (Update/Start) has nothing to install.
+	if !uiEngineInstalled(h.Store, agentID, engine) {
+		step := 20
+		if pushed, _ := push["pushed"].(bool); pushed {
+			step = 40
+		}
+		if err := h.StartEngineInstallJob(agentID, engine, step, ""); err == nil {
+			uiEngineInstallNote(agentID, engine, "start", step, "")
+		}
+	}
 	resp := map[string]any{
 		"status": "ok", "engine": engine, "desired": true, "agent": agentID, "push": push,
 	}

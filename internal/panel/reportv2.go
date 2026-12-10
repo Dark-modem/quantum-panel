@@ -216,6 +216,8 @@ func ingestUISections(s *store.Store, agentID string, rep *protocol.StateReportV
 	if err := s.UpsertAgentEnginesBatch(engines); err != nil {
 		log.Printf("[mesh] engine status batch: %v", err)
 	}
+	// An install job moves forward only on what the agent itself proves.
+	uiAdvanceEngineInstallJobs(s, agentID, engines)
 	procs := make([]store.TunnelProcNow, 0, len(rep.Proc))
 	for _, tp := range sanitizeReportProc(rep, allowed) {
 		tid := allowed[tp.TunnelID]

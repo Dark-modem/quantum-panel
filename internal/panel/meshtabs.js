@@ -145,6 +145,7 @@
     topoMemberN: ['عضو', 'members'], topoViewDtl: ['مشاهده جزئیات', 'View details'],
     agNotInstalled: ['نصب نشده', 'Not installed'], agEnable: ['فعال‌سازی', 'Enable'], agDisable: ['غیرفعال‌سازی', 'Disable'],
     engStateRun: ['در حال اجرا', 'Running'], engStateStop: ['متوقف', 'Stopped'], engStateNot: ['نصب نشده', 'Not installed'],
+    engInstalling: ['در حال نصب', 'Installing'],
     engInstall: ['نصب', 'Install'], engStart: ['اجرای', 'Start'], engStop: ['توقف', 'Stop'],
     engUninstall: ['حذف', 'Uninstall'],
     engUninstQ: ['حذف {eng} از این ایجنت؟', 'Uninstall {eng} from this agent?'],
@@ -3093,27 +3094,37 @@
       var engShown = engs.filter(function (en) { return engFilter === 'all' || engState(en) === engFilter; });
       var engCards = engShown.length ? engShown.map(function (en) {
         var st = engState(en);
+        // An install the panel asked for is a JOB the store keeps: the card
+        // shows the step it reached as a percentage, and the same percentage
+        // comes back after a refresh or a reopened page.
+        var job = en.install && en.install.state === 'running' ? en.install : null;
+        var pct = job ? Math.max(0, Math.min(99, parseInt(job.percent, 10) || 0)) : 0;
         var disp = engDisp[en.engine] || en.engine || '';
-        var pill = st === 'run'
-          ? '<span class="mtb-eng-state run">' + MTB_ICO.okmark + esc(L('engStateRun')) + '</span>'
-          : '<span class="mtb-eng-state ' + (st === 'stopped' ? 'stop' : 'notinst') + '"><i></i>' + esc(st === 'stopped' ? L('engStateStop') : L('engStateNot')) + '</span>';
-        var act = st === 'notinst'
+        var pill = job
+          ? '<span class="mtb-eng-state inst"><i></i>' + esc(L('engInstalling')) + ' · ' + pct + '%</span>'
+          : (st === 'run'
+            ? '<span class="mtb-eng-state run">' + MTB_ICO.okmark + esc(L('engStateRun')) + '</span>'
+            : '<span class="mtb-eng-state ' + (st === 'stopped' ? 'stop' : 'notinst') + '"><i></i>' + esc(st === 'stopped' ? L('engStateStop') : L('engStateNot')) + '</span>');
+        var act = job ? '' : (st === 'notinst'
           ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>'
           : (st === 'run'
             ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="disable">' + MTB_ICO.stop + esc(L('engStop')) + '</button>'
-            : '<button type="button" class="quantum-btn quantum-btn-primary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.play + esc(L('engStart')) + '</button>');
+            : '<button type="button" class="quantum-btn quantum-btn-primary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.play + esc(L('engStart')) + '</button>'));
         // An installed engine can be removed completely: stopping it and
         // turning its desired flag off is what makes the agent delete the
         // engine, its files and its settings (the panel only asks).
-        var uninst = st === 'notinst' ? '' :
+        var uninst = (st === 'notinst' || job) ? '' :
           '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn mtb-eng-uninst" data-engtoggle="' + esc(en.engine || '') + '" data-engto="uninstall">' + esc(L('engUninstall')) + '</button>';
+        var prog = job ? '<div class="mtb-eng-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + esc(L('engInstalling')) + '">' +
+          '<div class="mtb-eng-prog-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="mtb-eng-prog-tx"><span>' + esc(L('engInstalling')) + '</span><b>' + pct + '%</b></div></div>' : '';
         return '<div class="mtb-eng-card' + (st === 'run' ? ' run' : '') + '" data-no-i18n>' +
           '<div class="mtb-eng-top"><span class="mtb-eng-logo e-' + esc(en.engine || '') + '">' + engLogo(en, disp) + '</span>' +
           '<span class="mtb-eng-id"><b>' + esc(disp) + '</b>' +
           (en.version ? '<span class="mtb-eng-ver"><bdi dir="ltr">' + esc(en.version) + '</bdi></span>'
             : (en.kernel ? '<span class="mtb-eng-ver">' + esc(L('engKernel')) + '</span>' : '')) +
           (en.last_error ? '<span class="mtb-eng-err">' + esc(en.last_error) + '</span>' : '') +
-          '</span>' + pill + '</div><div class="mtb-eng-acts">' + act + uninst + '</div></div>';
+          '</span>' + pill + '</div>' + prog + '<div class="mtb-eng-acts">' + act + uninst + '</div></div>';
       }).join('') : entEmpty(L('agNoEng'));
       var engChipHtml = '<div class="mtb-eng-filters">' + engChips.map(function (c) {
         return '<button type="button" class="mtb-eng-chip' + (engFilter === c.k ? ' on' : '') + '" data-engfilter="' + c.k + '"><i style="background:' + c.dot + '"></i>' + esc(c.lbl) + '</button>';
