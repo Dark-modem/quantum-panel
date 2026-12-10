@@ -843,6 +843,18 @@ func handleMeshTunnelCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		params = np
 	}
+	if body.Engine == "matrix" {
+		// Same default as the compile boundary: a matrix tunnel stored
+		// without a usable instance would be rejected by the agent on
+		// every boot (legacy "matrix" is only the compile-time heal).
+		// An explicit but invalid instance is refused, naming the field.
+		np, nerr := normalizeMatrixInstanceParam(key, json.RawMessage(params))
+		if nerr != nil {
+			writeAPIError(w, r, "E-IN-06", nerr.Error())
+			return
+		}
+		params = string(np)
+	}
 	if warn, err := validateEngineAgainstCatalog(s, body.LocalServerID, body.Engine); err != nil {
 		writeAPIError(w, r, "E-IN-06", err.Error())
 		return
@@ -909,6 +921,14 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		np := mergeEngineSecrets(t.Engine, t.EngineParams, string(*body.EngineParams))
 		t.EngineParams = np
+	}
+	if t.Engine == "matrix" {
+		np, nerr := normalizeMatrixInstanceParam(t.TunnelKey, json.RawMessage(t.EngineParams))
+		if nerr != nil {
+			writeAPIError(w, r, "E-IN-06", nerr.Error())
+			return
+		}
+		t.EngineParams = string(np)
 	}
 	if body.Enabled != nil {
 		t.Enabled = *body.Enabled

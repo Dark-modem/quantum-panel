@@ -159,6 +159,12 @@ func compileDesiredTunnelSpecs(s *store.Store, ag store.Agent) (server store.Ser
 				return store.Server{}, nil, nil, nil, nil, "", err
 			}
 		}
+		if t.Engine == "matrix" {
+			params, err = normalizeMatrixInstanceParam(t.TunnelKey, params)
+			if err != nil {
+				return store.Server{}, nil, nil, nil, nil, "", err
+			}
+		}
 		specs = append(specs, protocol.TunnelSpec{
 			ID:           t.TunnelKey,
 			TopologyID:   topo.Name,
