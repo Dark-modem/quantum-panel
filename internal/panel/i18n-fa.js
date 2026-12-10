@@ -3856,5 +3856,8 @@ window.FA_TEXT = {
  "No engine": "بدون موتور",
  "Topology only — no tunnels, no push": "فقط توپولوژی — بدون تونل و بدون پوش",
  "One tunnel per server pair with this engine, pushed to every selected agent right after creation.": "با این موتور، برای هر جفت سرور یک تونل ساخته و بلافاصله پس از ساخت به همه ایجنت‌های انتخاب‌شده پوش می‌شود.",
- "This creates the topology only — no tunnels, no engine install, no push. Add tunnels and enable the engine per agent afterwards.": "این فقط توپولوژی را می‌سازد — بدون تونل، بدون نصب موتور و بدون پوش. تونل‌ها و فعال‌سازی موتور را بعداً برای هر ایجنت اضافه کنید."
+ "This creates the topology only — no tunnels, no engine install, no push. Add tunnels and enable the engine per agent afterwards.": "این فقط توپولوژی را می‌سازد — بدون تونل، بدون نصب موتور و بدون پوش. تونل‌ها و فعال‌سازی موتور را بعداً برای هر ایجنت اضافه کنید.",
+ "Not yet tested — installation disabled": "تست نشده — نصب غیرفعال است",
+ "No agent linked": "ایجنت متصل نیست",
+ "No agent is linked to this server yet. Enroll an agent on it to open its detail here.": "هنوز ایجنتی به این سرور متصل نیست. برای باز کردن جزئیات آن اینجا، روی این سرور ایجنت ثبت کنید."
 };

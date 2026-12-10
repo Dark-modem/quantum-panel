@@ -13543,6 +13543,11 @@ async function loadCores(force) {
           instances: en.instances || 0,
           version: en.version || '',
           health: en.health || '',
+          // The tested-engine gate verdict for THIS agent (the server's
+          // can_enable/block_reason): carried through so the Cores grid
+          // and the install picker disable honestly per agent.
+          can_enable: en.can_enable !== false,
+          block_reason: en.block_reason || '',
         };
         if (en.installed && en.version && (!g.latest || String(en.version).localeCompare(String(g.latest), 'en', { numeric: true }) > 0)) g.latest = en.version;
       });
@@ -13691,9 +13696,18 @@ function coresEngineCard(g) {
     ? '<span class="eng-repo-chip" title="' + esc(tr('', 'A newer version is available in the repo — add it from the artifact store')) + '">' + esc(tr('', 'Newer in repo')) + ' <bdi dir="ltr">v' + esc(repoNewer) + '</bdi></span>'
     : '';
   let act;
+  // The tested-engine gate (owner's order 2026-12-11): only Matrix and
+  // Ctunnel may be newly installed. The server's per-agent verdict rides
+  // detail[].can_enable — when NO agent may install this core fresh (and
+  // none has it installed/stale to manage or update), the card offers no
+  // install at all and says why, localized here like every other reason.
+  const det0 = g.detail || {};
+  const anyInstallable = Object.keys(det0).some(id => det0[id].can_enable !== false);
+  const untestedTitle = tr('', 'Not yet tested — installation disabled');
   if (!hasArt) act = '<button type="button" class="eng-act" disabled title="' + esc(tr('', 'No release available')) + '">' + esc(tr('', 'Unavailable')) + '</button>';
   else if (stale > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Update')) + '</button>';
   else if (installed > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Manage')) + '</button>';
+  else if (!anyInstallable && total > 0 && Object.keys(det0).length > 0) act = '<button type="button" class="eng-act" disabled title="' + esc(untestedTitle) + '">' + esc(tr('', 'Install')) + '</button>';
   else act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Install')) + '</button>';
   const ver = g.latest ? '<span class="eng-ver"><bdi dir="ltr">v' + esc(g.latest) + '</bdi></span>' : '';
   const outdatedNote = stale > 0 ? '<span class="eng-outdated">' + esc(tr('', '{n} outdated').replace('{n}', String(stale))) + '</span>' : '';
@@ -13781,7 +13795,11 @@ function coresPickerOpen(engine) {
     const trail = d && d.installed
       ? '<span class="cores-pick-ver">' + ver + '</span>' + upd
       : '<span class="cores-pick-ver na">—</span>';
-    return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (precheck && d && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
+    // The tested-engine gate, per agent: an agent that may not install this
+    // core fresh (the server's can_enable verdict) gets its checkbox
+    // disabled with the reason — the enable POST would refuse anyway.
+    const pickBlocked = d && !d.installed && d.can_enable === false;
+    return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (pickBlocked ? ' disabled title="' + esc(tr('', 'Not yet tested — installation disabled')) + '"' : '') + (precheck && d && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
       '<b>' + esc(a.name) + '</b><span class="cores-pick-role">' + esc(role) + '</span>' +
       '<span class="cores-pick-state ' + kind + '">' + esc(state) + '</span>' +
       '<span class="cores-pick-trail">' + trail + '</span></label>';

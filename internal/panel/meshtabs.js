@@ -147,6 +147,7 @@
     engStateRun: ['در حال اجرا', 'Running'], engStateStop: ['متوقف', 'Stopped'], engStateNot: ['نصب نشده', 'Not installed'],
     engInstalling: ['در حال نصب', 'Installing'],
     engInstall: ['نصب', 'Install'], engStart: ['اجرای', 'Start'], engStop: ['توقف', 'Stop'],
+    engUntested: ['تست نشده — نصب غیرفعال است', 'Not yet tested — installation disabled'],
     engUninstall: ['حذف', 'Uninstall'],
     engUninstQ: ['حذف {eng} از این ایجنت؟', 'Uninstall {eng} from this agent?'],
     engUninstHint: ['موتور متوقف می‌شود و فایل‌ها و تنظیماتش روی همین ایجنت پاک می‌شوند. اگر تونل فعالی از این موتور استفاده کند، اول باید آن را خاموش کنی.', 'The engine stops and its files and settings are deleted on this agent. If an enabled tunnel uses this engine, disable it first.'],
@@ -3109,13 +3110,20 @@
         var job = en.install && en.install.state === 'running' ? en.install : null;
         var pct = job ? Math.max(0, Math.min(99, parseInt(job.percent, 10) || 0)) : 0;
         var disp = engDisp[en.engine] || en.engine || '';
+        // The tested-engine gate (owner's order 2026-12-11): the server
+        // marks engines that may not be newly installed (not Matrix/Ctunnel,
+        // not already on this agent) can_enable=false with block_reason —
+        // honest disabled affordance, and the enable POST refuses anyway.
+        var installBlocked = en.can_enable === false && st === 'notinst';
         var pill = job
           ? '<span class="mtb-eng-state inst"><i></i>' + esc(L('engInstalling')) + ' · ' + pct + '%</span>'
           : (st === 'run'
             ? '<span class="mtb-eng-state run">' + MTB_ICO.okmark + esc(L('engStateRun')) + '</span>'
             : '<span class="mtb-eng-state ' + (st === 'stopped' ? 'stop' : 'notinst') + '"><i></i>' + esc(st === 'stopped' ? L('engStateStop') : L('engStateNot')) + '</span>');
         var act = job ? '' : (st === 'notinst'
-          ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>'
+          ? (installBlocked
+            ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" disabled title="' + esc(en.block_reason || L('engUntested')) + '">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>'
+            : '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>')
           : (st === 'run'
             ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="disable">' + MTB_ICO.stop + esc(L('engStop')) + '</button>'
             : '<button type="button" class="quantum-btn quantum-btn-primary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.play + esc(L('engStart')) + '</button>'));
@@ -3917,7 +3925,16 @@
   });
   document.addEventListener('click', function (e) {
     var v = e.target && e.target.closest ? e.target.closest('[data-agview],[data-agd]') : null;
-    if (v) { openAgtDetail(v.getAttribute('data-agview') || v.getAttribute('data-agd')); return; }
+    if (v) {
+      openAgtDetail(v.getAttribute('data-agview') || v.getAttribute('data-agd'));
+      // The detail renders inside the agents tab (#tab-magt): a view button
+      // clicked FROM that tab is already there, but the topology map's
+      // nodes carry the same [data-agview] stamp from the Tunnels tab —
+      // without the switch the operator saw nothing happen (the detail
+      // opened in the hidden tab). Switch, harmless when already there.
+      if (typeof goTab === 'function') goTab('magt');
+      return;
+    }
     var ed = e.target && e.target.closest ? e.target.closest('[data-agedit]') : null;
     if (ed) { openAgtEdit(ed.getAttribute('data-agedit')); return; }
     var bk = e.target && e.target.closest ? e.target.closest('[data-agback]') : null;

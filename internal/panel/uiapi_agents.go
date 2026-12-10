@@ -408,6 +408,16 @@ func handleUIAgentEngines(w http.ResponseWriter, r *http.Request) {
 		e["artifact"] = nil
 		e["can_enable"] = true
 		e["block_reason"] = nil
+		// The tested-engine gate (uiInstallableEngines): an engine that may
+		// not be newly installed on this agent is not enableable here —
+		// the same verdict handleUIEngineEnable enforces. Already-installed
+		// engines stay enableable (Update/re-enable), and the reason rides
+		// block_reason like the artifact verdict below.
+		if uiEngineInstallBlocked(h.Store, ag.ID, engine) {
+			e["can_enable"] = false
+			e["block_reason"] = "not yet tested — installation disabled (only Matrix and Ctunnel are cleared)"
+			continue
+		}
 		if !uiArtifactEngines[engine] {
 			continue // kernel tooling / distro packages / lab engines need no artifact
 		}
@@ -453,6 +463,19 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	if !knownEngineName(h.Store, agentID, engine) {
 		uiErrWrite(w, r, "E-ENGINE-UNKNOWN", map[string]any{"engine": engine, "agent": agentID}, "")
+		return
+	}
+	// Owner's tested-engine gate (2026-12-11): only Matrix and Ctunnel may
+	// be newly installed. Every other engine is refused while it is NOT
+	// installed on this agent — desired-but-not-installed refuses the same
+	// way, so a stuck desired flag cannot sneak an untested install in.
+	// An engine already installed on the agent keeps its enable path
+	// (re-enable / Update cycle below), so live tunnels never break.
+	// This refusal runs BEFORE the artifact gate: an untested engine is
+	// disabled regardless of whether an artifact exists for it.
+	if uiEngineInstallBlocked(h.Store, agentID, engine) {
+		uiErrWrite(w, r, "E-ENGINE-UNTESTED",
+			map[string]any{"engine": engine, "agent": agentID}, "")
 		return
 	}
 	if uiArtifactEngines[engine] {

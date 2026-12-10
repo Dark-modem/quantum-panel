@@ -31,6 +31,28 @@ var uiArtifactEngines = map[string]bool{
 	"gost": true, "rathole": true, "xray": true,
 }
 
+// uiInstallableEngines is the owner's tested-engine allowlist (2026-12-11:
+// «نصب همه هسته ها به جز ماتریکس و سی تانل رو غیرفعال کن چون تست نشده هستن» —
+// disable installation of every core except Matrix and Ctunnel, they are
+// untested). Only these engines may be NEWLY installed/enabled on an agent.
+// Every other engine is refused while it is not installed on that agent
+// (handleUIEngineEnable, E-ENGINE-UNTESTED); an engine already installed
+// there keeps working — re-enable and the Update cycle stay available, so
+// enabling the gate never breaks running tunnels.
+var uiInstallableEngines = map[string]bool{"matrix": true, "ctunnel": true}
+
+// uiEngineInstallBlocked reports whether a NEW install of engine on this
+// agent is blocked by the tested-engine gate: the engine is not allowlisted
+// and the agent's own report does not say it is installed. Installed-ness
+// comes only from the stored agent_engines row (uiEngineInstalled) — the
+// hello catalog merely lists availability, never installation.
+func uiEngineInstallBlocked(s *store.Store, agentID, engine string) bool {
+	if uiInstallableEngines[engine] {
+		return false
+	}
+	return !uiEngineInstalled(s, agentID, engine)
+}
+
 // uiKnownEngines is the full panel-known engine set. The agent engines
 // grid shows every one of them with its per-agent state — an engine the
 // agent never reported renders as «not installed» so the operator sees
