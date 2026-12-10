@@ -501,6 +501,14 @@ func (c *agentConn) applyHello(h *agentHello) {
 			_ = st.SetAgentArchOS(c.id, agentValidText(h.Arch, 64), agentValidText(h.OS, 64))
 		}
 	}
+	// The Agents page reads agents.version from the store, and enrollment was
+	// its only writer: an upgraded agent kept its old version on screen. The
+	// hello is the one place that knows the running version.
+	if h.Version != "" {
+		if st, serr := MeshStore(); serr == nil {
+			_ = st.SetAgentVersion(c.id, agentValidText(h.Version, 64))
+		}
+	}
 	c.state.mu.Lock()
 	c.state.lastPersist = time.Now()
 	c.state.mu.Unlock()

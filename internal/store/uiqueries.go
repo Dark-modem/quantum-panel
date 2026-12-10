@@ -46,6 +46,18 @@ func (s *Store) SetAgentArchOS(agentID, arch, osName string) error {
 	return err
 }
 
+// SetAgentVersion mirrors the version an agent announces in its hello into
+// the store — the column the Agents page reads. Enrollment used to be its
+// only writer, so an upgraded agent kept showing its enrollment version
+// (found 2026-12-10: a v0.0.0-dev agent still on screen as v1.0.0).
+func (s *Store) SetAgentVersion(agentID, version string) error {
+	res, err := s.db.Exec(`UPDATE agents SET version=? WHERE id=?`, version, agentID)
+	if err != nil {
+		return err
+	}
+	return requireRow(res)
+}
+
 // SetAgentPublicIPOverride sets/clears (empty string) the manual public
 // IP override the UI edits.
 func (s *Store) SetAgentPublicIPOverride(agentID, ip string) error {
