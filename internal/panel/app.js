@@ -12521,7 +12521,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-eng-prog{display:flex;flex-direction:column;gap:6px}',
     '.mtb-eng-prog-bar{height:6px;border-radius:999px;background:color-mix(in srgb, var(--ac) 20%, transparent);overflow:hidden}',
     '.mtb-eng-prog-bar i{display:block;height:100%;border-radius:999px;background:var(--ac);transition:width .4s ease}',
-    '.mtb-eng-prog-tx{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--tx2)}',
+    '.mtb-eng-prog-tx{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--tx2)}',
     '.mtb-eng-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.mtb-eng-err{font-size:12px;color:var(--er)}',
     '.mtb-hero{min-height:420px;display:flex;align-items:center;justify-content:center;background:radial-gradient(620px 320px at 50% 0%, color-mix(in srgb, var(--ac) 7%, transparent), transparent 72%)}',
