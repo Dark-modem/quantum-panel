@@ -2854,6 +2854,18 @@ $('topoWizNext').onclick = topoWizNext;
 $('topoCreateX').onclick = topoCreateCancel;
 $('topoCreateBack').onclick = topoCreateBack;
 $('topoCreateNext').onclick = topoCreateNext;
+// Chrome's password manager ignores autocomplete="off" on a lone text field
+// and fills the saved login into this search box — seen 2026-12-10: the
+// search jumped to "admin" by itself after a delete re-rendered the list.
+// readonly until the first focus is the signal it respects; typing is
+// unchanged because focus unlocks the field before any keystroke.
+{
+  const search = $('topologySearch');
+  if (search && search.addEventListener) {
+    search.addEventListener('focus', () => search.removeAttribute && search.removeAttribute('readonly'));
+    search.addEventListener('blur', () => search.setAttribute && search.setAttribute('readonly', ''));
+  }
+}
 $('topologySearch').addEventListener('input', e => { topologySearchQuery = (e && e.target ? e.target.value : '') || ''; topoPage = 1; topologyRender(); });
 // the agents-style pager's wiring: size options, page buttons, the size
 // dropdown's toggle, and a click-away close for its popup

@@ -400,3 +400,17 @@ test('a delete the server still refuses after the retry reports the error and ke
   await h.sandbox.topologyDelete('8');
   assert.ok(h.toasts.some(t => t[0] === 'err'), 'the failure is reported, not swallowed');
 });
+
+test('the topology search box refuses the browser password-manager fill', () => {
+  // Chrome filled the saved panel login into this lone text field (2026-12-10:
+  // the search showed "admin" by itself after a delete). The attributes below
+  // plus the readonly-until-focus lock are what stops it; autocomplete="off"
+  // alone is ignored on non-login fields.
+  const m = pageSource.match(/<input[^>]*id="topologySearch"[^>]*>/);
+  assert.ok(m, 'the topology search box exists');
+  assert.match(m[0], /name="topology-search"/, 'it carries its own field name, not a login one');
+  assert.match(m[0], /autocomplete="off"/);
+  assert.match(m[0], /data-lpignore="true"/);
+  assert.match(m[0], /\breadonly\b/, 'it starts locked against autofill');
+  assert.ok(source.includes("removeAttribute('readonly')"), 'focus unlocks it for typing');
+});
