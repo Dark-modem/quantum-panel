@@ -146,6 +146,9 @@
     agNotInstalled: ['نصب نشده', 'Not installed'], agEnable: ['فعال‌سازی', 'Enable'], agDisable: ['غیرفعال‌سازی', 'Disable'],
     engStateRun: ['در حال اجرا', 'Running'], engStateStop: ['متوقف', 'Stopped'], engStateNot: ['نصب نشده', 'Not installed'],
     engInstall: ['نصب', 'Install'], engStart: ['اجرای', 'Start'], engStop: ['توقف', 'Stop'],
+    engUninstall: ['حذف', 'Uninstall'],
+    engUninstQ: ['حذف {eng} از این ایجنت؟', 'Uninstall {eng} from this agent?'],
+    engUninstHint: ['موتور متوقف می‌شود و فایل‌ها و تنظیماتش روی همین ایجنت پاک می‌شوند. اگر تونل فعالی از این موتور استفاده کند، اول باید آن را خاموش کنی.', 'The engine stops and its files and settings are deleted on this agent. If an enabled tunnel uses this engine, disable it first.'],
     engAll: ['همه', 'All'], engVersion: ['نسخه', 'Version'], engKernel: ['هسته‌ای — بدون نسخه', 'Kernel — no version'],
     agSumDisk: ['مجموع دیسک', 'Total disk'], agSumRam: ['مجموع رم', 'Total RAM'],
     agSumCores: ['مجموع هسته‌ها', 'Total cores'],
@@ -267,7 +270,6 @@
     tuAllStates: ['همه وضعیت‌ها', 'All states'],
     tuSearchPh: ['جستوجوی تانل‌ها...', 'Search tunnels...'],
     tuNoMatch: ['تانلی مطابق جستوجو/فیلتر نیست', 'No tunnels match the search/filters'],
-    tuExp: ['آزمایشی', 'experimental'],
     tuShare: ['سهم حل‌شده در توپولوژی: {n}%', 'Resolved share of the topology: {n}%'],
     tuNoShare: ['سهم حل‌شده‌ای گزارش نشده است', 'No resolved share was reported'],
     tuWeightT: ['ویرایش وزن', 'Edit weight'],
@@ -280,7 +282,7 @@
     tuKeyBad: ['کلید تانل باید ۱ تا ۱۲۸ نویسه از a-z 0-9 - _ . باشد', 'Tunnel key must be 1-128 chars of a-z 0-9 - _ .'],
     d7: ['۷ روز', '7d'], d30: ['۳۰ روز', '30d'],
     tunnelKey: ['تونل', 'Tunnel'], topologyCol: ['توپولوژی', 'Topology'],
-    engineCol: ['هسته', 'Engine'], engineDef: ['پیش‌فرض', 'default'],
+    engineCol: ['هسته', 'Engine'],
     weightCol: ['وزن', 'Weight'], shareCol: ['سهم', 'Share'],
     stateCol: ['وضعیت', 'State'], peerCol: ['طرف مقابل', 'Peer'],
     billable: ['دانلود قابل‌قبض', 'Billable download'], upload: ['آپلود', 'Upload'],
@@ -1602,9 +1604,8 @@
 
     var state = now.state || (t.enabled === false ? 'disabled' : 'unknown');
     var engN = TU_ENG_DISP[t.engine] || t.engine || '\u2014';
-    var engMark = t.engine === 'matrix'
-      ? '<span class="badge ok tu-eng-mark">' + esc(L('engineDef')) + '</span>'
-      : '<span class="badge dim tu-eng-mark">' + esc(L('tuExp')) + '</span>';
+    // No engine is the default or the suggested one: the mark that used to
+    // sit on Matrix (and «experimental» on every other engine) is gone.
     var stateB = stateBadge(state);
 
     // header group 2: the two DIFFERENT concepts, clearly named —
@@ -1702,7 +1703,7 @@
       '<div class="tu-id-tx"><b class="mono tu-key" dir="ltr">' + esc(key) + '</b>' +
       '<button type="button" class="mtb-keycopy" data-copyval="' + esc(key) + '" title="' + esc(L('copy')) + '" aria-label="' + esc(L('copy')) + '">' + TU_COPY + '</button></div>' +
       '<div class="tu-id-badges">' + stateB +
-      '<span class="badge info mtb-eng-badge">' + tuEngLogo(t.engine, engN) + ' ' + esc(engN) + '</span>' + engMark +
+      '<span class="badge info mtb-eng-badge">' + tuEngLogo(t.engine, engN) + ' ' + esc(engN) + '</span>' +
       '<button type="button" class="mtb-topobadge" data-tuview="' + esc(t.topology && t.topology.id) + '" data-tuname="' + esc(t.topology && t.topology.name) + '" title="' + esc(L('tuOpenTopo')) + '">' + MTB_ICO.mesh + esc((t.topology && t.topology.name) || '\u2014') + '</button>' +
       '</div></div>' +
       // group 2: weight & share — two different concepts, two tooltips
@@ -1868,7 +1869,9 @@
 
     var TU_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
     var TU_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
-    var sel = { topo: null, iran: null, foreign: null, engine: 'matrix', method: '', pvals: {}, key: '' }; // created enabled, always
+    // No engine is preselected: every engine is an equal choice, so the
+    // operator picks one explicitly (Next stays disabled until then).
+    var sel = { topo: null, iran: null, foreign: null, engine: '', method: '', pvals: {}, key: '' }; // created enabled, always
     var step = 1, TOTAL = 6;
     var stepLbl = [L('topoCol'), L('tuStIran'), L('tuStForeign'), L('engineCol'), L('tuStMethod'), L('tuStKey')];
     // the method-page filter (search + layer chip), and the async data the
@@ -2104,6 +2107,7 @@
       if (step === 1) return sel.topo != null;
       if (step === 2) return sel.iran != null;
       if (step === 3) return sel.foreign != null;
+      if (step === 4) return !!sel.engine;
       return true;
     }
     function sync() {
@@ -3098,13 +3102,18 @@
           : (st === 'run'
             ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="disable">' + MTB_ICO.stop + esc(L('engStop')) + '</button>'
             : '<button type="button" class="quantum-btn quantum-btn-primary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.play + esc(L('engStart')) + '</button>');
+        // An installed engine can be removed completely: stopping it and
+        // turning its desired flag off is what makes the agent delete the
+        // engine, its files and its settings (the panel only asks).
+        var uninst = st === 'notinst' ? '' :
+          '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn mtb-eng-uninst" data-engtoggle="' + esc(en.engine || '') + '" data-engto="uninstall">' + esc(L('engUninstall')) + '</button>';
         return '<div class="mtb-eng-card' + (st === 'run' ? ' run' : '') + '" data-no-i18n>' +
           '<div class="mtb-eng-top"><span class="mtb-eng-logo e-' + esc(en.engine || '') + '">' + engLogo(en, disp) + '</span>' +
           '<span class="mtb-eng-id"><b>' + esc(disp) + '</b>' +
           (en.version ? '<span class="mtb-eng-ver"><bdi dir="ltr">' + esc(en.version) + '</bdi></span>'
             : (en.kernel ? '<span class="mtb-eng-ver">' + esc(L('engKernel')) + '</span>' : '')) +
           (en.last_error ? '<span class="mtb-eng-err">' + esc(en.last_error) + '</span>' : '') +
-          '</span>' + pill + '</div>' + act + '</div>';
+          '</span>' + pill + '</div><div class="mtb-eng-acts">' + act + uninst + '</div></div>';
       }).join('') : entEmpty(L('agNoEng'));
       var engChipHtml = '<div class="mtb-eng-filters">' + engChips.map(function (c) {
         return '<button type="button" class="mtb-eng-chip' + (engFilter === c.k ? ' on' : '') + '" data-engfilter="' + c.k + '"><i style="background:' + c.dot + '"></i>' + esc(c.lbl) + '</button>';
@@ -3927,13 +3936,23 @@
     if (egt) {
       var eng = egt.getAttribute('data-engtoggle');
       var to = egt.getAttribute('data-engto');
+      // uninstall IS the disable path: desired off + push makes the agent
+      // stop the engine and delete it with its files and settings. Only the
+      // wording differs, so ask first.
+      var ep = to === 'uninstall' ? 'disable' : to;
+      var go = function () {
       egt.disabled = true;
-      apiSend('POST', 'api/ui/agents/' + encodeURIComponent(agtView.id) + '/engines/' + encodeURIComponent(eng) + '/' + to).then(function () {
+      apiSend('POST', 'api/ui/agents/' + encodeURIComponent(agtView.id) + '/engines/' + encodeURIComponent(eng) + '/' + ep).then(function () {
         renderAgtDetail(agtView.id);
       }).catch(function (e2) {
         egt.disabled = false;
         toastErr(L('agEngT'), (e2.body && (e2.body.error || e2.body.message)) || (e2.message || ('HTTP ' + e2.status)));
       });
+      };
+      if (to === 'uninstall') {
+        entConfirm(Lf('engUninstQ', { eng: TU_ENG_DISP[eng] || eng }), L('engUninstHint'), L('engUninstall'))
+          .then(function (ok) { if (ok) go(); });
+      } else go();
       return;
     }
     var opt = e.target && e.target.closest ? e.target.closest('[data-agopentun]') : null;

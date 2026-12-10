@@ -541,10 +541,31 @@ func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error)
 	}
 }
 
+// compileAndPushAgentForce republishes even when the document equals the one
+// the agent last applied. It serves «uninstall»: the engine's flag is already
+// off, so nothing in the document changes, yet the agent must run one pass to
+// delete the engine. An offline agent keeps the document queued as usual.
+func compileAndPushAgentForce(s *store.Store, agentID string) (map[string]any, error) {
+	for attempt := 1; ; attempt++ {
+		res, refused, err := compileAndPushAgentOnceForce(s, agentID, true)
+		if err != nil || !refused {
+			return res, err
+		}
+		if attempt == compilePushAttempts {
+			return map[string]any{"agent_id": agentID, "pushed": false,
+				"skip": "agent link or desired state changed while compiling; retry the push"}, nil
+		}
+	}
+}
+
 // compileAndPushAgentOnce is one push attempt. refused is true when the
 // store declined the publication because the agent's link or its desired
 // state changed after this attempt read them; nothing was written then.
 func compileAndPushAgentOnce(s *store.Store, agentID string) (res map[string]any, refused bool, err error) {
+	return compileAndPushAgentOnceForce(s, agentID, false)
+}
+
+func compileAndPushAgentOnceForce(s *store.Store, agentID string, force bool) (res map[string]any, refused bool, err error) {
 	ag, err := s.GetAgent(agentID)
 	if err != nil {
 		return nil, false, err
@@ -584,7 +605,7 @@ func compileAndPushAgentOnce(s *store.Store, agentID string) (res map[string]any
 	// A different pending document wins over applied_v2 for comparison:
 	// reverting to the ACKed content must supersede it. Still allow an
 	// explicit online retry of pending content with a fresh revision.
-	if current := currentDesiredV2(v2state); current != "" && desiredEqual(current, string(doc)) {
+	if current := currentDesiredV2(v2state); !force && current != "" && desiredEqual(current, string(doc)) {
 		if v2state.DesiredV2 == "" {
 			skip = "desired state already applied (no change since last ack)"
 		} else if sessionVersion == 0 {

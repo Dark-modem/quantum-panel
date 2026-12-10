@@ -599,10 +599,24 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "engine disable"}, err.Error())
 		return
 	}
-	push := uiPushAgent(w, r, h.Store, agentID)
+	// A forced push: the flag may already be off (an engine installed by an
+	// earlier run or by hand), so the document would look unchanged and the
+	// agent would never run the pass that deletes it.
+	push := uiPushAgentForce(w, r, h.Store, agentID)
 	writeJSON(w, map[string]any{
 		"status": "ok", "engine": engine, "desired": false, "agent": agentID, "push": push,
 	})
+}
+
+// uiPushAgentForce is uiPushAgent but publishes even when the document did
+// not change (see compileAndPushAgentForce).
+func uiPushAgentForce(w http.ResponseWriter, r *http.Request, st *store.Store, agentID string) map[string]any {
+	res, err := compileAndPushAgentForce(st, agentID)
+	if err != nil {
+		uiErrWrite(w, r, "E-AGENT-OFFLINE", map[string]any{"agent": agentID}, err.Error())
+		return map[string]any{"pushed": false, "error": err.Error()}
+	}
+	return res
 }
 
 // uiPushAgent recompiles + pushes the agent's desired state; the result
