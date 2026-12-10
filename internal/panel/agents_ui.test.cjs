@@ -99,6 +99,7 @@ function harness(respond) {
   vm.runInContext(source, sandbox, { filename: 'meshtabs.js' });
   return { calls, toasts, saved, id, list, location,
     open() { sandbox.window.goTab('magt'); },
+    openDetail(id) { sandbox.window.openAgtDetail(id); },
     addAgent() {
       const button = id('mtbNewAgent');
       assert.ok(button, 'Add agent is rendered in the tab');
@@ -235,4 +236,18 @@ test('enrollment validates the live wizard, then reveals the synthetic token onl
   assert.equal(h.id('mtbCmd').textContent.split('\n').length, 1, 'the command is one copyable line');
   assert.equal(h.saved.size, 0, 'success clears the wizard draft');
   assert.ok(!h.list().innerHTML.includes(token), 'the enrollment value stays out of the Agents list');
+});
+
+test('re-clicking the Agents tab leaves the open agent detail', async () => {
+  // The detail subview kept the tab and loadAgt returned early, so a nav
+  // click on «Agents» did nothing until a full page refresh (2026-12-10).
+  const agents = [{ id: 'agt_a', name: 'A', role: 'iran', status: 'online', last_seen: now }];
+  const h = harness(({ url, method }) => url === listURL && method === 'GET' ? { data: { agents } } : null);
+  h.open();
+  await settle();
+  const before = h.calls.filter(c => c.url === listURL).length;
+  h.openDetail('agt_a');
+  h.open(); // the second click on the same nav item must return to the list
+  assert.equal(h.calls.filter(c => c.url === listURL).length, before + 1,
+    'the list is fetched again instead of being skipped by the detail view');
 });

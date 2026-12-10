@@ -820,6 +820,13 @@
   function activate(name) {
     var sec = document.getElementById('tab-' + name);
     if (!sec) return;
+    // Re-clicking the tab that is already open returns to its list: the agent
+    // and tunnel detail subviews kept the tab and loadAgt/loadTun returned
+    // early, so the nav click looked dead until a refresh (found 2026-12-10).
+    if (!sec.hidden) {
+      if (name === 'magt') agtView = { view: 'table' };
+      if (name === 'mtun') tuView = null;
+    }
     // hide (and remember) whatever legacy panel is currently visible
     var remembered = '';
     var list = document.querySelectorAll('main.page section[role="tabpanel"]:not([hidden])');

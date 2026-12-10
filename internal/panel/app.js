@@ -439,7 +439,25 @@ function bootRestoreTab() {
   if (name === 'cores' && m[3] && typeof ctunOpen !== 'undefined') ctunPendingCore = decodeURIComponent(m[3]);
   if (name !== 'dashboard' && $('tab-' + name)) goTab(name);
 }
-document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => goTab(b.dataset.tab); });
+// A sidebar/drawer nav click always lands on the page's list view. A drill-down
+// (a core page, a topology detail, an agent detail) used to keep the page, so
+// clicking the tab that was already open changed nothing and only a full page
+// refresh brought the list back (found 2026-12-10). goTab itself stays as it
+// was: internal callers (open a topology, resume the setup wizard) rely on it
+// keeping the selection.
+function navGo(name) {
+  const target = (name === 'topology' || name === 'mtopo') ? 'tunnel' : name;
+  const page = $('tab-' + target);
+  if (page && !page.hidden) {
+    if (target === 'cores' && typeof ctunPageClose === 'function' && ctunOpen) ctunPageClose();
+    if (target === 'tunnel' && typeof topologySelected !== 'undefined' && topologySelected) {
+      topologySelected = null;
+      _tunnelDetail = null;
+    }
+  }
+  goTab(name);
+}
+document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => navGo(b.dataset.tab); });
 // mobile drawer: clones the sidebar nav so phone users get a hamburger
 // menu instead of the cramped tab strip. Synced with the
 // sidebar on terminal-flag, add-peer visibility and update-badge changes.
@@ -448,7 +466,7 @@ function drawerSync() {
   nav.innerHTML = $('sideNav') ? $('sideNav').innerHTML : '';
   // strip duplicated ids from the clone (single source of truth stays in sidebar)
   nav.querySelectorAll('[data-tab]').forEach(b => {
-    b.onclick = () => { goTab(b.dataset.tab); drawerClose(); };
+    b.onclick = () => { navGo(b.dataset.tab); drawerClose(); };
     if (b.id === 'termNav') b.id = '';
     if (b.querySelector('#updBadge')) b.querySelector('#updBadge').id = 'updBadgeM';
   });
@@ -9403,7 +9421,7 @@ function palItems() {
   document.querySelectorAll('#sideNav [data-tab]').forEach(b => {
     if (b.classList.contains('hidden')) return;
     const lab = b.querySelector('[data-i18n]'); const t = lab ? lab.textContent.trim() : b.dataset.tab;
-    it.push({ g: go, t, k: b.dataset.tab, ic: b.querySelector('svg') ? b.querySelector('svg').outerHTML : '', run: () => goTab(b.dataset.tab) });
+    it.push({ g: go, t, k: b.dataset.tab, ic: b.querySelector('svg') ? b.querySelector('svg').outerHTML : '', run: () => navGo(b.dataset.tab) });
   });
   it.push({ g: act, t: tr('pal_refresh', 'Refresh data'), k: 'refresh reload', run: () => $('refreshBtn').click() });
   it.push({ g: act, t: tr('pal_diag', 'Run diagnostics'), k: 'doctor health check diagnostics', run: () => { goTab('doctor'); loadDoctor(true); } });
