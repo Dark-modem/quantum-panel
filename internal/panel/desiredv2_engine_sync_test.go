@@ -309,19 +309,30 @@ func TestEngineEnableSkipsCycleOffline(t *testing.T) {
 func TestEngineEnableFreshEngineNormalFlow(t *testing.T) {
 	s := engineSyncFixture(t)
 	seedArtifact(t, s, "frp", "amd64", "0.61.2", 100)
-	// No agent_engines row → not stale-installed → the plain enable flow
-	// (desired flag flips false→true; no cycle, no update field).
+	// The owner's tested-engine gate (2026-12-11): frp is not allowlisted,
+	// so a FRESH install (not installed on this agent) refuses with
+	// E-ENGINE-UNTESTED and sets no desired flag. The plain enable flow
+	// below is then exercised on matrix — allowlisted, no artifact row —
+	// which keeps its exact fresh-enable semantics (desired flips
+	// false→true; no cycle, no update field).
+	w := engineEnableRequest(t, "agt_es", "frp")
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "E-ENGINE-UNTESTED") {
+		t.Fatalf("untested fresh frp must refuse 409 E-ENGINE-UNTESTED: status=%d body=%s", w.Code, w.Body.String())
+	}
+	if desired, _ := s.AgentEngineDesired("agt_es", "frp"); desired {
+		t.Fatal("a refused enable must not set the desired flag")
+	}
 	oldSession := uiEngineLiveV2Session
 	uiEngineLiveV2Session = func(string) int { return protocol.ProtoVersionV2 }
 	t.Cleanup(func() { uiEngineLiveV2Session = oldSession })
-	w := engineEnableRequest(t, "agt_es", "frp")
+	w = engineEnableRequest(t, "agt_es", "matrix")
 	if w.Code != http.StatusOK {
-		t.Fatalf("enable fresh: status=%d body=%s", w.Code, w.Body.String())
+		t.Fatalf("enable fresh matrix: status=%d body=%s", w.Code, w.Body.String())
 	}
 	if strings.Contains(w.Body.String(), `"update"`) {
 		t.Fatalf("fresh enable must not report an update field: %s", w.Body.String())
 	}
-	if desired, _ := s.AgentEngineDesired("agt_es", "frp"); !desired {
+	if desired, _ := s.AgentEngineDesired("agt_es", "matrix"); !desired {
 		t.Fatal("enable must set the desired flag")
 	}
 }

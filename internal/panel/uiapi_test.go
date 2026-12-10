@@ -426,11 +426,13 @@ func TestUIEnableBeforeUse(t *testing.T) {
 		t.Fatalf("what_to_do must name the UI path: %q", txt)
 	}
 
-	// 2. Enabling rathole without an artifact is refused (409) with the
-	// artifact message; after uploading the artifact it succeeds.
+	// 2. Enabling an untested engine (rathole) that is NOT installed is
+	// refused by the owner's tested-engine gate (2026-12-11) ahead of the
+	// artifact gate — with or without an artifact. Once the agent reports
+	// the engine installed, the enable path works exactly as before.
 	resp, body = meshPutRaw(t, c, srv, "POST", "/api/ui/agents/"+agIr+"/engines/rathole/enable", nil)
-	if resp.StatusCode != 409 || !strings.Contains(body, "E-ENGINE-NO-ARTIFACT") {
-		t.Fatalf("enable without artifact: %d %s", resp.StatusCode, body)
+	if resp.StatusCode != 409 || !strings.Contains(body, "E-ENGINE-UNTESTED") {
+		t.Fatalf("untested enable must refuse 409 E-ENGINE-UNTESTED: %d %s", resp.StatusCode, body)
 	}
 	if _, err := s.UpsertEngineArtifact(store.EngineArtifact{
 		Engine: "rathole", Version: "v3", Goos: "linux", Goarch: "amd64",
@@ -440,8 +442,18 @@ func TestUIEnableBeforeUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp, body = meshPutRaw(t, c, srv, "POST", "/api/ui/agents/"+agIr+"/engines/rathole/enable", nil)
+	if resp.StatusCode != 409 || !strings.Contains(body, "E-ENGINE-UNTESTED") {
+		t.Fatalf("untested enable refuses even with an artifact: %d %s", resp.StatusCode, body)
+	}
+	for _, aid := range []string{agIr, "agt_fr_seeded"} {
+		if err := s.UpsertAgentEngine(store.AgentEngine{AgentID: aid, Engine: "rathole",
+			Installed: true, Version: "v3", UpdatedAt: time.Now().Unix()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resp, body = meshPutRaw(t, c, srv, "POST", "/api/ui/agents/"+agIr+"/engines/rathole/enable", nil)
 	if resp.StatusCode != 200 {
-		t.Fatalf("enable with artifact: %d %s", resp.StatusCode, body)
+		t.Fatalf("enable of installed rathole: %d %s", resp.StatusCode, body)
 	}
 	if desired, _ := s.AgentEngineDesired(agIr, "rathole"); !desired {
 		t.Fatal("rathole must be desired after enable")

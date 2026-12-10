@@ -64,12 +64,21 @@ async function topoDcLoad(topo) {
     (ag.agents || []).forEach(a => {
       const srv = a.server || {};
       if (!srv.id) return;
+      // The entry carries BOTH names: the server row name (the stable key
+      // tunnels resolve by) and the agent's CURRENT display name + id. The
+      // server row is named at enrollment (the agent hostname) and never
+      // follows an agent rename, so the map must title the node with the
+      // agent name whenever an agent is linked (owner report 2026-12-11:
+      // the node kept showing the enrollment FQDN after a rename).
       const entry = {
         dc: srv.datacenter || '',
         dcEn: srv.datacenter_en || '',
         cc: String(a.country || '').toUpperCase(),
         ip: addr[srv.id] || '',
         name: srv.name || a.name || '',
+        serverId: srv.id,
+        agentId: a.id || '',
+        agentName: a.name || '',
       };
       (a.topologies || []).forEach(name => {
         const slot = topoServersByTopo[name] || (topoServersByTopo[name] = {});
@@ -200,11 +209,21 @@ function topoManagedMemberLists(data) {
   ['iran', 'foreign'].forEach(side => {
     ((data && data.members && data.members[side]) || []).forEach(m => {
       if (!m || !m.name) return;
+      // The managed detail stamps each member with its agent (id/status
+      // only); the agent's display name rides the __topoAgents cache, so
+      // resolve it here by agent id, then by server id, then by name.
+      const ags = window.__topoAgents || [];
+      const agRow = (m.agent && m.agent.id ? ags.find(a => a.id === m.agent.id) : null) ||
+        (m.id != null ? ags.find(a => a.server && String(a.server.id) === String(m.id)) : null) ||
+        ags.find(a => a.server && a.server.name === m.name) || null;
       out[side].push({
         name: m.name,
+        serverId: m.id != null ? m.id : '',
+        agentId: (agRow && agRow.id) || (m.agent && m.agent.id) || '',
+        agentName: (agRow && agRow.name) || '',
         dc: topoIsFa() ? (m.datacenter || m.datacenter_en || '') : (m.datacenter_en || m.datacenter || ''),
         cc: String(m.country || (side === 'iran' ? 'IR' : '')).toUpperCase(),
-        status: (m.agent && m.agent.status) || '',
+        status: (m.agent && m.agent.status) || (agRow && agRow.status) || '',
       });
     });
   });
@@ -750,13 +769,20 @@ function topologyGraph(topo, tunnels) {
   const node = (col, i, s, side) => {
     const x = col.x + 12, y = nodeY(col, i), w = (col.w || NW) - 24;
     const m = rtl && !vert;
-    // an agent-layer server is found by name; a managed member carries its
-    // agent's status itself
-    const agRow = (window.__topoAgents || []).find(a => a.server && a.server.name === s.name) || null;
+    // The linked agent, resolved most-stable-first: the entry's agent id,
+    // then its server id, then the server/agent name (a rename must not
+    // orphan the node — the name match is only the last fallback now).
+    const agPool = window.__topoAgents || [];
+    const agRow = (s.agentId ? agPool.find(a => a.id === s.agentId) : null) ||
+      (s.serverId != null && s.serverId !== '' ? agPool.find(a => a.server && String(a.server.id) === String(s.serverId)) : null) ||
+      agPool.find(a => a.server && a.server.name === s.name) ||
+      agPool.find(a => a.name === s.name) || null;
     const status = agRow ? agRow.status : s.status;
     const online = status === 'online';
     const info = { name: s.name, dc: s.dc, cc: s.cc || (side === 'iran' ? 'IR' : String(topo.country || '').toUpperCase()), ip: s.ip || (side === 'iran' ? iranIp : foreignIp) };
-    const title = s.name || (side === 'iran' ? tr('', 'Iran server') : countryLabel);
+    // Title: the agent's current display name wins over the server row name
+    // (the server row keeps its enrollment name after an agent rename).
+    const title = (agRow && agRow.name) || s.agentName || s.name || (side === 'iran' ? tr('', 'Iran server') : countryLabel);
     const flag = side === 'iran' ? 'ir' : topoDcCc(topo, side);
     const pk = portKind[(side === 'iran' ? 'iran:' : 'foreign:') + i] || 'off';
     // the glowing port on the edge facing the other column (top/bottom in
@@ -831,7 +857,7 @@ function topologyGraph(topo, tunnels) {
       [1, 2].map(i => `<path class="topo-n-stack-seam" d="M0.8 ${gTop + i * unit}h${gW - 1.6}"/>`).join('') +
       [0, 1, 2].map(i => `<circle class="topo-n-stack-led" cx="${gW / 2}" cy="${gTop + i * unit + unit / 2}" r="2.2"/>`).join('') +
       `</g>`;
-    return `<g class="cl-n ${side === 'iran' ? 'topo-node-iran' : 'topo-node-foreign'}" data-agview="${text(agRow ? agRow.id : '')}" data-server-name="${text(s.name || '')}" role="button" tabindex="0" aria-label="${text(title)} · ${text(info.ip)}"><title>${text(title)} · ${text(info.ip)}</title>` +
+    return `<g class="cl-n ${side === 'iran' ? 'topo-node-iran' : 'topo-node-foreign'}" data-agview="${text(agRow ? agRow.id : (s.agentId || ''))}" data-server-id="${text(s.serverId != null ? s.serverId : '')}" data-server-name="${text(s.name || '')}" role="button" tabindex="0" aria-label="${text(title)} · ${text(info.ip)}"><title>${text(title)} · ${text(info.ip)}</title>` +
       `<rect class="cl-n-bg" x="${x}" y="${y}" width="${w}" height="${NH}" rx="12"/>` +
       tFlag(flag, `x="${flagX}" y="${y + 12}" width="36" height="26"`) +
       stack +
@@ -2903,7 +2929,41 @@ $('topoMapAddAgentBtn').onclick = () => topoMembersPickOpen('both');
     tip.hidden = false;
   });
   box.addEventListener('mouseleave', () => { const tip = box.querySelector('.topo-tip'); if (tip) tip.hidden = true; });
-  box.addEventListener('click', e => {
+  // A map node IS its agent: clicking it (or Enter/Space on the focused
+  // node — it carries role="button" tabindex="0") opens that agent's
+  // detail on the Agents tab, the same flow the agents table's view
+  // buttons use. The listener lives on the persistent box, so it survives
+  // the 15 s innerHTML re-renders; the agent id is resolved here (stamp,
+  // then the __topoAgents cache by server id/name) so a node rendered
+  // before its agent was known still opens the right agent. A server with
+  // no linked agent says so instead of staying silent.
+  const topoNodeOpen = e => {
+    const t = e.target;
+    const nodeEl = t && t.closest ? t.closest('.cl-n, [data-agview]') : null;
+    if (!nodeEl || !box.contains(nodeEl)) return false;
+    if (e.type === 'keydown') e.preventDefault();
+    let id = nodeEl.getAttribute('data-agview') || '';
+    if (!id) {
+      const pool = window.__topoAgents || [];
+      const sid = nodeEl.getAttribute('data-server-id') || '';
+      const sname = nodeEl.getAttribute('data-server-name') || '';
+      const hit = (sid ? pool.find(a => a.server && String(a.server.id) === sid) : null) ||
+        (sname ? pool.find(a => a.server && a.server.name === sname) : null) ||
+        (sname ? pool.find(a => a.name === sname) : null);
+      id = hit ? hit.id : '';
+    }
+    if (id && typeof openAgtDetail === 'function') {
+      openAgtDetail(id);
+      if (typeof goTab === 'function') goTab('magt');
+    } else {
+      toastWarn(tr('', 'No agent linked'), tr('', 'No agent is linked to this server yet. Enroll an agent on it to open its detail here.'));
+    }
+    return true;
+  };
+  box.addEventListener('click', topoNodeOpen);
+  box.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    topoNodeOpen(e);
   });
 })();
 $('topoWizX').onclick = topoWizCancel;
