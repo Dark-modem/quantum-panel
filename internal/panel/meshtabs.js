@@ -826,10 +826,15 @@
     // Re-clicking the tab that is already open returns to its list: the agent
     // and tunnel detail subviews kept the tab and loadAgt/loadTun returned
     // early, so the nav click looked dead until a refresh (found 2026-12-10).
-    if (!sec.hidden) {
-      if (name === 'magt') agtView = { view: 'table' };
-      if (name === 'mtun') tuView = null;
+    // A deep link (#t=magt&ag=<id>) is the exception: a refresh must reopen the
+    // agent it names. bindNav clears the id on a nav click, so that path still
+    // lands on the list.
+    var agm = (location.hash || '').match(/[?&]ag=([^&]+)/);
+    if (name === 'magt') {
+      if (agm) agtView = { view: 'detail', id: decodeURIComponent(agm[1]) };
+      else if (!sec.hidden) agtView = { view: 'table' };
     }
+    if (name === 'mtun' && !sec.hidden && !(location.hash || '').match(/[?&]tun=([^&]+)/)) tuView = null;
     // hide (and remember) whatever legacy panel is currently visible
     var remembered = '';
     var list = document.querySelectorAll('main.page section[role="tabpanel"]:not([hidden])');
@@ -2244,7 +2249,9 @@
   // 3) Agents
   // ===========================================================================
   function loadAgt() {
-    if (agtView.view === 'detail') return; // the management view owns the tab
+    // The management view owns the tab. A restored deep link has the detail
+    // state but no rendered body, so render it (the list never runs here).
+    if (agtView.view === 'detail') { if (agtView.id) renderAgtDetail(agtView.id); return; }
     var my = (seq.magt = seq.magt + 1);
     setBody('magt', skel(3));
     apiGet('api/ui/agents').then(function (j) {
@@ -4147,6 +4154,9 @@
         var name = b.getAttribute('data-tab');
         if (isMineId(name)) {
           e.stopPropagation();
+          // A nav click always lands on the list: drop a deep link's detail id
+          // first, or activate() would honour it and stay on the detail.
+          try { if (/[?&](ag|tun)=/.test(location.hash || '')) history.replaceState(null, '', '#t=' + name); } catch (_e) { /* best effort */ }
           activate(name);
         }
       }, true);
