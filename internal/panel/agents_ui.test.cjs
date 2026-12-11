@@ -43,6 +43,8 @@ function harness(respond) {
       },
       setAttribute(key, value) { attrs.set(key, value); },
       getAttribute(key) { return attrs.get(key) ?? null; },
+      _navHandlers: [],
+      addEventListener(type, handler) { handlers[type] = handler; if (type === 'click') this._navHandlers.push(handler); },
       appendChild(child) {
         if (child.id) attached.set(child.id, child);
         if (this.className === 'mtb-toasts') toasts.push(child.querySelector('.mtb-toast-tx').textContent);
@@ -97,8 +99,23 @@ function harness(respond) {
   });
   vm.runInContext(topology.slice(flagStart, flagEnd), sandbox, { filename: 'topology.js (shared flags)' });
   vm.runInContext(source, sandbox, { filename: 'meshtabs.js' });
-  return { calls, toasts, saved, id, list, location,
+  // Browser fidelity: in the panel, app.js's top-level `function goTab` makes
+  // window.goTab and the bare global the same binding, and meshtabs'
+  // patchGoTab wraps that one binding — so a bare `goTab('magt')` inside a
+  // document handler reaches activate(). In this VM they are separate, so
+  // alias the global to the (now wrapped) window.goTab the same way.
+  sandbox.goTab = sandbox.window.goTab;
+  return { calls, toasts, saved, id, list, location, clicks,
     open() { sandbox.window.goTab('magt'); },
+    // A real nav-button click: bindNav's capture listener (registered on the
+    // sideNav stub during boot) clears a deep link's &ag=/&tun= id and calls
+    // activate itself, so it — not bare goTab — is the «Agents nav re-click»
+    // path. Replay the capture listener with a nav-button target.
+    navClick(tab) {
+      const btn = { getAttribute: k => k === 'data-tab' ? tab : null };
+      const ev = { target: { closest: sel => sel === 'button[data-tab]' ? btn : null }, stopPropagation() {} };
+      side._navHandlers.forEach(fn => fn(ev));
+    },
     openDetail(id) { sandbox.window.openAgtDetail(id); },
     addAgent() {
       const button = id('mtbNewAgent');
@@ -247,7 +264,103 @@ test('re-clicking the Agents tab leaves the open agent detail', async () => {
   await settle();
   const before = h.calls.filter(c => c.url === listURL).length;
   h.openDetail('agt_a');
-  h.open(); // the second click on the same nav item must return to the list
+  h.navClick('magt'); // the second click on the same nav item must return to the list
   assert.equal(h.calls.filter(c => c.url === listURL).length, before + 1,
     'the list is fetched again instead of being skipped by the detail view');
 });
+
+// AGENT-CLICK REGRESSION (owner, production panel 2026-12-11): «روی هر ایجنت
+// کلیک میکنم واردش بشم باز نمیشه اصلا» — clicking an agent's name/view button
+// (or a topology map node) never opened its detail; the table stayed. Chain:
+// the document handler set view=detail, then goTab('magt')→activate saw the
+// tab already visible with no &ag= in the hash and reset the view to the
+// table before loadAgt ever read it. The topology node click double-fired
+// (its own goTab plus the document handler's bubbled [data-agview] goTab),
+// which reset the view even from a hidden tab. These tests drive the REAL
+// document click handlers and the REAL wrapped goTab→activate→loadAgt path.
+const detailURL = id => base + '/api/ui/agents/' + id;
+function agentClickHarness() {
+  const agents = [{ id: 'agt_a', name: 'A-node', role: 'iran', status: 'online', last_seen: now }];
+  const h = harness(({ url, method }) => {
+    if (method !== 'GET') return null;
+    if (url === listURL) return { data: { agents } };
+    if (url === detailURL('agt_a')) return { data: { agent: agents[0], topologies: [], tunnels: [], engines: [] } };
+    return null;
+  });
+  // A click target shaped like the table's <b data-agd> / view button, and a
+  // topology map node <g data-agview> (closest matches either selector shape).
+  const targetFor = id => ({
+    closest(sel) {
+      if (sel.includes('[data-agd]') && sel.includes('[data-agview]')) return { getAttribute: k => k === 'data-agd' ? id : null };
+      if (sel.includes('data-agview')) return { getAttribute: k => k === 'data-agview' ? id : null };
+      return null;
+    },
+  });
+  return { h, targetFor, clickOn(target) { h.clicks.forEach(fn => fn({ target })); } };
+}
+
+test('clicking an agent name while on the Agents tab opens its detail', async () => {
+  const { h, targetFor, clickOn } = agentClickHarness();
+  h.open();
+  await settle();
+  assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'the table rendered with the agent name link');
+  const listsBefore = h.calls.filter(c => c.url === listURL).length;
+  clickOn(targetFor('agt_a'));
+  await settle();
+  assert.equal(h.calls.filter(c => c.url === listURL).length, listsBefore,
+    'opening the detail does not refetch (and re-render) the table');
+  assert.ok(h.calls.some(c => c.url === detailURL('agt_a')), 'the agent detail endpoint was fetched');
+  assert.match(h.list().innerHTML, /mtb-detail-name/, 'the detail body painted, not the table');
+  assert.match(h.list().innerHTML, /A-node/, 'the detail names the clicked agent');
+  assert.doesNotMatch(h.list().innerHTML, /data-agd="agt_a"/, 'the table is gone once the detail opens');
+  assert.equal(h.location.hash, '#t=magt&ag=agt_a', 'the open detail is named in the hash (deep-link/refresh safe)');
+});
+
+test('clicking a topology map node from another tab opens the agent detail', async () => {
+  const { h, targetFor, clickOn } = agentClickHarness();
+  h.open();
+  await settle();
+  // Leave the Agents tab (hidden), then click a topology map node. topology.js
+  // is not loaded in this harness (its node-click flow is pinned by
+  // topology_node_click_ui.test.cjs), so replay its exact two statements —
+  // openAgtDetail(id); goTab('magt') — then the bubbled document handlers,
+  // exactly as one real node click reaches them: the node carries
+  // data-agview, so meshtabs' document handler fires openAgtDetail + goTab a
+  // second time, after the tab is already visible.
+  h.id('tab-magt').hidden = true;
+  h.openDetail('agt_a');
+  h.open();
+  clickOn(targetFor('agt_a'));
+  await settle();
+  assert.equal(h.id('tab-magt').hidden, false, 'the Agents tab became visible');
+  assert.ok(h.calls.some(c => c.url === detailURL('agt_a')), 'the agent detail endpoint was fetched');
+  assert.equal(h.calls.filter(c => c.url === listURL).length, 1,
+    'the table was fetched only for the first visit — the node click never re-renders it');
+  assert.match(h.list().innerHTML, /mtb-detail-name/, 'the detail body painted, not the table');
+  assert.equal(h.location.hash, '#t=magt&ag=agt_a');
+});
+
+test('opening a detail then re-clicking Agents nav returns to the list', async () => {
+  // Regression guard for the fix: the open-detail hash token must not trap the
+  // operator on the detail — bindNav clears it, so a nav re-click still lands
+  // on the list (and re-clicking [data-agback] does the same).
+  const { h, targetFor, clickOn } = agentClickHarness();
+  h.open();
+  await settle();
+  clickOn(targetFor('agt_a'));
+  await settle();
+  assert.match(h.list().innerHTML, /mtb-detail-name/, 'detail open');
+  h.navClick('magt'); // nav re-click on «Agents» while its detail is open (bindNav path)
+  await settle();
+  assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'nav re-click returns to the table');
+  assert.equal(h.location.hash, '#t=magt');
+  clickOn(targetFor('agt_a'));
+  await settle();
+  assert.match(h.list().innerHTML, /mtb-detail-name/, 'detail opens again after returning');
+  const back = { closest: sel => sel.includes('[data-agback]') ? { getAttribute: () => null } : null };
+  clickOn(back);
+  await settle();
+  assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'the Back button returns to the table');
+  assert.equal(h.location.hash, '#t=magt');
+});
+

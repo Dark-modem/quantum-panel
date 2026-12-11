@@ -2946,6 +2946,15 @@
   window.mtbTunOpen = function (key) { tuView = { key: key }; };
   function openAgtDetail(id) {
     agtView = { view: 'detail', id: id };
+    // Name the detail in the hash BEFORE any goTab('magt') that follows:
+    // activate() reads &ag= first and honours it, whereas its visible-tab
+    // reset (re-click → list) fires when the hash carries no id. Without this
+    // the reset stomped the view set here and loadAgt re-rendered the table —
+    // clicking an agent (its name, its view button, a topology map node)
+    // looked dead (2026-12-11). A nav re-click still lands on the list because
+    // bindNav clears the id first. encodeURIComponent matches the boot and
+    // activate readers (/[?&]ag=([^&]+)/ + decodeURIComponent).
+    try { history.replaceState(null, '', '#t=magt&ag=' + encodeURIComponent(id)); } catch (e) { /* best effort */ }
     renderAgtDetail(id);
   }
   function mtbOsLogo(osRaw) {
@@ -3947,7 +3956,11 @@
     var bk = e.target && e.target.closest ? e.target.closest('[data-agback]') : null;
     if (bk) {
       agtView = { view: 'table' };
-      // a deep-linked detail (#t=magt&ag=…) boots without loadAgt, so the list
+      // Drop the open detail's &ag= from the hash too, or the next
+      // activate('magt') (any tab switch back) would honour it and reopen
+      // this detail instead of the list openAgtDetail just left.
+      try { if (location.hash.indexOf('&ag=') > 0) history.replaceState(null, '', '#t=magt'); } catch (e) { /* best effort */ }
+      // a deep-linked detail (#t=magt&ag=...) boots without loadAgt, so the list
       // cache can be cold here — refetch instead of rendering the empty hero
       if ((cache.magt || []).length) renderAgt(); else loadAgt();
       return;

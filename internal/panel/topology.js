@@ -2954,6 +2954,13 @@ $('topoMapAddAgentBtn').onclick = () => topoMembersPickOpen('both');
     }
     if (id && typeof openAgtDetail === 'function') {
       openAgtDetail(id);
+      // The click then bubbles to meshtabs' document handler, which matches
+      // this node's data-agview stamp and opens the same detail again. Stop
+      // it here: the second open re-renders the detail and its goTab('magt')
+      // lands on the now-visible tab, whose activate reset stomped the view
+      // back to the table (2026-12-11). The keyboard path never bubbles to a
+      // document click handler, so it needs no stop.
+      if (e.type === 'click' && e.stopPropagation) e.stopPropagation();
       if (typeof goTab === 'function') goTab('magt');
     } else {
       toastWarn(tr('', 'No agent linked'), tr('', 'No agent is linked to this server yet. Enroll an agent on it to open its detail here.'));
