@@ -1,6 +1,125 @@
 package store
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
+
+func TestEngineInstallJobActiveStartPreservesAttempt(t *testing.T) {
+	s := openTestStore(t)
+	const agent, engine = "agent", "matrix"
+	if err := s.StartEngineInstallJob(agent, engine, 20, "accepted"); err != nil {
+		t.Fatal(err)
+	}
+	before, _, err := s.AdvanceEngineInstallJob(agent, engine, 65, "agent report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StartEngineInstallJob(agent, engine, 20, "second click"); err != nil {
+		t.Fatal(err)
+	}
+	after, ok, err := s.EngineInstallJob(agent, engine)
+	if err != nil || !ok || after != before {
+		t.Fatalf("active start changed stored attempt: before=%+v after=%+v err=%v", before, after, err)
+	}
+}
+
+func TestEngineInstallJobConcurrentTransitions(t *testing.T) {
+	s := openTestStore(t)
+	// The trigger enforces the invariant at EVERY intermediate write, not
+	// merely the final read (a later higher step could hide a regression).
+	if _, err := s.DB().Exec(`CREATE TRIGGER no_regression BEFORE UPDATE ON engine_install_jobs
+		WHEN NEW.percent < OLD.percent OR OLD.state <> 'running'
+		BEGIN SELECT RAISE(ABORT, 'job regressed or terminal row overwritten'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StartEngineInstallJob("agent", "matrix", 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	const workers = 32
+	type result struct {
+		job     EngineInstallJob
+		changed bool
+		err     error
+	}
+	for _, phase := range []string{"progress", "terminal"} {
+		start := make(chan struct{})
+		results := make(chan result, workers)
+		for i := range workers {
+			go func() {
+				<-start
+				var r result
+				if phase == "progress" {
+					r.job, r.changed, r.err = s.AdvanceEngineInstallJob("agent", "matrix", i*5, fmt.Sprint(i))
+				} else if i%2 == 0 {
+					r.job, r.changed, r.err = s.FinishEngineInstallJob("agent", "matrix", "installed")
+				} else {
+					r.job, r.changed, r.err = s.FailEngineInstallJob("agent", "matrix", "agent error")
+				}
+				results <- r
+			}()
+		}
+		close(start)
+		var winner EngineInstallJob
+		wins := 0
+		for range workers {
+			r := <-results
+			if r.err != nil {
+				t.Errorf("%s: %v", phase, r.err)
+			}
+			if r.changed {
+				wins++
+				winner = r.job
+			}
+		}
+		actual, ok, err := s.EngineInstallJob("agent", "matrix")
+		if !ok || err != nil {
+			t.Fatal(actual, ok, err)
+		}
+		if phase == "progress" && (actual.Percent != 99 || actual.State != "running") {
+			t.Errorf("progress: %+v", actual)
+		}
+		if phase == "terminal" && (wins != 1 || winner != actual || actual.FinishedAt == 0) {
+			t.Errorf("terminal winners=%d winner=%+v stored=%+v", wins, winner, actual)
+		}
+	}
+}
+
+func TestEngineInstallJobNackAndTerminalCommitTogether(t *testing.T) {
+	s := openTestStore(t)
+	const id = "agent"
+	if err := s.UpsertAgent(Agent{ID: id, Name: id}); err != nil {
+		t.Fatal(err)
+	}
+	const doc = `{"revision":"21","engines":[{"id":"matrix","enabled":true},{"id":"ctunnel","enabled":false}]}`
+	if err := s.SetPendingDesiredV2(id, doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, engine := range []string{"matrix", "ctunnel"} {
+		if err := s.StartEngineInstallJob(id, engine, 40, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.DB().Exec(`CREATE TRIGGER fail_terminal BEFORE UPDATE ON engine_install_jobs WHEN NEW.state='failed' BEGIN SELECT RAISE(ABORT,'fixture terminal failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	matched, err := s.AckDesiredV2(id, "21", false, "rejected")
+	state, e := s.AgentV2(id)
+	if err == nil || matched || e != nil || state.LastAck != "" {
+		t.Errorf("partial NACK committed: matched=%v error=%v lastAck=%q read=%v", matched, err, state.LastAck, e)
+	}
+	if _, err = s.DB().Exec(`DROP TRIGGER fail_terminal`); err != nil {
+		t.Fatal(err)
+	}
+	matched, err = s.AckDesiredV2(id, "21", false, "rejected")
+	if !matched || err != nil {
+		t.Fatal(matched, err)
+	}
+	jobs, err := s.EngineInstallJobs(id)
+	if err != nil || jobs["matrix"].State != "failed" || jobs["ctunnel"].State != "running" {
+		t.Fatalf("did not atomically fail exactly the enabled install: %+v (%v)", jobs, err)
+	}
+}
 
 // An engine install runs on the agent, so its job must outlive the browser:
 // the row is what the card reads after a refresh.

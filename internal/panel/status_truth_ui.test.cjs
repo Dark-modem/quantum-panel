@@ -160,6 +160,8 @@ test('managed Tunnels retains successful rows with a retryable partial error, th
   await settle();
   assert.match(f.host.innerHTML, /known-tunnel/);
   assert.match(f.host.innerHTML, /data-tu-row="known-tunnel" data-no-i18n/);
+  assert.ok(/<button\b[^>]*data-tuopen="known-tunnel"[^>]*>known-tunnel<\/button>/.test(f.host.innerHTML), 'the tunnel key itself is keyboard operable');
+  assert.ok(/<div\b(?=[^>]*class="ent-tbl-wrap")(?=[^>]*role="region")(?=[^>]*tabindex="0")(?=[^>]*aria-label="Tunnels")[^>]*>/.test(f.host.innerHTML), 'the scrollable tunnel inventory is named and reachable with Tab');
   assert.match(f.host.innerHTML, /class="badge dim"[^>]*>.*disabled/i);
   assert.match(f.host.innerHTML, /Tunnel list is incomplete/);
   assert.match(f.host.innerHTML, /Some topology tunnel lists could not be loaded/);
@@ -260,6 +262,10 @@ test('Cores does not claim running from desired enablement or old offline observ
   assert.match(rows[2], /Enabled.*Offline/);
   assert.match(rows[3], /Enabled.*Running/);
   assert.doesNotMatch(f.list.innerHTML, /3\.0\.0|outdated/, 'hello catalog version is not the installed or release version');
+});
+
+test('a stale or absent install verdict never offers a legacy core for a fresh install',async()=>{
+  for(const detailKnown of [false,true]){const f=cores('en',async url=>{if(url==='/api/ui/engines')return {artifacts:installed,agents:[agent('a','Agent')]};if(!detailKnown)throw new Error('HTTP 503');return {agent:{id:'a'},engines:[engine({installed:false,can_enable:true})]};});await f.ctx.loadCores();assert.doesNotMatch(f.list.innerHTML,/data-cores-pick="gost"/);f.ctx.coresPickerOpen('gost');assert.match(f.picker.innerHTML,/<input[^>]+disabled/);}
 });
 
 test('Cores detail failure leaves installation unknown, not uninstalled (Persian)', async () => {

@@ -17,7 +17,10 @@ func TestUIProcAndEngineStatusOverWebSocket(t *testing.T) {
 	srv := uiServer(t) // registers mesh + UI + agent-ws routes
 	c := meshSession(t)
 	s := meshStoreMust(t)
-	_, frServer, _, _ := uiSeedWorld(t, s)
+	_, frServer, _, seededForeign := uiSeedWorld(t, s)
+	// This socket replaces the synthetic agent in this fixture; a server
+	// cannot have two agent owners. Keep the same topology and tunnel IDs.
+	desiredFixtureSQL(t, s, `UPDATE agents SET server_id=NULL WHERE id=?`, seededForeign)
 
 	// A REAL v2 websocket session (hello/welcome over the agent hub).
 	// The enroll helper creates FOREIGN-role agents: link to the foreign

@@ -10,6 +10,7 @@ package panel
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/Dark-modem/quantum-panel/internal/store"
 )
@@ -38,7 +39,24 @@ func uiEngineInstallNote(agentID, engine, phase string, percent int, note string
 	if text == "" {
 		return
 	}
-	meshAlertEng.note("engine_install", "engine_install:"+agentID+":"+engine, agentID, "info", text)
+	key := "engine_install:" + agentID + ":" + engine
+	if phase == "start" {
+		meshAlertEng.note("engine_install", key, agentID, "info", text)
+		return
+	}
+	// The job transaction already inserted its terminal notification.
+	// Keep the independent alert history, without duplicating that message.
+	sev := "info"
+	if phase == "failed" {
+		sev = "warn"
+	}
+	meshAlertEng.mu.Lock()
+	defer meshAlertEng.mu.Unlock()
+	meshAlertEng.appendHistoryLocked(meshAlertHistoryItem{At: time.Now().Unix(), Key: key, Rule: "engine_install", Sev: sev, Text: text})
+}
+
+func installAlreadyRunning(agentID string) map[string]any {
+	return map[string]any{"agent_id": agentID, "pushed": false, "already_running": true, "skip": "install already running"}
 }
 
 // uiEngineInstalled reports whether the stored rows say the engine is installed.
@@ -58,32 +76,25 @@ func uiEngineInstalled(s *store.Store, agentID, engine string) bool {
 // uiAdvanceEngineInstallJobs moves the agent's running install jobs forward
 // with what its report proves. Installed closes the job at 100% and writes the
 // completion line; a reported error closes it as failed.
-func uiAdvanceEngineInstallJobs(s *store.Store, agentID string, rows []store.AgentEngine) {
+func uiAdvanceEngineInstallJobs(s *store.Store, agentID, revision string, rows []store.AgentEngine) {
+	if revision == "" {
+		return
+	}
 	jobs, err := s.EngineInstallJobs(agentID)
 	if err != nil || len(jobs) == 0 {
 		return
 	}
 	for _, row := range rows {
-		job, ok := jobs[row.Engine]
-		if !ok || job.State != "running" {
+		if jobs[row.Engine].State != "running" || (!row.Installed && row.LastError == "" && !row.Desired) {
 			continue
 		}
-		if row.Installed {
-			if done, changed, err := s.FinishEngineInstallJob(agentID, row.Engine, ""); err == nil && changed {
-				uiEngineInstallNote(agentID, row.Engine, "done", done.Percent, "")
-			}
-			continue
-		}
-		if row.LastError != "" {
-			if failed, changed, err := s.FailEngineInstallJob(agentID, row.Engine, row.LastError); err == nil && changed {
-				uiEngineInstallNote(agentID, row.Engine, "failed", failed.Percent, row.LastError)
-			}
-			continue
-		}
-		// The agent naming the engine as desired means it read the document
-		// that asks for the install: the download is running on its side.
-		if row.Desired {
-			_, _, _ = s.AdvanceEngineInstallJob(agentID, row.Engine, 60, "")
-		}
+		uiObserveInstall(s, agentID, row.Engine, revision, 60, row.Installed, row.LastError)
+	}
+}
+
+func uiObserveInstall(s *store.Store, agentID, engine, revision string, step int, installed bool, failure string) {
+	job, changed, err := s.ObserveEngineInstallJob(agentID, engine, revision, step, installed, redactErrorText(failure))
+	if err == nil && changed && job.State != "running" {
+		uiEngineInstallNote(agentID, engine, job.State, job.Percent, job.Note)
 	}
 }

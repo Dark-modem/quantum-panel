@@ -63,6 +63,11 @@
     agBack: ['بازگشت', 'Back'], agInfoT: ['مشخصات ایجنت', 'Agent details'],
     agTopoT: ['توپولوژی‌ها', 'Topologies'], agEngT: ['هسته‌های ایجنت', 'Agent engines'], agNoEng: ['انجینی ثبت نشده', 'No engines'],
     agNoTopo: ['عضو هیچ توپولوژی‌ای نیست', 'Not a member of any topology'], agPeers: ['هم‌تا', 'peers'],
+    agPeer4: ['آخرین IPv4 مشاهده‌شده', 'Last observed IPv4'], agPeer6: ['آخرین IPv6 مشاهده‌شده', 'Last observed IPv6'],
+    agOverride: ['آدرس دستی (تأییدنشده)', 'Operator override (unverified)'], agUnknownFact: ['نامشخص', 'Unknown'],
+    agLinkedServer: ['سرور متصل', 'Linked server'], agNotLinked: ['متصل نشده', 'Not linked'],
+    agEnrollDC: ['دیتاسنتر ثبت‌نام', 'Enrollment datacenter'], agNoRemoval: ['حذف از سرور در دسترس نیست', 'Remote removal unavailable'],
+    agNoOverride: ['تنظیم نشده', 'Not set'],
     agEditT: ['ویرایش ایجنت', 'Edit agent'], agNameK: ['نام', 'Name'], agIPK: ['آدرس عمومی', 'Public IP'],
     agEdSaved: ['تغییرات ایجنت ذخیره شد', 'Agent changes saved'],
     agDelPaste: ['چسباندن از کلیپ‌بورد', 'Paste from clipboard'],
@@ -148,7 +153,7 @@
     engInstalling: ['در حال نصب', 'Installing'],
     engInstFailed: ['نصب ناموفق', 'Install failed'],
     engInstall: ['نصب', 'Install'], engStart: ['اجرای', 'Start'], engStop: ['توقف', 'Stop'],
-    engUntested: ['تست نشده — نصب غیرفعال است', 'Not yet tested — installation disabled'],
+    engUntested: ['فقط سی‌تانل برای نصب و پیکربندی جدید مجاز است.', 'Only CTunnel is permitted for new installs and configurations.'],
     engUninstall: ['حذف', 'Uninstall'],
     engUninstQ: ['حذف {eng} از این ایجنت؟', 'Uninstall {eng} from this agent?'],
     engUninstHint: ['موتور متوقف می‌شود و فایل‌ها و تنظیماتش روی همین ایجنت پاک می‌شوند. اگر تونل فعالی از این موتور استفاده کند، اول باید آن را خاموش کنی.', 'The engine stops and its files and settings are deleted on this agent. If an enabled tunnel uses this engine, disable it first.'],
@@ -193,7 +198,7 @@
     topoNameHint: ['نام انگلیسی (حروف کوچک، رقم، خط تیره)', 'latin slug (a-z, 0-9, dash)'],
     iranSrv: ['سرورهای ایران', 'Iran servers'], forSrv: ['سرورهای خارج', 'Foreign servers'],
     tpp: ['تونل به ازای هر جفت', 'Tunnels per pair'], engines: ['موتورها', 'Engines'],
-    create: ['ایجاد', 'Create'], cancel: ['انصراف', 'Cancel'],
+    create: ['ایجاد', 'Create'], cancel: ['انصراف', 'Cancel'], closeDialog: ['بستن', 'Close'],
     actions: ['عملیات', 'Actions'], del: ['حذف', 'Delete'], delArm: ['تأیید حذف؟', 'Confirm delete?'],
     delDone: ['حذف شد', 'Deleted'], created: ['ایجاد شد', 'Created'],
     enginesCol: ['موتورها', 'Engines'], weightCol2: ['Σ وزن', 'Σ weight'],
@@ -522,8 +527,7 @@
     '@keyframes mtbOvIn { from { opacity:0; } to { opacity:1; } }',
     '@keyframes mtbModalIn { from { opacity:0; transform:scale(.97) translateY(4px); } to { opacity:1; transform:none; } }',
     '.mtb-modal { width:min(520px, 92vw); max-height:86vh; overflow:auto; background:var(--s1, #12161f); color:var(--tx, #e6e9ef); border:1px solid var(--ln, rgba(148,163,184,.25)); border-radius:16px; padding:16px 18px; box-shadow:0 18px 60px rgba(0,0,0,.5); }',
-    '.mtb-x { background:color-mix(in srgb, var(--ac) 8%, transparent); border:1px solid color-mix(in srgb, var(--ac) 45%, transparent); color:var(--ac); font-size:17px; cursor:pointer; float:inline-end; width:34px; height:34px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); transition:background .15s, border-color .15s; }',
-    '.mtb-x:hover { background:color-mix(in srgb, var(--ac) 16%, transparent); border-color:var(--ac); }',
+    '.mtb-x { float:inline-end; }',
     '.mtb-form { display:flex; flex-direction:column; gap:10px; margin-top:8px; }',
     '.mtb-form label { font-size:13px; color:var(--tx2, #cbd5e1); display:block; }',
     '.mtb-checks { display:flex; flex-wrap:wrap; gap:8px 14px; }',
@@ -532,7 +536,6 @@
     '.mtb-token { flex:1; background:var(--s2, #161b26); color:var(--tx, #e6e9ef); border:1px solid var(--ln, rgba(148,163,184,.25)); border-radius:8px; padding:8px 10px; font-family:ui-monospace, Menlo, monospace; font-size:12px; overflow-wrap:anywhere; user-select:all; }',
     '.mtb-engines { display:flex; flex-wrap:wrap; gap:8px; }',
     '.mtb-acts { display:flex; gap:8px; justify-content:flex-end; margin-top:6px; }',
-    '.quantum-input { background:var(--s2, #161b26); color:var(--tx, #e6e9ef); border:1px solid var(--ln, rgba(148,163,184,.25)); border-radius:8px; padding:6px 10px; }',
     '.mtb-card-click:focus-visible { outline: 2px solid var(--ac, var(--info)); outline-offset: 2px; }',
     '.mtb-key { display: inline-block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }',
     '.mtb-pending { opacity: .55; }',
@@ -544,6 +547,11 @@
     '.mtb-tunhead::after { content:""; position:absolute; width:96px; height:96px; border-radius:50%; top:-34px; inset-inline-start:-34px; pointer-events:none; background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 26%, transparent) 0%, color-mix(in srgb, var(--ac) 9%, transparent) 72%); }',
     '.mtb-tunhead > * { position:relative; z-index:1; }',
     '.mtb-tunhead .mtb-agintro-row { flex-direction:row; }',
+    '@media (max-width:760px){#tab-mtun .mtb-tunhead .mtb-agintro-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-3)}' +
+      '#tab-mtun .mtb-tunhead-id{grid-row:1;grid-column:1}#mtbNewTunnel{grid-row:1;grid-column:2}' +
+      '#tab-mtun .mtb-tunhead .mtb-agstatbig{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2) var(--sp-3)}' +
+      '#tab-mtun .mtb-tunhead .mtb-agstat-i{min-width:0;gap:var(--sp-2)}#tab-mtun .mtb-tunhead .mtb-agtx{min-width:0;flex-wrap:wrap;gap:var(--sp-1)}' +
+      '#tab-mtun .mtb-tunhead .mtb-agtx span{white-space:normal;overflow-wrap:anywhere}}',
     '.mtb-tunhead-id { display:flex; align-items:center; gap:11px; }',
     // the page name is the one heading on the strip: it carries the max size and
     // weight, and its tunnel glyph matches so it is not a speck next to it
@@ -570,7 +578,8 @@
     '.mtb-tunhead .mtb-agstatbig { flex:1; justify-content:space-around; flex-wrap:wrap; gap:10px 18px; }',
     // one table, no h-scrollbar: the path stacks its two ends, cells wrap
     // instead of pushing the row wider, paddings and action buttons tighten
-    '.mtb-tun-tbl tbody td { padding:8px 9px; white-space:normal; }',
+    '.mtb-tun-tbl { --ent-tbl-px:var(--sp-2); }',
+    '.mtb-tun-tbl tbody td { white-space:normal; }',
     '.mtb-tun-tbl tbody td .mtb-tuside-tx b, .mtb-tun-tbl tbody td .mtb-topobadge, .mtb-tun-tbl tbody td .badge { white-space:nowrap; }',
     // the path stays one horizontal chain (flag name → flag name): stacking the
     // two ends made the cell three lines tall. Long names ellipsis instead of
@@ -585,7 +594,6 @@
     '.mtb-tun-tbl .mtb-tuside-tx { min-width:0; }',
     '.mtb-tun-tbl .mtb-tuside-tx b, .mtb-tun-tbl .mtb-tuside-tx .mtb-muted { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
     '.mtb-tun-tbl .mtb-acts-row { gap:4px; }',
-    '.mtb-tun-tbl .mtb-act { width:26px; height:26px; border-radius:7px; }',
     '.mtb-tun-tbl .mtb-act svg { width:13px; height:13px; }',
     '.mtb-tun-tbl .mtb-topobadge { font-size:11.5px; padding:2px 8px; }',
     '.mtb-tun-tbl th.num { white-space:normal; }',
@@ -627,7 +635,6 @@
     '.tu-ev-tx { font-size:12.5px; color:var(--tx2, #cbd5e1); }',
     '.tu-ev-at { margin-inline-start:auto; font-size:12px; }',
     '.tu-range { min-width:110px; }',
-    '.mtb-tun-key.tu-open { cursor:pointer; border-radius:7px; transition:color .18s ease,background-color .18s ease; } .mtb-tun-key.tu-open:hover { color:var(--ac); text-decoration:none; background:color-mix(in srgb, var(--ac) 13%, transparent); }',
     '@media (max-width: 760px) { .tu-ends-row { grid-template-columns:1fr; } .tu-ends-mid { justify-content:center; transform:rotate(90deg); } .tu-key { max-width:200px; } }',
     '.mtb-modal-ov .mtb-modal:has(.tu-cards) { width:min(600px, 94vw); }',
     '.tu-wiz-ring-row { display:flex; align-items:center; gap:14px; margin:12px 0 16px; }',
@@ -1353,7 +1360,7 @@
       return '<tr data-tu-row="' + esc(r.key) + '" data-no-i18n>' +
         // the copy button went away on request — the key still opens the
         // tunnel's page on click and keeps its hover tooltip
-        '<td data-l="' + esc(L('tuNameCol')) + '"><b class="mono mtb-tun-key tu-open" dir="ltr" data-tuopen="' + esc(r.key) + '" title="' + esc(r.key) + '">' + esc(r.key) + '</b></td>' +
+        '<td data-l="' + esc(L('tuNameCol')) + '"><button type="button" class="ent-row-action mono mtb-tun-key tu-open" dir="ltr" data-tuopen="' + esc(r.key) + '" title="' + esc(r.key) + '">' + esc(r.key) + '</button></td>' +
         '<td data-l="' + esc(L('topologyCol')) + '"><button type="button" class="mtb-topobadge" data-tutopo="' + esc(r.topoId) + '" data-tuname="' + esc(r.topo) + '" title="' + esc(L('tuOpenTopo')) + '">' + MTB_ICO.mesh + esc(r.topo) + '</button></td>' +
         '<td data-l="' + esc(L('tuPath')) + '"><div class="mtb-tupath">' + tuSideChip(r.local) + '<span class="mtb-tuarrow">' + MTB_ICO.tun + '</span>' + tuSideChip(r.remote) + '</div></td>' +
         '<td data-l="' + esc(L('engineCol')) + '"><div class="mtb-engpair">' + engBadge + '</div></td>' +
@@ -1403,7 +1410,7 @@
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
       (missing.length ? '<div class="tunnel-card">' + tuLoadError(L('tunnelsPartial'), L('tunnelsPartialWhy')) + '</div>' : '') +
       '<div class="tunnel-card">' +
-      '<div class="ent-tbl-wrap"><table class="ent-tbl mtb-tun-tbl"><thead><tr>' +
+      '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(L('mtun')) + '" tabindex="0"><table class="ent-tbl mtb-tun-tbl"><thead><tr>' +
       '<th><span class="mtb-th">' + MTB_ICO.tag + esc(L('tuNameCol')) + '</span></th>' +
       '<th><span class="mtb-th">' + MTB_ICO.mesh + esc(L('topologyCol')) + '</span></th>' +
       '<th class="mtb-thc"><span class="mtb-th">' + MTB_ICO.chain + esc(L('tuPath')) + '</span></th>' +
@@ -1818,13 +1825,28 @@
   }
 
   // ---- modal shell (same grammar as the agent wizard) -------------------------
-  function tuModal(html) {
-    var ov = document.createElement('div');
+  function tuModal(html, title) {
+    var opener = document.activeElement, ov = document.createElement('div');
     ov.className = 'mtb-modal-ov';
-    ov.innerHTML = '<div class="mtb-modal">' + html + '</div>';
+    ov.innerHTML = '<div class="mtb-modal" role="dialog" aria-modal="true" aria-label="' + esc(title || L('mtun')) + '" tabindex="-1">' + html + '</div>';
     document.body.appendChild(ov);
-    ov.querySelectorAll('[data-mtb-close]').forEach(function (b) { b.addEventListener('click', function () { ov.remove(); }); });
-    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    var dialog = ov.querySelector('[role="dialog"]');
+    function close() {
+      ov.remove();
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    }
+    ov.querySelectorAll('[data-mtb-close]').forEach(function (b) { b.addEventListener('click', close); });
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    ov.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key !== 'Tab') return;
+      var items = Array.from(ov.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')).filter(function (el) { return el.getClientRects().length > 0; });
+      if (!items.length) { e.preventDefault(); return; }
+      var from = document.activeElement, first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (from === first || from === dialog)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && from === last) { e.preventDefault(); first.focus(); }
+    });
+    if (dialog && typeof dialog.focus === 'function') dialog.focus();
     return ov;
   }
   function tuFail(e) {
@@ -1833,13 +1855,13 @@
 
   function openTuWeight(topoId, key, cur) {
     var ov = tuModal(
-      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('cancel')) + '">\u00d7</button>' +
+      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">\u00d7</button>' +
       '<p class="tc-title">' + esc(L('tuWeightT')) + '</p>' +
       '<p class="qs-hint mono" dir="ltr">' + esc(key) + '</p>' +
       '<div class="mtb-form"><label>' + esc(L('weightCol')) + ' (0\u20131000)</label>' +
       '<input id="mtbTuW" class="quantum-input" type="number" min="0" max="1000" value="' + esc(cur != null && cur !== '' ? cur : 0) + '"></div>' +
       '<div class="mtb-acts"><button type="button" class="quantum-btn quantum-btn-secondary" data-mtb-close>' + esc(L('cancel')) + '</button>' +
-      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbTuWSave">' + esc(L('agSave')) + '</button></div>');
+      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbTuWSave">' + esc(L('agSave')) + '</button></div>', L('tuWeightT'));
     ov.querySelector('#mtbTuWSave').addEventListener('click', function () {
       var v = parseInt(ov.querySelector('#mtbTuW').value, 10);
       if (isNaN(v) || v < 0 || v > 1000) { mtbToast(L('tuWRange'), 'err'); return; }
@@ -1942,7 +1964,7 @@
       }).join('');
     }
     function engCards() {
-      return Object.keys(TU_ENG_DISP).map(function (n) {
+      return Object.keys(TU_ENG_DISP).filter(function (n) { return n === 'ctunnel'; }).map(function (n) {
         // the §2.22 sub-line: the core's REAL method count when the feed
         // serves methods[], the honest catalog-pending mark when the core
         // exists without one, nothing for panel-internal engines
@@ -2138,7 +2160,7 @@
     }
 
     var ov = tuModal(
-      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('cancel')) + '">\u00d7</button>' +
+      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">\u00d7</button>' +
       '<div class="tc-header"><div class="mtb-wiz-hero"><span class="mtb-wiz-plus">' + TU_PLUS + '</span><div class="mtb-wiz-hero-tx"><p class="tc-title">' + esc(L('tuNew')) + '</p><p class="qs-hint">' + esc(L('tuNewHint')) + '</p></div></div></div>' +
       '<div class="tu-wiz-ring-row">' +
       '<div class="tu-wiz-ring" id="tuWizRing"><span id="tuWizCount">1/' + TOTAL + '</span></div>' +
@@ -2146,7 +2168,7 @@
       '<div class="mtb-form" id="tuWizPages"></div>' +
       '<div class="mtb-acts"><button type="button" class="quantum-btn quantum-btn-secondary" data-mtb-close>' + esc(L('cancel')) + '</button>' +
       '<button type="button" class="quantum-btn quantum-btn-secondary" id="tuWizBack" hidden>' + esc(L('agWizBack')) + '</button>' +
-      '<button type="button" class="quantum-btn quantum-btn-primary" id="tuWizNext">' + esc(L('agWizNext')) + '</button></div>');
+      '<button type="button" class="quantum-btn quantum-btn-primary" id="tuWizNext">' + esc(L('agWizNext')) + '</button></div>', L('tuNew'));
 
     paintPages();
     sync();
@@ -2228,6 +2250,7 @@
       var key = (ov.querySelector('#mtbTuKey').value || '').trim();
       sel.key = key;
       if (!/^[a-z0-9-_.]{1,128}$/.test(key)) { mtbToast(L('tuKeyBad'), 'err'); return; }
+      if (sel.engine !== 'ctunnel' || !Object.prototype.hasOwnProperty.call(TU_ENG_DISP, sel.engine)) { mtbToast(L('engUntested'), 'err'); return; }
       if (!sel.topo || !sel.iran || !sel.foreign) { mtbToast(L('pickBoth'), 'err'); return; }
       var btn = this; btn.disabled = true;
       // engine_params rides when a method is pinned: the method id (the
@@ -2294,13 +2317,16 @@
   // aggregates every agent (server-cached, cheap) — disk/RAM/cores.
   // Called after every renderAgt so the strip refills on rerenders.
   function agSumFill() {
-    fetch('api/ui/overview').then(function (r) { return r.json(); }).then(function (ov) {
-      var rr = (ov.resources || {}), mem = rr.mem || {}, dk = rr.disk || {};
-      var set = function (id, v) { var el = document.getElementById(id); if (el && v != null) el.textContent = v; };
-      set('agSumDisk', dk.sum_total_gb != null ? bytes(dk.sum_total_gb * 1073741824) : null);
-      set('agSumRam', mem.sum_total_mb != null ? bytes(mem.sum_total_mb * 1048576) : null);
-      set('agSumCores', rr.cores_total != null ? num0(rr.cores_total) : null);
-    }).catch(function () {});
+    var fields = ['agSumDisk', 'agSumRam', 'agSumCores'].map(function (id) { return document.getElementById(id); });
+    function paint(values) {
+      fields.forEach(function (field, i) { if (field) field.textContent = values[i] == null ? '—' : values[i]; });
+    }
+    return fetch('api/ui/overview').then(function (r) { if (!r.ok) throw new Error('overview unavailable'); return r.json(); }).then(function (ov) {
+      var rr = ov.resources || {}, mem = rr.mem || {}, dk = rr.disk || {};
+      function capacity(n, format) { return rr.agent_count > 0 && Number.isFinite(n) && n > 0 ? format(n) : null; }
+      paint([capacity(dk.sum_total_gb, function (n) { return bytes(n * 1073741824); }),
+        capacity(mem.sum_total_mb, function (n) { return bytes(n * 1048576); }), capacity(rr.cores_total, num0)]);
+    }).catch(function () { paint([]); });
   }
   // Embedded 40px flag PNGs (flagcdn, public domain) — Chrome on Windows
   // renders regional-indicator emoji as bare letters, so real images win.
@@ -2374,6 +2400,12 @@
     }
     return role ? badge('dim', role) : '—';
   }
+  function wizardHelpButton(id, key, inField) {
+    return '<button type="button" class="mtb-tip-i' + (inField ? ' mtb-tip-infield' : '') + '" data-tipopen aria-controls="' + id + '" aria-expanded="false" aria-label="' + esc(L(key)) + '"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button>';
+  }
+  function wizardHelpText(id, key) {
+    return '<p class="mtb-help-text" id="' + id + '" hidden>' + esc(L(key)) + '</p>';
+  }
   function openAgentModal() {
     var old = document.getElementById('mtbAgentModal');
     if (old) old.remove();
@@ -2390,9 +2422,9 @@
     var ov = document.createElement('div');
     ov.id = 'mtbAgentModal';
     ov.className = 'mtb-modal-ov';
-    ov.innerHTML = '<div class="mtb-modal" role="dialog" aria-modal="true">' +
-      '<div class="tc-header"><div class="mtb-wiz-hero"><span class="mtb-wiz-plus">' + PLUS + '</span><div class="mtb-wiz-hero-tx"><p class="tc-title">' + esc(L('newAgent')) + '</p></div></div>' +
-      '<button type="button" class="mtb-x" data-mtb-close>\u00d7</button></div>' +
+    ov.innerHTML = '<div class="mtb-modal" role="dialog" aria-modal="true" aria-labelledby="mtbNewAgentTitle">' +
+      '<div class="tc-header"><div class="mtb-wiz-hero"><span class="mtb-wiz-plus">' + PLUS + '</span><div class="mtb-wiz-hero-tx"><p class="tc-title" id="mtbNewAgentTitle">' + esc(L('newAgent')) + '</p></div></div>' +
+      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">\u00d7</button></div>' +
       '<div class="mtb-wiz" id="mtbWiz">' +
       '<div class="mtb-wstep on" data-st="1"><span class="mtb-wstep-dot">1</span><span class="mtb-wstep-lbl">' + esc(L('agStName')) + '</span></div>' +
       '<span class="mtb-wline"></span>' +
@@ -2405,8 +2437,8 @@
       '<div class="mtb-field"><span class="mtb-field-ico">' + USER + '</span>' +
       '<input id="mtbAgentLabel" class="quantum-input" maxlength="120" placeholder="' + esc(L('agNamePh')) + '" dir="ltr" aria-label="' + esc(L('agentLabel')) + '">' +
       '<span class="mtb-field-ok" id="mtbNameOk" hidden>' + CHECK + '</span>' +
-      '<button type="button" class="mtb-tip-i mtb-tip-infield" data-tipopen data-tip="' + esc(L('agNameHint')) + '" aria-label="' + esc(L('agNameHint')) + '">!</button></div>' +
-      '<div class="mtb-hint-row"><span class="mtb-hint-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11.5V16"/></svg></span><span class="mtb-hint-tx">' + esc(L('agNameHint')) + '</span></div>' +
+      wizardHelpButton('mtbHelpName', 'agNameHint', true) + '</div>' +
+      wizardHelpText('mtbHelpName', 'agNameHint') +
       '</div>' +
       '<div class="mtb-wpage" data-pg="2" hidden>' +
       '<span class="mtb-fl">' + esc(L('agentRole')) + '</span>' +
@@ -2436,11 +2468,11 @@
       '<input type="hidden" id="mtbCountry" value=""></label>' +
       '<label id="mtbDcRow"><div class="mtb-field"><span class="mtb-field-ico">' + DCG + '</span>' +
       '<input id="mtbDc" class="quantum-input" maxlength="100" list="mtbDcList" dir="ltr" placeholder="' + esc(L('agDcPh')) + '" autocomplete="off" aria-label="' + esc(L('agDc')) + '">' +
-      '<button type="button" class="mtb-tip-i mtb-tip-infield" data-tipopen data-tip="' + esc(L('agDcHint')) + '" aria-label="' + esc(L('agDcHint')) + '">!</button></div>' +
-      '<datalist id="mtbDcList"></datalist></label>' +
+      wizardHelpButton('mtbHelpDc', 'agDcHint', true) + '</div>' +
+      '<datalist id="mtbDcList"></datalist></label>' + wizardHelpText('mtbHelpDc', 'agDcHint') +
       '</div>' +
       '<div class="mtb-wpage" data-pg="3" hidden>' +
-      '<label>' + '<button type="button" class="mtb-tip-i" data-tipopen data-tip="' + esc(L('agTtlHint')) + '" aria-label="' + esc(L('agTtlHint')) + '">!</button> ' + esc(L('agentExpiry')) + ' <input id="mtbExpiry" type="number" min="1" max="365" value="365" class="quantum-input" style="width:120px" dir="ltr"></label>' +
+      '<div>' + wizardHelpButton('mtbHelpTtl', 'agTtlHint', false) + ' <label>' + esc(L('agentExpiry')) + ' <input id="mtbExpiry" type="number" min="1" max="365" value="365" class="quantum-input" style="width:120px" dir="ltr"></label></div>' + wizardHelpText('mtbHelpTtl', 'agTtlHint') +
       '<div class="mtb-chips">' + chips + '</div>' +
       '</div>' +
       '<div class="mtb-acts" id="mtbWizFoot">' +
@@ -2603,8 +2635,14 @@
     document.getElementById('mtbExpiry').addEventListener('input', wizSave);
     ov.addEventListener('click', function (e) {
       var t2 = e.target && e.target.closest ? e.target.closest('[data-tipopen]') : null;
-      if (t2) t2.classList.toggle('tipopen');
-      else ov.querySelectorAll('.mtb-tip-i.tipopen').forEach(function (x) { x.classList.remove('tipopen'); });
+      if (!t2) return;
+      var show = t2.getAttribute('aria-expanded') !== 'true';
+      ov.querySelectorAll('[data-tipopen]').forEach(function (button) {
+        var expanded = button === t2 && show;
+        button.setAttribute('aria-expanded', String(expanded));
+        var hint = document.getElementById(button.getAttribute('aria-controls'));
+        if (hint) hint.hidden = !expanded;
+      });
     });
     wizSync();
     var saved = wizLoad();
@@ -2769,7 +2807,7 @@
         title: L('heroAgT'), desc: L('heroAgD'), docQ: L('heroDocAg'),
         cta: '<button type="button" class="quantum-btn quantum-btn-primary mtb-hero-cta" id="mtbNewAgent">+ ' + esc(L('newAgent')).replace('+ ', '') + '</button>'
       }) +
-      '<div class="tunnel-card"><div class="ent-tbl-wrap"><table class="ent-tbl">' + agtThead() +
+      '<div class="tunnel-card"><div class="ent-tbl-wrap" role="region" aria-label="' + esc(L('magt')) + '" tabindex="0"><table class="ent-tbl">' + agtThead() +
       '<tbody><tr><td colspan="8">' + entEmpty(L('agNone')) + '</td></tr></tbody></table></div></div>');
       return;
     }
@@ -2791,10 +2829,11 @@
       (anyF ? '<button type="button" class="mtb-fclear" data-cdd-clear title="' + esc(L('agAllF')) + '">\u00d7</button>' : '') +
       '</div></div>';
     var trs = pageAgs.map(function (a) {
-      var dc = dcDisp((a.server && a.server.datacenter) || '', a.server && a.server.datacenter_en);
+      var dc = dcDisp(a.datacenter || (a.server && a.server.datacenter) || '', a.server && a.server.datacenter_en);
+      var linkLabel = a.linked === false ? L('agNotLinked') : (a.server && a.server.name) || L('agUnknownFact');
       var row = '<tr>' +
-        '<td><b class="mtb-aglink" data-agd="' + esc(a.id) + '"><span class="mtb-ag-ic" aria-hidden="true">' + ICO_AGT + '</span>' + esc(a.name || a.id) + '</b>' +
-        (dc ? '<br><span class="mtb-muted mtb-ag-dc"><span class="mtb-dc-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>' + esc(dc) + '</span>' : '') + '</td>' +
+        '<td><button type="button" class="ent-row-action mtb-aglink" data-agd="' + esc(a.id) + '"><span class="mtb-ag-ic" aria-hidden="true">' + ICO_AGT + '</span>' + esc(a.name || a.id) + '</button>' +
+        (dc ? '<br><span class="mtb-muted mtb-ag-dc"><span class="mtb-dc-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>' + esc(L(a.linked === false ? 'agEnrollDC' : 'agDc')) + ': ' + esc(dc) + '</span>' : '') + '<br><span class="mtb-muted">' + esc(L('agLinkedServer')) + ': ' + esc(linkLabel) + '</span></td>' +
         '<td>' + stateBadge(a.status) + '</td>' +
         '<td class="mtb-muted">' + (a.last_seen ? esc(ago(a.last_seen)) : '—') + '</td>' +
         '<td>' + agentRoleCell(a) + '</td>' +
@@ -2807,7 +2846,7 @@
         '<button type="button" class="mtb-act mtb-act-edit" data-agedit="' + esc(a.id) + '" title="' + esc(L('agActEdit')) + '">' + MTB_ICO.pen + '</button>' +
         '<button type="button" class="mtb-act mtb-act-upd" data-agupd="' + esc(a.id) + '" title="' + esc(L('agActUpd')) + '">' + MTB_ICO.upArrow + '</button>' +
         '<button type="button" class="mtb-act mtb-act-ref" data-agrefresh="' + esc(a.id) + '" title="' + esc(L('agRefresh')) + '">' + MTB_ICO.upd + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-del" data-agdel="' + esc(a.id) + '" data-agdelname="' + esc(a.name || '') + '" title="' + esc(L('agActDel')) + '">' + MTB_ICO.trash + '</button>' +
+        '<button type="button" class="mtb-act mtb-act-del" disabled data-agdel="' + esc(a.id) + '" title="' + esc(L('agNoRemoval')) + '" aria-label="' + esc(L('agNoRemoval')) + '">' + MTB_ICO.trash + '</button>' +
         '</div>' +
         '<button type="button" class="mtb-act mtb-acts-kebab" data-actskebab title="' + esc(L('agActMore')) + '" aria-label="' + esc(L('agActMore')) + '"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>' +
         '</div></td>';
@@ -2818,7 +2857,7 @@
       header +
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
       '<div class="tunnel-card">' +
-      '<div class="ent-tbl-wrap"><table class="ent-tbl">' + agtThead() +
+      '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(L('magt')) + '" tabindex="0"><table class="ent-tbl">' + agtThead() +
       '<tbody>' + (emptyRow || trs) + '</tbody></table></div>' +
       (function () {
         var pages;
@@ -2992,7 +3031,7 @@
         '<button type="button" class="quantum-btn quantum-btn-primary" data-agupd="' + esc(id) + '">' + MTB_ICO.upgrade + ' ' + esc(L('agUpdBtn')) + '</button>' +
         '<button type="button" class="quantum-btn quantum-btn-secondary" data-agrefresh="' + esc(id) + '">' + MTB_ICO.upd + ' ' + esc(L('agRefresh')) + '</button>' +
         '<button type="button" class="quantum-btn quantum-btn-secondary" data-agedit="' + esc(id) + '">' + MTB_ICO.pen + ' ' + esc(L('agActEdit')) + '</button>' +
-        '<button type="button" class="quantum-btn quantum-btn-danger" data-agdel="' + esc(id) + '" data-agdelname="' + esc(ag.name || '') + '" title="' + esc(L('agActDel')) + '">' + MTB_ICO.trash + ' ' + esc(L('agActDel')) + '</button>' +
+        '<button type="button" class="quantum-btn quantum-btn-secondary" disabled data-agdel="' + esc(id) + '" title="' + esc(L('agNoRemoval')) + '">' + MTB_ICO.trash + ' ' + esc(L('agNoRemoval')) + '</button>' +
         '<button type="button" class="quantum-btn mtb-backbtn" data-agback>' + esc(L('agBackList')) + ' <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>' +
         '</div></div></div>';
 
@@ -3003,16 +3042,18 @@
       html += '<div class="tunnel-card"><div class="tc-header dcard-head"><p class="tc-title dcard-title">' + MTB_ICO.info + esc(L('agInfoT')) + '</p></div>' +
         '<div class="mtb-kv-grid">' +
         kvTile(MTB_ICO.pin, esc(L('agRoleH')), agentRoleCell(ag)) +
-        kvTile(MTB_ICO.stack, esc(L('agDc')), esc(dcDisp(ag.datacenter, ag.datacenter_en) || '\u2014')) +
+        kvTile(MTB_ICO.stack, esc(L(ag.linked === false ? 'agEnrollDC' : 'agDc')), esc(dcDisp(ag.datacenter, ag.datacenter_en) || L('agUnknownFact'))) +
+        kvTile(MTB_ICO.chain, esc(L('agLinkedServer')), esc(ag.linked === false ? L('agNotLinked') : (ag.server && ag.server.name) || L('agUnknownFact'))) +
         kvTile(MTB_ICO.chip, esc(L('archCol')), '<span class="mono">' + esc(ag.arch || '\u2014') + '</span>') +
         kvTile(mtbOsLogo(ag.os || ag.hostname), esc(L('agOS')), ag.os ? esc(ag.os.charAt(0).toUpperCase() + ag.os.slice(1)) : esc(ag.hostname ? ag.hostname.charAt(0).toUpperCase() + ag.hostname.slice(1) : '\u2014')) +
         '</div><div class="mtb-kv-grid mtb-mt8">' +
         kvTile(MTB_ICO.tag, esc(L('agVer')), ag.version ? '<span class="mono"><bdi dir="ltr">' + esc(/^[0-9]/.test(ag.version) ? 'v' + ag.version : ag.version) + '</bdi></span>' : '\u2014') +
-        kvTile(MTB_ICO.cube, esc(L('agIPK')), (function () {
-          var ip = ag.effective_public_ip || ag.public_ip || '';
-          if (!ip) return '<span class="mono">\u2014</span>';
-          return '<span class="mono mtb-copyval" data-copyval="' + esc(ip) + '" title="' + esc(L('copy')) + '"><bdi dir="ltr">' + esc(ip) + '</bdi></span>';
-        })()) +
+        ['ipv4', 'ipv6'].map(function (family) {
+          var fact = (ag.addresses || {})[family] || {};
+          var observed = fact.observed ? '<bdi class="mono" dir="ltr">' + esc(fact.observed) + '</bdi>' : esc(L('agUnknownFact'));
+          return kvTile(MTB_ICO.cube, esc(L(family === 'ipv4' ? 'agPeer4' : 'agPeer6')), observed);
+        }).join('') +
+        kvTile(MTB_ICO.pen, esc(L('agOverride')), ag.public_ip_override ? '<bdi class="mono" dir="ltr">' + esc(ag.public_ip_override) + '</bdi>' : esc(L('agNoOverride'))) +
         kvTile(MTB_ICO.clock, esc(L('agLastConn')), esc(lastSeen)) +
         '</div></div>';
 
@@ -3124,11 +3165,9 @@
         // why, so the card never sits at a percentage that cannot advance.
         var pct = jobRun ? Math.max(0, Math.min(99, parseInt(job.percent, 10) || 0)) : 0;
         var disp = engDisp[en.engine] || en.engine || '';
-        // The tested-engine gate (owner's order 2026-12-11): the server
-        // marks engines that may not be newly installed (not Matrix/Ctunnel,
-        // not already on this agent) can_enable=false with block_reason —
-        // honest disabled affordance, and the enable POST refuses anyway.
-        var installBlocked = en.can_enable === false && st === 'notinst';
+        // A legacy engine is a maintenance target only on the agent that
+        // reports it installed, even with a stale or absent UI verdict.
+        var installBlocked = st === 'notinst' && (en.engine !== 'ctunnel' || en.can_enable === false);
         var pill = jobRun
           ? '<span class="mtb-eng-state inst"><i></i>' + esc(L('engInstalling')) + ' · ' + pct + '%</span>'
           : jobFail
@@ -3298,9 +3337,9 @@
         rep.results.forEach(function (r2) { if (r2.status === 'ok') ok++; else bad++; });
         repLine = '<p class="qs-hint">' + esc(Lf('agUpdGroupLast', { ok: String(ok), bad: String(bad), tag: rep.tag || '' })) + '</p>';
       }
-      ov.innerHTML = '<div class="mtb-modal mtb-ed-modal mtb-upd-modal" role="dialog" aria-modal="true">' +
+      ov.innerHTML = '<div class="mtb-modal mtb-ed-modal mtb-upd-modal" role="dialog" aria-modal="true" aria-label="' + esc(L('agUpdT')) + '">' +
         '<div class="tc-header"><div class="mtb-wiz-hero"><span class="mtb-modal-badge">' + GLOB + '</span><div class="mtb-wiz-hero-tx"><p class="tc-title">' + esc(L('agUpdT')) + '</p><p class="qs-hint"><b>' + esc(row.name || id) + '</b>' + (row.version ? ' · <bdi dir="ltr">' + esc(row.version) + '</bdi>' : '') + (row.arch ? ' · <span class="mono">' + esc(row.arch) + '</span>' : '') + '</p></div></div>' +
-        '<button type="button" class="mtb-x" data-mtb-close>×</button></div>' +
+        '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">×</button></div>' +
         (disc.error ? '<div class="mtb-upd-info warn"><span>' + esc(L('agUpdNoGH')) + '</span></div>' : '') +
         '<div class="tu-upd-cards">' +
         chanCard(L('agUpdStable'), disc.stable, row.artifact_stable, row.outdated_stable) +
@@ -3363,7 +3402,7 @@
     ov.innerHTML = '<div class="mtb-modal mtb-ed-modal mtb-upd-modal" role="dialog" aria-modal="true" aria-labelledby="mtbUpdTitle">' +
       '<div class="tc-header"><div><p class="tc-title" id="mtbUpdTitle">' + esc(L('agUpdT')) + '</p>' +
       '<p class="qs-hint"><b id="mtbUpdAgent">' + esc(id) + '</b></p></div>' +
-      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('cancel')) + '">×</button></div>' +
+      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">×</button></div>' +
       '<div class="mtb-form"><label for="mtbUpdChannel">' + esc(tr('', 'Update channel')) + '</label>' +
       '<select class="quantum-input" id="mtbUpdChannel">' + releaseChannels.options() + '</select>' +
       '<div class="tu-upd-card"><div>' + esc(tr('', 'Reported version')) + ': <bdi dir="ltr" id="mtbUpdCurrent">—</bdi></div>' +
@@ -3455,9 +3494,9 @@
     var EXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>';
     var INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11.5V16"/></svg>';
     var UPGR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V5"/><path d="M6 11l6-6 6 6"/><path d="M5 21h14"/></svg>';
-    ov.innerHTML = '<div class="mtb-modal mtb-ed-modal mtb-upd-modal" role="dialog" aria-modal="true">' +
+    ov.innerHTML = '<div class="mtb-modal mtb-ed-modal mtb-upd-modal" role="dialog" aria-modal="true" aria-label="' + esc(L('agUpdT')) + '">' +
         '<div class="tc-header"><div class="mtb-wiz-hero"><span class="mtb-modal-badge">' + UPGR + '</span><div class="mtb-wiz-hero-tx"><p class="tc-title">' + esc(L('agUpdT')) + '</p><p class="qs-hint"><b>' + esc(ag.name || id) + '</b>' + (curV ? ' · <bdi dir="ltr">' + esc(curV) + '</bdi>' : '') + '</p></div></div>' +
-        '<button type="button" class="mtb-x" data-mtb-close>×</button></div>' +
+        '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">×</button></div>' +
         '<div class="mtb-form">' +
         '<span class="mtb-upd-k">' + CUBE + esc(L('agUpdVer')) + '</span>' +
         '<div class="mtb-field"><input id="mtbUpdVer" class="quantum-input" value="' + esc(preV) + '" dir="ltr" placeholder="v1.29.1"><span class="mtb-field-end">' + CUBE + '</span></div>' +
@@ -3497,9 +3536,9 @@
       var IPICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>';
       var ov = document.createElement('div');
       ov.className = 'mtb-modal-ov';
-      ov.innerHTML = '<div class="mtb-modal mtb-ed-modal" role="dialog" aria-modal="true">' +
+      ov.innerHTML = '<div class="mtb-modal mtb-ed-modal" role="dialog" aria-modal="true" aria-label="' + esc(L('agEditT')) + '">' +
         '<div class="tc-header"><div class="mtb-wiz-hero"><span class="mtb-modal-badge">' + PENCIL + '</span><div class="mtb-wiz-hero-tx"><p class="tc-title">' + esc(L('agEditT')) + '</p><p class="qs-hint">' + esc(L('agEditSub')) + '</p></div></div>' +
-        '<button type="button" class="mtb-x" data-mtb-close>×</button></div>' +
+        '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">×</button></div>' +
         '<div class="mtb-wiz" id="mtbEdWiz">' +
         '<div class="mtb-wstep on" data-st="1"><span class="mtb-wstep-dot">1</span><span class="mtb-wstep-lbl">' + esc(L('agEdSt1')) + '</span></div>' +
         '<span class="mtb-wline"></span>' +
@@ -3510,8 +3549,8 @@
         '<div class="mtb-ed-panel">' +
         '<div class="mtb-ed-row"><label class="mtb-ed-k"><i class="mtb-ed-req">*</i>' + esc(L('agNameK')) + '</label>' +
         '<div class="mtb-field"><span class="mtb-field-ico">' + USER + '</span><input id="mtbAgName" class="quantum-input" value="' + esc(ag.name || '') + '" dir="ltr"></div></div>' +
-        '<div class="mtb-ed-row"><label class="mtb-ed-k"><i class="mtb-ed-req">*</i>' + esc(L('agIPK')) + '</label>' +
-        '<div class="mtb-field"><span class="mtb-field-ico">' + IPICO + '</span><input id="mtbAgIP" class="quantum-input" value="' + esc(ag.public_ip || '') + '" dir="ltr" placeholder="—"></div></div>' +
+        '<div class="mtb-ed-row"><label class="mtb-ed-k">' + esc(L('agOverride')) + '</label>' +
+        '<div class="mtb-field"><span class="mtb-field-ico">' + IPICO + '</span><input id="mtbAgIP" class="quantum-input" value="' + esc(ag.public_ip_override || '') + '" dir="ltr" placeholder="—"></div></div>' +
         '</div>' +
         '</div>' +
         '<div class="mtb-wpage" data-pg="2" hidden>' +
@@ -3547,7 +3586,7 @@
         var pip = ov.querySelector('#mtbAgIP').value.trim() || '—';
         ov.querySelector('#mtbEdRev').innerHTML =
           '<div class="mtb-ed-rev-r"><span>' + esc(L('agNameK')) + '</span><b dir="ltr">' + esc(nm) + '</b></div>' +
-          '<div class="mtb-ed-rev-r"><span>' + esc(L('agIPK')) + '</span><b dir="ltr">' + esc(pip) + '</b></div>';
+          '<div class="mtb-ed-rev-r"><span>' + esc(L('agOverride')) + '</span><b dir="ltr">' + esc(pip) + '</b></div>';
         edStep = 2;
         edSync();
       });
@@ -3582,9 +3621,9 @@
     var CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
     var ov = document.createElement('div');
     ov.className = 'mtb-modal-ov';
-    ov.innerHTML = '<div class="mtb-modal mtb-del-modal" role="dialog" aria-modal="true">' +
+    ov.innerHTML = '<div class="mtb-modal mtb-del-modal" role="dialog" aria-modal="true" aria-label="' + esc(L('agDelT')) + '">' +
       '<div class="tc-header"><div class="mtb-del-hero"><span class="mtb-del-badge">' + TRASH + '</span><p class="tc-title">' + esc(L('agDelT')) + '</p></div>' +
-      '<button type="button" class="mtb-x" data-mtb-close>×</button></div>' +
+      '<button type="button" class="mtb-x" data-mtb-close aria-label="' + esc(L('closeDialog')) + '">×</button></div>' +
       '<p class="qs-hint mtb-del-warn"><span class="mtb-del-warn-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M10.27 3.86a2 2 0 0 1 3.46 0l7 12.13A2 2 0 0 1 19 19H5a2 2 0 0 1-1.73-3.01l7-12.13z"/><path d="M12 9v4.5" fill="none" stroke="#12161f" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.3" fill="#12161f" stroke="none"/></svg></span>' + esc(L('agDelQ')) + '</p>' +
       '<div class="mtb-del-panel">' +
         '<div class="mtb-del-idcol"><p class="mtb-del-k">' + esc(L('agentLabel')) + ':</p>' +

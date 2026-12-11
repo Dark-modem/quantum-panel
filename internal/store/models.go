@@ -10,6 +10,14 @@ import (
 
 // ErrNotFound is returned by getters that miss.
 var ErrNotFound = errors.New("store: not found")
+var ErrRelationship = errors.New("record has a conflicting relationship")
+var ErrNameConflict = errors.New("a record with this name already exists")
+
+// Fresh install jobs and new managed tunnel rows share one fixed policy.
+// This does not authorize an install, validate an artifact, or alter old rows.
+const NewManagedCore = "ctunnel"
+
+var ErrCoreRestricted = errors.New("core restricted for new managed work")
 
 func wrapNotFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -215,18 +223,37 @@ func (s *Store) ServerByName(name string) (Server, error) {
 // --- topologies ---
 
 // UpsertTopology inserts or updates a topology by name and returns its id.
-func (s *Store) UpsertTopology(t Topology) (int64, error) {
+func (s *Store) UpsertTopology(t Topology) (int64, error) { return s.upsertTopology(t, false) }
+
+// EnsureTopology creates the display topology's membership anchor. It never
+// changes an existing managed topology's power state.
+func (s *Store) EnsureTopology(name string) (int64, error) {
+	return s.upsertTopology(Topology{Name: name, Enabled: true}, true)
+}
+func (s *Store) upsertTopology(t Topology, preserve bool) (int64, error) {
 	if t.CreatedAt == 0 {
 		t.CreatedAt = now()
 	}
-	_, err := s.db.Exec(`INSERT INTO topologies (name, enabled, created_at)
-		VALUES (?, ?, ?)
-		ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled`,
-		t.Name, boolInt(t.Enabled), t.CreatedAt)
+	// Take the write lock with the upsert, then validate the prospective name
+	// before commit. This covers simultaneous creates as well as legacy rows
+	// without relying on SQLite's ASCII-only NOCASE.
+	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
 	}
-	return s.lookupID(`SELECT id FROM topologies WHERE name = ?`, t.Name)
+	defer tx.Rollback()
+	var id int64
+	if err = tx.QueryRow(`INSERT INTO topologies (name, enabled, created_at) VALUES (?, ?, ?)
+		ON CONFLICT(name) DO UPDATE SET enabled=CASE WHEN ? THEN topologies.enabled ELSE excluded.enabled END RETURNING id`, t.Name, boolInt(t.Enabled), t.CreatedAt, preserve).Scan(&id); err != nil {
+		return 0, err
+	}
+	if err = checkOtherNames(tx, `SELECT name FROM topologies WHERE id<>?`, id, t.Name); err != nil {
+		return 0, err
+	}
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // AddTopologyMember adds a server to a topology (idempotent).
@@ -236,9 +263,41 @@ func (s *Store) AddTopologyMember(topologyID, serverID int64) error {
 	return err
 }
 
-// RemoveTopologyMember drops one server from a topology (idempotent).
+// RemoveTopologyMember is guarded at the SQLite write, not by the UI's
+// last list. A disabled topology or tunnel still owns the same endpoints.
 func (s *Store) RemoveTopologyMember(topologyID, serverID int64) error {
-	_, err := s.db.Exec(`DELETE FROM topology_members WHERE topology_id = ? AND server_id = ?`, topologyID, serverID)
+	return s.removeTopologyMember(topologyID, serverID, "")
+}
+func (s *Store) removeTopologyMember(topologyID, serverID int64, agentID string) error {
+	res, err := s.db.Exec(`DELETE FROM topology_members WHERE topology_id=?1 AND server_id=?2
+		AND (?3='' OR EXISTS(SELECT 1 FROM agents WHERE id=?3 AND server_id=?2))
+		AND NOT EXISTS(SELECT 1 FROM tunnels WHERE topology_id=?1 AND ?2 IN(local_server_id,remote_server_id))
+		AND NOT EXISTS(SELECT 1 FROM forward_rules WHERE topology_id=?1 AND ?2 IN(local_server_id,remote_server_id))
+		AND NOT EXISTS(SELECT 1 FROM weight_policies WHERE topology_id=?1 AND ?2 IN(local_server_id,remote_server_id))`, topologyID, serverID, agentID)
+	if err != nil {
+		return err
+	}
+	if err = requireRow(res); err == ErrNotFound {
+		return fmt.Errorf("%w: membership absent, agent relinked, or endpoint still in use", ErrRelationship)
+	}
+	return err
+}
+
+// ChangeAgentMembership binds the mutation to the agent/server link observed
+// by the handler; a concurrent delete/relink cannot add an orphan membership.
+func (s *Store) ChangeAgentMembership(topologyID, serverID int64, agentID string, add bool) error {
+	if !add {
+		return s.removeTopologyMember(topologyID, serverID, agentID)
+	}
+	res, err := s.db.Exec(`INSERT INTO topology_members(topology_id,server_id)
+		SELECT ?1,server_id FROM agents WHERE id=?3 AND server_id=?2
+		ON CONFLICT(topology_id,server_id) DO UPDATE SET server_id=excluded.server_id`, topologyID, serverID, agentID)
+	if err != nil {
+		return wrapFK(err)
+	}
+	if err = requireRow(res); err == ErrNotFound {
+		return fmt.Errorf("%w: agent link changed", ErrRelationship)
+	}
 	return err
 }
 
@@ -250,25 +309,38 @@ func (s *Store) TopologyMembers(topologyID int64) ([]int64, error) {
 
 // --- tunnels ---
 
-// UpsertTunnel inserts or updates a tunnel by tunnel_key.
-func (s *Store) UpsertTunnel(t Tunnel) (int64, error) {
+// UpsertTunnel is the low-level legacy importer path (old rows may lack
+// memberships). Even a legacy import cannot move an existing tunnel key.
+func (s *Store) UpsertTunnel(t Tunnel) (int64, error) { return s.upsertTunnel(t, false) }
+
+// UpsertManagedTunnel checks both memberships in the INSERT itself, so
+// creation cannot race a member removal. A key's topology and ends are stable.
+func (s *Store) UpsertManagedTunnel(t Tunnel) (int64, error) {
+	if t.Engine != NewManagedCore {
+		return 0, ErrCoreRestricted
+	}
+	return s.upsertTunnel(t, true)
+}
+func (s *Store) upsertTunnel(t Tunnel, managed bool) (int64, error) {
 	if t.CreatedAt == 0 {
 		t.CreatedAt = now()
 	}
 	if t.EngineParams == "" {
 		t.EngineParams = "{}"
 	}
-	res, err := s.db.Exec(`INSERT INTO tunnels (tunnel_key, topology_id, local_server_id, remote_server_id, engine, engine_params, enabled, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(tunnel_key) DO UPDATE SET topology_id=excluded.topology_id,
-		  local_server_id=excluded.local_server_id, remote_server_id=excluded.remote_server_id,
-		  engine=excluded.engine, engine_params=excluded.engine_params, enabled=excluded.enabled`,
-		t.TunnelKey, t.TopologyID, t.LocalServerID, t.RemoteServerID, t.Engine, t.EngineParams, boolInt(t.Enabled), t.CreatedAt)
-	if err != nil {
-		return 0, err
+	var id int64
+	err := s.db.QueryRow(`INSERT INTO tunnels(tunnel_key,topology_id,local_server_id,remote_server_id,engine,engine_params,enabled,created_at)
+		SELECT ?1,?2,?3,?4,?5,?6,?7,?8 WHERE NOT ?9 OR (?3<>?4
+		AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=?2 AND server_id=?3)
+		AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=?2 AND server_id=?4))
+		ON CONFLICT(tunnel_key) DO UPDATE SET engine=excluded.engine, engine_params=excluded.engine_params, enabled=excluded.enabled
+		WHERE tunnels.topology_id=excluded.topology_id AND tunnels.local_server_id=excluded.local_server_id AND tunnels.remote_server_id=excluded.remote_server_id
+		AND (NOT ?9 OR tunnels.engine=excluded.engine)
+		RETURNING id`, t.TunnelKey, t.TopologyID, t.LocalServerID, t.RemoteServerID, t.Engine, t.EngineParams, boolInt(t.Enabled), t.CreatedAt, managed).Scan(&id)
+	if isNoRows(err) {
+		return 0, fmt.Errorf("%w: both endpoints must be distinct members and an existing tunnel key cannot change owners", ErrRelationship)
 	}
-	_ = res // see the lookupID note in UpsertDatacenter
-	return s.lookupID(`SELECT id FROM tunnels WHERE tunnel_key = ?`, t.TunnelKey)
+	return id, err
 }
 
 // lookupID runs a single-value id query with the shared not-found mapping.
@@ -479,7 +551,7 @@ func (s *Store) PasarguardNodesForServer(serverID int64) ([]PasarguardNode, erro
 func (s *Store) UpsertAgent(a Agent) error {
 	_, err := s.db.Exec(`INSERT INTO agents (id, server_id, name, role, country, key_hash, status, version, hostname, public_ip, last_seen, applied_revision)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET server_id=excluded.server_id, name=excluded.name, role=excluded.role, country=excluded.country,
+		ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, country=excluded.country,
 		  key_hash=excluded.key_hash, status=excluded.status, version=excluded.version, hostname=excluded.hostname,
 		  public_ip=excluded.public_ip, last_seen=excluded.last_seen, applied_revision=excluded.applied_revision`,
 		a.ID, nullInt(a.ServerID), a.Name, a.Role, a.Country, a.KeyHash, a.Status, a.Version, a.Hostname, a.PublicIP, a.LastSeen, a.AppliedRevision)

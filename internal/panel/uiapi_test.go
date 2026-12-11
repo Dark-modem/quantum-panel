@@ -464,14 +464,29 @@ func TestUIEnableBeforeUse(t *testing.T) {
 		t.Fatalf("enable on foreign agent: %d %s", resp.StatusCode, body)
 	}
 
-	// 3. Now the tunnel create passes the readiness gate on BOTH ends.
+	// Installed on BOTH ends still does not authorize a NEW legacy tunnel.
 	resp, body = meshPutRaw(t, c, srv, "POST", "/api/mesh/tunnels", map[string]any{
 		"topology_id": 1, "local_server_id": 1, "remote_server_id": frServer,
 		"tunnel_key": "tl-rathole", "engine": "rathole", "engine_params": map[string]any{},
 		"enabled": true,
 	})
+	if resp.StatusCode != 409 || !strings.Contains(body, "E-ENGINE-UNTESTED") {
+		t.Fatalf("existing installs did not protect against new legacy config: %d %s", resp.StatusCode, body)
+	}
+	// Still exercise a successful new create after both readiness checks:
+	// satisfy the existing catalog, desired, and artifact prerequisites.
+	for _, agent := range []string{agIr, "agt_fr_seeded"} {
+		if err := s.SetAgentV2Session(agent, 2, `[{"id":"ctunnel"}]`); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.UpsertAgentEngine(store.AgentEngine{AgentID: agent, Engine: "ctunnel", Installed: true, Desired: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seedArtifact(t, s, "ctunnel", "amd64", "2.0.0", 100)
+	resp, body = meshPutRaw(t, c, srv, "POST", "/api/mesh/tunnels", map[string]any{"topology_id": 1, "local_server_id": 1, "remote_server_id": frServer, "tunnel_key": "tl-stock", "engine": "ctunnel", "enabled": true})
 	if resp.StatusCode != 200 {
-		t.Fatalf("create after enable: %d %s", resp.StatusCode, body)
+		t.Fatalf("eligible create after readiness: %d %s", resp.StatusCode, body)
 	}
 
 	// 4. Disabling an engine with enabled tunnels is refused, listing them.

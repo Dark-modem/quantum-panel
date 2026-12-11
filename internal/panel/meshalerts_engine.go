@@ -105,6 +105,7 @@ type meshAlertEngine struct {
 	settings  meshAlertSettings
 	states    map[string]*meshAlertState
 	history   []meshAlertHistoryItem
+	inbox     func(meshAlertHistoryItem)
 	startedAt time.Time
 
 	notifyMu  sync.Mutex
@@ -610,7 +611,7 @@ func (e *meshAlertEngine) dispatchLocked(ev meshAlertEvent, recovery bool) {
 			_ = n.Send(ev) // synchronous: notifiers carry their own timeouts
 		}
 	}
-	e.history = append(e.history, meshAlertHistoryItem{
+	e.addHistoryLocked(meshAlertHistoryItem{
 		At: ev.Now.Unix(), Key: ev.Key, Rule: ev.Rule, Sev: ev.Sev,
 		Text: ev.Text, Recovery: recovery, UI: ev.UI,
 	})
@@ -618,28 +619,37 @@ func (e *meshAlertEngine) dispatchLocked(ev meshAlertEvent, recovery bool) {
 	if st := e.states[ev.Key]; st != nil {
 		st.lastUI = ev.UI
 	}
+}
+
+func (e *meshAlertEngine) appendHistoryLocked(item meshAlertHistoryItem) {
+	e.history = append(e.history, item)
 	if len(e.history) > meshAlertMaxHistory {
 		e.history = e.history[len(e.history)-meshAlertMaxHistory:]
 	}
 }
 
-// note records one operator-action line in the history — the bell's activity
-// list. It opens no alert: a note is information, and information has no
-// cleared state to recover from.
+func (e *meshAlertEngine) addHistoryLocked(item meshAlertHistoryItem) {
+	e.appendHistoryLocked(item)
+	if e.inbox != nil {
+		e.inbox(item)
+	}
+}
+
+// note records one operator action without opening a live alert.
 func (e *meshAlertEngine) note(rule, key, target, sev, text string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.history = append(e.history, meshAlertHistoryItem{
+	e.addHistoryLocked(meshAlertHistoryItem{
 		At: time.Now().Unix(), Key: key, Rule: rule, Sev: sev, Text: text,
 	})
-	if len(e.history) > meshAlertMaxHistory {
-		e.history = e.history[len(e.history)-meshAlertMaxHistory:]
-	}
 }
 
 // Run starts the tick loop (one goroutine per process).
 func (e *meshAlertEngine) Run() {
 	e.loadMeshAlertSettings()
+	e.mu.Lock()
+	e.inbox = recordBellMessage
+	e.mu.Unlock()
 	go func() {
 		t := time.NewTicker(meshAlertTick)
 		defer t.Stop()
@@ -648,6 +658,7 @@ func (e *meshAlertEngine) Run() {
 			case <-e.stop:
 				return
 			case now := <-t.C:
+				pruneBellMessages(now)
 				e.tick(now)
 			}
 		}

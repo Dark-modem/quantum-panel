@@ -10,6 +10,28 @@ import (
 	"testing"
 )
 
+func TestPairClearCannotForgetAnActiveRun(t *testing.T) {
+	withTempConfig(t)
+	c := activePairController()
+	f := &fixturePairDriver{entered: make(chan struct{}), wait: true}
+	id, err := c.start(pairTestSpec(), f, func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-f.entered
+	defer func() { _ = c.stop(id); waitPair(t, c) }()
+	before, err := os.ReadFile(c.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	handleBenchmarkPairClear(w, httptest.NewRequest("POST", "/api/benchmark/pair-clear", strings.NewReader(`{"run_id":"`+id+`"}`)))
+	after, err := os.ReadFile(c.path)
+	if w.Code != http.StatusConflict || err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("active clear: HTTP %d, evidence retained=%t", w.Code, bytes.Equal(before, after))
+	}
+}
+
 func TestBenchmarkScoring(t *testing.T) {
 	// Case 1: Perfect connection (0% loss, 15ms RTT, 1ms jitter)
 	s1 := calculateScore(0, 15, 1)

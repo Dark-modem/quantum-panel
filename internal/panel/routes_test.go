@@ -87,7 +87,7 @@ import (
 // GET /api/optimization/kernel (kernel-tuning read surface).
 // Breakdown now 120 requireAuth.
 // Selective FRP: +1 administrator/CSRF write and +1 rate-limited agent grant read.
-const expectedRouteRegistrationSites = 373
+const expectedRouteRegistrationSites = 376
 
 // unroutedHandlerExceptions lists handler-shaped package functions that are
 // intentionally NOT mux-registered, each with the reason. Everything else
@@ -112,6 +112,7 @@ var goldenRouteManifest = []routeRow{
 	{"/", "bare"},
 	{"/_hp/", "notfound"},
 	{"DELETE {base}/api/agent-tunnels/{id}", "requireAuth>requireLegacy>requireCSRF"},
+	{"DELETE {base}/api/mesh/alerts/inbox/{id}", "requireAuth>requireCSRF"},
 	{"DELETE {base}/api/mesh/datacenters/{id}", "requireAuth>requireCSRF"},
 	{"DELETE {base}/api/mesh/engines/artifacts/{id}", "requireAuth>requireCSRF"},
 	{"DELETE {base}/api/mesh/forwards/{id}", "requireAuth>requireCSRF"},
@@ -167,6 +168,7 @@ var goldenRouteManifest = []routeRow{
 	{"GET {base}/api/matrix/status", "requireAuth"},
 	{"GET {base}/api/mesh/agents", "requireAuth"},
 	{"GET {base}/api/mesh/alerts", "requireAuth"},
+	{"GET {base}/api/mesh/alerts/inbox", "requireAuth"},
 	{"GET {base}/api/mesh/coefficient", "requireAuth"},
 	{"GET {base}/api/mesh/datacenters", "requireAuth"},
 	{"GET {base}/api/mesh/engines", "requireAuth"},
@@ -397,6 +399,7 @@ var goldenRouteManifest = []routeRow{
 	{"POST {base}/api/mesh/agents/{id}/profile/rollback", "requireAuth>requireCSRF"},
 	{"POST {base}/api/mesh/agents/{id}/public-ip", "requireAuth>requireCSRF"},
 	{"POST {base}/api/mesh/agents/{id}/push", "requireAuth>requireCSRF"},
+	{"POST {base}/api/mesh/alerts/inbox/{id}/read", "requireAuth>requireCSRF"},
 	{"POST {base}/api/mesh/alerts/settings", "requireAuth>requireCSRF"},
 	{"POST {base}/api/mesh/alerts/test", "requireAuth>requireCSRF"},
 	{"POST {base}/api/mesh/backup", "requireAuth>requireCSRF"},

@@ -441,6 +441,31 @@ CREATE TABLE IF NOT EXISTS engine_install_jobs (
   PRIMARY KEY (agent_id, engine)
 );
 `,
+	// 15: the operator's bell inbox is separate from alert and audit history.
+	`
+CREATE TABLE bell_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event TEXT NOT NULL,
+  read_at INTEGER
+);
+CREATE INDEX bell_messages_read_at ON bell_messages(read_at);
+`,
+	// 16: never acknowledge a terminal install without its durable inbox event.
+	`
+CREATE TRIGGER engine_install_bell AFTER UPDATE OF state ON engine_install_jobs
+WHEN OLD.state = 'running' AND NEW.state IN ('done','failed')
+BEGIN
+  INSERT INTO bell_messages(event)
+  SELECT json_object('at',NEW.finished_at,'key','engine_install:'||NEW.agent_id||':'||NEW.engine,
+    'rule','engine_install','sev',CASE NEW.state WHEN 'done' THEN 'info' ELSE 'warn' END,
+    'text',en,'ui',json_object('title',json_object('en',en,'fa',fa)))
+  FROM (SELECT CASE NEW.state WHEN 'done' THEN NEW.engine||' installed on '||label
+                              ELSE 'Could not install '||NEW.engine||' on '||label END AS en,
+               CASE NEW.state WHEN 'done' THEN 'هستهٔ '||NEW.engine||' روی '||label||' نصب شد.'
+                              ELSE 'نصب هستهٔ '||NEW.engine||' روی '||label||' انجام نشد.' END AS fa
+        FROM (SELECT COALESCE((SELECT NULLIF(name,'') FROM agents WHERE id=NEW.agent_id),NEW.agent_id) AS label));
+END;
+`,
 }
 
 func (s *Store) migrate() error {

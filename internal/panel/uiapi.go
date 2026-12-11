@@ -35,26 +35,17 @@ var uiArtifactEngines = map[string]bool{
 	"ctunnel": true,
 }
 
-// uiInstallableEngines is the owner's tested-engine allowlist (2026-12-11:
-// «نصب همه هسته ها به جز ماتریکس و سی تانل رو غیرفعال کن چون تست نشده هستن» —
-// disable installation of every core except Matrix and Ctunnel, they are
-// untested). Only these engines may be NEWLY installed/enabled on an agent.
-// Every other engine is refused while it is not installed on that agent
-// (handleUIEngineEnable, E-ENGINE-UNTESTED); an engine already installed
-// there keeps working — re-enable and the Update cycle stay available, so
-// enabling the gate never breaks running tunnels.
-var uiInstallableEngines = map[string]bool{"matrix": true, "ctunnel": true}
+// This is only a restriction on new work. It never grants catalog/artifact
+// eligibility and is not consulted when reading or reconciling legacy rows.
+const newManagedCore = store.NewManagedCore
+const newCoreBlockReason = "Only CTunnel is permitted for new installs and managed configurations."
 
-// uiEngineInstallBlocked reports whether a NEW install of engine on this
-// agent is blocked by the tested-engine gate: the engine is not allowlisted
-// and the agent's own report does not say it is installed. Installed-ness
-// comes only from the stored agent_engines row (uiEngineInstalled) — the
-// hello catalog merely lists availability, never installation.
-func uiEngineInstallBlocked(s *store.Store, agentID, engine string) bool {
-	if uiInstallableEngines[engine] {
-		return false
+func requireNewManagedCore(w http.ResponseWriter, r *http.Request, engine string) bool {
+	if engine == newManagedCore {
+		return true
 	}
-	return !uiEngineInstalled(s, agentID, engine)
+	uiErrWrite(w, r, "E-ENGINE-UNTESTED", map[string]any{"field": "engine", "engine": engine}, "")
+	return false
 }
 
 // uiKnownEngines is the full panel-known engine set. The agent engines
@@ -181,7 +172,7 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 				"started_at": job.StartedAt, "finished_at": job.FinishedAt, "note": job.Note,
 			}
 		}
-		out = append(out, map[string]any{
+		entry := map[string]any{
 			"engine":          engine,
 			"install":         install,
 			"installed":       row.Installed,
@@ -194,7 +185,12 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 			"last_error":      lastErr,
 			"kernel":          uiKernelEngines[engine],
 			"params_schema":   schema,
-		})
+		}
+		if engine != newManagedCore && !row.Installed {
+			entry["can_enable"] = false
+			entry["block_reason"] = newCoreBlockReason
+		}
+		out = append(out, entry)
 	}
 	add("matrix") // listed first; off until the operator enables it
 	for _, c := range v2Catalog {

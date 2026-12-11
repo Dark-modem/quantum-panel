@@ -61,8 +61,7 @@ func (s *Store) SetAgentVersion(agentID, version string) error {
 // SetAgentPublicIPOverride sets/clears (empty string) the manual public
 // IP override the UI edits.
 func (s *Store) SetAgentPublicIPOverride(agentID, ip string) error {
-	_, err := s.db.Exec(`UPDATE agents SET public_ip_override=? WHERE id=?`, ip, agentID)
-	return err
+	return s.ChangeAgentOverride(agentID, ip, nil)
 }
 
 // ---- per-agent engine status (the report's engine_status[]) -----------
@@ -98,16 +97,26 @@ func (s *Store) UpsertAgentEngine(e AgentEngine) error {
 	return err
 }
 
+const setAgentEngineDesiredSQL = `INSERT INTO agent_engines (agent_id, engine, desired, updated_at)
+	VALUES (?, ?, ?, ?) ON CONFLICT(agent_id, engine) DO UPDATE SET desired=excluded.desired,
+	updated_at=excluded.updated_at`
+
 // SetAgentEngineDesired writes ONLY the desired flag (the enable/disable
 // endpoints) — the reported columns stay as the agent last reported.
 func (s *Store) SetAgentEngineDesired(agentID, engine string, desired bool) error {
-	d := 0
-	if desired {
-		d = 1
+	if !desired {
+		res, err := s.db.Exec(`INSERT INTO agent_engines(agent_id,engine,desired,updated_at)
+		SELECT ?1,?2,0,?3 WHERE NOT EXISTS(SELECT 1 FROM engine_install_jobs WHERE agent_id=?1 AND engine=?2 AND state='running')
+		ON CONFLICT(agent_id,engine) DO UPDATE SET desired=0,updated_at=excluded.updated_at`, agentID, engine, time.Now().Unix())
+		if err != nil {
+			return err
+		}
+		if err = requireRow(res); err == ErrNotFound {
+			return fmt.Errorf("%w: install is running; not disabled", ErrRelationship)
+		}
+		return err
 	}
-	_, err := s.db.Exec(`INSERT INTO agent_engines (agent_id, engine, desired, updated_at)
-		VALUES (?, ?, ?, ?) ON CONFLICT(agent_id, engine) DO UPDATE SET desired=excluded.desired,
-		updated_at=excluded.updated_at`, agentID, engine, d, time.Now().Unix())
+	_, err := s.db.Exec(setAgentEngineDesiredSQL, agentID, engine, 1, time.Now().Unix())
 	return err
 }
 

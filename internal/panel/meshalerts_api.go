@@ -19,6 +19,9 @@ import (
 func registerMeshAlertRoutes(mux *http.ServeMux, base string) {
 	p := base + "/api/mesh/alerts"
 	mux.HandleFunc("GET "+p, requireAuth(handleMeshAlertsView))
+	mux.HandleFunc("GET "+p+"/inbox", requireAuth(handleBellInbox))
+	mux.HandleFunc("POST "+p+"/inbox/{id}/read", requireAuth(requireCSRF(handleBellAction)))
+	mux.HandleFunc("DELETE "+p+"/inbox/{id}", requireAuth(requireCSRF(handleBellAction)))
 	mux.HandleFunc("POST "+p+"/settings", requireAuth(requireCSRF(handleMeshAlertsSettings)))
 	mux.HandleFunc("POST "+p+"/test", requireAuth(requireCSRF(handleMeshAlertsTest)))
 }
@@ -135,7 +138,7 @@ func handleMeshAlertsTest(w http.ResponseWriter, r *http.Request) {
 	LogSecurityAudit("alerts_test_sent", cfg.Username, ClientIP(r),
 		"sent="+strconv.Itoa(sent)+" notifiers="+strconv.Itoa(len(ns)))
 	meshAlertEng.mu.Lock()
-	meshAlertEng.history = append(meshAlertEng.history, meshAlertHistoryItem{
+	meshAlertEng.addHistoryLocked(meshAlertHistoryItem{
 		At: ev.Now.Unix(), Key: "test", Rule: "test", Sev: "info", Text: ev.Text,
 	})
 	meshAlertEng.mu.Unlock()

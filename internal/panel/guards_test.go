@@ -188,6 +188,191 @@ func TestAuditLogAPIFilterAndRedaction(t *testing.T) {
 	}
 }
 
+func TestManagedDeletionAndDetachKeepEveryTunnel(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		t.Run(strconv.FormatBool(enabled), func(t *testing.T) {
+			srv := uiServer(t)
+			s := meshStoreMust(t)
+			c := meshSession(t)
+			local, remote, _, remoteAgent := uiSeedWorld(t, s)
+			// A real registry entry AND mirror. Assign it to a separate endpoint so
+			// both the local and remote sides of the tunnel are independently gated.
+			id, _ := agentHubEnrollAgent(t, srv, nil)
+			if _, err := s.DB().Exec(`UPDATE agents SET server_id=NULL WHERE server_id=?`, local); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.LinkAgentServer(id, local); err != nil {
+				t.Fatal(err)
+			}
+			topo, err := s.GetTunnelByKey("tl-a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tid := topo.TopologyID
+			if _, err := s.DB().Exec(`UPDATE tunnels SET enabled=? WHERE topology_id=?`, enabled, tid); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.DB().Exec(`UPDATE agents SET status='offline'`); err != nil {
+				t.Fatal(err)
+			}
+			for _, agent := range []string{id, remoteAgent} {
+				r, _ := meshPutRaw(t, c, srv, "POST", "/api/ui/topologies/main/members/remove", map[string]any{"agent_id": agent})
+				if r.StatusCode != 409 {
+					t.Errorf("detach %s enabled=%v: %d", agent, enabled, r.StatusCode)
+				}
+			}
+			r, _ := meshPutRaw(t, c, srv, "POST", "/api/mesh/agents/"+id+"/link", map[string]any{"server_id": remote})
+			if r.StatusCode != 409 {
+				t.Errorf("relink with dependants: %d", r.StatusCode)
+			}
+			r, _ = meshPutRaw(t, c, srv, "DELETE", "/api/ui/agents/"+id, nil)
+			if r.StatusCode != 409 {
+				t.Errorf("delete with dependants: %d", r.StatusCode)
+			}
+			reg, _, err := agentRegistryLoad()
+			if err != nil || len(reg) != 1 || reg[0].ID != id {
+				t.Errorf("refused delete consumed registry identity: n=%d err=%v", len(reg), err)
+			}
+			req, _ := http.NewRequest("DELETE", srv.URL+"/api/mesh/topologies/"+itoa64(tid), nil)
+			req.Header.Set("X-Confirm-Token", mintConfirmToken("topology", itoa64(tid)))
+			r, err = c.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Body.Close()
+			if r.StatusCode != 409 {
+				t.Errorf("confirmation bypassed dependency gate: %d", r.StatusCode)
+			}
+			members, me := s.TopologyMembers(tid)
+			tunnels, te := s.ListTunnels(tid)
+			ag, ae := s.GetAgent(id)
+			if me != nil || te != nil || ae != nil || len(members) != 2 || len(tunnels) != 2 || ag.ServerID != local {
+				t.Errorf("dependencies changed: members=%v tunnels=%d agent_server=%d errors=%v/%v/%v", members, len(tunnels), ag.ServerID, me, te, ae)
+			}
+		})
+	}
+}
+
+func TestManagedMemberLookupDoesNotCreateOrGuess(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	c := meshSession(t)
+	_, _, id, _ := uiSeedWorld(t, s)
+	r, _ := meshPutRaw(t, c, srv, "POST", "/api/ui/topologies/missing/members/remove", map[string]any{"agent_id": id})
+	if r.StatusCode != 404 {
+		t.Errorf("unknown remove: %d", r.StatusCode)
+	}
+	if tops, err := s.ListTopologies(); err != nil || len(tops) != 1 {
+		t.Fatalf("lookup created a topology: %+v err=%v", tops, err)
+	}
+	// Legacy names need not be unique under normalization. Never choose the
+	// first one on behalf of an operator; an explicit matching ID is safe.
+	old, err := s.DB().Exec(`INSERT INTO topologies(name,enabled,created_at) VALUES ('  MAIN ',0,1)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := old.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ = meshPutRaw(t, c, srv, "POST", "/api/ui/topologies/main/members/add", map[string]any{"agent_id": id})
+	if r.StatusCode != 409 {
+		t.Errorf("ambiguous membership: %d", r.StatusCode)
+	}
+	r, _ = meshPutRaw(t, c, srv, "POST", "/api/ui/topologies/main/members/add", map[string]any{"agent_id": id, "topology_id": legacy})
+	m, err := s.TopologyMembers(legacy)
+	if r.StatusCode != 200 || err != nil || len(m) != 1 {
+		t.Errorf("id-bound membership: %d members=%v err=%v", r.StatusCode, m, err)
+	}
+}
+
+func TestManagedTunnelRequiresBothMembersAndStablePair(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	c := meshSession(t)
+	l, r, a, _ := uiSeedWorld(t, s)
+	if err := s.SetAgentV2Session(a, 2, `[{"id":"ctunnel"}]`); err != nil {
+		t.Fatal(err)
+	}
+	topo, err := s.UpsertTopology(store.Topology{Name: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.AddTopologyMember(topo, l); err != nil {
+		t.Fatal(err)
+	}
+	post := func(key string) int {
+		resp, _ := meshPutRaw(t, c, srv, "POST", "/api/mesh/tunnels", map[string]any{"topology_id": topo, "local_server_id": l, "remote_server_id": r, "tunnel_key": key, "engine": "ctunnel", "enabled": false})
+		return resp.StatusCode
+	}
+	if code := post("new-disabled"); code != 409 {
+		t.Errorf("nonmember endpoint admitted: %d", code)
+	}
+	if err = s.AddTopologyMember(topo, r); err != nil {
+		t.Fatal(err)
+	}
+	if code := post("new-valid"); code != 200 {
+		t.Fatalf("valid pair refused: %d", code)
+	}
+	before, err := s.GetTunnelByKey("tl-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := post("tl-a"); code != 409 {
+		t.Errorf("existing key reparented: %d", code)
+	}
+	after, err := s.GetTunnelByKey("tl-a")
+	if err != nil || before != after {
+		t.Fatalf("existing tunnel changed: %+v => %+v (%v)", before, after, err)
+	}
+}
+
+func TestManagedPatchRequiresExistingTargetBothMembers(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		t.Run(strconv.FormatBool(enabled), func(t *testing.T) {
+			srv := uiServer(t)
+			s := meshStoreMust(t)
+			c := meshSession(t)
+			_, remote, _, _ := uiSeedWorld(t, s)
+			tun, err := s.GetTunnelByKey("tl-a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A legacy or restored row can predate membership enforcement.
+			if _, err = s.DB().Exec(`UPDATE tunnels SET enabled=? WHERE id=?`, enabled, tun.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.DB().Exec(`DELETE FROM topology_members WHERE topology_id=? AND server_id=?`, tun.TopologyID, remote); err != nil {
+				t.Fatal(err)
+			}
+			before, err := s.GetTunnel(tun.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			patch := func(body map[string]any) int {
+				resp, _ := meshPutRaw(t, c, srv, "PATCH", "/api/mesh/tunnels/"+itoa64(tun.ID), body)
+				return resp.StatusCode
+			}
+			edit := map[string]any{"enabled": false, "engine_params": map[string]any{"port": 7030}}
+			if code := patch(edit); code != 409 {
+				t.Errorf("PATCH edited target with missing member: %d", code)
+			}
+			if got, e := s.GetTunnel(tun.ID); e != nil || got != before {
+				t.Errorf("refusal changed tunnel %+v => %+v (%v)", before, got, e)
+			}
+			if err = s.AddTopologyMember(tun.TopologyID, remote); err != nil {
+				t.Fatal(err)
+			}
+			if code := patch(map[string]any{"topology_id": tun.TopologyID + 1, "enabled": false}); code != 409 {
+				t.Errorf("PATCH silently accepted a different target: %d", code)
+			}
+			if code := patch(edit); code != 200 {
+				t.Fatalf("same immutable target after repair: %d", code)
+			}
+		})
+	}
+}
+
 // deleteTunnelByKey deletes one tunnel by key (test helper).
 func deleteTunnelByKey(t *testing.T, s *store.Store, key string) error {
 	t.Helper()

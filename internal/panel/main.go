@@ -1064,6 +1064,7 @@ func mainServe(mux *http.ServeMux) int {
 	histStop := make(chan struct{})
 	startHistoryPersistence(histStop)
 	startUsagePersistence(histStop)
+	go startPairRecovery()
 	startSnapshotCollector(context.Background())
 	startSdWatchdog(context.Background())
 	go startHTTPSListener()

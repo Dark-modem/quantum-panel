@@ -121,6 +121,9 @@ func handleMeshTopoCreateDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if engine != "" && !requireNewManagedCore(w, r, engine) {
+		return
+	}
 	// The datacenters must exist and carry the matching kind.
 	dcIr, err := s.GetDatacenter(req.Iran.DatacenterID)
 	if err != nil {
@@ -199,7 +202,7 @@ func handleMeshTopoCreateDC(w http.ResponseWriter, r *http.Request) {
 	// upserts the topology + membership (zero tunnels). Enabled=true.
 	var res *topoGenResult
 	if engine == "" {
-		topoID, gerr := s.UpsertTopology(store.Topology{Name: req.Name, Enabled: true})
+		topoID, gerr := s.EnsureTopology(req.Name) // membership alone never powers an existing group on
 		if gerr != nil {
 			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "generate topology"}, gerr.Error())
 			return
@@ -226,6 +229,10 @@ func handleMeshTopoCreateDC(w http.ResponseWriter, r *http.Request) {
 			Engines:        engines,
 			Enabled:        true,
 		})
+		if gerr == store.ErrCoreRestricted {
+			uiErrWrite(w, r, "E-ENGINE-UNTESTED", map[string]any{"field": "engine"}, "")
+			return
+		}
 		if gerr != nil {
 			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "generate topology"}, gerr.Error())
 			return

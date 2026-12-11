@@ -47,7 +47,8 @@ type agentRecord struct {
 	Hostname string   `json:"hostname,omitempty"`
 	OS       string   `json:"os,omitempty"`
 	Arch     string   `json:"arch,omitempty"`
-	PublicIP string   `json:"public_ip,omitempty"` // last WS/enroll remote address
+	agentOnboardFacts
+	PublicIP string `json:"public_ip,omitempty"` // last WS/enroll remote address
 	// PublicIPOverride is the operator-set explicit mesh address; when
 	// non-empty it wins over the auto-detected PublicIP (Phase-4: a way
 	// to set the address explicitly behind NAT/carrier-grade NAT).
@@ -63,6 +64,66 @@ type agentRecord struct {
 	TrafficRate      map[string]agentIfaceRate `json:"traffic_rate,omitempty"`
 	Revoked          bool                      `json:"revoked,omitempty"`
 	LastError        string                    `json:"last_error,omitempty"`
+}
+
+// Observations are passive, per family and scoped to this enrolled ID. They
+// are not agent reports, configured endpoints, or inbound reachability tests.
+type agentPeerObservation struct {
+	Address string `json:"address"`
+	At      int64  `json:"at"`
+}
+type agentOnboardFacts struct {
+	role           string                // projection only; copied from the enrolled record, never from UI input
+	EnrollmentDCID int64                 `json:"enrollment_dc_id,omitempty"`
+	EnrollmentDC   string                `json:"enrollment_dc,omitempty"`
+	ObservedIPv4   *agentPeerObservation `json:"observed_ipv4,omitempty"`
+	ObservedIPv6   *agentPeerObservation `json:"observed_ipv6,omitempty"`
+}
+
+func directAgentPeer(remote string) string {
+	host, _, err := net.SplitHostPort(remote)
+	if err != nil {
+		return ""
+	}
+	return store.CanonicalAgentAddress(host)
+}
+func (f *agentOnboardFacts) observe(peer string, at int64) {
+	if peer == "" {
+		return
+	}
+	observation := &agentPeerObservation{Address: peer, At: at}
+	if strings.Contains(peer, ":") {
+		f.ObservedIPv6 = observation
+	} else {
+		f.ObservedIPv4 = observation
+	}
+}
+func (f agentOnboardFacts) addresses() map[string]any {
+	family := func(o *agentPeerObservation) map[string]any {
+		row := map[string]any{"observed": nil, "observed_at": nil, "reported": nil, "reachable": nil}
+		if o != nil && o.At > 0 {
+			if addr := store.CanonicalAgentAddress(o.Address); addr != "" {
+				row["observed"], row["observed_at"] = addr, o.At
+			}
+		}
+		return row
+	}
+	return map[string]any{"ipv4": family(f.ObservedIPv4), "ipv6": family(f.ObservedIPv6)}
+}
+func agentOnboardSnapshot() (map[string]agentOnboardFacts, error) {
+	agentRegMu.Lock()
+	defer agentRegMu.Unlock()
+	agents, _, err := readAgentRegistry(false)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]agentOnboardFacts, len(agents))
+	for _, rec := range agents {
+		f := rec.agentOnboardFacts
+		f.role = rec.Role
+		out[rec.ID] = f
+	}
+	return out, nil
 }
 
 // agentAckRecord is what the agent answered about one desired revision.
@@ -142,7 +203,10 @@ func agentRegistryPath() string { return filepath.Join(configDir, "agents.json")
 // be the stale leftover of a crashed process, and only a live hub session
 // may claim online (the hub re-marks its sessions right after loading).
 // Caller holds agentRegMu.
-func agentRegistryLoad() ([]agentRecord, []agentEnrollToken, error) {
+func agentRegistryLoad() ([]agentRecord, []agentEnrollToken, error) { return readAgentRegistry(true) }
+
+// Queries must not quarantine a damaged credential file as a side effect.
+func readAgentRegistry(quarantine bool) ([]agentRecord, []agentEnrollToken, error) {
 	path := agentRegistryPath()
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -156,6 +220,9 @@ func agentRegistryLoad() ([]agentRecord, []agentEnrollToken, error) {
 	}
 	var stored agentRegistryFile
 	if err := json.Unmarshal(data, &stored); err != nil {
+		if !quarantine {
+			return nil, nil, err
+		}
 		bad := path + ".bad"
 		if rerr := os.Rename(path, bad); rerr == nil {
 			log.Printf("[agents] AGENT REGISTRY CORRUPT — moved to %s; starting empty", bad)
@@ -280,22 +347,10 @@ func agentValidCaps(caps []string) []string {
 // address must never be a 127.0.0.1 or ::1 enrollment artifact
 // (Phase-4 bug fix: a 127.0.0.1 enrollment poisoned the mesh hub
 // address).
-func agentPublicIPUsable(ipStr string) bool {
-	ip := net.ParseIP(strings.TrimSpace(ipStr))
-	if ip == nil {
-		return false
-	}
-	return !ip.IsLoopback() && !ip.IsUnspecified() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast()
-}
+func agentPublicIPUsable(ipStr string) bool { return store.CanonicalAgentAddress(ipStr) != "" }
 
-// agentSafePublicIP returns the IP if usable, else "" (the mesh hub
-// address must never be a loopback/link-local artifact).
-func agentSafePublicIP(ipStr string) string {
-	if agentPublicIPUsable(ipStr) {
-		return strings.TrimSpace(ipStr)
-	}
-	return ""
-}
+// An observed source address is not a verified inbound/reachable address.
+func agentSafePublicIP(ipStr string) string { return store.CanonicalAgentAddress(ipStr) }
 
 // handleAgentEnroll trades a one-time enrollment token for a permanent
 // agent identity. POST, no panel session: the endpoint agent calls this
@@ -324,7 +379,7 @@ func handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 
 	sumHex := agentSha256Hex(token)
 	agentRegMu.Lock()
-	agents, tokens, err := agentRegistryLoad()
+	agents, tokens, err := readAgentRegistry(false)
 	if err != nil {
 		agentRegMu.Unlock()
 		log.Printf("[agents] cannot read agent registry: %v", err)
@@ -370,6 +425,13 @@ func handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 			name = "agent"
 		}
 	}
+	name = strings.Join(strings.Fields(name), " ")
+	peer := directAgentPeer(r.RemoteAddr)
+	if agentNameTaken(agents, "", name) || agentAddressTaken(agents, "", peer) {
+		agentRegMu.Unlock()
+		agentPlainError(w, http.StatusConflict, "name or address already belongs to an enrolled identity")
+		return // the enrollment token has not been consumed
+	}
 	rec := agentRecord{
 		ID:        id,
 		Name:      name,
@@ -381,111 +443,53 @@ func handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 		Hostname:  agentValidText(body.Hostname, 255),
 		OS:        agentValidText(body.OS, 64),
 		Arch:      agentValidText(body.Arch, 64),
-		PublicIP:  agentSafePublicIP(ip),
+		PublicIP:  peer,
 		Status:    agentStatusOffline,
 		CreatedAt: now,
 	}
-	tok.UsedBy = id
-	tok.UsedAt = now
-	agents = append(agents, rec)
-	if err := saveAgentRegistry(agents, tokens); err != nil {
-		agentRegMu.Unlock()
-		log.Printf("[agents] cannot save agent registry: %v", err)
-		agentPlainError(w, http.StatusInternalServerError, "cannot save agent registry")
-		return
+	// Enrollment records the operator's datacenter separately from server
+	// inventory. It never creates, claims or links an existing server.
+	rec.observe(peer, now)
+	dcName := strings.Join(strings.Fields(tok.Datacenter), " ")
+	st, err := MeshStore()
+	saved := false
+	if err == nil {
+		a := store.Agent{ID: rec.ID, Name: rec.Name, Role: rec.Role, Country: rec.Country, Status: rec.Status, Version: rec.Version, Hostname: rec.Hostname, Arch: rec.Arch, OS: rec.OS, PublicIP: rec.PublicIP}
+		err = st.EnrollIdentity(a, dcName, func(dc store.Datacenter) error {
+			rec.EnrollmentDCID, rec.EnrollmentDC = dc.ID, dc.Name
+			next := append([]agentEnrollToken(nil), tokens...)
+			for i := range next {
+				if next[i].ID == tok.ID {
+					next[i].UsedBy = id
+					next[i].UsedAt = now
+					break
+				}
+			}
+			e := saveAgentRegistry(append(agents, rec), next)
+			saved = e == nil
+			return e
+		})
+	}
+	if err != nil && saved {
+		if e := saveAgentRegistry(agents, tokens); e != nil {
+			log.Printf("[agents] enrollment commit and registry restore failed; local reconciliation required: %v", e)
+		}
 	}
 	agentRegMu.Unlock()
-
-	// Mirror the enrollment into the mesh store (best effort: enrollment
-	// succeeds even if the store is down; the registry file stays
-	// authoritative for identity and credentials).
-	meshMirrorAgentEnroll(rec)
-	if tok.Datacenter != "" {
-		// Phase 26 §9: a token minted with a datacenter auto-provisions the
-		// enrolled agent's server record — find-or-create the datacenters
-		// row, find-or-create the server (role + name), link the agent — so
-		// GET /api/ui/agents rows carry a.server.datacenter like seeded
-		// data. Best effort, same contract as the mirror above.
-		meshApplyEnrollDatacenter(rec, tok.Role, tok.Datacenter)
+	if err != nil {
+		if errors.Is(err, store.ErrNameConflict) || errors.Is(err, store.ErrRelationship) {
+			agentPlainError(w, http.StatusConflict, "name, address or datacenter conflicts with existing inventory")
+		} else {
+			log.Printf("[agents] cannot record enrollment: %v", err)
+			agentPlainError(w, http.StatusServiceUnavailable, "cannot record enrollment")
+		}
+		return
 	}
-	LogSecurityAudit("agent_enroll", id, ip, "role="+tok.Role)
+	LogSecurityAudit("agent_enroll", id, ip, "role="+rec.Role)
 	writeJSON(w, map[string]string{"id": id, "key": key, "base_path": cfg.BasePath})
 }
 
-// meshMirrorAgentEnroll upserts an enrolled agent into the store's agents
-// table so the management plane sees new endpoints without a re-import.
-// The key hash is NOT copied: the registry keeps the credential, the store
-// only mirrors identity and session state.
-func meshMirrorAgentEnroll(rec agentRecord) {
-	s, err := MeshStore()
-	if err != nil {
-		noteStoreRetry()
-		return
-	}
-	if err := s.UpsertAgent(store.Agent{
-		ID: rec.ID, Name: rec.Name, Role: rec.Role, Country: rec.Country, Status: rec.Status,
-		Version: rec.Version, Hostname: rec.Hostname, PublicIP: rec.PublicIP,
-	}); err != nil {
-		log.Printf("[mesh] cannot mirror agent enrollment for %s: %v", rec.ID, err)
-	}
-}
-
-// agentTokenDcMax caps the free-text datacenter carried on a minted token
-// (UI-API-REQUESTS §9: trim, empty = absent, sane max length).
 const agentTokenDcMax = 100
-
-// meshApplyEnrollDatacenter applies the token's datacenter to the enrolled
-// agent's server record (phase 26 §9): find-or-create the datacenters row
-// (kind = the token's role, only on CREATE — an existing datacenter keeps
-// its kind), find-or-create the agent's server (role + enrollment name)
-// with that datacenter, and link the agent to it — so GET /api/ui/agents
-// rows carry a.server.datacenter exactly like seeded data. Best effort:
-// enrollment already succeeded; a store failure only means the operator
-// links manually (unchanged pre-26 behavior).
-func meshApplyEnrollDatacenter(rec agentRecord, role, datacenter string) {
-	s, err := MeshStore()
-	if err != nil {
-		noteStoreRetry()
-		return
-	}
-	dc, err := s.DatacenterByName(datacenter)
-	if errors.Is(err, store.ErrNotFound) {
-		if dc.ID, err = s.UpsertDatacenter(store.Datacenter{Kind: role, Name: datacenter}); err != nil {
-			log.Printf("[mesh] enroll datacenter %q: %v", datacenter, err)
-			return
-		}
-	} else if err != nil {
-		log.Printf("[mesh] enroll datacenter lookup %q: %v", datacenter, err)
-		return
-	}
-	dcID := dc.ID
-	sv, err := s.ServerByName(rec.Name)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		if _, err = s.UpsertServer(store.Server{Name: rec.Name, Role: role, DatacenterID: dcID}); err != nil {
-			log.Printf("[mesh] enroll server %q: %v", rec.Name, err)
-			return
-		}
-		if sv, err = s.ServerByName(rec.Name); err != nil {
-			log.Printf("[mesh] enroll server re-fetch %q: %v", rec.Name, err)
-			return
-		}
-	case err != nil:
-		log.Printf("[mesh] enroll server lookup %q: %v", rec.Name, err)
-		return
-	default:
-		if sv.DatacenterID == 0 {
-			// a pre-created server with this name: fill the datacenter without
-			// clobbering an explicit assignment or the server's own role
-			if _, err := s.UpsertServer(store.Server{Name: sv.Name, Role: sv.Role, DatacenterID: dcID, Address: sv.Address}); err != nil {
-				log.Printf("[mesh] enroll server %q dc fill: %v", sv.Name, err)
-			}
-		}
-	}
-	if err := s.LinkAgentServer(rec.ID, sv.ID); err != nil {
-		log.Printf("[mesh] enroll link %s -> server %d: %v", rec.ID, sv.ID, err)
-	}
-}
 
 // ---- enrollment token management (session-authenticated upstream) ----
 
@@ -915,44 +919,84 @@ func agentHasCap(caps []string, cap string) bool {
 	return false
 }
 
-// agentRegistryRename renames one enrolled agent (UI rename action).
-func agentRegistryRename(id, name string) error {
-	agentRegMu.Lock()
-	defer agentRegMu.Unlock()
-	agents, tokens, err := agentRegistryLoad()
-	if err != nil {
-		return err
+func agentAddressTaken(agents []agentRecord, except, addr string) bool {
+	if addr == "" {
+		return false
 	}
-	hit := false
-	for i := range agents {
-		if agents[i].ID == id {
-			agents[i].Name = name
-			hit = true
+	for _, a := range agents {
+		if a.ID == except {
+			continue
+		}
+		if store.CanonicalAgentAddress(a.PublicIP) == addr || store.CanonicalAgentAddress(a.PublicIPOverride) == addr {
+			return true
+		}
+		for _, o := range []*agentPeerObservation{a.ObservedIPv4, a.ObservedIPv6} {
+			if o != nil && store.CanonicalAgentAddress(o.Address) == addr {
+				return true
+			}
 		}
 	}
-	if !hit {
-		return agentErrUnknownAgent
-	}
-	return saveAgentRegistry(agents, tokens)
+	return false
 }
 
-// agentRegistryDelete removes one enrolled agent entirely (UI delete action;
-// the running hub session for a live agent is dropped by the hub itself).
-func agentRegistryDelete(id string) error {
+func agentNameTaken(agents []agentRecord, except, name string) bool {
+	for _, a := range agents {
+		if a.ID != except && store.SameDisplayName(a.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+type agentEditField int
+
+const (
+	agentEditName agentEditField = iota
+	agentEditOverride
+)
+
+// The enrolled identity is selected only by ID. Save the credential registry
+// only after SQLite accepts the entire edit, and restore it on commit failure.
+func editRegisteredAgent(s *store.Store, id string, field agentEditField, value string) error {
 	agentRegMu.Lock()
 	defer agentRegMu.Unlock()
 	agents, tokens, err := agentRegistryLoad()
 	if err != nil {
 		return err
 	}
-	var keep []agentRecord
-	for _, a := range agents {
-		if a.ID != id {
-			keep = append(keep, a)
+	pos := -1
+	for i := range agents {
+		if agents[i].ID == id {
+			pos = i
+			break
 		}
 	}
-	if len(keep) == len(agents) {
+	if pos < 0 {
 		return agentErrUnknownAgent
 	}
-	return saveAgentRegistry(keep, tokens)
+	next := append([]agentRecord(nil), agents...)
+	saved := false
+	save := func() error { e := saveAgentRegistry(next, tokens); saved = e == nil; return e }
+	switch field {
+	case agentEditName:
+		if agentNameTaken(agents, id, value) {
+			return store.ErrNameConflict
+		}
+		next[pos].Name = value
+		err = s.ChangeAgentIdentity(id, &value, save)
+	case agentEditOverride:
+		if agentAddressTaken(agents, id, value) {
+			return store.ErrNameConflict
+		}
+		next[pos].PublicIPOverride = value
+		err = s.ChangeAgentOverride(id, value, save)
+	default:
+		return errors.New("unknown identity edit")
+	}
+	if err != nil && saved {
+		if restore := saveAgentRegistry(agents, tokens); restore != nil {
+			return errors.Join(err, fmt.Errorf("restore agent registry: %w", restore))
+		}
+	}
+	return err
 }

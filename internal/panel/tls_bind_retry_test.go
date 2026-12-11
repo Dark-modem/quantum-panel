@@ -22,6 +22,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -65,35 +66,24 @@ func bindRetryTestServer(addr string, cert *tls.Certificate) *http.Server {
 	}
 }
 
-// stubTLSBindFatal swaps tlsBindFatalf for a panicking stub so an
-// exhausted schedule unwinds the serving goroutine instead of exiting the
-// test process. Returns a channel receiving the formatted fatal message.
-func stubTLSBindFatal(t *testing.T) <-chan string {
-	t.Helper()
-	old := tlsBindFatalf
-	t.Cleanup(func() { tlsBindFatalf = old })
+// Each test configures only the listener it starts.
+func testTLSBindPolicy(delays ...time.Duration) (tlsBindPolicy, <-chan string) {
+	p := defaultTLSBindPolicy()
+	p.delays = delays
 	ch := make(chan string, 1)
-	tlsBindFatalf = func(format string, args ...any) {
+	p.fatalf = func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
 		ch <- msg
-		panic("tlsBindFatalf: " + msg)
+		panic(msg)
 	}
-	return ch
-}
-
-func stubTLSBindDelays(t *testing.T, delays ...time.Duration) {
-	t.Helper()
-	old := tlsBindRetryDelays
-	tlsBindRetryDelays = delays
-	t.Cleanup(func() { tlsBindRetryDelays = old })
+	return p, ch
 }
 
 // TestHTTPSBindRetriesUntilPortFrees: the port is busy on the first
 // attempt and frees while the retry loop is backing off — HTTPS must come
 // up anyway (the RC2 defect: one failed bind disabled HTTPS forever).
 func TestHTTPSBindRetriesUntilPortFrees(t *testing.T) {
-	stubTLSBindDelays(t, 20*time.Millisecond, 30*time.Millisecond, 40*time.Millisecond)
-	fatalMsg := stubTLSBindFatal(t)
+	retry, fatalMsg := testTLSBindPolicy(20*time.Millisecond, 30*time.Millisecond, 40*time.Millisecond)
 
 	// Pick a loopback port and free it, then SCRIPT the first bind attempt
 	// to fail with the transient EADDRINUSE the retry loop exists for;
@@ -103,16 +93,14 @@ func TestHTTPSBindRetriesUntilPortFrees(t *testing.T) {
 	addr := "127.0.0.1:" + strconv.Itoa(pickFreePortForTest(t))
 	srv := bindRetryTestServer(addr, testTLSCert(t))
 	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
-	oldServe := tlsListenAndServeFn
-	attempts := 0
-	tlsListenAndServeFn = func(srv *http.Server) error {
-		attempts++
-		if attempts == 1 {
+	oldServe := retry.serve
+	var attempts atomic.Int32
+	retry.serve = func(srv *http.Server) error {
+		if attempts.Add(1) == 1 {
 			return &net.OpError{Op: "listen", Net: "tcp", Err: &os.SyscallError{Syscall: "listen", Err: syscall.EADDRINUSE}}
 		}
 		return oldServe(srv)
 	}
-	t.Cleanup(func() { tlsListenAndServeFn = oldServe })
 	serving := make(chan string, 1)
 	go func() {
 		defer func() {
@@ -120,7 +108,7 @@ func TestHTTPSBindRetriesUntilPortFrees(t *testing.T) {
 				serving <- fmt.Sprint(r)
 			}
 		}()
-		tlsServeWithRetry(srv)
+		retry.run(srv)
 		serving <- "" // returned without a fatal: not serving anymore
 	}()
 
@@ -136,8 +124,8 @@ func TestHTTPSBindRetriesUntilPortFrees(t *testing.T) {
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("unexpected status %d", resp.StatusCode)
 			}
-			if attempts < 2 {
-				t.Fatalf("endpoint answered after only %d attempts", attempts)
+			if got := attempts.Load(); got < 2 {
+				t.Fatalf("endpoint answered after only %d attempts", got)
 			}
 			select {
 			case msg := <-fatalMsg:
@@ -172,21 +160,18 @@ func pickFreePortForTest(t *testing.T) int {
 // every attempt fails the unit LOUDLY (systemd restarts it; the journal
 // shows why) instead of silently serving plain HTTP forever.
 func TestHTTPSBindFatalAfterExhaustedRetries(t *testing.T) {
-	stubTLSBindDelays(t, 10*time.Millisecond)
-	fatalMsg := stubTLSBindFatal(t)
+	retry, fatalMsg := testTLSBindPolicy(10 * time.Millisecond)
 
 	addr := "127.0.0.1:" + strconv.Itoa(pickFreePortForTest(t))
 	srv := bindRetryTestServer(addr, testTLSCert(t))
 	done := make(chan struct{})
-	oldServe := tlsListenAndServeFn
-	tlsListenAndServeFn = func(*http.Server) error {
+	retry.serve = func(*http.Server) error {
 		return &net.OpError{Op: "listen", Net: "tcp", Err: &os.SyscallError{Syscall: "listen", Err: syscall.EADDRINUSE}} // every attempt fails: the schedule must exhaust
 	}
-	t.Cleanup(func() { tlsListenAndServeFn = oldServe })
 	go func() {
 		defer close(done)
 		defer func() { _ = recover() }() // the stub panics to unwind
-		tlsServeWithRetry(srv)
+		retry.run(srv)
 	}()
 
 	select {
@@ -211,8 +196,7 @@ func TestHTTPSBindFatalAfterExhaustedRetries(t *testing.T) {
 // the TLS config) will not heal by retrying — it is recorded once as
 // E-TLS-08 and the loop returns without failing the unit.
 func TestHTTPSNonBindErrorRecorded(t *testing.T) {
-	stubTLSBindDelays(t, 10*time.Millisecond, 10*time.Millisecond)
-	stubTLSBindFatal(t)
+	retry, _ := testTLSBindPolicy(10*time.Millisecond, 10*time.Millisecond)
 
 	srv := &http.Server{
 		Addr:      "127.0.0.1:0",
@@ -224,16 +208,14 @@ func TestHTTPSNonBindErrorRecorded(t *testing.T) {
 	// error: recorded once, no retry, no unit failure. The failure is
 	// INJECTED via the serve seam so the message is identical on both
 	// gates (the real Windows error text differs, BACKEND-24).
-	oldServe := tlsListenAndServeFn
-	tlsListenAndServeFn = func(*http.Server) error {
+	retry.serve = func(*http.Server) error {
 		// A plain non-bind error whose TEXT is identical on both gates (a
 		// real syscall.ENOENT renders the platform's own message: "no such
 		// file or directory" on Linux, "The system cannot find the file
 		// specified." on Windows).
 		return &fs.PathError{Op: "open", Path: "", Err: errNoSuchFile}
 	}
-	t.Cleanup(func() { tlsListenAndServeFn = oldServe })
-	tlsServeWithRetry(srv) // must return on its own
+	retry.run(srv) // must return on its own
 
 	errMu.Lock()
 	defer errMu.Unlock()

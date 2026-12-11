@@ -271,73 +271,19 @@ function mkMethods() {
   vm.runInContext(`ctbPick('kharej', 'ag-fa1'); ctbPick('iran', 'ag-ir1');`, sandbox);
   assert.equal(vm.runInContext('ctbState.kharej', sandbox), 'ag-fa1', 'the kharej side picks independently');
 
-  // run=1 request assembly + the running state, then the poll converges
-  let resolveRun = null;
-  const boardPayload = { running: false, results: [
-    { method: 'udp-hammer', layer: 'L4', transport: 'udp', ipver: 'both', reachability: 'pass', latency_ms: 41.5, throughput: 1048576, pmtu: 1420, score: 87 },
-    { method: 'icmp-slip', layer: 'L3', transport: 'icmp', ipver: 'v4', reachability: 'blocked', error: 'icmp filtered upstream' },
-    { method: 'tcp-weave', layer: 'L4', transport: 'tcp', ipver: null, reachability: null, latency_ms: null, throughput: null, pmtu: null, score: null },
-  ], best: { method: 'udp-hammer', layer: 'L4', transport: 'udp', ipver: 'both', score: 87, latency_ms: 41.5, throughput: 1048576 }, pmtu: 1420 };
-  apiHandler = (p) => {
-    if (p.includes('run=1')) return new Promise(res => { resolveRun = res; });
-    return boardPayload;
-  };
-  const runP = vm.runInContext('ctbRun()', sandbox);
-  await sleep(10);
-  assert.equal(apiCalls[0].path, '/api/benchmark/method-board?iran=ag-ir1&kharej=ag-fa1&run=1', 'the run fires the §2.23 endpoint with the picked pair and run=1');
-  html = el('ctunBoard').innerHTML;
-  assert.ok(html.includes('Probing every method'), 'the running state names itself while the run is in flight');
-  resolveRun({ running: true, phase: 'probe', cur_method: 'udp-hammer' });
-  await runP;
-  await sleep(20);
-  assert.equal(apiCalls[1].path, '/api/benchmark/method-board?iran=ag-ir1&kharej=ag-fa1', 'the poll re-reads the board without run=1');
-  html = el('ctunBoard').innerHTML;
-  assert.ok(html.includes('udp-hammer') && html.includes('icmp-slip') && html.includes('tcp-weave'), 'all probed methods render as rows');
-  assert.ok(html.includes('Reachable') && html.includes('Blocked'), 'reachability renders its ok/err badges');
-  assert.ok(html.includes('41.5 ms'), 'latency renders with its unit');
-  assert.ok(html.includes('1.0 Mbps'), 'throughput renders through the wire-bps formatter');
-  assert.ok(html.includes('1420'), 'PMTU renders');
-  assert.ok(html.includes('Best method'), 'the best card renders');
-  assert.ok(/id="ctbDeploy"[^>]*disabled/.test(html), 'deploy stays disabled while the backend offers no deploy field');
-  assert.ok(html.includes('Deploy wiring arrives with the backend'), 'the disabled deploy carries its honest hint');
-  assert.ok(html.includes('—') , 'null fields render the em dash in the live table');
-  assert.ok(html.includes('New pair') && html.includes('Run again'), 'the finished board offers run again / new pair');
-
-  // deploy activates only with the backend's additive deploy field
-  apiHandler = () => ({ running: false, results: [{ method: 'udp-hammer', reachability: 'pass', score: 9 }], best: { method: 'udp-hammer' }, deploy: {} });
-  await vm.runInContext('ctbRun()', sandbox);
-  await sleep(20);
-  html = el('ctunBoard').innerHTML;
-  assert.ok(!/id="ctbDeploy"[^>]*disabled/.test(html), 'the deploy field enables the deploy button');
-  await vm.runInContext('ctbDeployBest()', sandbox);
-  const post = apiCalls.find(c => c.method === 'POST');
-  assert.ok(post && post.path === '/api/benchmark/method-board/deploy', 'deploy posts to the board deploy endpoint');
-  // the body is a cross-realm object: compare field-by-field, not by prototype
-  assert.equal(post.body.iran, 'ag-ir1', 'deploy posts the iran side');
-  assert.equal(post.body.kharej, 'ag-fa1', 'deploy posts the kharej side');
-  assert.equal(post.body.method, 'udp-hammer', 'deploy posts the best method');
-
-  // the REAL BACKEND-42 shape: rows[].recommended + the bare `best` string +
-  // iran_name/kharej_name + the wire-bps throughput + the honest unprobed word
-  apiHandler = () => ({ running: false, phase: 'done', iran: 'ag-ir1', kharej: 'ag-fa1',
-    iran_name: 'tehran-1', kharej_name: 'frankfurt-1',
-    rows: [
-      { method: 'udp-hammer', layer: 'L4', transport: 'udp', ipver: 'both', reachability: 'ok', latency_ms: 41.5, throughput: 104857600, pmtu: null, score: 87, recommended: true },
-      { method: 'icmp-slip', layer: 'L3', transport: 'icmp', ipver: 'v4', reachability: 'unprobed', latency_ms: null, throughput: null, score: null },
-      { method: 'tcp-weave', layer: 'L4', transport: 'tcp', ipver: 'v4', reachability: 'ok', latency_ms: 60, throughput: null, score: null, error: 'counters did not move' },
-    ],
-    best: 'udp-hammer', error: '' });
-  vm.runInContext(`ctbState = { iran: 'ag-ir1', kharej: 'ag-fa1', running: false, view: null, timer: null, err: null };`, sandbox);
-  await vm.runInContext('ctbRun()', sandbox);
-  await sleep(20);
-  html = el('ctunBoard').innerHTML;
-  assert.ok(html.includes('tehran-1') && html.includes('frankfurt-1'), 'the board header uses the backend pair names');
-  assert.ok(html.includes('Best method') && html.includes('udp-hammer'), 'the bare best string resolves to the best card');
-  assert.ok(html.includes('104.9 Mbps'), 'the wire-bps throughput formats as Mbps');
-  assert.ok(html.includes('unprobed'), 'an unprobed row keeps its honest word in a dim badge');
-  assert.ok(html.includes('Recommended by the board'), 'the recommended row carries its best-mark');
-  assert.ok(html.includes('counters did not move'), 'a reachable-but-unmeasured row names its error');
-  assert.ok(/id="ctbDeploy"[^>]*disabled/.test(html), 'the real shape ships no deploy field — the button stays honest-disabled');
+  // History stays read-only, even when an old cached response contains a deploy hint.
+  apiHandler = () => ({running:false, iran_name:'tehran-1', kharej_name:'frankfurt-1',
+    rows:[{method:'gre',reachability:'ok',latency_ms:41.5},{method:'other',reachability:'unprobed'}],
+    best:'gre', deploy:{}});
+  await vm.runInContext('ctbRun()',sandbox);
+  assert.equal(apiCalls[0].path,'/api/benchmark/method-board?iran=ag-ir1&kharej=ag-fa1');
+  html=el('ctunBoard').innerHTML;
+  const tableRegion = html.match(/<div\b(?=[^>]*\bclass="[^"]*\bent-tbl-wrap\b[^"]*")(?=[^>]*\brole="region")(?=[^>]*\btabindex="0")(?=[^>]*\baria-label="Method history")[^>]*>\s*(<table\b[^>]*>)/);
+  assert.ok(tableRegion && /class="[^"]*\bent-tbl\b/.test(tableRegion[1]) && /\bbench-results\b/.test(tableRegion[1]),
+    'Method history: shared result table is inside a named, keyboard-focusable scroll region');
+  assert.ok(html.includes('Method history') && html.includes('41.5 ms') && html.includes('unprobed'));
+  assert.ok(!html.includes('Deploy best') && !html.includes('Best method'));
+  assert.ok(!apiCalls.some(c=>c.method==='POST'||c.path.includes('run=1')));
 
   // a failing run renders the honest error with a retry
   vm.runInContext(`ctbState = { iran: 'ag-ir1', kharej: 'ag-fa1', running: false, view: null, timer: null, err: null };`, sandbox);

@@ -233,19 +233,51 @@ func (f *e2eFixture) enrollLinkCatalog(t *testing.T, name string, serverID int64
 	return id, key
 }
 
+// Load the pre-policy multi-engine shape for compatibility/ACK tests. The
+// public create routes are tested separately and must not recreate this data.
+func seedLegacyTopology(t *testing.T, req TopoGenRequest) *topoGenResult {
+	t.Helper()
+	s := meshStoreMust(t)
+	id, e := s.UpsertTopology(store.Topology{Name: req.Name, Enabled: req.Enabled})
+	if e != nil {
+		t.Fatal(e)
+	}
+	out := &topoGenResult{TopologyID: id}
+	for _, side := range [][]int64{req.IranServers, req.ForeignServers} {
+		for _, sid := range side {
+			if e = s.AddTopologyMember(id, sid); e != nil {
+				t.Fatal(e)
+			}
+		}
+	}
+	for _, local := range req.IranServers {
+		for _, remote := range req.ForeignServers {
+			for slot, engine := range req.Engines {
+				tun := store.Tunnel{TopologyID: id, TunnelKey: fmt.Sprintf("legacy-%s-%d-%d-%d", req.Name, local, remote, slot), LocalServerID: local, RemoteServerID: remote, Engine: engine, Enabled: req.Enabled}
+				tun.ID, e = s.UpsertTunnel(tun)
+				if e != nil {
+					t.Fatal(e)
+				}
+				out.Tunnels = append(out.Tunnels, tun)
+			}
+		}
+	}
+	return out
+}
+
 func TestE2EBothShapesDesiredAndReports(t *testing.T) {
 	f := e2eSetup(t)
 
 	// Shape A, per the brief: drak topology = drak pair × foreign pair × 3.
-	gen := meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
+	gen := seedLegacyTopology(t, TopoGenRequest{
 		Name: "drak-hz", IranServers: f.iran[0:2], ForeignServers: f.foreign,
 		TunnelsPerPair: 3, Engines: []string{"matrix", "tinc", "matrix"}, Enabled: true,
 	})
-	if n := len(gen["tunnels"].([]any)); n != 12 {
+	if n := len(gen.Tunnels); n != 12 {
 		t.Fatalf("shape A generate: %d tunnels, want 12", n)
 	}
 	// Second topology on the chekavak pair sharing the foreign servers.
-	meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
+	seedLegacyTopology(t, TopoGenRequest{
 		Name: "chekavak-hz", IranServers: f.iran[2:4], ForeignServers: f.foreign,
 		TunnelsPerPair: 3, Engines: []string{"matrix", "matrix", "tinc"}, Enabled: true,
 	})
@@ -423,11 +455,11 @@ func TestE2EPushSkipsNeverConnectedWithoutDesired(t *testing.T) {
 
 func TestE2EAgentDropKeepsState(t *testing.T) {
 	f := e2eSetup(t)
-	gen := meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
+	gen := seedLegacyTopology(t, TopoGenRequest{
 		Name: "drop-topo", IranServers: f.iran[0:2], ForeignServers: f.foreign,
 		TunnelsPerPair: 1, Engines: []string{"matrix"}, Enabled: true,
 	})
-	if n := len(gen["tunnels"].([]any)); n != 4 {
+	if n := len(gen.Tunnels); n != 4 {
 		t.Fatalf("generate: %d tunnels, want 2×2×1=4", n)
 	}
 	ag, key := f.enrollLinkCatalog(t, "dropper", f.iran[1])
@@ -513,7 +545,7 @@ func TestE2EAgentDropKeepsState(t *testing.T) {
 
 func TestE2Ev1AgentUntouched(t *testing.T) {
 	f := e2eSetup(t)
-	meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
+	seedLegacyTopology(t, TopoGenRequest{
 		Name: "v1-topo", IranServers: f.iran[0:1], ForeignServers: f.foreign,
 		TunnelsPerPair: 1, Engines: []string{"matrix"}, Enabled: true,
 	})
@@ -552,11 +584,11 @@ func TestE2Ev1AgentUntouched(t *testing.T) {
 func TestE2EForwardsWelcomeAndCatalog(t *testing.T) {
 	f := e2eSetup(t)
 
-	gen := meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
+	gen := seedLegacyTopology(t, TopoGenRequest{
 		Name: "drak-hz", IranServers: f.iran[0:2], ForeignServers: f.foreign,
 		TunnelsPerPair: 2, Engines: []string{"matrix", "fake"}, Enabled: true,
 	})
-	topoID := int64(gen["topology_id"].(float64))
+	topoID := gen.TopologyID
 
 	ag, key := f.enrollLinkCatalog(t, "drak-1", f.iran[0])
 	fa := dialFakeAgentV2(t, f.srv, ag, key)

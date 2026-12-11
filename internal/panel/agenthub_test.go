@@ -58,7 +58,9 @@ func agentHubEnrollAgent(t *testing.T, srv *httptest.Server, caps []string) (str
 	if err := json.Unmarshal(raw, &tok); err != nil {
 		t.Fatalf("token decode: %v", err)
 	}
-	enrollBody := fmt.Sprintf(`{"name":"hub-lab","hostname":"node1","os":"linux","arch":"amd64","version":"1.0.0","caps":%s}`, agentTestJSON(t, caps))
+	// This fixture may enroll several agents in one registry. Give each a
+	// distinct display name, just like real operators must.
+	enrollBody := fmt.Sprintf(`{"name":"hub-lab-%s","hostname":"node1","os":"linux","arch":"amd64","version":"1.0.0","caps":%s}`, randHex(8), agentTestJSON(t, caps))
 	req, err := http.NewRequest("POST", srv.URL+"/api/agents/enroll", strings.NewReader(enrollBody))
 	if err != nil {
 		t.Fatalf("enroll req: %v", err)

@@ -250,7 +250,7 @@ func handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	conn := &agentConn{
 		id:      id,
 		ws:      ws,
-		ip:      ClientIP(r), // honors X-Forwarded-For from a trusted loopback proxy
+		ip:      directAgentPeer(r.RemoteAddr), // a transport observation, never a forwarded header
 		runDone: make(chan struct{}),
 		closed:  make(chan struct{}),
 		pending: map[string]chan agentCommandResult{},
@@ -473,6 +473,7 @@ func (c *agentConn) applyHello(h *agentHello) {
 		rec.Status = agentStatusOnline
 		if ip := agentSafePublicIP(c.remoteIP()); ip != "" {
 			rec.PublicIP = ip
+			rec.observe(ip, now)
 		}
 		rec.LastSeen = now
 		if h.Version != "" {

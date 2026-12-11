@@ -97,6 +97,12 @@ async function openWizard(h) {
   await new Promise(r => setTimeout(r, 0));
 }
 
+test('new topology picker only narrows the template list and refuses a stale legacy selection', async()=>{
+  const h=harness();await openWizard(h);h.wiz(`topoCreate.step=4;topoCreate.values.name='review';topoCreateRender()`);
+  const html=h.el('topoCreateBody').innerHTML;assert.ok(html.includes('data-createeng=""'));assert.ok(!html.includes('data-createeng="matrix"')&&!html.includes('data-createeng="gost"'),'historical templates are not new choices');assert.ok(!html.includes('data-createeng="ctunnel"'),'cannot invent CTunnel if the template feed omitted it');
+  h.wiz(`topoCreate.values.engine='matrix'`);await h.sandbox.topoCreateNext();assert.equal(h.calls.filter(c=>c.method==='POST').length,0,'stale form cannot post a disabled core');
+});
+
 test('add topology opens the DC wizard and never creates a topology before the last step', async () => {
   const h = harness();
   h.sandbox.topologyCreate();
@@ -197,7 +203,7 @@ test('completing the wizard makes ONE §2.21.2 call and records the display row'
   h.sandbox.topoCreateNext(); // step 3 -> engine step (no engine picked: the default)
   assert.equal(h.wiz('topoCreate.step'), 4, 'the review-free flow reaches the engine step');
   assert.ok(h.el('topoCreateBody').innerHTML.includes('No engine'), 'the engine step offers the no-engine card');
-  assert.ok(h.el('topoCreateBody').innerHTML.includes('data-createeng="gost"'), 'the engine step offers the template engines');
+  assert.ok(!h.el('topoCreateBody').innerHTML.includes('data-createeng="gost"'), 'legacy template engines are not offered for creation');
   // the final next IS the create: finish is async (§2.21.2 call + anchor row), await it
   await h.sandbox.topoCreateNext();
   const dc = h.calls.find(c => c.url === '/api/mesh/topologies/dc');

@@ -1,14 +1,14 @@
 package store
 
-// engine_jobs.go — engine install jobs (migration 14). The install runs on the
-// agent, so nothing in the browser could show it: a refresh lost the request
-// and the card read «not installed» again. A job row keeps the request and the
-// progress the panel can prove from the agent's own reports, and it outlives
-// the page and the panel process.
+// engine_jobs.go — engine install jobs (migration 14). The durable job and the
+// pending desired document must agree, even if the panel or browser restarts.
 
-import "time"
+import (
+	"database/sql"
+	"fmt"
+	"time"
+)
 
-// EngineInstallJob is one engine installation the panel asked for.
 type EngineInstallJob struct {
 	AgentID    string
 	Engine     string
@@ -19,108 +19,132 @@ type EngineInstallJob struct {
 	Note       string
 }
 
-func clampPercent(p int) int {
-	if p < 0 {
-		return 0
-	}
-	if p > 100 {
-		return 100
-	}
-	return p
-}
+const jobColumns = `agent_id, engine, state, percent, started_at, finished_at, note`
 
-// StartEngineInstallJob records a new install request (a second request for
-// the same engine restarts the job).
+const startInstall = `INSERT INTO engine_install_jobs (` + jobColumns + `)
+	VALUES (?, ?, 'running', ?, ?, 0, ?)
+	ON CONFLICT(agent_id, engine) DO UPDATE SET state='running', percent=excluded.percent,
+	started_at=excluded.started_at, finished_at=0, note=excluded.note
+	WHERE engine_install_jobs.state IN ('done', 'failed')`
+
+// StartEngineInstallJob never restarts an active attempt. The dispatch path
+// uses QueueEngineInstall, which includes this same claim in its transaction.
 func (s *Store) StartEngineInstallJob(agentID, engine string, percent int, note string) error {
-	_, err := s.db.Exec(`INSERT INTO engine_install_jobs (agent_id, engine, state, percent, started_at, finished_at, note)
-		VALUES (?, ?, 'running', ?, ?, 0, ?)
-		ON CONFLICT(agent_id, engine) DO UPDATE SET state='running', percent=excluded.percent,
-		  started_at=excluded.started_at, finished_at=0, note=excluded.note`,
-		agentID, engine, clampPercent(percent), time.Now().Unix(), note)
+	_, err := s.db.Exec(startInstall, agentID, engine, min(99, max(0, percent)), time.Now().Unix(), note)
 	return err
 }
 
-// EngineInstallJob reads one agent's job for one engine.
-func (s *Store) EngineInstallJob(agentID, engine string) (EngineInstallJob, bool, error) {
+// QueueEngineInstall commits the running job, desired flag and exact pending
+// revision together, before the first socket write. active means another
+// request owns the dispatch; !queued && !active means recompile on newer state.
+func (s *Store) QueueEngineInstall(agentID string, serverID int64, before AgentV2State, doc, engine string) (queued, active bool, err error) {
+	if engine != NewManagedCore {
+		return false, false, ErrCoreRestricted
+	}
+	if len(doc) > maxDesiredV2Size {
+		return false, false, fmt.Errorf("desired state too large")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, false, err
+	}
+	defer tx.Rollback()
+	now := time.Now().Unix()
+	res, err := tx.Exec(startInstall, agentID, engine, 20, now, "")
+	if err != nil {
+		return false, false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil || n == 0 {
+		return false, n == 0 && err == nil, err
+	}
+	res, err = tx.Exec(queueCompiledDesiredSQL, doc, agentID, serverID, before.DesiredV2, before.AppliedV2)
+	if err != nil {
+		return false, false, err
+	}
+	n, err = res.RowsAffected()
+	if err != nil || n == 0 {
+		return false, false, err
+	}
+	if _, err = tx.Exec(setAgentEngineDesiredSQL, agentID, engine, 1, now); err != nil {
+		return false, false, err
+	}
+	if err = tx.Commit(); err != nil {
+		return false, false, err
+	}
+	return true, false, nil
+}
+
+func scanInstall(row *sql.Row) (EngineInstallJob, bool, error) {
 	var j EngineInstallJob
-	err := s.db.QueryRow(`SELECT agent_id, engine, state, percent, started_at, finished_at, note
-		FROM engine_install_jobs WHERE agent_id=? AND engine=?`, agentID, engine).
-		Scan(&j.AgentID, &j.Engine, &j.State, &j.Percent, &j.StartedAt, &j.FinishedAt, &j.Note)
+	err := row.Scan(&j.AgentID, &j.Engine, &j.State, &j.Percent, &j.StartedAt, &j.FinishedAt, &j.Note)
 	if isNoRows(err) {
+		return j, false, nil
+	}
+	return j, err == nil, err
+}
+
+func (s *Store) EngineInstallJob(agentID, engine string) (EngineInstallJob, bool, error) {
+	return scanInstall(s.db.QueryRow(`SELECT `+jobColumns+` FROM engine_install_jobs WHERE agent_id=? AND engine=?`, agentID, engine))
+}
+
+// A report (or NACK) is evidence only for the current document, and only if
+// that document enables this engine. A retry atomically replaces the document
+// with a new revision. Check it inside the UPDATE, never on a prior read.
+const installRevisionFence = ` AND EXISTS (SELECT 1 FROM (
+	SELECT COALESCE(NULLIF(desired_v2,''), NULLIF(applied_v2,'')) AS doc FROM agents WHERE id=?1
+	) AS a, json_each(a.doc,'$.engines') AS e WHERE json_extract(a.doc,'$.revision')=?7
+	AND json_extract(e.value,'$.id')=?2 AND json_extract(e.value,'$.enabled')=1)`
+
+func (s *Store) changeInstall(agentID, engine, state string, percent int, note, revision string) (EngineInstallJob, bool, error) {
+	query := `UPDATE engine_install_jobs SET state=?3,
+		percent=CASE ?3 WHEN 'done' THEN 100 WHEN 'running' THEN MAX(percent,?4) ELSE percent END,
+		finished_at=CASE WHEN ?3='running' THEN 0 ELSE ?5 END,
+		note=CASE WHEN ?6='' OR (?3='running' AND ?4 < percent) THEN note ELSE ?6 END
+		WHERE agent_id=?1 AND engine=?2 AND state='running'`
+	args := []any{agentID, engine, state, min(99, max(0, percent)), time.Now().Unix(), note}
+	if revision != "" {
+		query += installRevisionFence
+		args = append(args, revision)
+	}
+	return scanInstall(s.db.QueryRow(query+` RETURNING `+jobColumns, args...))
+}
+
+func (s *Store) AdvanceEngineInstallJob(agentID, engine string, percent int, note string) (EngineInstallJob, bool, error) {
+	return s.changeInstall(agentID, engine, "running", percent, note, "")
+}
+func (s *Store) FinishEngineInstallJob(agentID, engine, note string) (EngineInstallJob, bool, error) {
+	return s.changeInstall(agentID, engine, "done", 100, note, "")
+}
+func (s *Store) FailEngineInstallJob(agentID, engine, note string) (EngineInstallJob, bool, error) {
+	return s.changeInstall(agentID, engine, "failed", 0, note, "")
+}
+
+// ObserveEngineInstallJob applies evidence scoped to an actual desired revision.
+// An ACK alone never proves installation. An unversioned report cannot close a retry.
+func (s *Store) ObserveEngineInstallJob(agentID, engine, revision string, percent int, installed bool, failure string) (EngineInstallJob, bool, error) {
+	if revision == "" {
 		return EngineInstallJob{}, false, nil
 	}
-	if err != nil {
-		return EngineInstallJob{}, false, err
+	state := "running"
+	if failure != "" {
+		state = "failed"
+	} else if installed {
+		state = "done"
 	}
-	return j, true, nil
+	return s.changeInstall(agentID, engine, state, percent, failure, revision)
 }
 
-// AdvanceEngineInstallJob raises the percent of a RUNNING job. It never lowers
-// it and never reaches 100: only FinishEngineInstallJob closes a job.
-func (s *Store) AdvanceEngineInstallJob(agentID, engine string, percent int, note string) (EngineInstallJob, bool, error) {
-	j, ok, err := s.EngineInstallJob(agentID, engine)
-	if err != nil || !ok || j.State != "running" {
-		return j, false, err
-	}
-	next := clampPercent(percent)
-	if next < j.Percent {
-		next = j.Percent
-	}
-	if next > 99 {
-		next = 99
-	}
-	if note == "" {
-		note = j.Note
-	}
-	if next == j.Percent && note == j.Note {
-		return j, true, nil
-	}
-	if _, err = s.db.Exec(`UPDATE engine_install_jobs SET percent=?, note=? WHERE agent_id=? AND engine=?`,
-		next, note, agentID, engine); err != nil {
-		return j, false, err
-	}
-	j.Percent, j.Note = next, note
-	return j, true, nil
-}
-
-// FinishEngineInstallJob closes a running job at 100%. ok=false means there was
-// no running job (a finish reported twice is not an event).
-func (s *Store) FinishEngineInstallJob(agentID, engine, note string) (EngineInstallJob, bool, error) {
-	j, ok, err := s.EngineInstallJob(agentID, engine)
-	if err != nil || !ok || j.State != "running" {
-		return j, false, err
-	}
-	now := time.Now().Unix()
-	if note == "" {
-		note = j.Note
-	}
-	if _, err = s.db.Exec(`UPDATE engine_install_jobs SET state='done', percent=100, finished_at=?, note=?
-		WHERE agent_id=? AND engine=?`, now, note, agentID, engine); err != nil {
-		return j, false, err
-	}
-	j.State, j.Percent, j.FinishedAt, j.Note = "done", 100, now, note
-	return j, true, nil
-}
-
-// FailEngineInstallJob closes a running job with the reason the agent gave.
-func (s *Store) FailEngineInstallJob(agentID, engine, note string) (EngineInstallJob, bool, error) {
-	j, ok, err := s.EngineInstallJob(agentID, engine)
-	if err != nil || !ok || j.State != "running" {
-		return j, false, err
-	}
-	now := time.Now().Unix()
-	if _, err = s.db.Exec(`UPDATE engine_install_jobs SET state='failed', finished_at=?, note=?
-		WHERE agent_id=? AND engine=?`, now, note, agentID, engine); err != nil {
-		return j, false, err
-	}
-	j.State, j.FinishedAt, j.Note = "failed", now, note
-	return j, true, nil
+// RecoverOrphanInstall closes only a local, running tracker for an enrolled
+// row that has never recorded a pending/applied/acknowledged document. Age
+// and offline status are not evidence. No desired flag or wire state changes.
+func (s *Store) RecoverOrphanInstall(agentID, engine string) (EngineInstallJob, bool, error) {
+	return scanInstall(s.db.QueryRow(`UPDATE engine_install_jobs SET state='failed', finished_at=?, note='Recovered local tracker: no desired document; remote install state unknown' WHERE agent_id=? AND engine=? AND state='running' AND EXISTS(SELECT 1 FROM agents WHERE id=engine_install_jobs.agent_id AND desired_v2='' AND applied_v2='' AND last_ack='' AND applied_revision='') RETURNING `+jobColumns, time.Now().Unix(), agentID, engine))
 }
 
 // EngineInstallJobs lists one agent's jobs keyed by engine.
 func (s *Store) EngineInstallJobs(agentID string) (map[string]EngineInstallJob, error) {
-	rows, err := s.db.Query(`SELECT agent_id, engine, state, percent, started_at, finished_at, note
-		FROM engine_install_jobs WHERE agent_id=?`, agentID)
+	rows, err := s.db.Query(`SELECT `+jobColumns+` FROM engine_install_jobs WHERE agent_id=?`, agentID)
 	if err != nil {
 		return nil, err
 	}

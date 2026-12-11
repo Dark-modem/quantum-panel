@@ -75,6 +75,9 @@ func GenerateTopology(req TopoGenRequest) (*topoGenResult, error) {
 		if !engineIDRe.MatchString(e) {
 			return nil, fmt.Errorf("invalid engine id %q", e)
 		}
+		if e != store.NewManagedCore {
+			return nil, store.ErrCoreRestricted
+		}
 	}
 	for i, p := range req.EngineParams {
 		if len(p) > 16<<10 {
@@ -119,6 +122,15 @@ func GenerateTopology(req TopoGenRequest) (*topoGenResult, error) {
 		return nil, err
 	}
 
+	// A generate request also writes group power, membership and per-slot
+	// configuration. Never reinterpret an existing legacy group as a new one.
+	var legacy bool
+	if err := s.DB().QueryRow(`SELECT EXISTS(SELECT 1 FROM tunnels t JOIN topologies p ON p.id=t.topology_id WHERE p.name=? AND t.engine<>?)`, req.Name, store.NewManagedCore).Scan(&legacy); err != nil {
+		return nil, err
+	}
+	if legacy {
+		return nil, store.ErrCoreRestricted
+	}
 	topo, err := s.UpsertTopology(store.Topology{
 		Name: req.Name, Enabled: req.Enabled,
 		HealthCheck: string(req.HealthCheck), Failover: string(req.Failover),
@@ -149,7 +161,7 @@ func GenerateTopology(req TopoGenRequest) (*topoGenResult, error) {
 				if len(req.EngineParams) == req.TunnelsPerPair {
 					params = string(req.EngineParams[slot])
 				}
-				tid, err := s.UpsertTunnel(store.Tunnel{
+				tid, err := s.UpsertManagedTunnel(store.Tunnel{
 					TunnelKey:      key,
 					TopologyID:     topo,
 					LocalServerID:  local.ID,
