@@ -512,17 +512,17 @@ func TestPhase45CompileDesiredNewEnginesHostile(t *testing.T) {
 		return resp.StatusCode
 	}
 	// oversized params (>16 KiB) rejected
-	big := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(sv) + `,"tunnel_key":"p45-big","engine":"hysteria","enabled":false,"engine_params":{"pad":"` + strings.Repeat("x", 17<<10) + `"}}`
+	big := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(peer) + `,"tunnel_key":"p45-big","engine":"ctunnel","enabled":false,"engine_params":{"pad":"` + strings.Repeat("x", 17<<10) + `"}}`
 	if code := post(big); code == 200 {
 		t.Fatalf("oversized engine_params accepted")
 	}
 	// invalid JSON params rejected
-	bad := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(sv) + `,"tunnel_key":"p45-badjson","engine":"hysteria","enabled":false,"engine_params":{"auth_password":}}`
+	bad := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(peer) + `,"tunnel_key":"p45-badjson","engine":"ctunnel","enabled":false,"engine_params":{"auth_password":}}`
 	if code := post(bad); code == 200 {
 		t.Fatalf("invalid JSON engine_params accepted")
 	}
 	// hostile engine id rejected
-	badEng := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(sv) + `,"tunnel_key":"p45-badeng","engine":"hysteria; rm -rf /","enabled":false}`
+	badEng := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(peer) + `,"tunnel_key":"p45-badeng","engine":"hysteria; rm -rf /","enabled":false}`
 	if code := post(badEng); code == 200 {
 		t.Fatalf("hostile engine id accepted")
 	}
@@ -531,33 +531,25 @@ func TestPhase45CompileDesiredNewEnginesHostile(t *testing.T) {
 	if err := s.SetAgentV2Session("agt_0a0a0a0a0a0a", 2, `[{"id":"matrix"}]`); err != nil {
 		t.Fatal(err)
 	}
-	noCatalog := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(sv) + `,"tunnel_key":"p45-nocat","engine":"hysteria","enabled":false}`
+	noCatalog := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(peer) + `,"tunnel_key":"p45-nocat","engine":"ctunnel","enabled":false}`
 	if code := post(noCatalog); code == 200 {
 		t.Fatalf("engine outside the reported catalog accepted")
 	}
-	if err := s.SetAgentV2Session("agt_0a0a0a0a0a0a", 2, `[{"id":"hysteria","version":"2.14.0","params_schema":{"server_addr":"0.0.0.0:36712"}}]`); err != nil {
+	if err := s.SetAgentV2Session("agt_0a0a0a0a0a0a", 2, `[{"id":"ctunnel","version":"2.0.0","params_schema":{"server_addr":"0.0.0.0:36712"}}]`); err != nil {
 		t.Fatal(err)
 	}
-	inCatalog := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(sv) + `,"tunnel_key":"p45-incat","engine":"hysteria","enabled":false,"engine_params":{"server_side":"p45-fr","server_addr":"0.0.0.0:36712","auth_password":"pw"}}`
+	inCatalog := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(peer) + `,"tunnel_key":"p45-incat","engine":"ctunnel","enabled":false,"engine_params":{"server_side":"p45-fr","server_addr":"0.0.0.0:36712","auth_password":"pw"}}`
 	if code := post(inCatalog); code != 200 {
-		t.Fatalf("catalog-reported hysteria refused: %d", code)
+		t.Fatalf("catalog-reported eligible core refused: %d", code)
 	}
 	// wrong-typed values ride the acceptance verbatim (agent-side fail-safe)
-	wrongType := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(sv) + `,"tunnel_key":"p45-wrongtype","engine":"hysteria","enabled":false,"engine_params":{"socks_port":"abc","unknown_field":[1,2,3]}}`
+	wrongType := `{"topology_id":1,"local_server_id":` + itoa64(sv) + `,"remote_server_id":` + itoa64(peer) + `,"tunnel_key":"p45-wrongtype","engine":"ctunnel","enabled":false,"engine_params":{"socks_port":"abc","unknown_field":[1,2,3]}}`
 	if code := post(wrongType); code != 200 {
 		t.Fatalf("wrong-typed params must be accepted verbatim (agent validates): %d", code)
 	}
 }
 
-func TestPhase45MethodBoardNewEnginesRun(t *testing.T) {
-	// TASK-3 hermetic: the board enumerates + probes the NEW engines and
-	// their manifest methods (the join with the REAL landed shapes).
-	st, ctl := mboardProbeFixture(t)
-	ctl.arming = true
-	ctl.armDelay = 40 * time.Millisecond
-	ctl.latencyDelay = 20 * time.Millisecond
-	ctl.autoSample = true
-
+func TestPhase45MethodBoardNewEngineRows(t *testing.T) {
 	// the manifest seam: two sing-box rows — vless (implemented by the
 	// driver) and openvpn (PUBLISHED by the core manifest but not in the
 	// driver's exposed set — the board must still enumerate it and probe
@@ -600,51 +592,13 @@ func TestPhase45MethodBoardNewEnginesRun(t *testing.T) {
 		t.Fatalf("manifest join candidates: %v", extra)
 	}
 
-	// the hysteria ENGINE row renders the grounded metadata (methodCatalog)
-	st.probeOne("hysteria")
-	if len(st.rows) != 1 || st.rows[0].Engine != "hysteria" {
-		t.Fatalf("hysteria rows: %+v", st.rows)
+	rows := unprobedRows([]string{"hysteria", "vless", "openvpn"})
+	if len(rows) != 3 || rows[0].Engine != "hysteria" || rows[0].Layer != "l4" || rows[0].Transport != "udp" || rows[0].IPVer != "v4+v6" || rows[1].Engine != "singbox" || rows[1].Method != "vless" || rows[1].Transport != "tcp" || rows[2].Engine != "singbox" || rows[2].Method != "openvpn" {
+		t.Fatalf("catalog identity: %+v", rows)
 	}
-	r := st.rows[0]
-	if r.Reachability != "ok" || r.Layer != "l4" || r.Transport != "udp" || r.IPVer != "v4+v6" {
-		t.Fatalf("hysteria row: %+v", r)
-	}
-	if r.Score == nil || r.Score.(int) <= 0 {
-		t.Fatalf("hysteria measured row must score: %+v", r)
-	}
-
-	// the vless MANIFEST row rides engine "singbox" with the manifest's
-	// own columns (layer lowercased, transport/ipver verbatim)
-	st.probeOne("vless")
-	if len(st.rows) != 2 {
-		t.Fatalf("rows after vless: %d", len(st.rows))
-	}
-	r = st.rows[1]
-	if r.Engine != "singbox" || r.Method != "vless" || r.Layer != "l4" || r.Transport != "tcp" || r.IPVer != "both" {
-		t.Fatalf("vless manifest row: %+v", r)
-	}
-	if r.Reachability != "ok" || r.Score == nil {
-		t.Fatalf("vless row: %+v", r)
-	}
-
-	// a protocol the driver does NOT expose probes honestly: converge
-	// reaches no verdict → timeout row, score 0, tunnel torn down
-	ctl.arming = false
-	st.probeOne("openvpn")
-	if len(st.rows) != 3 {
-		t.Fatalf("rows after openvpn: %d", len(st.rows))
-	}
-	r = st.rows[2]
-	if r.Engine != "singbox" || r.Method != "openvpn" || r.Reachability != "converge-timeout" || r.Score.(int) != 0 {
-		t.Fatalf("openvpn honest row: %+v", r)
-	}
-	tuns, err := st.store.ListTunnels(st.topoID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tn := range tuns {
-		if strings.HasPrefix(tn.TunnelKey, "mprobe-") {
-			t.Fatalf("probe tunnel %s was not torn down", tn.TunnelKey)
+	for _, r := range rows {
+		if r.Reachability != "unprobed" || r.Score != nil || r.Recommended {
+			t.Fatal("catalog presence is not a measurement")
 		}
 	}
 }

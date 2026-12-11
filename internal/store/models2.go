@@ -10,10 +10,13 @@
 package store
 
 import (
+	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/netip"
 	"strings"
 	"time"
 )
@@ -165,26 +168,14 @@ func (s *Store) SetTopologyBalancing(id int64, healthCheckJSON, failoverJSON str
 	return requireRow(res)
 }
 
-// DeleteTopology removes the topology and everything scoped to it (members,
-// tunnels, weights, forwards). Servers survive: they are inventory.
+// DeleteTopology removes an empty group only. Foreign keys are checked in
+// the same write; a confirmation cannot authorize deleting other records.
 func (s *Store) DeleteTopology(id int64) error {
-	tx, err := s.db.Begin()
+	res, err := s.db.Exec(`DELETE FROM topologies WHERE id=?`, id)
 	if err != nil {
-		return err
+		return wrapFK(err)
 	}
-	defer func() { _ = tx.Rollback() }()
-	for _, stmt := range []string{
-		`DELETE FROM weight_policies WHERE topology_id = ?`,
-		`DELETE FROM forward_rules WHERE topology_id = ?`,
-		`DELETE FROM tunnels WHERE topology_id = ?`,
-		`DELETE FROM topology_members WHERE topology_id = ?`,
-		`DELETE FROM topologies WHERE id = ?`,
-	} {
-		if _, err := tx.Exec(stmt, id); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return requireRow(res)
 }
 
 // ---- tunnels: get, update, delete ---------------------------------------
@@ -200,33 +191,41 @@ func (s *Store) UpdateTunnel(t Tunnel) error {
 	if err := validJSONOrEmpty(t.EngineParams); err != nil {
 		return fmt.Errorf("engine_params: %v", err)
 	}
-	res, err := s.db.Exec(`UPDATE tunnels SET engine = ?, engine_params = ?, enabled = ? WHERE id = ?`,
-		t.Engine, t.EngineParams, boolInt(t.Enabled), t.ID)
+	res, err := s.db.Exec(`UPDATE tunnels SET engine=?1,engine_params=?2,enabled=?3
+		WHERE id=?4 AND tunnel_key=?5 AND topology_id=?6 AND local_server_id=?7 AND remote_server_id=?8
+		AND ?7<>?8 AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=?6 AND server_id=?7)
+		AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=?6 AND server_id=?8)`,
+		t.Engine, t.EngineParams, boolInt(t.Enabled), t.ID, t.TunnelKey, t.TopologyID, t.LocalServerID, t.RemoteServerID)
 	if err != nil {
 		return wrapFK(err)
 	}
-	return requireRow(res)
+	if err = requireRow(res); err == ErrNotFound {
+		if _, e := s.GetTunnel(t.ID); e != nil {
+			return e
+		}
+		return fmt.Errorf("%w: the tunnel's original endpoints must both be topology members", ErrRelationship)
+	}
+	return err
 }
 
 func (s *Store) DeleteTunnel(id int64) error {
-	tx, err := s.db.Begin()
+	// The original foreign keys protect weights, forwards and raw samples.
+	// Newer history tables have no FK; letting SQLite later reuse this ID
+	// would attach somebody else's accounting/events to the new tunnel.
+	res, err := s.db.Exec(`DELETE FROM tunnels WHERE id=?1
+		AND NOT EXISTS(SELECT 1 FROM traffic_hourly WHERE tunnel_id=?1)
+		AND NOT EXISTS(SELECT 1 FROM tunnel_events WHERE tunnel_id=?1)
+		AND NOT EXISTS(SELECT 1 FROM tunnel_proc WHERE tunnel_id=?1)`, id)
 	if err != nil {
-		return err
+		return wrapFK(err)
 	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`DELETE FROM weight_policies WHERE tunnel_id = ?`, id); err != nil {
-		return err
+	if err = requireRow(res); err == ErrNotFound {
+		if _, e := s.GetTunnel(id); e != nil {
+			return e
+		}
+		return fmt.Errorf("%w: tunnel has recorded history", ErrRelationship)
 	}
-	if _, err := tx.Exec(`DELETE FROM forward_rules WHERE tunnel_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM traffic_samples WHERE tunnel_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM tunnels WHERE id = ?`, id); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return err
 }
 
 // TunnelsBetween lists the tunnels of one (local, remote) server pair
@@ -435,6 +434,9 @@ func (s *Store) SetPendingDesiredV2(id, desiredJSON string) error {
 	return requireRow(res)
 }
 
+const queueCompiledDesiredSQL = `UPDATE agents SET desired_v2 = ?
+	WHERE id = ? AND server_id = ? AND desired_v2 = ? AND applied_v2 = ?`
+
 // QueueCompiledDesiredV2 publishes a compile only if its link and the
 // desired state it was based on are still current. A concurrent push or
 // ACK must not be overwritten by a compile based on an earlier read.
@@ -442,9 +444,7 @@ func (s *Store) QueueCompiledDesiredV2(id string, serverID int64, before AgentV2
 	if len(desiredJSON) > maxDesiredV2Size {
 		return false, fmt.Errorf("desired state too large")
 	}
-	res, err := s.db.Exec(`UPDATE agents SET desired_v2 = ?
-		WHERE id = ? AND server_id = ? AND desired_v2 = ? AND applied_v2 = ?`,
-		desiredJSON, id, serverID, before.DesiredV2, before.AppliedV2)
+	res, err := s.db.Exec(queueCompiledDesiredSQL, desiredJSON, id, serverID, before.DesiredV2, before.AppliedV2)
 	if err != nil {
 		return false, err
 	}
@@ -456,42 +456,107 @@ func (s *Store) QueueCompiledDesiredV2(id string, serverID int64, before AgentV2
 // ok clears the pending row and moves applied_revision; failure keeps the
 // pending row and records last_error (the compiler re-pushes on change).
 func (s *Store) AckDesiredV2(id, revision string, ok bool, ackErr string) (bool, error) {
-	pending, err := scanOne(s, `SELECT desired_v2 FROM agents WHERE id = ?`,
-		func(p *string) []any { return []any{p} }, id)
-	if err != nil {
-		return false, err
-	}
-	var doc map[string]json.RawMessage
-	var pendingRevision string
-	if pending == "" || revision == "" || json.Unmarshal([]byte(pending), &doc) != nil ||
-		json.Unmarshal(doc["revision"], &pendingRevision) != nil || pendingRevision != revision {
-		return false, nil // no matching pending revision
-	}
-	ackJSON := fmt.Sprintf(`{"revision":%q,"ok":%t,"error":%q,"at":%d}`, revision, ok, ackErr, time.Now().Unix())
-	// Match the same document on write: a newer push can replace it after
-	// the read above. Only the document whose revision matched may be acked.
-	var res sql.Result
-	if ok {
-		res, err = s.db.Exec(`UPDATE agents SET applied_v2 = desired_v2, desired_v2 = '', applied_revision = ?, last_ack = ?, last_error = ''
-			WHERE id = ? AND desired_v2 = ?`, revision, ackJSON, id, pending)
-	} else {
-		res, err = s.db.Exec(`UPDATE agents SET last_ack = ?, last_error = ?
-			WHERE id = ? AND desired_v2 = ?`, ackJSON, ackErr, id, pending)
-	}
-	if err != nil {
-		return true, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	matched, _, err := s.AckDesiredV2Jobs(id, revision, ok, ackErr)
+	return matched, err
 }
 
-// LinkAgentServer attaches an enrolled agent to its configured server.
+// AckDesiredV2Jobs returns only terminal transitions that committed with the
+// ACK. An ACK never proves installation; a rejection fails running installs
+// enabled by that exact document. Duplicate or superseded ACKs emit no result.
+func (s *Store) AckDesiredV2Jobs(id, revision string, ok bool, ackErr string) (bool, []EngineInstallJob, error) {
+	pending, err := scanOne(s, `SELECT desired_v2 FROM agents WHERE id=?`, func(p *string) []any { return []any{p} }, id)
+	if err != nil {
+		return false, nil, err
+	}
+	var doc struct {
+		Revision string `json:"revision"`
+	}
+	if revision == "" || json.Unmarshal([]byte(pending), &doc) != nil || doc.Revision != revision {
+		return false, nil, nil
+	}
+	now := time.Now().Unix()
+	ackJSON := fmt.Sprintf(`{"revision":%q,"ok":%t,"error":%q,"at":%d}`, revision, ok, ackErr, now)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, nil, err
+	}
+	defer tx.Rollback()
+	var res sql.Result
+	if ok {
+		res, err = tx.Exec(`UPDATE agents SET applied_v2=desired_v2, desired_v2='', applied_revision=?, last_ack=?, last_error='' WHERE id=? AND desired_v2=?`, revision, ackJSON, id, pending)
+	} else {
+		res, err = tx.Exec(`UPDATE agents SET last_ack=?,last_error=? WHERE id=? AND desired_v2=?`, ackJSON, ackErr, id, pending)
+	}
+	if err != nil {
+		return false, nil, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil || n == 0 {
+		return false, nil, err
+	}
+	var failed []EngineInstallJob
+	if !ok {
+		note := "desired document rejected"
+		if ackErr != "" {
+			note += ": " + ackErr
+		}
+		rows, e := tx.Query(`UPDATE engine_install_jobs SET state='failed',finished_at=?,note=? WHERE agent_id=? AND state='running'
+			AND engine IN(SELECT json_extract(value,'$.id') FROM json_each(?,'$.engines') WHERE json_extract(value,'$.enabled')=1) RETURNING `+jobColumns, now, note, id, pending)
+		if e != nil {
+			return false, nil, e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var j EngineInstallJob
+			if e = rows.Scan(&j.AgentID, &j.Engine, &j.State, &j.Percent, &j.StartedAt, &j.FinishedAt, &j.Note); e != nil {
+				return false, nil, e
+			}
+			failed = append(failed, j)
+		}
+		if e = rows.Err(); e != nil {
+			return false, nil, e
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return false, nil, err
+	}
+	return true, failed, nil
+}
+
+// The source may be an old, partially wired DB: check tunnels directly as
+// well as membership. No online/enabled filter belongs in a relationship gate.
+const agentFreeOfWork = `NOT EXISTS(SELECT 1 FROM topology_members m WHERE m.server_id=agents.server_id)
+	AND NOT EXISTS(SELECT 1 FROM tunnels t WHERE agents.server_id IN(t.local_server_id,t.remote_server_id))
+	AND NOT EXISTS(SELECT 1 FROM engine_install_jobs j WHERE j.agent_id=agents.id AND j.state='running')`
+
+// AgentDecommissionPreflight reads an exact SQLite snapshot. Acceptance of
+// this check alone is never authority to remove credentials or host files.
+func (s *Store) AgentDecommissionPreflight(id string) error {
+	var free bool
+	err := s.db.QueryRow(`SELECT (`+agentFreeOfWork+`) AND desired_v2='' FROM agents WHERE id=?`, id).Scan(&free)
+	if err != nil {
+		return wrapNotFound(err)
+	}
+	if !free {
+		return fmt.Errorf("%w: agent has membership, tunnel or pending work", ErrRelationship)
+	}
+	return nil
+}
+
 func (s *Store) LinkAgentServer(agentID string, serverID int64) error {
-	res, err := s.db.Exec(`UPDATE agents SET server_id = ? WHERE id = ?`, serverID, agentID)
+	res, err := s.db.Exec(`UPDATE agents SET server_id=?2 WHERE id=?1
+		AND (server_id IS ?2 OR `+agentFreeOfWork+`)
+		AND NOT EXISTS(SELECT 1 FROM agents other WHERE other.server_id=?2 AND other.id<>?1)`, agentID, nullInt(serverID))
 	if err != nil {
 		return wrapFK(err)
 	}
-	return requireRow(res)
+	if err = requireRow(res); err == ErrNotFound {
+		if _, e := s.GetAgent(agentID); e != nil {
+			return e
+		}
+		return fmt.Errorf("%w: detach dependencies first and choose an unclaimed server", ErrRelationship)
+	}
+	return err
 }
 
 // MarkStaleAgents flips agents whose last_seen is older than staleAfter to
@@ -717,21 +782,208 @@ func validJSON(s string) error {
 	return json.Unmarshal([]byte(s), &v)
 }
 
-// SetAgentName renames an agent row (UI rename action).
-func (s *Store) SetAgentName(id, name string) error {
-	res, err := s.db.Exec(`UPDATE agents SET name = ? WHERE id = ?`, name, id)
-	if err != nil {
-		return err
+// CanonicalAgentAddress normalizes literal address evidence only. Never
+// resolve a hostname or confuse a mapped IPv4 with a second IPv6 address.
+func CanonicalAgentAddress(raw string) string {
+	a, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil || a.Zone() != "" {
+		return ""
 	}
-	return requireRow(res)
+	a = a.Unmap()
+	if !a.IsGlobalUnicast() {
+		return ""
+	}
+	return a.String()
 }
 
-// DeleteAgent removes an agent row entirely (UI delete action; the registry
-// record and its credential are removed by the caller).
-func (s *Store) DeleteAgent(id string) error {
-	res, err := s.db.Exec(`DELETE FROM agents WHERE id = ?`, id)
+// Keep registry-backed writes on one physical SQLite connection through
+// COMMIT cleanup. A rejected deferred FK leaves SQLite in the transaction,
+// even after database/sql has marked the Tx done.
+func (s *Store) withIdentityTx(write func(*sql.Tx) error) error {
+	ctx := context.Background()
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return err
 	}
-	return requireRow(res)
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = write(tx); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		if _, e := conn.ExecContext(ctx, `ROLLBACK`); e != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+		return err
+	}
+	return nil
+}
+
+// Run after taking the SQLite writer lock. The current agent may use its
+// own linked server address, but must not claim another inventory record.
+func checkIdentityInventory(tx *sql.Tx, id, wantName, wantIP string) error {
+	rows, err := tx.Query(`SELECT name,address,'' FROM servers WHERE id IS NOT (SELECT server_id FROM agents WHERE id=?1)
+		UNION ALL SELECT name,public_ip,public_ip_override FROM agents WHERE id<>?1`, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, ip, override string
+		if err = rows.Scan(&name, &ip, &override); err != nil {
+			return err
+		}
+		if (wantName != "" && SameDisplayName(name, wantName)) || (wantIP != "" && (CanonicalAgentAddress(ip) == wantIP || CanonicalAgentAddress(override) == wantIP)) {
+			return ErrNameConflict
+		}
+	}
+	return rows.Err()
+}
+
+// EnrollIdentity inserts only an unlinked identity. The first statement
+// takes the SQLite writer lock, so inventory validation and token/registry
+// publication see exactly the state against which this insert will commit.
+func (s *Store) EnrollIdentity(a Agent, dcName string, publish func(Datacenter) error) error {
+	return s.withIdentityTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`INSERT INTO agents(id,name,role,country,status,version,hostname,arch,os,public_ip) VALUES(?,?,?,?,?,?,?,?,?,?)`, a.ID, a.Name, a.Role, a.Country, a.Status, a.Version, a.Hostname, a.Arch, a.OS, a.PublicIP); err != nil {
+			return err
+		}
+		if err := checkIdentityInventory(tx, a.ID, a.Name, a.PublicIP); err != nil {
+			return err
+		}
+		var dc Datacenter
+		if dcName != "" {
+			drs, e := tx.Query(`SELECT id,name,kind,datacenter_en FROM datacenters`)
+			if e != nil {
+				return e
+			}
+			for drs.Next() {
+				var candidate Datacenter
+				if e = drs.Scan(&candidate.ID, &candidate.Name, &candidate.Kind, &candidate.DatacenterEN); e != nil {
+					drs.Close()
+					return e
+				}
+				if SameDisplayName(candidate.Name, dcName) {
+					if dc.ID != 0 || candidate.Kind != a.Role {
+						drs.Close()
+						return fmt.Errorf("%w: datacenter is ambiguous or belongs to a different role", ErrRelationship)
+					}
+					dc = candidate
+				}
+			}
+			if e = drs.Err(); e != nil {
+				drs.Close()
+				return e
+			}
+			drs.Close()
+			if dc.ID == 0 {
+				dc.Name, dc.Kind = dcName, a.Role
+				err := tx.QueryRow(`INSERT INTO datacenters(name,kind,created_at) VALUES(?,?,?) RETURNING id`, dc.Name, dc.Kind, time.Now().Unix()).Scan(&dc.ID)
+				if err != nil {
+					return err
+				}
+			}
+		}
+		return publish(dc)
+	})
+}
+
+func (s *Store) ChangeAgentOverride(id, ip string, save func() error) error {
+	if ip != "" {
+		canonical := CanonicalAgentAddress(ip)
+		if canonical == "" {
+			return fmt.Errorf("invalid address override")
+		}
+		ip = canonical
+	}
+	return s.withIdentityTx(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE agents SET public_ip_override=? WHERE id=?`, ip, id)
+		if err != nil {
+			return err
+		}
+		if err = requireRow(res); err != nil {
+			return err
+		}
+		if err = checkIdentityInventory(tx, id, "", ip); err != nil {
+			return err
+		}
+		if save != nil {
+			return save()
+		}
+		return nil
+	})
+}
+
+// SameDisplayName compares user-facing names, not immutable IDs. Do not
+// rename old records: case folding and Unicode whitespace are lookup rules.
+func SameDisplayName(a, b string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
+}
+
+// Call after the prospective write, under the same SQLite writer transaction.
+func checkOtherNames(tx *sql.Tx, query string, id any, name string) error {
+	rows, err := tx.Query(query, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var other string
+		if err = rows.Scan(&other); err != nil {
+			return err
+		}
+		if SameDisplayName(other, name) {
+			return ErrNameConflict
+		}
+	}
+	return rows.Err()
+}
+
+func (s *Store) SetAgentName(id, name string) error { return s.ChangeAgentIdentity(id, &name, nil) }
+func (s *Store) DeleteAgent(id string) error        { return s.ChangeAgentIdentity(id, nil, nil) }
+
+// ChangeAgentIdentity checks and writes the SQLite mirror before asking the
+// caller to save its registry. A denied write, or a failed registry save,
+// leaves both intact. A nil name requests deletion, never a cascade.
+func (s *Store) ChangeAgentIdentity(id string, name *string, save func() error) error {
+	return s.withIdentityTx(func(tx *sql.Tx) error {
+		var err error
+		var res sql.Result
+		if name == nil {
+			res, err = tx.Exec(`DELETE FROM agents WHERE id=? AND `+agentFreeOfWork, id)
+		} else {
+			if strings.TrimSpace(*name) == "" {
+				return fmt.Errorf("agent name required")
+			}
+			res, err = tx.Exec(`UPDATE agents SET name=? WHERE id=?`, *name, id)
+		}
+		if err != nil {
+			return wrapFK(err)
+		}
+		if err = requireRow(res); err != nil {
+			if err == ErrNotFound && name == nil {
+				var n int
+				if e := tx.QueryRow(`SELECT COUNT(*) FROM agents WHERE id=?`, id).Scan(&n); e != nil {
+					return e
+				}
+				if n != 0 {
+					return fmt.Errorf("%w: detach memberships and remove tunnel or install dependencies first", ErrRelationship)
+				}
+			}
+			return err
+		}
+		if name != nil {
+			if err = checkIdentityInventory(tx, id, *name, ""); err != nil {
+				return err
+			}
+		}
+		if save != nil {
+			return save()
+		}
+		return nil
+	})
 }

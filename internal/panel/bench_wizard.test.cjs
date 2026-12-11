@@ -100,8 +100,8 @@ const AG_DETAIL = {
   ag4: { agent: { id: 'ag4', status: 'online', country: 'IR', effective_public_ip: '10.0.0.4' } },
 };
 const ENGINES = {
-  ag1: { engines: [{ engine: 'ctunnel', enabled: true, version: '2.0.0' }, { engine: 'frp', enabled: true, version: '0.61.1' }, { engine: 'matrix', enabled: true, version: 'fake-1.0' }] },
-  ag3: { engines: [{ engine: 'ctunnel', enabled: true, version: '2.0.0' }, { engine: 'frp', enabled: true, version: '0.61.1' }, { engine: 'matrix', enabled: true, version: 'fake-1.0' }] },
+  ag1: { engines: [{ engine: 'ctunnel', enabled: true, installed: true, version: '2.0.0', params_schema: {method:['gre', 'out-of-scope-fixture', 'east-only']} }, { engine: 'frp', enabled: true, version: '0.61.1' }, { engine: 'matrix', enabled: true, version: 'fake-1.0' }] },
+  ag3: { engines: [{ engine: 'ctunnel', enabled: true, installed: true, version: '2.0.0', params_schema: {method:['gre', 'out-of-scope-fixture', 'west-only']} }, { engine: 'frp', enabled: true, version: '0.61.1' }, { engine: 'matrix', enabled: true, version: 'fake-1.0' }] },
 };
 
 function wireApi() {
@@ -189,59 +189,38 @@ function wireApi() {
   html = el('benchWizard').innerHTML;
   const body4 = el('bwBody').innerHTML;
   assert.ok(html.includes('Select cores to benchmark'), 'step 4 names itself');
-  assert.ok(body4.includes('All 49 methods will be tested'), 'the catalog core promises its real method count');
-  assert.ok(body4.includes('Engine benchmark'), 'the catalog-less core names its honest unit');
-  assert.ok(body4.includes('Recommended'), 'matrix-style recommendation badge renders');
-  assert.ok(body4.includes('Ready on both agents') && body4.includes('v2.0.0'), 'the readiness line carries the agent version');
-  assert.ok(body4.includes('Temporary test tunnels will be created'), 'the pre-run warning renders');
-  assert.ok(body4.includes('data-bw-core="ctunnel"') && body4.includes('data-bw-core="frp"'), 'both common cores render as cards');
-
-  // ---- core picks + the summary math ----------------------------------------
-  await vm.runInContext(`bwPickCore('ctunnel'); bwPickCore('frp'); bwPickCore('matrix');`, sandbox);
-  assert.equal(vm.runInContext('bwState.picked.length', sandbox), 3, 'three cores picked');
-  assert.ok(vm.runInContext(`bwState.picked.indexOf('ctunnel') >= 0 && bwState.picked.indexOf('frp') >= 0 && bwState.picked.indexOf('matrix') >= 0`, sandbox), 'the picks carry all three cores');
-  const sumHtml = el('benchWizard').innerHTML;
-  const sumHtml2 = el('pbwSumWrap').innerHTML;assert.ok(sumHtml2.includes('Selected cores') && sumHtml2.includes('49'), 'the summary counts the real methods');
-
-  // ---- start: the dual runner split ------------------------------------------
-  await vm.runInContext('bwNext()', sandbox); // step 4 → bwStart
-  await sleep(30);
-  const runPost = apiCalls.find(c => c.method === 'POST' && c.path === '/api/benchmark/pair-run');
-  assert.ok(runPost, 'the plain engine rides the pair-run runner');
-  // the body is cross-realm: field-by-field
-  assert.deepEqual(Array.from(runPost.body.engines).sort(), ['frp', 'matrix'], 'only the catalog-less cores ride pair-run');
-  assert.equal(String(runPost.body.topology_id), '1', 'pair-run carries the topology');
-  const boardCall = apiCalls.find(c => c.path.indexOf('method-board') >= 0 && c.path.indexOf('run=1') >= 0);
-  assert.ok(boardCall, 'the catalog core rides the method-board runner');
-  assert.ok(boardCall.path.indexOf('iran=ag1') >= 0 && boardCall.path.indexOf('kharej=ag3') >= 0, 'the board runs on the same agent pair');
-  assert.ok(vm.runInContext('bwState.running', sandbox) === true, 'the pair runner is running');
-  assert.ok(vm.runInContext('bwState.boardRunning', sandbox) === false, 'a finished board poll does not stay running');
-
-  // ---- running view: the unified tables and the statuses ---------------------
-  apiHandler = (p) => {
-    if (p.startsWith('/api/benchmark/pair')) return { running: false, topo_name: 'main-mesh', phase: 'cleanup', cur_engine: 'frp', results: [
-      { engine: 'frp', status: 'ok', converge_s: 1.4, down_bps: 1024, up_bps: 512, rtt_ms: 41, score: 7 },
-      { engine: 'ctunnel', status: 'converge-timeout', note: 'did not converge' },
-    ] };
-    if (p.startsWith('/api/benchmark/method-board')) return { running: false, rows: [
-      { method: '6to4', engine: 'ctunnel', reachability: 'ok', latency_ms: 12.5, throughput: 1048576, pmtu: 1420, score: 88 },
-      { method: 'icmp-slip', engine: 'ctunnel', reachability: 'converge-timeout', error: 'no convergence' },
-    ], best: '6to4' };
-    return {};
-  };
-  await vm.runInContext('bwPoll()', sandbox);
-  html = el('benchWizard').innerHTML;
-  assert.ok(html.includes('Core benchmarks') && html.includes('Method probes'), 'the unified view renders both runner sections');
-  assert.ok(html.includes('Completed') && html.includes('Did not come up'), 'the core statuses map to the honest vocabulary');
-  assert.ok(html.includes('Temporary tunnels removed'), 'the cleanup confirmation line renders');
-  assert.ok(html.includes('Run again') && html.includes('New benchmark'), 'the finished view offers the next actions');
-
-  // ---- stop: the pair runner stops, the board note stays honest --------------
-  vm.runInContext(`bwState.running = true; bwState.boardRunning = true; bwStop();`, sandbox);
-  html = el('benchWizard').innerHTML;
-  const stopCall = apiCalls.find(c => c.method === 'POST' && c.path === '/api/benchmark/pair-stop');
-  assert.ok(stopCall, 'stop fires the pair-stop endpoint');
-  assert.ok(html.includes('no stop switch'), 'the board keeps running and the view says so');
+  assert.ok(body4.includes('gre') && !body4.includes('east-only') && !body4.includes('west-only') && !body4.includes('out-of-scope-fixture'), 'only actual shared methods');
+  assert.ok(!body4.includes('data-bw-core="frp"') && !body4.includes('Recommended'), 'only CTunnel is offered');
+  assert.ok(body4.includes('Active measurement unavailable') && el('bwNext').disabled, 'absent capability is explicit');
+  vm.runInContext(`bwPickCore('ctunnel'); bwPickCore('frp');`, sandbox);
+  await vm.runInContext('bwStart()', sandbox);
+  assert.ok(!apiCalls.some(c => c.path.endsWith('/pair-run')), 'missing capability cannot be clicked around');
+  // A fixture-only capable backend exercises the guarded request shape.
+  vm.runInContext(`bwState.activeSupported = true; bwState.picked = []; bwPickCore('ctunnel');`, sandbox);
+  apiHandler = p => p.endsWith('/pair-stop') ? {} : {running:true,run_id:'run-fixture',active_measurement_supported:true,results:[]};
+  await vm.runInContext('bwStart()', sandbox);
+  clearTimeout(vm.runInContext('bwState.timer', sandbox));
+  const call=apiCalls.find(c => c.path.endsWith('/pair-run'));
+  assert.ok(call && call.method==='POST');
+  assert.equal(call.body.iran_agent,'ag1'); assert.equal(call.body.foreign_agent,'ag3');
+  assert.equal(call.body.iran_server,11); assert.equal(call.body.foreign_server,21);
+  assert.deepEqual(Array.from(call.body.methods),['gre']);
+  assert.deepEqual(Array.from(call.body.engines),['ctunnel']);
+  assert.ok(!apiCalls.some(c=>c.path.includes('run=1')), 'GET never starts active probing');
+  await vm.runInContext('bwStop()', sandbox);
+  assert.equal(apiCalls.find(c=>c.path.endsWith('/pair-stop')).body.run_id,'run-fixture');
+  vm.runInContext(`bwState.running=false; bwState.view={run_id:'run-fixture',phase:'cleanup_pending', peers:['ag1','ag3'], resources:[{method:'gre',cleanup:['confirmed','queued']}], results:[{engine:'ctunnel',method:'gre',status:'insufficient',note:'Missing sample evidence.'}]}; bwRenderRun();`, sandbox);
+  html=el('benchWizard').innerHTML;
+  const tableRegion = html.match(/<div\b(?=[^>]*\bclass="[^"]*\bent-tbl-wrap\b[^"]*")(?=[^>]*\brole="region")(?=[^>]*\btabindex="0")(?=[^>]*\baria-label="Core benchmarks")[^>]*>\s*(<table\b[^>]*>)/);
+  assert.ok(tableRegion && /class="[^"]*\bent-tbl\b/.test(tableRegion[1]) && /\bbench-results\b/.test(tableRegion[1]),
+    'Core benchmarks: shared result table is inside a named, keyboard-focusable scroll region');
+  assert.ok(!html.includes('aria-label="Method probes"'), 'the retired live-probe table is absent');
+  assert.ok(html.includes('Cleanup unverified') && html.includes('ag1') && html.includes('ag3') && html.includes('queued') && html.includes('confirmed'), 'each receipt is visible separately');
+  assert.ok(!html.includes('Both endpoints confirmed cleanup.') && html.includes('Missing sample evidence.'));
+  vm.runInContext(`bwState.view.cleanup_confirmed=true; bwState.view.resources[0].cleanup=['confirmed','confirmed']; bwRenderRun()`,sandbox);
+  assert.ok(el('benchWizard').innerHTML.includes('Both endpoints confirmed cleanup.'));
+  vm.runInContext(`bwState.view={legacy:true,results:[{engine:'ctunnel',status:'ok'}]}; bwRenderRun()`,sandbox);
+  assert.ok(el('benchWizard').innerHTML.includes('Cleanup unverified'), 'legacy result alone proves no cleanup');
 
   console.log('bench_wizard: all assertions passed');
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });

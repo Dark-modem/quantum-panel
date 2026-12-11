@@ -122,6 +122,14 @@ test('a failed alerts request shows unknown health without blanking fleet data',
   assert.equal(d.bell[0]?.open, null, 'the bell must not turn unavailable data into an empty feed');
 });
 
+test('disabled monitoring is not a healthy verdict', async () => {
+  const d = dashboard(async url => url === 'api/mesh/alerts' ? {enabled: false, open: [], history: []} : {});
+  await d.ctx.refreshAll();
+  assert.equal(d.labels.healthVal, 'Not monitored');
+  assert.equal(d.labels.healthSub, 'Alert monitoring is off');
+  assert.notEqual(d.fills['--hcol'], 'var(--ok)');
+});
+
 for (const open of [null, []]) {
   test('a successfully loaded empty alert feed reports healthy: ' + JSON.stringify(open), async () => {
     const d = dashboard(async url => url === 'api/mesh/alerts' ? {open, history: null} : {});

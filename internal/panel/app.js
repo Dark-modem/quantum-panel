@@ -1000,9 +1000,9 @@ const I18N = {
     bench_tbl_action: "Action",
 
     bench_wiz_title: "Pair Benchmark",
-    bench_wiz_sub: "Compare cores between two agents in different datacenters within one topology.",
-    bench_wiz_note: "Temporary test tunnels are created, measured and removed after the benchmark.",
-    bench_wiz_badge: "Real measurements · No simulated results",
+    bench_wiz_sub: "Compare installed CTunnel methods between two enrolled topology members.",
+    bench_wiz_note: "Active measurement requires consent from both endpoints; cleanup must be acknowledged separately by each.",
+    bench_wiz_badge: "Stability first · Unmeasured methods are not ranked",
 
     // Diagnostics / Doctor Tab
     doc_title: "Network Doctor & Diagnostic Suite",
@@ -2623,6 +2623,7 @@ function drawChart(hist, isDown) {
     cv.height = H * dpr;
   }
   const ctx = cv.getContext('2d');
+  const labelFont = '12px ' + getComputedStyle(cv).fontFamily;
 
   const padL = 46, padR = 10, padT = 18, padB = 24;
   const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
@@ -2637,7 +2638,7 @@ function drawChart(hist, isDown) {
     cv._ymax = null; cv._viewNow = null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = C_IDLE; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = C_IDLE; ctx.font = labelFont; ctx.textAlign = 'center';
     if (pts.length === 0) {
       ctx.fillText('No history yet', W/2, H/2 - 9);
       ctx.fillText('collecting every 5s while the panel runs', W/2, H/2 + 9);
@@ -2682,7 +2683,7 @@ function drawChart(hist, isDown) {
     cv._ymax = null; cv._viewNow = null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = C_IDLE; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = C_IDLE; ctx.font = labelFont; ctx.textAlign = 'center';
     ctx.fillText('Waiting for traffic…', W/2, H/2);
     return;
   }
@@ -2868,14 +2869,14 @@ function drawChart(hist, isDown) {
     ctx.clearRect(0, 0, W, H);
 
     ctx.strokeStyle = C_GRID; ctx.lineWidth = 1;
-    ctx.fillStyle = C_AXIS; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillStyle = C_AXIS; ctx.font = labelFont; ctx.textAlign = 'left';
     for (let g = 0; g <= 4; g++) {
       const y = Math.round(padT + ih * g / 4) + 0.5, val = vmax * (1 - g / 4);
       ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
       ctx.fillText(fmtAxis(val, unitOf(vmax)), 4, y + 3);
     }
 
-    ctx.fillStyle = C_AXIS; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = C_AXIS; ctx.font = labelFont; ctx.textAlign = 'center';
     for (let k = 0; k < nTicks; k++) {
       const tickTime = vt0 + ((vt1 - vt0) * k) / (nTicks - 1);
       const x = X(tickTime);
@@ -2926,7 +2927,7 @@ function drawChart(hist, isDown) {
     if (peakPt && peakPt.val > 0 && progress >= Math.min(1, Math.max(0.2, (peakPt.x - padL) / iw))) {
       const px = peakPt.x, py = peakPt.y;
       const peakTxt = tr('', 'Peak') + ' ' + fmtRate(peakPt.val);
-      ctx.font = '600 12px -apple-system, system-ui, sans-serif';
+      ctx.font = '600 ' + labelFont;
       const tw = ctx.measureText(peakTxt).width;
       const tagW = Math.round(tw + 12), tagH = 17;
 
@@ -3525,6 +3526,7 @@ function drawActivityChart(hist, isDown) {
   const W = cv.clientWidth || (cv.parentElement ? cv.parentElement.clientWidth : 600) || 600, H = 130;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const ctx = cv.getContext('2d');
+  const labelFont = '12px ' + getComputedStyle(cv).fontFamily;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   
@@ -3537,7 +3539,7 @@ function drawActivityChart(hist, isDown) {
   const pts = (hist || []).filter(p => p && p.t != null && p.conns != null);
   cv._pts = pts;
   if (pts.length < 2) {
-    ctx.fillStyle = C_IDLE; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = C_IDLE; ctx.font = labelFont; ctx.textAlign = 'center';
     ctx.fillText('Waiting for connection stream…', W/2, H/2);
     return;
   }
@@ -3562,7 +3564,7 @@ function drawActivityChart(hist, isDown) {
     const y = Math.round(padT + ih * g / 2) + 0.5;
     const val = Math.round(max * (1 - g / 2));
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-    ctx.fillStyle = C_AXIS; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillStyle = C_AXIS; ctx.font = labelFont; ctx.textAlign = 'right';
     ctx.fillText(String(val), padL - 8, y + 3);
   }
   
@@ -3575,7 +3577,7 @@ function drawActivityChart(hist, isDown) {
       : M + ' ' + d.getDate();
   };
   const nTicks = Math.max(2, Math.min(5, Math.floor(iw / 80)));
-  ctx.fillStyle = C_AXIS; ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = C_AXIS; ctx.font = labelFont; ctx.textAlign = 'center';
   for (let k = 0; k < nTicks; k++) {
     const tickTime = t0 + (dt * k) / (nTicks - 1);
     const x = X(tickTime);
@@ -9740,11 +9742,7 @@ function editMainPortsClick() {
 })();
 
 // ---------- Pair Benchmark (tab-benchmark) — the four-step wizard ----------
-// topology -> Iran agent -> foreign agent -> cores. Cores WITH a method
-// catalog (ctunnel) run every method through the method-board runner on the
-// same agent pair; cores without one run the classic engine benchmark
-// (pair-run). Both runners are the existing backend logic — nothing new
-// server-side, no simulated numbers anywhere.
+// Only the authenticated pair-run POST can allocate work. History GETs are inert.
 let bwState = {
   step: 1, topo: null, topoName: '',
   iran: null, iranAgent: '', iranDC: '',
@@ -9773,8 +9771,9 @@ async function loadBenchWizard() {
     bwCache.topos = (topos && topos.topologies) || [];
     bwState.pool = bwCache.topos;
     benchHistoryRender(st.history);
+    bwState.activeSupported = st.active_measurement_supported === true;
     if (st.running) { bwState.running = true; bwState.view = st; bwState.timer = setTimeout(bwPoll, 2000); bwRenderRun(); return; }
-    if ((st.results || []).length) { bwState.view = st; bwRenderRun(); return; }
+    if (!(st.legacy && bwState.ignoreLegacy) && ((st.results || []).length || st.run_id)) { bwState.view = st; bwRenderRun(); return; }
     bwRender();
   } catch (err) {
     bwState.loadErr = (err && err.message) || String(err);
@@ -9908,8 +9907,8 @@ function benchHistoryRender(rows) {
   const body = rows.map(r => {
     const total = (r.engines || []).length;
     const agents = (r.iran_agent || '—') + ' → ' + (r.foreign_agent || '—');
-    const best = r.best_engine
-      ? esc(r.best_engine) + (r.best_score ? ' · ' + String(r.best_score) : '')
+    const best = r.best_method
+      ? esc(r.best_method) + (r.source ? ' · ' + esc(r.source) : '')
       : '<span class="art-dash">—</span>';
     return '<div class="bh-row">' +
       '<span class="bh-when">' + esc(when(r.finished)) + '</span>' +
@@ -9933,6 +9932,7 @@ function bwRender() {
   const t = stepTitles[bwState.step] || stepTitles[1];
   const nextLbl = bwState.step === 4 ? tr('', 'Start benchmark') : tr('', 'Next');
   host.innerHTML =
+    (bwState.activeSupported === true ? '' : '<p class="pbw-hint" role="status">' + esc(tr('', 'Active measurement unavailable: both endpoints must support opted-in probes and cleanup receipts.')) + '</p>') +
     '<div class="pbw-stepper-wrap">' + bwStepperHTML() + '</div>' +
     '<div class="pbw-sum-wrap" id="pbwSumWrap">' + bwSummaryHTML() + '</div>' +
     '<div class="pbw-step-head"><span class="pbw-step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>' +
@@ -9958,7 +9958,7 @@ function bwSyncNext() {
   if (bwState.step === 1) ok = !!bwState.topo;
   if (bwState.step === 2) ok = !!bwState.iran;
   if (bwState.step === 3) ok = !!bwState.foreign;
-  if (bwState.step === 4) ok = (bwState.picked || []).length > 0;
+  if (bwState.step === 4) ok = bwState.activeSupported === true && (bwState.methods || []).length > 0 && bwState.picked.includes('ctunnel');
   next.disabled = !ok;
 }
 // step-1 eligibility: per-topology member fetches run once and cache
@@ -10053,59 +10053,29 @@ async function bwRenderAgentStep(side) {
     '<p class="pbw-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>' + esc(info) + '</p>';
 }
 function isIranSide(side) { return side === 'iran'; }
-function bwCoreMethodCount(engine) {
-  const repo = artRepoRow(engine);
-  const methods = ctunMethods(repo);
-  return methods ? methods.length : 0;
-}
+function bwCoreMethodCount(engine) { return engine === 'ctunnel' ? (bwState.methods || []).length : 0; }
 async function bwRenderCoreStep() {
-  const body = $('bwBody');
-  if (!body) return;
-  body.innerHTML = '<div class="u-grid u-gap-8">' + skel(3) + '</div>';
-  let engA = [], engB = [];
-  try { engA = await bwFetchEngines(bwState.iranAgent); engB = await bwFetchEngines(bwState.foreignAgent); }
+  const body = $('bwBody'); if (!body) return;
+  const ids = [bwState.iranAgent, bwState.foreignAgent];
+  bwState.methods = []; bwSyncNext();
+  let data;
+  try { data = await Promise.all(ids.map(bwFetchEngines)); }
   catch (err) { body.innerHTML = stateError(err.message, 'bweng', true); return; }
-  // the engines enabled on BOTH endpoint agents — the same rule pair-run enforces
-  const runOf = rows => { const set = {}; rows.forEach(e => { if (e.enabled === true) set[e.engine] = e; }); return set; };
-  const mA = runOf(engA), mB = runOf(engB);
-  const common = Object.keys(mA).filter(e => mB[e]).sort();
-  const cores = common.map(e => {
-    const version = (mA[e] && mA[e].version) || (mB[e] && mB[e].version) || '';
-    const both = !!(mA[e] && mA[e].version && mB[e] && mB[e].version);
-    return { engine: e, version: version, both: both, methods: bwCoreMethodCount(e) };
+  if (bwState.step !== 4 || ids[0] !== bwState.iranAgent || ids[1] !== bwState.foreignAgent) return;
+  const catalogs = data.map(rows => {
+    const matches = rows.filter(r => r.engine === 'ctunnel' && r.installed === true && r.enabled === true && r.version && !r.last_error);
+    const methods = matches.length === 1 && matches[0].params_schema && matches[0].params_schema.method;
+    return Array.isArray(methods) ? methods.filter(m => typeof m === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/.test(m)) : [];
   });
-  bwState.cores = cores;
-  bwState.picked = (bwState.picked || []).filter(e => common.indexOf(e) >= 0);
-  bwSyncNext();
-  if (!cores.length) {
-    body.innerHTML = '<div class="ent-empty" role="status"><b>' + esc(tr('', 'No engine is enabled on both agents')) + '</b>' +
-      '<span>' + esc(tr('', 'Enable a core on both endpoint agents and come back — the benchmark runs only what both sides can build.')) + '</span></div>';
-    return;
-  }
-  const cards = cores.map(c => {
-    const on = (bwState.picked || []).indexOf(c.engine) >= 0;
-    const cat = c.engine === 'matrix' ? '<span class="eng-badge eng-badge-cat">' + esc(tr('', 'Recommended')) + '</span>' : '<span class="eng-badge eng-badge-exp">' + esc(tr('', 'Experimental')) + '</span>';
-    const methodLine = c.methods > 0
-      ? '<span class="pbw-methods"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 13h8"/></svg>' + esc(tr('', 'All {n} methods will be tested').replace('{n}', String(c.methods))) + '</span>'
-      : '<span class="pbw-methods dim">' + esc(tr('', 'Engine benchmark — the core publishes no method catalog')) + '</span>';
-    const ready = c.both
-      ? '<span class="pbw-ready ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>' + esc(tr('', 'Ready on both agents')) + (c.version ? ' · <bdi dir="ltr">v' + esc(c.version) + '</bdi>' : '') + '</span>'
-      : '<span class="pbw-ready dim">' + esc(tr('', 'Enabled, but no reported version')) + '</span>';
-    return '<button type="button" class="pbw-card pbw-core' + (on ? ' on' : '') + '" data-bw-core="' + esc(c.engine) + '" aria-pressed="' + on + '">' +
-      '<span class="pbw-check' + (on ? ' on' : '') + '" aria-hidden="true">' + (on ? '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>' : '') + '</span>' +
-      '<span class="pbw-card-tx"><b>' + esc(CORES_ENGINE_NAME[c.engine] || c.engine) + '</b>' + cat +
-      '<span class="pbw-card-sub"><bdi dir="ltr">' + esc(c.engine) + '</bdi></span>' +
-      methodLine + ready + '</span>' +
-      '</button>';
-  }).join('');
-  const anyCatalog = cores.some(c => c.methods > 0);
-  const execNote = anyCatalog
-    ? tr('', 'Catalog cores run every method through the method probes on the same agent pair; cores without a catalog run the classic engine benchmark.')
-    : tr('', 'Each selected core builds a temporary tunnel between the two agents, is measured, then removed.');
-  body.innerHTML = '<div class="pbw-cards pbw-cards-2">' + cards + '</div>' +
-    '<p class="pbw-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>' + esc(execNote) + '</p>' +
-    '<div class="pbw-warn" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>' +
-    esc(tr('', 'Temporary test tunnels will be created between the selected agents and removed after the benchmark.')) + '</div>';
+  const methods = [...new Set(catalogs[0].filter(m => (m === 'gre' || m === 'ipip') && catalogs[1].includes(m)))].sort();
+  bwState.methods = methods;
+  bwState.picked = methods.length ? bwState.picked.filter(e => e === 'ctunnel') : [];
+  const available = bwState.activeSupported === true;
+  const notice = available ? tr('', 'Only methods reported by both installed CTunnel versions are eligible.') : tr('', 'Active measurement unavailable: both endpoints must support opted-in probes and cleanup receipts.');
+  body.innerHTML = '<p class="pbw-hint" role="status">' + esc(notice) + '</p>' + (methods.length
+    ? '<button type="button" class="pbw-card pbw-core" data-bw-core="ctunnel" aria-pressed="' + bwState.picked.includes('ctunnel') + '"' + (available ? '' : ' disabled') + '><b>CTunnel</b><span class="pbw-card-sub">' + methods.map(esc).join(' · ') + '</span></button>'
+    : '<p>' + esc(tr('', 'No shared installed CTunnel methods were reported.')) + '</p>');
+  bwSyncNext(); bwSyncSummary();
 }
 async function bwBody() {
   const body = $('bwBody');
@@ -10154,11 +10124,11 @@ async function bwPickAgent(side, id) {
   bwRender();
 }
 function bwPickCore(engine) {
-  const k = (bwState.picked || []).indexOf(engine);
-  if (k >= 0) bwState.picked.splice(k, 1); else bwState.picked.push(engine);
-  bwSyncNext();
-  bwSyncSummary();
-  bwRenderCoreStep();
+  if (!bwState.activeSupported || engine !== 'ctunnel' || !(bwState.methods || []).length) return;
+  bwState.picked = bwState.picked.includes(engine) ? [] : [engine];
+  const card = $('bwBody') && $('bwBody').querySelector('[data-bw-core="ctunnel"]');
+  if (card) card.setAttribute('aria-pressed', String(bwState.picked.length > 0));
+  bwSyncNext(); bwSyncSummary();
 }
 // the summary rides every pick without re-rendering the whole step
 function bwSyncSummary() {
@@ -10171,64 +10141,23 @@ function bwNext() {
   bwRender();
 }
 async function bwStart() {
-  const picked = bwState.picked || [];
-  if (!picked.length) return;
-  const catalogCores = picked.filter(e => bwCoreMethodCount(e) > 0);
-  const plainEngines = picked.filter(e => bwCoreMethodCount(e) === 0);
-  bwState.running = plainEngines.length > 0;
-  bwState.boardRunning = catalogCores.length > 0;
-  bwState.pairErr = null;
-  bwState.boardErr = null;
-  bwState.boardNote = '';
-  bwRenderRun();
-  if (bwState.running) {
-    try {
-      const st = await api('/api/benchmark/pair-run', {
-        topology_id: Number(bwState.topo),
-        iran_server: Number(bwState.iran),
-        foreign_server: Number(bwState.foreign),
-        engines: plainEngines,
-      });
-      bwState.view = st;
-    } catch (err) {
-      bwState.running = false;
-      bwState.pairErr = (err && err.message) || String(err);
-    }
-  }
-  if (bwState.boardRunning) {
-    try {
-      const d = await api('/api/benchmark/method-board?iran=' + encodeURIComponent(bwState.iranAgent) + '&kharej=' + encodeURIComponent(bwState.foreignAgent) + '&run=1');
-      bwState.boardView = ctbNormBoard(d);
-      if (bwState.boardView && !bwState.boardView.running) bwState.boardRunning = false;
-    } catch (err) {
-      bwState.boardRunning = false;
-      bwState.boardErr = (err && err.message) || String(err);
-    }
-  }
-  if (!bwState.running && !bwState.boardRunning) { bwRenderRun(); return; }
-  bwPoll();
+  if (bwState.running || bwState.activeSupported !== true || !bwState.picked.includes('ctunnel') || !(bwState.methods || []).length) return;
+  bwState.running = true; bwState.pairErr = null; bwState.view = null; bwRenderRun();
+  try {
+    bwState.view = await api('/api/benchmark/pair-run', {topology_id:Number(bwState.topo), iran_server:Number(bwState.iran), foreign_server:Number(bwState.foreign), iran_agent:bwState.iranAgent, foreign_agent:bwState.foreignAgent, engines:['ctunnel'], methods:bwState.methods.slice()});
+    await bwPoll();
+  } catch (err) { bwState.running = false; bwState.pairErr = err.message; bwRenderRun(); }
 }
 async function bwPoll() {
-  if (!bwState.running && !bwState.boardRunning) { bwRenderRun(); return; }
-  const jobs = [];
-  if (bwState.running) {
-    jobs.push(api('/api/benchmark/pair').then(st => { bwState.view = st; if (!st.running) bwState.running = false; benchHistoryRender(st.history); }).catch(err => { bwState.pairErr = (err && err.message) || String(err); }));
-  }
-  if (bwState.boardRunning && bwState.iranAgent && bwState.foreignAgent) {
-    jobs.push(api('/api/benchmark/method-board?iran=' + encodeURIComponent(bwState.iranAgent) + '&kharej=' + encodeURIComponent(bwState.foreignAgent))
-      .then(d => { bwState.boardView = ctbNormBoard(d); if (bwState.boardView && !bwState.boardView.running) bwState.boardRunning = false; })
-      .catch(err => { bwState.boardErr = (err && err.message) || String(err); }));
-  }
-  await Promise.all(jobs);
-  bwRenderRun();
-  if (bwState.running || bwState.boardRunning) bwState.timer = setTimeout(bwPoll, 2000);
-  else toastOk(tr('', 'Benchmark'), tr('', 'Benchmark finished'));
+  if (!bwState.running) return;
+  try { const next = await api('/api/benchmark/pair'); bwState.view = next; bwState.running = next.running === true; bwState.pairErr = null; benchHistoryRender(next.history); }
+  catch (err) { bwState.pairErr = err.message; }
+  bwRenderRun(); if (bwState.running) bwState.timer = setTimeout(bwPoll, 2000);
 }
-function bwStop() {
-  api('/api/benchmark/pair-stop', {}, 'POST').catch(() => {});
-  // the method probes have no stop endpoint — the run continues and the
-  // view says so honestly instead of pretending it stopped
-  if (bwState.boardRunning) bwState.boardNote = tr('', 'The method probes keep running to completion — they have no stop switch.');
+async function bwStop() {
+  const id = bwState.view && bwState.view.run_id; if (!id) return;
+  try { await api('/api/benchmark/pair-stop', {run_id:id}, 'POST'); }
+  catch (err) { bwState.pairErr = err.message; }
   bwRenderRun();
 }
 // per-item status vocabulary: Completed / Failed / Stopped / Pending —
@@ -10243,7 +10172,7 @@ function bwRunStatus(status) {
 }
 function bwPhaseLine() {
   const g = bwState;
-  const pairPhase = { create: 'Building the temporary tunnels', converge: 'Waiting for the tunnels to come up', measure: 'Measuring the counters', cleanup: 'Removing the temporary tunnels' };
+  const pairPhase = { preparing: 'Checking endpoint consent', measure: 'Measuring controlled samples', cleanup_pending: 'Waiting for endpoint cleanup receipts' };
   const parts = [];
   if (g.running && g.view) {
     const ph = String(g.view.phase || '');
@@ -10262,64 +10191,27 @@ function bwRenderRun() {
   if (!host) return;
   const g = bwState;
   const pairRows = (g.view && g.view.results) || [];
-  const boardRows = (g.boardView && g.boardView.rows) || [];
-  const doneCount = pairRows.filter(r => r.status === 'ok').length + boardRows.filter(r => ctbReach(r.reachability) === 'ok').length;
-  const cleanupLine = g.running
-    ? (String((g.view || {}).phase) === 'cleanup' ? esc(tr('', 'Cleaning up the temporary tunnels…')) : esc(tr('', 'Temporary tunnels are removed after each measurement.')))
-    : (pairRows.length ? esc(tr('', 'Temporary tunnels removed — cleanup confirmed.')) : '');
-  const pairTable = pairRows.length
-    ? '<h3 class="pbw-sec-title">' + esc(tr('', 'Core benchmarks')) + '</h3>' +
-      '<div class="bench-table-wrap"><table class="quantum-table"><thead><tr>' +
-      '<th>' + esc(tr('', 'Core')) + '</th><th>' + esc(tr('', 'Status')) + '</th><th>' + esc(tr('', 'Converge')) + '</th>' +
-      '<th>' + esc(tr('', 'Download')) + '</th><th>' + esc(tr('', 'Upload')) + '</th><th>' + esc(tr('', 'RTT')) + '</th>' +
-      '<th>' + esc(tr('', 'Score')) + '</th><th>' + esc(tr('', 'Note')) + '</th></tr></thead><tbody>' +
-      pairRows.map(r => {
-        const st = bwRunStatus(r.status);
-        const badge = '<span class="badge ' + st[0] + '"><span class="dot"></span>' + esc(st[1]) + '</span>';
-        return '<tr><td class="mono" dir="ltr">' + esc(r.engine) + '</td>' +
-          '<td>' + badge + '</td>' +
-          '<td class="u-text-center">' + (r.converge_s != null ? esc(Number(r.converge_s).toFixed(1) + 's') : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.down_bps ? '<bdi dir="ltr">' + esc(fmtSpeedRate(r.down_bps)) + '</bdi>' : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.up_bps ? '<bdi dir="ltr">' + esc(fmtSpeedRate(r.up_bps)) + '</bdi>' : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.rtt_ms ? esc(Math.round(r.rtt_ms) + ' ms') : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.score ? esc(String(r.score)) : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.note ? '<span class="qs-hint">' + esc(r.note) + '</span>' : '—') + '</td></tr>';
-      }).join('') + '</tbody></table></div>'
-    : '';
-  const boardTable = boardRows.length
-    ? '<h3 class="pbw-sec-title">' + esc(tr('', 'Method probes')) + '</h3>' +
-      '<div class="bench-table-wrap"><table class="quantum-table"><thead><tr>' +
-      '<th>' + esc(tr('', 'Method')) + '</th><th>' + esc(tr('', 'Core')) + '</th><th>' + esc(tr('', 'Status')) + '</th>' +
-      '<th>' + esc(tr('', 'Latency')) + '</th><th>' + esc(tr('', 'Throughput')) + '</th><th>' + esc(tr('', 'PMTU')) + '</th>' +
-      '<th>' + esc(tr('', 'Score')) + '</th><th>' + esc(tr('', 'Error')) + '</th></tr></thead><tbody>' +
-      boardRows.map(r => {
-        const st = ctbReach(r.reachability);
-        const badge = st === 'ok'
-          ? '<span class="badge ok"><span class="dot"></span>' + esc(tr('', 'Completed')) + '</span>'
-          : st === 'bad'
-            ? '<span class="badge err"><span class="dot"></span>' + esc(tr('', 'Failed')) + '</span>'
-            : (r.reachability ? '<span class="badge dim"><bdi dir="ltr">' + esc(String(r.reachability)) + '</bdi></span>' : '<span class="badge dim">' + esc(tr('', 'Pending')) + '</span>');
-        return '<tr><td class="mono" dir="ltr">' + esc(r.method || '—') + '</td>' +
-          '<td class="mono" dir="ltr">' + esc(r.engine || '—') + '</td>' +
-          '<td>' + badge + '</td>' +
-          '<td class="u-text-center">' + (r.latency_ms != null && r.latency_ms !== '' ? '<bdi dir="ltr">' + esc(String(Math.round(Number(r.latency_ms) * 100) / 100)) + ' ms</bdi>' : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.throughput != null && r.throughput !== '' && Number(r.throughput) > 0 ? '<bdi dir="ltr">' + esc(ctbRate(Number(r.throughput))) + '</bdi>' : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.pmtu != null && r.pmtu !== '' ? esc(String(r.pmtu)) : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.score != null && r.score !== '' ? '<bdi dir="ltr">' + esc(String(r.score)) + '</bdi>' : '—') + '</td>' +
-          '<td class="u-text-center">' + (r.error ? '<span class="qs-hint" title="' + esc(String(r.error)) + '">' + esc(String(r.error).slice(0, 80)) + '</span>' : '—') + '</td></tr>';
-      }).join('') + '</tbody></table></div>'
-    : '';
+  const doneCount = pairRows.filter(r => r.status === 'ok').length;
+  const v = g.view || {}, resources = v.resources || [], peers = v.peers || [];
+  const cleanupLine = v.cleanup_confirmed === true ? esc(tr('', 'Both endpoints confirmed cleanup.')) : ((pairRows.length || resources.length || g.running) ? esc(tr('', 'Cleanup unverified — waiting for both endpoints.')) : '');
+  const receipts = resources.map(r => '<p class="qs-hint">' + esc(r.method) + ': ' + (r.cleanup || []).map((c,i) => esc(peers[i] || '—') + ' · ' + esc(tr('',c))).join(' / ') + '</p>').join('');
+  const cell = x => '<td>' + (x == null ? '—' : esc(String(x))) + '</td>';
+  const num = (x, unit) => typeof x === 'number' ? x.toFixed(2) + unit : null;
+  const pairTable = pairRows.length ? '<h3>' + esc(tr('', 'Core benchmarks')) + '</h3><div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Core benchmarks')) + '" tabindex="0"><table class="ent-tbl bench-results"><thead><tr>' + ['Method','Status','Source','Loss','Jitter','RTT','Goodput','Rank','Note'].map(k => '<th>' + esc(tr('',k)) + '</th>').join('') + '</tr></thead><tbody>' + pairRows.map(r => {
+    const measured = !v.legacy && r.status === 'ok';
+    return '<tr>' + [r.method || r.engine, bwRunStatus(r.status)[1], r.source, measured ? num(r.loss_pct,'%') : null, measured ? num(r.jitter_ms,' ms') : null, measured ? num(r.rtt_ms,' ms') : null, measured && typeof r.goodput_bytes_s === 'number' ? fmtSpeedRate(r.goodput_bytes_s) : null, measured ? r.rank : null, r.note].map(cell).join('') + '</tr>';
+  }).join('') + '</tbody></table></div>' : '';
   host.innerHTML =
     '<div class="pbw-stepper-wrap">' + bwStepperHTML() + '</div>' +
     '<div class="pbw-progress-head">' +
-    '<span class="badge ' + (g.running || g.boardRunning ? 'ok' : 'dim') + '"><span class="dot"></span>' + esc(g.running || g.boardRunning ? tr('', 'Running') : tr('', 'Finished')) + '</span>' +
+    '<span class="badge ' + (g.running || g.boardRunning ? 'ok' : 'dim') + '"><span class="dot"></span>' + esc(g.running || g.boardRunning ? tr('', 'Running') : (g.pairErr && !v.run_id ? tr('', 'Not started') : tr('', 'Finished'))) + '</span>' +
     '<span class="qs-hint">' + esc(tr('', '{n} completed').replace('{n}', String(doneCount))) + '</span>' +
     '<span class="u-flex-1"></span>' +
     (cleanupLine ? '<span class="qs-hint pbw-cleanup">' + cleanupLine + '</span>' : '') +
     '</div>' +
     bwPhaseLine() +
     (g.running || g.boardRunning ? '<div class="u-grid u-gap-8">' + skel(2) + '</div>' : '') +
-    pairTable + boardTable +
+    receipts + (v.ownership_error ? '<p role="alert">' + esc(v.ownership_error) + '</p>' : '') + (v.note ? '<p class="qs-hint">' + esc(v.note) + '</p>' : '') + pairTable +
     (g.boardNote ? '<p class="qs-hint">' + esc(g.boardNote) + '</p>' : '') +
     '<div class="mtb-acts">' +
     '<button type="button" class="quantum-btn quantum-btn-secondary" id="bwStop"' + (g.running ? '' : ' hidden') + '>' + esc(tr('', 'Stop')) + '</button>' +
@@ -10327,12 +10219,14 @@ function bwRenderRun() {
     '<button type="button" class="quantum-btn quantum-btn-primary" id="bwNew">' + esc(tr('', 'New benchmark')) + '</button></div>';
   const stopB = $('bwStop'), againB = $('bwAgain'), newB = $('bwNew');
   if (stopB) stopB.onclick = bwStop;
-  if (againB) againB.onclick = () => { clearTimeout(g.timer); g.running = false; g.boardRunning = false; bwStart(); };
+  if (againB) { againB.disabled = g.running || !g.activeSupported || !g.picked.length; againB.onclick = bwStart; }
   if (newB) newB.onclick = async () => {
-    await api('/api/benchmark/pair-clear', {}, 'POST').catch(() => {});
+    if (g.running) return;
+    try { if (v.run_id) await api('/api/benchmark/pair-clear', {run_id:v.run_id}, 'POST'); }
+    catch (err) { g.pairErr = err.message; bwRenderRun(); return; }
     clearTimeout(g.timer);
     bwState = {
-      step: 1, topo: null, topoName: '', iran: null, iranAgent: '', iranDC: '',
+      ignoreLegacy:true, step: 1, topo: null, topoName: '', iran: null, iranAgent: '', iranDC: '',
       foreign: null, foreignAgent: '', foreignDC: '',
       picked: [], pool: bwCache.topos,
       running: false, view: null, timer: null,
@@ -10364,12 +10258,7 @@ function bwRenderRun() {
 })();
 
 // ---------- C-Tunnel method board (tab-cboard, §2.23) ----------------------
-// The live test page dedicated to the ctunnel core: pick an Iran and a
-// foreign agent, fire GET /api/benchmark/method-board?iran=&kharej=&run=1
-// and every transport method is probed through the real pair — reachability,
-// latency, throughput, PMTU and a score — with the best method suggested.
-// The endpoint is landing in parallel (BACKEND-42/43): until it answers,
-// the page says so honestly instead of inventing numbers.
+// Historical CTunnel observations are read-only. New active work belongs to the pair wizard.
 let ctbAgents = null;      // the fleet rows from /api/ui/agents
 let ctbAgentsErr = null;
 let ctbAgentsLoading = false;
@@ -10435,8 +10324,8 @@ function ctbRender() {
   }).join('');
   const ready = ctbState.iran && ctbState.kharej;
   host.innerHTML = '<div class="ctb-pickgrid">' + body + '</div>' +
-    '<div class="mtb-acts"><span class="qs-hint">' + esc(tr('', 'The live run probes every method through the chosen pair — it can take a few minutes.')) + '</span>' +
-    '<button type="button" class="quantum-btn quantum-btn-primary" id="ctbRunBtn"' + (ready ? '' : ' disabled') + '>' + esc(tr('', 'Run live board')) + '</button></div>';
+    '<div class="mtb-acts"><span class="qs-hint">' + esc(tr('', 'Historical observations only; this page never starts a measurement.')) + '</span>' +
+    '<button type="button" class="quantum-btn quantum-btn-primary" id="ctbRunBtn"' + (ready ? '' : ' disabled') + '>' + esc(tr('', 'Read method history')) + '</button></div>';
   const run = $('ctbRunBtn');
   if (run) run.onclick = ctbRun;
 }
@@ -10447,25 +10336,16 @@ function ctbRender() {
 function ctbNormBoard(d) {
   if (!d || typeof d !== 'object') return null;
   const rows = (Array.isArray(d.results) && d.results) || (Array.isArray(d.rows) && d.rows) || (Array.isArray(d.methods) && d.methods) || [];
-  // the backend (BACKEND-42) flags the winner with rows[].recommended and
-  // repeats it as the bare `best` string — prefer the recommended row so the
-  // best card carries the winner's own stats
-  let bestObj = d.best && typeof d.best === 'object' ? d.best : (d.suggested && typeof d.suggested === 'object' ? d.suggested : null);
-  const bestName = (d.best && typeof d.best === 'string' && d.best) || (d.suggested && typeof d.suggested === 'string' && d.suggested) || '';
-  if (!bestObj) {
-    const rec = rows.find(r => r && r.recommended === true);
-    bestObj = rec || (bestName ? { method: bestName } : null);
-  }
+  // Passive historical measurements are not a current deployment recommendation.
   return {
     running: d.running === true,
     phase: d.phase || d.stage || '',
     cur: d.cur_method || d.current || d.cur || '',
     iranName: d.iran_name || '',
     kharejName: d.kharej_name || '',
-    rows: rows,
-    best: bestObj,
-    pmtu: d.pmtu != null ? d.pmtu : (bestObj && bestObj.pmtu != null ? bestObj.pmtu : null),
-    deploy: d.deploy && typeof d.deploy === 'object' ? d.deploy : null,
+    rows: rows.map(r => ({...r, recommended:false})),
+    best: null,
+    pmtu: d.pmtu == null ? null : d.pmtu,
     error: d.error || '',
   };
 }
@@ -10492,9 +10372,9 @@ async function ctbRun() {
   ctbState.running = true;
   ctbState.err = null;
   ctbState.view = null;
-  ctbRenderRunning(null);
+  const host = $('ctunBoard'); if (host) host.innerHTML = skel(2);
   try {
-    const d = await api('/api/benchmark/method-board?iran=' + encodeURIComponent(ctbState.iran) + '&kharej=' + encodeURIComponent(ctbState.kharej) + '&run=1');
+    const d = await api('/api/benchmark/method-board?iran=' + encodeURIComponent(ctbState.iran) + '&kharej=' + encodeURIComponent(ctbState.kharej));
     ctbState.view = ctbNormBoard(d);
   } catch (err) {
     ctbState.running = false;
@@ -10556,24 +10436,6 @@ function ctbRow(r) {
     '<td class="ctb-note">' + (r.error ? '<span class="qs-hint" title="' + esc(String(r.error)) + '">' + esc(String(r.error).slice(0, 80)) + '</span>' : '—') + '</td>' +
     '</tr>';
 }
-function ctbBestCard(view) {
-  const b = view.best;
-  if (!b) return '';
-  const stat = (k, v) => v ? '<span class="ctb-best-stat"><span>' + esc(k) + '</span><bdi dir="ltr">' + esc(String(v)) + '</bdi></span>' : '';
-  const deployReady = !!view.deploy;
-  return '<div class="ctb-best">' +
-    '<div class="ctb-best-main"><span class="ctb-best-lbl">' + esc(tr('', 'Best method')) + '</span>' +
-    '<b>' + esc(b.method || b.name || '—') + '</b>' +
-    '<i>' + esc([b.layer, b.transport, b.ipver ? ctunIpver(b.ipver) : ''].filter(Boolean).join(' · ') || '—') + '</i></div>' +
-    '<div class="ctb-best-stats">' +
-    stat(tr('', 'Score'), b.score != null && b.score !== '' ? String(b.score) : '') +
-    stat(tr('', 'Latency'), b.latency_ms != null && b.latency_ms !== '' ? Math.round(Number(b.latency_ms) * 100) / 100 + ' ms' : '') +
-    stat(tr('', 'Throughput'), b.throughput != null && b.throughput !== '' && Number(b.throughput) > 0 ? ctbRate(Number(b.throughput)) : '') +
-    stat('PMTU', view.pmtu != null && view.pmtu !== '' ? String(view.pmtu) : '') +
-    '</div>' +
-    '<button type="button" class="quantum-btn quantum-btn-primary" id="ctbDeploy"' + (deployReady ? '' : ' disabled title="' + esc(tr('', 'The deploy action lands with the backend — the suggested method is recorded here')) + '"') + '>' + esc(tr('', 'Deploy best')) + '</button></div>' +
-    (deployReady ? '' : '<p class="qs-hint u-m-0">' + esc(tr('', 'Deploy wiring arrives with the backend — until it lands the card only records the suggestion.')) + '</p>');
-}
 function ctbRenderRun() {
   const host = $('ctunBoard');
   if (!host) return;
@@ -10597,44 +10459,28 @@ function ctbRenderRun() {
       esc(tr('', 'results stream in as each method answers.')) + '</div>'
     : '';
   host.innerHTML =
-    '<div class="tc-header u-bb-ln u-pb-16 u-mb-16"><div><span class="tc-title u-fs-16 u-fw-700">' + esc(tr('', 'Live board')) + '</span>' +
+    '<div class="tc-header u-bb-ln u-pb-16 u-mb-16"><div><span class="tc-title u-fs-16 u-fw-700">' + esc(tr('', 'Method history')) + '</span>' +
     '<div class="qs-hint u-mt-4">' + esc(tr('', 'Pair: {iran} \u2194 {kharej}')
       .replace('{iran}', view.iranName || ctbAgentName(ctbState.iran)).replace('{kharej}', view.kharejName || ctbAgentName(ctbState.kharej))) + '</div></div>' +
-    '<span class="badge ' + (view.rows.length ? 'ok' : 'dim') + '"><span class="dot"></span>' + esc(tr('', '{n} methods probed').replace('{n}', String(view.rows.length))) + '</span></div>' +
+    '<span class="badge ' + (view.rows.length ? 'ok' : 'dim') + '"><span class="dot"></span>' + esc(tr('', '{n} method rows').replace('{n}', String(view.rows.length))) + '</span></div>' +
     errBox + feedErr + runBanner +
     (view.rows.length
-      ? '<div class="bench-table-wrap"><table class="quantum-table"><thead><tr>' +
+      ? '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Method history')) + '" tabindex="0"><table class="ent-tbl bench-results"><thead><tr>' +
         '<th>' + esc(tr('', 'Method')) + '</th><th>' + esc(tr('', 'Layer')) + '</th><th>' + esc(tr('', 'Transport')) + '</th><th>' + esc(tr('', 'IP')) + '</th>' +
         '<th>' + esc(tr('', 'Reachability')) + '</th><th>' + esc(tr('', 'Latency')) + '</th><th>' + esc(tr('', 'Throughput')) + '</th>' +
         '<th>' + esc(tr('', 'PMTU')) + '</th><th>' + esc(tr('', 'Score')) + '</th><th>' + esc(tr('', 'Error')) + '</th>' +
-        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-        (view.running ? '' : ctbBestCard(view))
-      : (!feedErr ? '<div class="ent-empty" role="status"><b>' + esc(tr('', 'No method results yet')) + '</b><span>' + esc(tr('', 'Run the live board to probe every ctunnel method through the pair.')) + '</span></div>' : '')) +
-    (view.running ? '' : '<div class="mtb-acts"><button type="button" class="quantum-btn quantum-btn-secondary" id="ctbAgain">' + esc(tr('', 'Run again')) + '</button>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : (!feedErr ? '<div class="ent-empty" role="status"><b>' + esc(tr('', 'No method results yet')) + '</b><span>' + esc(tr('', 'No recorded measurements for this pair.')) + '</span></div>' : '')) +
+    (view.running ? '' : '<div class="mtb-acts"><button type="button" class="quantum-btn quantum-btn-secondary" id="ctbAgain">' + esc(tr('', 'Refresh history')) + '</button>' +
     '<button type="button" class="quantum-btn quantum-btn-secondary" id="ctbNew">' + esc(tr('', 'New pair')) + '</button></div>');
   const again = $('ctbAgain'), fresh = $('ctbNew');
   if (again) again.onclick = () => { ctbRun(); };
   if (fresh) fresh.onclick = () => { clearTimeout(ctbState.timer); ctbState = { iran: '', kharej: '', running: false, view: null, timer: null, err: null }; ctbRender(); };
-  const dep = $('ctbDeploy');
-  if (dep && view.deploy) dep.onclick = ctbDeployBest;
 }
 function ctbAgentName(id) {
   const a = (ctbAgents || []).find(x => String(x.id) === String(id));
   return a ? (a.name || '#' + a.id) : (id ? '#' + id : '—');
 }
-async function ctbDeployBest() {
-  const view = ctbState.view;
-  if (!view || !view.best || !view.deploy) return;
-  try {
-    await api('/api/benchmark/method-board/deploy', {
-      iran: ctbState.iran, kharej: ctbState.kharej, method: view.best.method || view.best.name || '',
-    }, 'POST');
-    toastOk(tr('', 'Method board'), tr('', 'Best method deploy requested: {m}').replace('{m}', String(view.best.method || '')));
-  } catch (err) {
-    toastErr(tr('', 'Method board'), (err && err.message) || String(err));
-  }
-}
-
 // ---------- Kernel Tuning (tab-netopt) -------------------------------------
 // Live kernel network state per agent — BBR, queue discipline, GSO and MTU
 // probing — from GET /api/optimization/kernel. The endpoint is landing in
@@ -12277,7 +12123,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-detail-name{font-size:19px;font-weight:700;color:var(--tx);transform:translateY(3px)}',
     '.mtb-kv-k{color:var(--tx2);font-size:12.5px;width:130px}',
     '.mtb-acts-row{display:flex;gap:6px}',
-    '.mtb-act{width:30px;height:30px;border-radius:8px;border:1px solid var(--ln);background:var(--sunk);display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s ease,border-color .2s ease}',
+    '.mtb-act{width:var(--ctl-icon);height:var(--ctl-icon);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s ease,border-color .2s ease}',
     '.mtb-act svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
     '@media (hover: hover){.mtb-act:hover{color:var(--ac);border-color:var(--ac-b30)}}',
     '@media (hover: hover){.mtb-act-del:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}}',
@@ -12306,8 +12152,7 @@ window.loadClusterStatus = loadClusterStatus;
       '.mtb-acts-row.open .mtb-acts-pop{display:flex}}',
     '.mtb-act-del{color:var(--er);background:color-mix(in srgb, var(--er) 9%, transparent);border-color:color-mix(in srgb, var(--er) 26%, transparent)}',
     '@media (hover: hover){.mtb-act.mtb-act-del:hover{color:var(--er);background:color-mix(in srgb, var(--er) 18%, transparent);border-color:color-mix(in srgb, var(--er) 45%, transparent)}}',
-    '.mtb-aglink{cursor:pointer;display:inline-flex;align-items:center;gap:5px;vertical-align:middle}', // flex: the glyph and the name center by construction
-    '.mtb-aglink:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 13%, transparent);border-radius:7px}',
+    '.mtb-aglink{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}', // the shared row action supplies its keyboard and hover treatment
     '.mtb-detail-head .quantum-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.mtb-dtl-head .quantum-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}',
     '.mtb-upd-btn{display:inline-flex;align-items:center;gap:6px}',
@@ -12339,7 +12184,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-cmd-row{display:flex;gap:8px;align-items:flex-start}',
     '.mtb-cmd-row .mtb-token{flex:1}',
     '.mtb-cdd{position:relative;display:inline-block;min-width:190px}',
-    '.mtb-cdd-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--sunk);color:var(--tx);font-size:13px;cursor:pointer;transition:border-color .2s ease}',
+    '.mtb-cdd-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:var(--ctl-h);padding:0 var(--ctl-px);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);color:var(--tx);font-size:13px;cursor:pointer;transition:border-color .2s ease}',
     '.mtb-cdd-btn:hover{border-color:var(--ac-b30)}',
     '.mtb-cdd-arrow svg{width:14px;height:14px;fill:none;stroke:var(--tx2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.mtb-cdd-pop{position:absolute;top:calc(100% + 4px);inset-inline-start:0;min-width:100%;max-height:220px;overflow:auto;z-index:10;border-radius:10px;border:1px solid var(--ln);background:var(--s1);box-shadow:0 12px 40px rgba(0,0,0,.5);padding:4px}',
@@ -12369,7 +12214,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-body .dcard-title svg{width:15px;height:15px;fill:none;stroke:var(--ac);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}',
     '.mtb-agstat{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
     '.mtb-pager{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}',
-    '.mtb-pg-btn{min-width:28px;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:12.5px;cursor:pointer;transition:color .2s ease,border-color .2s ease}',
+    '.mtb-pg-btn{min-width:var(--ctl-icon);height:var(--ctl-icon);padding:0 8px;border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:12.5px;cursor:pointer;transition:color .2s ease,border-color .2s ease}',
     '.mtb-pg-btn:hover:not(:disabled){color:var(--ac);border-color:var(--ac-b30)}',
     '.mtb-pg-btn.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}',
     '.mtb-pg-btn:disabled{opacity:.45;cursor:default}',
@@ -12513,7 +12358,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-eng-state.run{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}',
     '.mtb-eng-state.stop{background:color-mix(in srgb, var(--er) 14%, transparent);color:var(--er)}',
     '.mtb-eng-state.notinst{background:color-mix(in srgb, var(--mu) 14%, transparent);color:var(--tx2)}',
-    '.mtb-eng-btn{width:100%;min-height:34px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px}',
+    '.mtb-eng-btn{width:100%;min-height:var(--ctl-h);font-size:var(--ctl-fs);display:inline-flex;align-items:center;justify-content:center;gap:7px}',
     '.mtb-eng-acts{display:flex;gap:8px}',
     '.mtb-eng-acts .mtb-eng-btn{flex:1 1 auto;width:auto}',
     '.mtb-eng-acts .mtb-eng-uninst{flex:0 0 auto;padding:0 12px;color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}',
@@ -12597,16 +12442,11 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-field-ok{position:absolute;inset-inline-end:42px;width:20px;height:20px;color:var(--ok);display:inline-flex;pointer-events:none}',
     '.mtb-field-ok svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}',
     '.mtb-tip-row{margin-top:8px}',
-    '.mtb-tip-i{position:relative;z-index:0;width:22px;height:22px;color:#fff;font-size:12px;font-weight:700;cursor:help;display:inline-flex;align-items:center;justify-content:center;padding:0;vertical-align:middle}',
-    '.mtb-tip-i::before{content:"";position:absolute;inset:0;background:var(--ac);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);filter:drop-shadow(0 0 4px color-mix(in srgb, var(--ac) 45%, transparent));z-index:-1}',
-    '.mtb-tip-i::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);inset-inline-start:0;z-index:9;width:max-content;max-width:280px;background:var(--s1);border:1px solid color-mix(in srgb, var(--ac) 30%, var(--ln));border-radius:10px;padding:8px 10px;font-size:12px;font-weight:400;line-height:1.5;color:var(--tx);text-align:start;white-space:normal;opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .2s,transform .2s;box-shadow:0 10px 24px rgba(0,0,0,.4)}',
-    '.mtb-tip-i:hover::after,.mtb-tip-i.tipopen::after{opacity:1;transform:none}',
-    '.mtb-tip-infield{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:help;font-size:13px}',
-    '.mtb-tip-infield::before{content:"";position:absolute;inset:-2px;background:var(--ac);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);filter:drop-shadow(0 0 5px color-mix(in srgb, var(--ac) 45%, transparent));z-index:-1}',
+    '.mtb-tip-i{width:var(--ctl-icon);height:var(--ctl-icon);display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;color:var(--ac);cursor:pointer}',
+    '.mtb-tip-i .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}',
+    '.mtb-tip-infield{position:absolute;inset-inline-end:var(--sp-2);top:50%;transform:translateY(-50%)}',
+    '.mtb-help-text{margin:var(--sp-2) 0 0;padding:var(--sp-2) var(--sp-3);font-size:var(--fs-small);line-height:1.6;color:var(--tx2);border-inline-start:2px solid var(--ac);overflow-wrap:anywhere}',
     '.mtb-field input[list]::-webkit-calendar-picker-indicator{display:none!important}', // the datalist arrow collided with the ! badge; typing still opens the suggestions
-    '.mtb-hint-row{display:none}',
-    '.mtb-tip-infield::after{inset-inline-start:auto;inset-inline-end:0;bottom:auto;top:calc(100% + 10px);transform:translateY(-4px)}',
-    '.mtb-tip-infield:hover::after,.mtb-tip-infield.tipopen::after{transform:none}',
     '@media (max-width:760px){.mtb-wiz{gap:8px;margin:12px 0 18px}' +
       '.mtb-wstep{gap:6px;padding:7px 10px;min-width:0}' +
       '.mtb-wstep-dot{width:22px;height:22px;font-size:12px}' +
@@ -12619,11 +12459,8 @@ window.loadClusterStatus = loadClusterStatus;
       '.mtb-tip-infield{inset-inline-end:16px}' +
       '.mtb-field-ok{inset-inline-end:44px}' +
 
-      '.mtb-acts .quantum-btn{min-height:50px;border-radius:14px;font-size:15px;padding-inline:24px}' +
-      '.mtb-modal .mtb-x{width:34px;height:34px;border:1px solid color-mix(in srgb, var(--ac) 45%, transparent);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--ac) 8%, transparent)}}',
+      '.mtb-acts .quantum-btn{min-height:50px;border-radius:14px;font-size:15px;padding-inline:24px}}',
     '#mtbAgentModal .mtb-modal{width:min(640px,92vw)}',
-    '#mtbAgentModal .mtb-x{width:34px;height:34px;border:1px solid color-mix(in srgb, var(--ac) 45%, transparent);border-radius:10px;color:var(--ac);background:color-mix(in srgb, var(--ac) 8%, transparent);display:inline-flex;align-items:center;justify-content:center;font-size:18px}',
-    '#mtbAgentModal .mtb-x:hover{border-color:var(--ac);background:color-mix(in srgb, var(--ac) 16%, transparent)}',
     '#mtbAgentModal #mtbWizBack{margin-inline-end:auto}',
     '.mtb-ed-modal #mtbEdBack{margin-inline-end:auto}',
     '.mtb-del-hero{display:flex;align-items:center;gap:10px;flex:1;min-width:0}',
@@ -12714,10 +12551,10 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-pg-size .mtb-cdd-pop{inset-inline-start:0;inset-inline-end:auto;min-width:70px;top:auto;bottom:calc(100% + 6px)}',
     '.mtb-pg-szlbl{font-size:12.5px;color:var(--tx2)}',
     '.mtb-pg-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-    '.mtb-pg-navbtn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;border:0;background:none;color:var(--tx2);font-size:12.5px;cursor:pointer}',
+    '.mtb-pg-navbtn{display:inline-flex;align-items:center;gap:6px;height:var(--ctl-icon);padding:0 10px;border-radius:var(--r-sm);border:0;background:none;color:var(--tx2);font-size:12.5px;cursor:pointer}',
     '.mtb-pg-navbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.mtb-pg-navbtn:hover:not(:disabled){color:var(--ac)}',
-    '.mtb-pg-navbtn:disabled{opacity:.45;cursor:default}',
+    '.mtb-pg-navbtn:disabled{opacity:var(--ctl-disabled-opacity);cursor:not-allowed}',
     '.mtb-pg-dots{color:var(--tx2);font-size:12.5px;padding:0 2px}',
     '.mtb-th{display:inline-flex;align-items:center;gap:6px}',
     '.mtb-th svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}',
@@ -12806,10 +12643,13 @@ window.loadClusterStatus = loadClusterStatus;
     '.bell-wrap{position:relative}',
     '.bell-badge{position:absolute;top:-7px;inset-inline-end:-7px;min-width:20px;height:20px;border-radius:99px;background:var(--wr);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 4px;line-height:1;border:1px solid var(--s1);pointer-events:none;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.35)}',
     '.bell-badge.crit{background:var(--er)}',
-    '.bell-panel{position:absolute;top:46px;inset-inline-end:0;z-index:40;width:320px;background:var(--s1);border:1px solid var(--ln);border-radius:12px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.4);display:grid;gap:8px}',
-    '.bell-panel[hidden]{display:none}',
-    '.bp-title{margin:0;font-size:13px;font-weight:600;color:var(--tx)}',
-    '.bell-panel .ev-rows{max-height:150px;overflow:auto}',
+    '.bell-badge[hidden],.bell-panel[hidden]{display:none}',
+    '.bell-panel{position:absolute;top:calc(100% + var(--sp-2));inset-inline-end:0;z-index:40;width:min(23rem,calc(100vw - 24px));max-height:75dvh;overflow:auto;background:var(--s1);border:1px solid var(--ln);border-radius:var(--r-md);padding:var(--sp-3);box-shadow:0 12px 32px rgba(0,0,0,.4);display:grid;gap:var(--sp-2)}',
+    '.bp-title{margin:0;font-size:var(--fs-body);font-weight:600;color:var(--tx)}',
+    '.bell-panel .ev-rows{max-height:12rem;overflow:auto}.bell-panel #bellHist{max-height:38dvh}',
+    '.bell-message{display:flex;align-items:center;gap:var(--sp-2);padding-block:var(--sp-2);border-bottom:1px solid var(--ln)}.bell-copy{min-width:0;flex:1;overflow-wrap:anywhere}.bell-copy small{display:block;color:var(--mu)}',
+    '.bell-action{min-width:var(--ctl-h);flex:none}.bell-action svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.bell-panel [role=status]:empty{display:none}',
+    '@media(max-width:640px){.bell-panel{position:fixed;inset-inline:var(--sp-3);top:calc(3.75rem + env(safe-area-inset-top));width:auto}.bell-action{min-width:44px;min-height:44px}}',
     '.health-up .hu-ic{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}',
     '.dkpi-ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
     '.dkpi-head{display:flex;align-items:center;justify-content:space-between;gap:8px}',
@@ -13095,34 +12935,80 @@ window.loadClusterStatus = loadClusterStatus;
     }
     return (a && (a.text || a.rule)) || '';
   }
-  function renderBell(open, hist) {
-    var badge = $('bellBadge');
-    var count = open ? open.length : 0;
+  function renderBell(open) {
+    var badge = $('bellBadge'), list = $('bellList');
+    if (badge) badge.classList.toggle('crit', !!open && open.some(function (a) { return a.sev === 'crit'; }));
+    if (!list) return;
+    if (!open) list.innerHTML = '<div class="ev-empty">' + esc(tr('', 'Could not load alerts')) + '</div>';
+    else if (!open.length) list.innerHTML = '<div class="ev-row"><span class="ev-dot ok"></span><span>' + esc(tr('', 'No open alerts — all quiet.')) + '</span></div>';
+    else list.innerHTML = open.slice(0, 4).map(function (a) {
+      return '<div class="ev-row"><span class="ev-dot ' + (a.sev === 'crit' ? 'err' : 'warn') + '"></span><span>' + esc(alertTitle(a)) + '</span><span class="ev-t">' + esc(fmtHM(a.at)) + '</span></div>';
+    }).join('');
+  }
+
+  var bellPage = null, bellBefore = 0, bellSeq = 0, bellFailed = false, bellBusy = new Set();
+  function bellButton(action, id, label, icon, disabled) {
+    var title = esc(tr('', label));
+    return '<button type="button" class="quantum-btn quantum-btn-ghost bell-action" data-bell-action="' + action + '" data-id="' + id + '"' +
+      (disabled ? ' disabled' : '') + (icon ? ' aria-label="' + title + '" title="' + title + '"><svg class="i" aria-hidden="true"><use href="#i-' + icon + '"/></svg>' : '>' + title) + '</button>';
+  }
+  function paintBellInbox() {
+    var list = $('bellHist'), badge = $('bellBadge');
+    if (!list) return;
     if (badge) {
-      var crit = count > 0 && open.some(function (a) { return a.sev === 'crit'; });
-      badge.hidden = count === 0;
-      badge.textContent = count > 9 ? '9+' : String(count);
-      badge.classList.toggle('crit', crit);
+      badge.hidden = !bellPage || bellFailed || !bellPage.unread;
+      badge.textContent = bellPage && !bellFailed ? (bellPage.unread > 9 ? '9+' : String(bellPage.unread)) : '';
     }
-    var list = $('bellList');
-    if (list) {
-      if (!open) list.innerHTML = '<div class="ev-empty">' + esc(tr('', 'Could not load alerts')) + '</div>';
-      else if (!count) list.innerHTML = '<div class="ev-row"><span class="ev-dot ok"></span><span>' + esc(tr('', 'No open alerts — all quiet.')) + '</span></div>';
-      else list.innerHTML = open.slice(0, 4).map(function (a) {
-        return '<div class="ev-row"><span class="ev-dot ' + (a.sev === 'crit' ? 'err' : 'warn') + '"></span><span>' + esc(alertTitle(a)) + '</span><span class="ev-t">' + esc(fmtHM(a.at)) + '</span></div>';
-      }).join('');
+    var html = '';
+    if (bellFailed) html = '<div class="ev-empty" role="status">' + esc(tr('', 'Could not load notifications')) + '</div>' + bellButton('retry', 0, 'Retry');
+    else if (!bellPage) html = '<div class="ev-empty" role="status">' + esc(tr('', 'Loading notifications…')) + '</div>';
+    else {
+      html = bellPage.items.map(function (m) {
+        var a = m.event, busy = bellBusy.has(m.id);
+        var dot = a.recovery ? 'ok' : a.sev === 'crit' ? 'err' : a.sev === 'warn' ? 'warn' : 'info';
+        return '<div class="bell-message"><span class="ev-dot ' + dot + '"></span><div class="bell-copy"><span>' + esc(alertTitle(a)) + '</span><small>' + esc(fmtHM(a.at)) + ' · ' + esc(tr('', m.read_at ? 'Read message' : 'Unread message')) + '</small></div>' +
+          (m.read_at ? '' : bellButton('read', m.id, 'Mark as read', 'eye', busy)) + bellButton('delete', m.id, 'Delete notification', 'trash', busy) + '</div>';
+      }).join('') || '<div class="ev-empty">' + esc(tr('', 'No notifications yet.')) + '</div>';
+      if (bellBefore) html += bellButton('newest', 0, 'Newest messages');
+      if (bellPage.next_before) html += bellButton('older', bellPage.next_before, 'Older messages');
     }
-    var hh = $('bellHist');
-    if (hh) {
-      if (!open) hh.innerHTML = '';
-      else if (!hist.length) hh.innerHTML = '<div class="ev-empty">' + esc(tr('', 'No events recorded yet.')) + '</div>';
-      else {
-        hh.innerHTML = hist.slice(0, 4).map(function (a) {
-          var dot = a.recovery ? 'ok' : (a.sev === 'crit' ? 'err' : a.sev === 'warn' ? 'warn' : 'info');
-          return '<div class="ev-row"><span class="ev-dot ' + dot + '"></span><span>' + esc(alertTitle(a)) + '</span><span class="ev-t">' + esc(fmtHM(a.at)) + '</span></div>';
-        }).join('');
+    if (list._bellMarkup !== html) {
+      var active = typeof document !== 'undefined' && list.contains(document.activeElement) ? document.activeElement.dataset : null;
+      list.innerHTML = html;
+      list._bellMarkup = html;
+      if (active && active.bellAction) {
+        var next = list.querySelector('[data-bell-action="' + active.bellAction + '"][data-id="' + active.id + '"]:not(:disabled)');
+        (next || $('bellBtn')).focus();
       }
     }
+  }
+  async function loadBellInbox(before) {
+    var seq = ++bellSeq;
+    bellBefore = before || 0;
+    if (!bellPage) paintBellInbox();
+    try {
+      var p = await jget('api/mesh/alerts/inbox' + (bellBefore ? '?before=' + bellBefore : ''));
+      if (seq !== bellSeq) return;
+      if (!p || !Array.isArray(p.items) || !Number.isSafeInteger(p.unread) || p.unread < 0 ||
+          p.items.some(function (m) { return !m || !Number.isSafeInteger(m.id) || m.id <= 0 || !m.event; })) throw new Error('invalid inbox');
+      bellPage = p; bellFailed = false;
+    } catch (_) { if (seq !== bellSeq) return; bellFailed = true; }
+    paintBellInbox();
+  }
+  async function bellMessageAction(action, id) {
+    if (action === 'retry' || action === 'newest' || action === 'older') {
+      return loadBellInbox(action === 'retry' ? bellBefore : action === 'older' && bellPage ? bellPage.next_before : 0);
+    }
+    if ((action !== 'delete' && action !== 'read') || !bellPage || bellFailed || bellBusy.has(id) || !bellPage.items.some(function (m) { return m.id === id; })) return;
+    var status = $('bellStatus');
+    bellBusy.add(id); paintBellInbox();
+    try {
+      if (action === 'delete' && !await entConfirm(tr('', 'Delete notification'), tr('', 'Remove this message from your inbox? Active alerts are not changed.'), tr('', 'Delete'))) return;
+      await api('/api/mesh/alerts/inbox/' + id + (action === 'read' ? '/read' : ''), null, action === 'read' ? 'POST' : 'DELETE');
+      if (status) status.textContent = tr('', action === 'read' ? 'Message marked as read.' : 'Message removed.');
+      await loadBellInbox(bellBefore);
+    } catch (_) { if (status) status.textContent = tr('', 'Could not save the change. Try again.'); }
+    finally { bellBusy.delete(id); paintBellInbox(); }
   }
 
   // -- main poll: one pass fills every card from live APIs --
@@ -13145,14 +13031,15 @@ window.loadClusterStatus = loadClusterStatus;
       var critN = open.filter(function (a) { return a.sev === 'crit'; }).length;
       var warnN = open.filter(function (a) { return a.sev === 'warn'; }).length;
       var offN = agc.offline || 0;
-      var healthy = alertsKnown && open.length === 0;
-      var hcol = !alertsKnown ? 'var(--mu)' : healthy ? 'var(--ok)' : critN ? 'var(--er)' : 'var(--wr)';
+      var monitorOff = alertsKnown && al.enabled === false && !open.length;
+      var healthy = alertsKnown && !monitorOff && open.length === 0;
+      var hcol = !alertsKnown || monitorOff ? 'var(--mu)' : healthy ? 'var(--ok)' : critN ? 'var(--er)' : 'var(--wr)';
       var hcard = $('kpiHealth');
       if (hcard) hcard.style.setProperty('--hcol', hcol);
       var hi = $('healthIco');
       if (hi) hi.innerHTML = healthy ? CHECK_SVG : WARN_SVG;
-      setTxt('healthVal', !alertsKnown ? tr('', 'Unknown') : healthy ? tr('', 'Healthy') : critN ? tr('', 'Critical') : tr('', 'Warning'));
-      setTxt('healthSub', !alertsKnown ? tr('', 'Could not load alerts') : healthy ? tr('', 'All services are normal')
+      setTxt('healthVal', !alertsKnown ? tr('', 'Unknown') : monitorOff ? tr('', 'Not monitored') : healthy ? tr('', 'Healthy') : critN ? tr('', 'Critical') : tr('', 'Warning'));
+      setTxt('healthSub', !alertsKnown ? tr('', 'Could not load alerts') : monitorOff ? tr('', 'Alert monitoring is off') : healthy ? tr('', 'No open alerts')
         : [critN ? critN + ' ' + tr('', 'critical alerts') : '',
            warnN ? warnN + ' ' + tr('', 'open warnings') : ''].filter(Boolean).join(' · '));
       // aggregate traffic today (billable iran side + wire remainder foreign)
@@ -13443,13 +13330,31 @@ window.loadClusterStatus = loadClusterStatus;
   // bell popover: open alerts next to the language pill
   var bellWrap = $('bellWrap'), bellBtn = $('bellBtn'), bellPanel = $('bellPanel');
   if (bellBtn && bellPanel) {
+    function bellOpen(show) {
+      bellPanel.hidden = !show;
+      bellBtn.setAttribute('aria-expanded', String(show));
+      if (show) loadBellInbox(0);
+    }
     bellBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      bellPanel.hidden = !bellPanel.hidden;
+      bellOpen(bellPanel.hidden);
+    });
+    bellPanel.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-bell-action]');
+      if (btn && !btn.disabled) bellMessageAction(btn.dataset.bellAction, Number(btn.dataset.id));
+    });
+    bellWrap.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !bellPanel.hidden) { bellOpen(false); bellBtn.focus(); }
     });
     document.addEventListener('click', function (e) {
-      if (!bellPanel.hidden && bellWrap && !bellWrap.contains(e.target)) bellPanel.hidden = true;
+      if (!bellPanel.hidden && !bellWrap.contains(e.target)) bellOpen(false);
     });
+    function pollBell() {
+      var shell = $('app');
+      if (!document.hidden && shell && !shell.classList.contains('hidden') && !bellBusy.size) loadBellInbox(bellPanel.hidden ? 0 : bellBefore);
+    }
+    pollBell(); setInterval(pollBell, 10000);
+    document.addEventListener('visibilitychange', pollBell);
   }
   setTxt('chartHint', mtrSub());
   refreshAll(); loadMtr();
@@ -13706,18 +13611,15 @@ function coresEngineCard(g) {
     ? '<span class="eng-repo-chip" title="' + esc(tr('', 'A newer version is available in the repo — add it from the artifact store')) + '">' + esc(tr('', 'Newer in repo')) + ' <bdi dir="ltr">v' + esc(repoNewer) + '</bdi></span>'
     : '';
   let act;
-  // The tested-engine gate (owner's order 2026-12-11): only Matrix and
-  // Ctunnel may be newly installed. The server's per-agent verdict rides
-  // detail[].can_enable — when NO agent may install this core fresh (and
-  // none has it installed/stale to manage or update), the card offers no
-  // install at all and says why, localized here like every other reason.
+  // Retain management of reported installations; never offer a legacy
+  // core for a new install, even if its per-agent inventory is missing.
   const det0 = g.detail || {};
   const anyInstallable = Object.keys(det0).some(id => det0[id].can_enable !== false);
-  const untestedTitle = tr('', 'Not yet tested — installation disabled');
+  const untestedTitle = tr('', 'Fresh installation is restricted');
   if (!hasArt) act = '<button type="button" class="eng-act" disabled title="' + esc(tr('', 'No release available')) + '">' + esc(tr('', 'Unavailable')) + '</button>';
   else if (stale > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Update')) + '</button>';
   else if (installed > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Manage')) + '</button>';
-  else if (!anyInstallable && total > 0 && Object.keys(det0).length > 0) act = '<button type="button" class="eng-act" disabled title="' + esc(untestedTitle) + '">' + esc(tr('', 'Install')) + '</button>';
+  else if (g.engine !== 'ctunnel' || (!anyInstallable && total > 0 && Object.keys(det0).length > 0)) act = '<button type="button" class="eng-act" disabled title="' + esc(untestedTitle) + '">' + esc(tr('', 'Install')) + '</button>';
   else act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Install')) + '</button>';
   const ver = g.latest ? '<span class="eng-ver"><bdi dir="ltr">v' + esc(g.latest) + '</bdi></span>' : '';
   const outdatedNote = stale > 0 ? '<span class="eng-outdated">' + esc(tr('', '{n} outdated').replace('{n}', String(stale))) + '</span>' : '';
@@ -13808,8 +13710,8 @@ function coresPickerOpen(engine) {
     // The tested-engine gate, per agent: an agent that may not install this
     // core fresh (the server's can_enable verdict) gets its checkbox
     // disabled with the reason — the enable POST would refuse anyway.
-    const pickBlocked = d && !d.installed && d.can_enable === false;
-    return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (pickBlocked ? ' disabled title="' + esc(tr('', 'Not yet tested — installation disabled')) + '"' : '') + (precheck && d && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
+    const pickBlocked = (g.engine !== 'ctunnel' && (!d || !d.installed)) || (d && !d.installed && d.can_enable === false);
+    return '<label class="cores-pick-row"><input type="checkbox" value="' + esc(a.id) + '"' + (pickBlocked ? ' disabled title="' + esc(tr('', 'Fresh installation is restricted')) + '"' : '') + (precheck && d && d.installed && g.latest && d.version && d.version !== g.latest ? ' checked' : '') + '>' +
       '<b>' + esc(a.name) + '</b><span class="cores-pick-role">' + esc(role) + '</span>' +
       '<span class="cores-pick-state ' + kind + '">' + esc(state) + '</span>' +
       '<span class="cores-pick-trail">' + trail + '</span></label>';
@@ -14587,8 +14489,8 @@ function artModalBuild() {
   ov.className = 'ent-modal-ov';
   ov.hidden = true;
   ov.innerHTML =
-    '<div class="ent-modal"><div class="ent-card cores-pick-card art-modal">' +
-    '<div class="art-modal-head"><b id="artMTitle"></b><button type="button" class="mtb-toast-x" data-art-close>\u00d7</button></div>' +
+    '<div class="ent-modal"><div class="ent-card cores-pick-card art-modal" role="dialog" aria-modal="true" aria-labelledby="artMTitle">' +
+    '<div class="art-modal-head"><b id="artMTitle"></b><button type="button" class="mtb-toast-x" data-art-close aria-label="' + esc(tr('', 'Close')) + '">\u00d7</button></div>' +
     '<div class="art-modal-modes">' +
     // The signed-catalog mode is offered only where a catalog exists; there
     // the repo pane is the exact-version legacy, elsewhere it is "From repo".

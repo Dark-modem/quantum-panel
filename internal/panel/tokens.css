@@ -11,7 +11,8 @@
  */
 
 /* Baseline resets */
-button,input,select,textarea{font:inherit;color:inherit}
+button,input,select,textarea,dialog{font:inherit;color:inherit}
+:where(dialog, [role="dialog"]) { font-family: var(--font-sans); }
 .u-mono,.g-val,.kpi-sub,.kpi-val,.sys-k+.kpi-sub{font-variant-numeric:tabular-nums}
 svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
@@ -26,7 +27,7 @@ html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:1
 /* Baseline typography scale & spacing rhythm */
 :root {
   /* Typography scale — rem-based, Apple HIG consistent hierarchy */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Vazirmatn", Helvetica, Arial, sans-serif;
+  --font-sans: "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --fs-h1: 1.5rem;          /* 24px */
@@ -73,6 +74,9 @@ html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:1
 
   /* Controls — one geometry for every button and field in the panel */
   --ctl-h: 36px;
+  --ctl-icon: 32px;
+  --ctl-touch: 44px;
+  --ctl-disabled-opacity: .55;
   --ctl-r: 10px;
   --ctl-px: 14px;
   --ctl-fs: var(--fs-body);
@@ -280,10 +284,6 @@ body[data-t="dark"], body {
   border: 1px solid transparent;
   text-decoration: none;
 }
-.quantum-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--ac);
-}
 
 .quantum-btn-primary {
   background:var(--ac-fill);
@@ -291,7 +291,7 @@ body[data-t="dark"], body {
   border-color:transparent;
   box-shadow:var(--lift-sm), inset 0 1px 0 rgba(255,255,255,.12);
 }
-.quantum-btn-primary:hover {
+.quantum-btn-primary:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background:var(--ac-hover);
   box-shadow:var(--lift-sm), inset 0 1px 0 rgba(255,255,255,.12);
 }
@@ -302,7 +302,7 @@ body[data-t="dark"], body {
   border:1px solid var(--ln2);
   box-shadow:var(--lift-sm);
 }
-.quantum-btn-secondary:hover {
+.quantum-btn-secondary:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background:var(--s3);
   color:var(--tx);
   border-color:var(--ac-b35-ln2);
@@ -313,7 +313,7 @@ body[data-t="dark"], body {
   color: var(--er);
   border: 1px solid var(--er-b25);
 }
-.quantum-btn-danger:hover {
+.quantum-btn-danger:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: color-mix(in srgb, var(--er) 20%, transparent);
 }
 
@@ -321,7 +321,7 @@ body[data-t="dark"], body {
   background: transparent;
   color: var(--mu);
 }
-.quantum-btn-ghost:hover {
+.quantum-btn-ghost:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--tx);
   background: var(--sunk);
 }
@@ -336,7 +336,6 @@ body[data-t="dark"], body {
   border-radius:var(--ctl-r);
   font-size:var(--ctl-fs);
   color:var(--tx2);
-  outline:none;
   transition:border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background var(--dur-fast) ease;
 }
 .quantum-input::placeholder {
@@ -448,14 +447,16 @@ body[data-t="dark"], body {
   --ent-gap-lg: 16px;
   --ent-row-h: 40px;
   --ent-kpi-val: 22px;
-  --ent-tbl-head-fs: 12px;
-  --ent-tbl-fs: 12.5px;
+  --ent-tbl-head-fs: var(--fs-caption);
+  --ent-tbl-fs: var(--fs-body);
+  --ent-tbl-py: var(--sp-2);
+  --ent-tbl-px: var(--sp-3);
   --ent-code-fs: 12px;
   --ent-chart-grid: rgba(255,255,255,.06);
   --ent-chart-axis: var(--mu);
   --ent-modal-bg: rgba(0,0,0,.55);
   --ent-toast-w: min(92vw, 420px);
-  --ent-focus: color-mix(in srgb, var(--ac) 70%, transparent);
+  --ent-focus: var(--ac);
   /* Deepened sunken veil behind the core cards and the translucent "you are
      here" dot on the accent-filled current benchmark step: the raw mixes live
      here so the sheets stay token-only. */
@@ -463,15 +464,5 @@ body[data-t="dark"], body {
   --sunk-deep-hover: color-mix(in srgb, #000 8%, var(--sunk));
   --white-b22: color-mix(in srgb, #fff 22%, transparent);
 }
-/* One focus ring for every control, whichever family it belongs to: the
-   keyboard path has to look the same on the dashboard and in a dialog. */
-.quantum-btn:focus-visible,
-.quantum-input:focus-visible,
-.quantum-select:focus-visible,
-.dlg .btn2:focus-visible,
-.dlg .btn6:focus-visible,
-.dlg .nb:focus-visible,
-.dlg .mini:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--ac);
-}
+/* Density changes cell insets, not the size of a button embedded in a row. */
+html[data-dens="compact"] { --ent-tbl-py: var(--sp-1); }

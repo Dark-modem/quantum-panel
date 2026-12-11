@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/Dark-modem/quantum-panel/internal/store"
 )
 
 func TestAgentPublicIPUsable(t *testing.T) {
@@ -31,6 +33,85 @@ func TestAgentPublicIPUsable(t *testing.T) {
 	for _, c := range cases {
 		if got := agentPublicIPUsable(c.ip); got != c.want {
 			t.Errorf("agentPublicIPUsable(%q) = %v, want %v", c.ip, got, c.want)
+		}
+	}
+}
+
+func TestAuthenticatedPeerAddressFamiliesStaySeparate(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	_, token := agentTestCreateToken(t, "foreign", 1)
+	enroll := httptest.NewRequest("POST", "/api/agents/enroll", strings.NewReader(`{"name":"dual","public_ipv6":"2001:db8::dead"}`))
+	enroll.RemoteAddr = "[::ffff:192.0.2.9]:3333"
+	enroll.Header.Set(agentEnrollHeader, token)
+	w := httptest.NewRecorder()
+	handleAgentEnroll(w, enroll)
+	var identity struct{ ID, Key string }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &identity) != nil {
+		t.Fatal("enrollment rejected", w.Code)
+	}
+	check := func(v6 any) {
+		t.Helper()
+		row := uiGet26(t, srv, "/api/ui/agents/"+identity.ID)["agent"].(map[string]any)
+		list := uiGet26(t, srv, "/api/ui/agents")["agents"].([]any)[0].(map[string]any)
+		for _, a := range []map[string]any{row, list} {
+			f, ok := a["addresses"].(map[string]any)
+			if !ok {
+				t.Fatalf("no address evidence in agent response")
+			}
+			for family, want := range map[string]any{"ipv4": "192.0.2.9", "ipv6": v6} {
+				fact, ok := f[family].(map[string]any)
+				if !ok || fact["observed"] != want {
+					t.Fatalf("%s observation %+v want %v", family, fact, want)
+				}
+				for _, k := range []string{"reported", "reachable"} {
+					if val, present := fact[k]; !present || val != nil {
+						t.Fatalf("invented or omitted %s: %v", k, fact)
+					}
+				}
+			}
+		}
+	}
+	check(nil)
+	// The only network is a loopback WS. Substitute a synthetic transport
+	// peer at the HTTP boundary; body/forwarded claims aren't observations.
+	wsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.RemoteAddr = "[2001:0db8:0:0::9]:4444"
+		r.Header.Set("X-Forwarded-For", "198.51.100.66")
+		handleAgentWS(w, r)
+	}))
+	defer wsSrv.Close()
+	if c, _, err := agentHubDial(t, wsSrv.URL, identity.ID, "not-the-key"); err == nil {
+		c.Close()
+		t.Fatal("unauthenticated fixture admitted")
+	}
+	check(nil)
+	ws := agentHubHandshake(t, wsSrv.URL, identity.ID, identity.Key)
+	defer ws.Close()
+	agentTestWaitFor(t, "hello persisted", func() bool { ag, e := s.GetAgent(identity.ID); return e == nil && ag.Arch == "amd64" })
+	check("2001:db8::9")
+}
+
+func TestAgentOverrideRoutesRejectCanonicalDuplicateAndStayInSync(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	id, _ := agentHubEnrollAgent(t, srv, nil)
+	c := meshSession(t)
+	if _, e := s.UpsertServer(store.Server{Name: "occupied", Role: "iran", Address: "192.0.2.52"}); e != nil {
+		t.Fatal(e)
+	}
+	for _, scope := range []string{"mesh", "ui"} {
+		p := "/api/" + scope + "/agents/" + id + "/public-ip"
+		for _, tc := range []struct {
+			raw, want string
+			code      int
+		}{{"::ffff:192.0.2.52", "", 409}, {"not-an-address", "", 400}, {"2001:0db8::c", "2001:db8::c", 200}, {"", "", 200}} {
+			resp, _ := meshPutRaw(t, c, srv, "POST", p, map[string]any{"public_ip": tc.raw})
+			a, e := s.GetAgent(id)
+			reg := agentTestAgent(t, id)
+			if resp.StatusCode != tc.code || e != nil || a.PublicIPOverride != tc.want || reg.PublicIPOverride != tc.want {
+				t.Errorf("%s %q: HTTP %d SQLite=%q registry=%q err=%v", scope, tc.raw, resp.StatusCode, a.PublicIPOverride, reg.PublicIPOverride, e)
+			}
 		}
 	}
 }

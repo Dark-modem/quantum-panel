@@ -510,8 +510,7 @@
     border-radius:3px; background:var(--ac); box-shadow:0 0 8px color-mix(in srgb, var(--ac) 60%, transparent); }
   .status-indicator.active .dot { animation:pulse 2s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
-  :focus-visible { outline:2px solid var(--ac-out70); outline-offset:2px; }
-  .quantum-btn:active:not(:disabled) { transform:scale(.97); }
+  .quantum-btn:active:where(:not(:disabled, [aria-disabled="true"])) { transform:scale(.97); }
   .quantum-btn { transition:transform .15s var(--spring), box-shadow .2s ease, background .2s ease, opacity .2s; }
   .kpi-val, .dash-big { font-variant-numeric:tabular-nums; }
   .kpi-ico { transition:transform .18s ease-out, box-shadow .18s ease-out; }
@@ -664,7 +663,6 @@
   .drawer-foot .quantum-btn { flex:1; min-width:0; }
   #login { position:fixed; inset:0; z-index:50; display:grid; place-items:center;
     background:var(--bg); color:var(--tx); min-height:100dvh; overflow:hidden;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
     -webkit-font-smoothing:antialiased; }
   #login #kineticGrid { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #login .card { position:relative; z-index:1; width:min(92vw,410px); padding:40px 32px 28px;
@@ -684,7 +682,7 @@
   #login .field { position:relative; display:flex; align-items:center; }
   #login .field input { width:100%; padding:12px 42px 12px 14px; font-size:14px;
     color:var(--tx); background:var(--bg); border:1px solid color-mix(in srgb, var(--tx) 8%, transparent);
-    border-radius:10px; outline:none;
+    border-radius:var(--ctl-r);
     transition:border-color .2s, box-shadow .2s, background .2s; }
   #login .field input::placeholder { color:var(--dim); }
   #login .field input:focus { border-color:var(--info);
@@ -1033,7 +1031,6 @@
 
   /* RTL / Persian Styles */
   body.is-rtl {
-    font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, sans-serif;
     direction: rtl;
     text-align: right;
   }
@@ -1111,10 +1108,6 @@
     direction: rtl;
     text-align: right;
   }
-  /* Vazirmatn first: the Apple/Segoe system faces have no (or poor) Persian glyphs. */
-  html[dir="rtl"] body {
-    font-family: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, Arial, sans-serif;
-  }
   /* Persian reads small at the Latin size: one step up. */
   html[lang="fa"] { --fs-body: 0.875rem; }
   @media (max-width: 640px) { html[lang="fa"] { --fs-body: 1rem; } }
@@ -1142,7 +1135,6 @@
     max-width: 100%;
   }
   #tab-benchmark { min-width: 0; max-width: 100%; }
-  .bench-table-wrap { max-width: 100%; }
   @media (max-width: 480px) { .bench-hero-card { padding: 16px !important; } }
   .bench-stats-grid {
     display: grid;
@@ -1163,60 +1155,6 @@
   .bench-stat-card:hover {
     border-color: color-mix(in srgb, var(--info) 30%, transparent);
     background: var(--sunk);
-  }
-  .bench-table-wrap {
-    border-radius: 12px;
-    border: 1px solid color-mix(in srgb, var(--tx) 8%, transparent);
-    background: color-mix(in srgb, var(--bg) 60%, transparent);
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  #benchTable {
-    width: 100%;
-    min-width: 860px;
-    border-collapse: separate;
-    border-spacing: 0;
-    margin: 0;
-  }
-  #benchTable th, #ptTable th {
-    padding: 14px 18px;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--mu);
-    background: var(--sunk);
-    border-bottom: 1px solid color-mix(in srgb, var(--tx) 8%, transparent);
-    white-space: nowrap;
-    text-align: left;
-  }
-  html[dir="rtl"] #benchTable th, html[dir="rtl"] #ptTable th {
-    text-align: right;
-  }
-  #benchTable td, #ptTable td {
-    padding: 16px 18px;
-    vertical-align: middle;
-    border-bottom: 1px solid color-mix(in srgb, var(--tx) 5%, transparent);
-    white-space: nowrap;
-    font-size: 13px;
-  }
-  #benchTable tr:last-child td, #ptTable tr:last-child td {
-    border-bottom: none;
-  }
-  #benchTable tbody tr, #ptTable tbody tr {
-    transition: background 0.15s ease;
-  }
-  #benchTable tbody tr:hover, #ptTable tbody tr:hover {
-    background: var(--sunk) !important;
-  }
-  #ptTable { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; margin: 0; }
-  #ptTable td { padding: 12px 16px; }
-  #ptTable td .qs-hint { white-space: normal; max-width: 280px; }
-  @media (max-width: 640px) {
-    #ptTable { min-width: 0; }
-    #ptTable th, #ptTable td { padding: 10px 8px; white-space: normal; }
-    #ptTable td:nth-child(-n+2) { white-space: nowrap; }
-    #ptTable th:last-child, #ptTable td:last-child { display: none; } /* port */
   }
   .bench-rank-num {
     display: inline-flex;
@@ -1434,7 +1372,7 @@
      wired programmatically to the existing sidebar #themeBtn. Icon state is
      driven by :root/body[data-t] so it stays in sync no matter which control
      (sidebar button, palette command, OS preference) flips the theme. */
-  .theme-toggle { position:relative; width:38px; height:38px; flex:none; padding:0 !important;
+  .theme-toggle { position:relative; width:var(--ctl-h); height:var(--ctl-h); flex:none; padding:0 !important;
     display:inline-flex; align-items:center; justify-content:center;
     border:1px solid var(--ln); border-radius:12px; background:var(--sunk);
     color:var(--tx2); cursor:pointer; overflow:hidden;
@@ -1503,9 +1441,11 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></symbol>
   <symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 12v9M8.5 8.5a5 5 0 0 1 7 0M5.6 5.6a9 9 0 0 1 12.8 0"/><circle cx="12" cy="11" r="1"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -1609,15 +1549,16 @@
           <span class="lt-seg">EN</span>
         </button>
         <div class="bell-wrap" id="bellWrap">
-          <button type="button" class="theme-toggle" id="bellBtn" aria-label="Notifications" data-i18n-aria="Notifications">
+          <button type="button" class="theme-toggle" id="bellBtn" aria-label="Notifications" aria-expanded="false" aria-controls="bellPanel" data-i18n-aria="Notifications">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
           </button>
           <span class="bell-badge" id="bellBadge" hidden></span>
-          <div class="bell-panel" id="bellPanel" hidden>
+          <div class="bell-panel" id="bellPanel" role="region" aria-labelledby="bellBtn" hidden>
             <p class="bp-title" data-i18n="dash_notes">Key notes</p>
             <div class="ev-rows" id="bellList"></div>
-            <p class="bp-title" data-i18n="dash_events">Activity log</p>
+            <p class="bp-title" data-i18n="Notifications">Notifications</p>
             <div class="ev-rows" id="bellHist"></div>
+            <small role="status" id="bellStatus"></small>
             <a class="dsum-link" href="#t=malert" data-i18n="dash_view_details">View details</a>
           </div>
         </div>
@@ -3169,11 +3110,11 @@
               <span class="bw-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 18l4-8 4 4 3-6 5 10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.6"/></svg></span>
               <div>
                 <span class="tc-title u-fs-18 u-fw-700" data-i18n="bench_wiz_title">Pair Benchmark</span>
-                <div class="qs-hint u-mt-4" data-i18n="bench_wiz_sub">Compare cores between two agents in different datacenters within one topology.</div>
-                <div class="bw-hero-note" data-i18n="bench_wiz_note">Temporary test tunnels are created, measured and removed after the benchmark.</div>
+                <div class="qs-hint u-mt-4" data-i18n="bench_wiz_sub">Compare installed CTunnel methods between two enrolled topology members.</div>
+                <div class="bw-hero-note" data-i18n="bench_wiz_note">Active measurement requires consent from both endpoints; cleanup must be acknowledged separately by each.</div>
               </div>
             </div>
-            <span class="bw-hero-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/></svg><span data-i18n="bench_wiz_badge">Real measurements · No simulated results</span></span>
+            <span class="bw-hero-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/></svg><span data-i18n="bench_wiz_badge">Stability first · Unmeasured methods are not ranked</span></span>
           </div>
           <div id="benchWizard"></div>
         </div>

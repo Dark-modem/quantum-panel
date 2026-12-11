@@ -207,9 +207,9 @@ func TestDesiredV2PreservesQueueOnUncertainInput(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := s.LinkAgentServer(id, other); err != nil {
-					t.Fatal(err)
-				}
+				// Simulate legacy on-disk drift, not a legal operator action:
+				// the guarded link API now refuses this populated source.
+				desiredFixtureSQL(t, s, `UPDATE agents SET server_id=? WHERE id=?`, other, id)
 			case "missing-self", "pending-for-other-server", "malformed-pending":
 				if err := s.DeleteTunnel(tu.ID); err != nil {
 					t.Fatal(err)

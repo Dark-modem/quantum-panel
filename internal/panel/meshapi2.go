@@ -340,27 +340,8 @@ func handleMeshAgentPublicIP(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-IN-06", "bad agent id")
 		return
 	}
-	var body struct {
-		PublicIP string `json:"public_ip"`
-	}
-	if !meshReadBody(w, r, &body) {
-		return
-	}
-	ip := strings.TrimSpace(body.PublicIP)
-	if ip != "" && !agentPublicIPUsable(ip) {
-		writeAPIError(w, r, "E-IN-07",
-			"public_ip must be a usable public address (not loopback, unspecified or link-local); send \"\" to clear the override")
-		return
-	}
-	err := agentRegistryUpdate(agentID, func(rec *agentRecord) {
-		rec.PublicIPOverride = ip
-	})
-	if err != nil {
-		meshErr(w, r, err)
-		return
-	}
-	meshAudit(meshActor(r), "mesh.agent.public_ip", fmt.Sprintf(`{"agent":%q,"public_ip":%q}`, agentID, ip))
-	writeJSON(w, map[string]any{"ok": true, "public_ip_override": ip})
+	// Same validated, atomic operator override and response as the UI alias.
+	handleUIAgentPublicIP(w, r)
 }
 
 // validAgentID matches the enrollment id shape: "agt_" + 12..32 lowercase

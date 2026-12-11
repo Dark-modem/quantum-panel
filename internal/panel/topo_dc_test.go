@@ -135,12 +135,13 @@ func dcAssertUIError(t *testing.T, out map[string]any, wantStatus int, wantCode,
 }
 
 func TestDCWizardCreateHappyPath(t *testing.T) {
-	_, srv, dc, ag := dcWizSeed(t)
+	s, srv, dc, ag := dcWizSeed(t)
+	seedArtifact(t, s, "ctunnel", "amd64", "2.0.0", 100)
 	c := meshSession(t)
 	body := `{"name":"dc-wiz-1","iran":{"datacenter_id":` + itoa26(dc["dcA"]) +
 		`,"agent_ids":["` + ag["iran1"] + `","` + ag["iran2"] + `"]},` +
 		`"foreign":{"datacenter_id":` + itoa26(dc["dcF"]) +
-		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"matrix","push":true}`
+		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"ctunnel","push":true}`
 	code, out := dcPost(t, srv, c, body)
 	if code != 200 {
 		t.Fatalf("happy path: HTTP %d: %v", code, out)
@@ -156,15 +157,15 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 	if int(out["pairs"].(float64)) != 2 {
 		t.Fatalf("pairs = %v, want 2", out["pairs"])
 	}
-	// engine=matrix picked, push=true: 2 tunnels (2 iran servers × 1 foreign)
+	// engine=ctunnel picked, push=true: 2 tunnels (2 iran servers × 1 foreign)
 	tuns, _ := out["tunnels"].([]any)
 	if len(tuns) != 2 {
-		t.Fatalf("tunnels = %d, want 2 (matrix picked)", len(tuns))
+		t.Fatalf("tunnels = %d, want 2 (ctunnel picked)", len(tuns))
 	}
 	for _, raw := range tuns {
 		tun := raw.(map[string]any)
-		if tun["engine"] != "matrix" {
-			t.Fatalf("engine = %v, want matrix", tun["engine"])
+		if tun["engine"] != "ctunnel" {
+			t.Fatalf("engine = %v, want ctunnel", tun["engine"])
 		}
 		if tun["engine_params"] != "{}" {
 			t.Fatalf("engine_params = %v, want the {} default", tun["engine_params"])
@@ -199,7 +200,6 @@ func TestDCWizardCreateHappyPath(t *testing.T) {
 		t.Fatalf("queued warnings = %d, want 3 (never-connected agents queue): %v", queued, warns)
 	}
 	// store side: the topology exists enabled with exactly the 3 servers
-	s := meshStoreMust(t)
 	tp, err := s.GetTopology(topoID)
 	if err != nil {
 		t.Fatalf("topology not stored: %v", err)
@@ -219,7 +219,7 @@ func TestDCWizardDefaultsAndExplicitFields(t *testing.T) {
 	// explicit engine/tunnels_per_pair, push=false → no push rows at all
 	body := `{"name":"dc-wiz-2","iran":{"datacenter_id":` + itoa26(dc["dcA"]) +
 		`,"agent_ids":["` + ag["iran1"] + `"]},"foreign":{"datacenter_id":` + itoa26(dc["dcF"]) +
-		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"tinc","tunnels_per_pair":2,"push":false}`
+		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"ctunnel","tunnels_per_pair":2,"push":false}`
 	code, out := dcPost(t, srv, c, body)
 	if code != 200 {
 		t.Fatalf("explicit fields: HTTP %d: %v", code, out)
@@ -229,16 +229,16 @@ func TestDCWizardDefaultsAndExplicitFields(t *testing.T) {
 		t.Fatalf("tunnels_per_pair=2 → 2 tunnels, got %d", len(tuns))
 	}
 	for _, raw := range tuns {
-		if raw.(map[string]any)["engine"] != "tinc" {
-			t.Fatalf("engine = %v, want tinc", raw)
+		if raw.(map[string]any)["engine"] != "ctunnel" {
+			t.Fatalf("engine = %v, want ctunnel", raw)
 		}
 	}
 	pushes, _ := out["pushes"].([]any)
 	if len(pushes) != 0 {
 		t.Fatalf("push=false must answer empty pushes, got %v", pushes)
 	}
-	if warns, _ := out["warnings"].([]any); len(warns) != 0 {
-		t.Fatalf("tinc is builtin: no warnings expected, got %v", warns)
+	if warns, _ := out["warnings"].([]any); len(warns) != 2 || !strings.Contains(warns[0].(string), "builtin list") || !strings.Contains(warns[1].(string), "builtin list") {
+		t.Fatalf("expected two stock non-builtin slot warnings, got %v", warns)
 	}
 }
 
@@ -405,6 +405,7 @@ func TestDCWizardDCConflictEnvelope(t *testing.T) {
 
 func TestDCWizardPushFailureReportedPerAgent(t *testing.T) {
 	s, srv, dc, ag := dcWizSeed(t)
+	seedArtifact(t, s, "ctunnel", "amd64", "2.0.0", 100)
 	c := meshSession(t)
 	// The foreign agent's server carries a pre-existing ENABLED chisel
 	// tunnel (endpointed on svIr2 — NOT on this topology's iran server) and
@@ -431,7 +432,7 @@ func TestDCWizardPushFailureReportedPerAgent(t *testing.T) {
 
 	body := `{"name":"dc-pushfail","iran":{"datacenter_id":` + itoa26(dc["dcA"]) +
 		`,"agent_ids":["` + ag["iran1"] + `"]},"foreign":{"datacenter_id":` + itoa26(dc["dcF"]) +
-		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"matrix","push":true}`
+		`,"agent_ids":["` + ag["fr1"] + `"]},"engine":"ctunnel","push":true}`
 	code, out := dcPost(t, srv, c, body)
 	if code != 200 {
 		t.Fatalf("a push failure must not fail the creation: HTTP %d: %v", code, out)

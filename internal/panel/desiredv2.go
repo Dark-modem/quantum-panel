@@ -41,10 +41,10 @@ func meshDefaultFailover() protocol.FailoverRules {
 // compileDesiredV2 builds the DesiredV2 for one agent + its warnings.
 // A non-empty skip means there is no safe document to deliver.
 func compileDesiredV2(s *store.Store, ag store.Agent) (*protocol.DesiredV2, string, []string, error) {
-	return compileDesiredV2WithState(s, ag, nil)
+	return compileDesiredV2WithState(s, ag, nil, "")
 }
 
-func compileDesiredV2WithState(s *store.Store, ag store.Agent, state *store.AgentV2State) (*protocol.DesiredV2, string, []string, error) {
+func compileDesiredV2WithState(s *store.Store, ag store.Agent, state *store.AgentV2State, install string) (*protocol.DesiredV2, string, []string, error) {
 	server, specs, engineUsed, topoSeen, warnings, skip, err := compileDesiredTunnelSpecs(s, ag)
 	if err != nil || skip != "" {
 		return nil, skip, warnings, err
@@ -56,8 +56,13 @@ func compileDesiredV2WithState(s *store.Store, ag store.Agent, state *store.Agen
 		}
 		state = &v
 	}
-	if len(specs) == 0 && !desiredV2ForServer(currentDesiredV2(*state), server) {
+	if install == "" && len(specs) == 0 && !desiredV2ForServer(currentDesiredV2(*state), server) {
 		return nil, "no enabled tunnels reference this server yet", tunnellessWarnings(s, server, warnings), nil
+	}
+	// Compile the requested flag without writing it first: only the winning
+	// install transaction will persist it and this exact document together.
+	if install != "" {
+		engineUsed[install] = true
 	}
 	engines, err := compileDesiredEngines(s, ag, specs, engineUsed, state.EngineCatalog)
 	if err != nil {
@@ -535,25 +540,19 @@ var compilePushQueueFn = (*store.Store).QueueCompiledDesiredV2
 // delivery outcome so the API can show skip/warn reasons. A publication the
 // store refused is compiled once more on the state that refused it.
 func compileAndPushAgent(s *store.Store, agentID string) (map[string]any, error) {
-	for attempt := 1; ; attempt++ {
-		res, refused, err := compileAndPushAgentOnce(s, agentID)
-		if err != nil || !refused {
-			return res, err
-		}
-		if attempt == compilePushAttempts {
-			return map[string]any{"agent_id": agentID, "pushed": false,
-				"skip": "agent link or desired state changed while compiling; retry the push"}, nil
-		}
-	}
+	return compileAndPush(s, agentID, false, "")
 }
 
-// compileAndPushAgentForce republishes even when the document equals the one
-// the agent last applied. It serves «uninstall»: the engine's flag is already
-// off, so nothing in the document changes, yet the agent must run one pass to
-// delete the engine. An offline agent keeps the document queued as usual.
+// compileAndPushAgentForce republishes an unchanged document for an explicit
+// reconciliation (e.g. uninstall). The fresh-install path likewise always
+// assigns a new revision so a delayed ACK/report cannot complete a retry.
 func compileAndPushAgentForce(s *store.Store, agentID string) (map[string]any, error) {
+	return compileAndPush(s, agentID, true, "")
+}
+
+func compileAndPush(s *store.Store, agentID string, force bool, install string) (map[string]any, error) {
 	for attempt := 1; ; attempt++ {
-		res, refused, err := compileAndPushAgentOnceForce(s, agentID, true)
+		res, refused, err := compileAndPushAgentOnce(s, agentID, force, install)
 		if err != nil || !refused {
 			return res, err
 		}
@@ -564,14 +563,8 @@ func compileAndPushAgentForce(s *store.Store, agentID string) (map[string]any, e
 	}
 }
 
-// compileAndPushAgentOnce is one push attempt. refused is true when the
-// store declined the publication because the agent's link or its desired
-// state changed after this attempt read them; nothing was written then.
-func compileAndPushAgentOnce(s *store.Store, agentID string) (res map[string]any, refused bool, err error) {
-	return compileAndPushAgentOnceForce(s, agentID, false)
-}
-
-func compileAndPushAgentOnceForce(s *store.Store, agentID string, force bool) (res map[string]any, refused bool, err error) {
+// refused asks the caller to recompile on the newer state; nothing was queued.
+func compileAndPushAgentOnce(s *store.Store, agentID string, force bool, install string) (res map[string]any, refused bool, err error) {
 	ag, err := s.GetAgent(agentID)
 	if err != nil {
 		return nil, false, err
@@ -597,7 +590,7 @@ func compileAndPushAgentOnceForce(s *store.Store, agentID string, force bool) (r
 			"skip": "agent speaks protocol v1; DesiredV2 needs a v2 session (v1 agents keep the frozen matrix flow)",
 		}, false, nil
 	}
-	desired, skip, warnings, err := compileDesiredV2WithState(s, ag, &v2state)
+	desired, skip, warnings, err := compileDesiredV2WithState(s, ag, &v2state, install)
 	if err != nil {
 		return nil, false, err
 	}
@@ -629,12 +622,24 @@ func compileAndPushAgentOnceForce(s *store.Store, agentID string, force bool) (r
 	if err != nil {
 		return nil, false, err
 	}
-	stored, err := compilePushQueueFn(s, agentID, ag.ServerID, v2state, string(doc))
+	var stored bool
+	if install != "" {
+		var active bool
+		stored, active, err = s.QueueEngineInstall(agentID, ag.ServerID, v2state, string(doc), install)
+		if err == nil && active {
+			return installAlreadyRunning(agentID), false, nil
+		}
+	} else {
+		stored, err = compilePushQueueFn(s, agentID, ag.ServerID, v2state, string(doc))
+	}
 	if err != nil {
 		return nil, false, err
 	}
 	if !stored {
 		return nil, true, nil
+	}
+	if install != "" {
+		uiEngineInstallNote(agentID, install, "start", 20, "")
 	}
 	detail := fmt.Sprintf(`{"agent":%q,"revision":%q,"tunnels":%d,"engines":%d}`,
 		agentID, desired.Revision, len(desired.Tunnels), len(desired.Engines))
@@ -650,6 +655,9 @@ func compileAndPushAgentOnceForce(s *store.Store, agentID string, force bool) (r
 		return map[string]any{"agent_id": agentID, "pushed": false, "queued": true,
 			"skip": "agent offline; desired queued for the next connect", "revision": desired.Revision,
 			"warnings": warnings}, false, nil
+	}
+	if install != "" {
+		uiObserveInstall(s, agentID, install, desired.Revision, 40, false, "")
 	}
 	meshAudit(meshActor(nil), "mesh.desired.push", detail)
 	return map[string]any{"agent_id": agentID, "pushed": true,
@@ -869,8 +877,11 @@ func meshHandleAckV2(agentID, revision string, ok bool, ackErr string) {
 		noteStoreRetry()
 		return
 	}
-	matched, err := s.AckDesiredV2(agentID, revision, ok, ackErr)
+	matched, failed, err := s.AckDesiredV2Jobs(agentID, revision, ok, ackErr)
 	if err == nil && matched {
+		for _, j := range failed {
+			uiEngineInstallNote(agentID, j.Engine, "failed", j.Percent, j.Note)
+		}
 		meshAudit("agent:"+agentID, "mesh.desired.ack",
 			fmt.Sprintf(`{"agent":%q,"revision":%q,"ok":%t}`, agentID, revision, ok))
 	}

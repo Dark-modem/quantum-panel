@@ -62,11 +62,72 @@ func uiGet26(t *testing.T, srv *httptest.Server, path string) map[string]any {
 	return out
 }
 
-// TestTokenDatacenterMintEnrollAgentsRow — the §9 round trip: mint (with a
-// datacenter) → real enroll → GET /api/ui/agents row carries
-// a.server.datacenter (the backend find-or-created the datacenters row, the
-// server row, and linked the agent) and the detail object carries
-// agent.datacenter — exactly like seeded data.
+func TestAgentNamesNormalizedAtEnrollmentAndRename(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	c := meshSession(t)
+	mint := func() string {
+		t.Helper()
+		code, body := mint26(t, srv, `{"role":"iran"}`)
+		if code != 200 {
+			t.Fatal(code)
+		}
+		return body["token"].(string)
+	}
+	if code := enroll26(t, srv, mint(), "Node   West"); code != 200 {
+		t.Fatal(code)
+	}
+	token := mint()
+	if code := enroll26(t, srv, token, "  nOdE West  "); code != 409 {
+		t.Fatalf("normalized duplicate accepted: %d", code)
+	}
+	if code := enroll26(t, srv, token, "East"); code != 200 {
+		t.Fatalf("refusal consumed token: %d", code)
+	}
+	agents, err := s.ListAgents()
+	if err != nil || len(agents) != 2 {
+		t.Fatal(len(agents), err)
+	}
+	var id string
+	for _, ag := range agents {
+		if ag.Name == "East" {
+			id = ag.ID
+		}
+	}
+	resp, _ := meshPutRaw(t, c, srv, "POST", "/api/ui/agents/"+id+"/rename", map[string]any{"name": "node WeSt"})
+	if resp.StatusCode != 409 {
+		t.Errorf("duplicate rename: %d", resp.StatusCode)
+	}
+	ag, err := s.GetAgent(id)
+	if err != nil || ag.Name != "East" {
+		t.Errorf("mirror changed: %+v %v", ag, err)
+	}
+	regs, _, err := agentRegistryLoad()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rec := range regs {
+		if rec.ID == id && rec.Name != "East" {
+			t.Fatal("registry partially renamed")
+		}
+	}
+	// Failure to persist a rename must preserve the enrolled credential.
+	if _, err = s.DB().Exec(`CREATE TRIGGER refuse_rename BEFORE UPDATE OF name ON agents BEGIN SELECT RAISE(ABORT,'fixture storage failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	resp, _ = meshPutRaw(t, c, srv, "POST", "/api/ui/agents/"+id+"/rename", map[string]any{"name": "new-name"})
+	regs, _, err = agentRegistryLoad()
+	if resp.StatusCode < 500 || err != nil || len(regs) != 2 {
+		t.Fatalf("failed rename: HTTP %d identities=%d err=%v", resp.StatusCode, len(regs), err)
+	}
+	for _, rec := range regs {
+		if rec.ID == id && rec.Name != "East" {
+			t.Fatal("failed SQL rename changed credential record")
+		}
+	}
+}
+
+// The operator's enrollment datacenter does not confer a server link.
 func TestTokenDatacenterMintEnrollAgentsRow(t *testing.T) {
 	srv := uiServer(t)
 	st := meshStoreMust(t)
@@ -94,15 +155,11 @@ func TestTokenDatacenterMintEnrollAgentsRow(t *testing.T) {
 	if row == nil {
 		t.Fatalf("enrolled agent missing from the rows: %v", rows)
 	}
-	if row["linked"] != true {
-		t.Fatalf("enrolled agent must be linked to its auto-provisioned server: %v", row)
+	if row["linked"] != false || row["server"] != nil || row["datacenter"] != "تهران-آزادی" || row["datacenter_id"] == nil {
+		t.Fatalf("new identity must have its datacenter but no server link: %v", row)
 	}
-	srvRef, _ := row["server"].(map[string]any)
-	if srvRef == nil {
-		t.Fatalf("row has no server ref: %v", row)
-	}
-	if srvRef["datacenter"] != "تهران-آزادی" {
-		t.Fatalf("a.server.datacenter = %v, want the token's datacenter", srvRef["datacenter"])
+	if rows, err := st.ListServers(); err != nil || len(rows) != 0 {
+		t.Fatalf("enrollment created a server: %v %v", rows, err)
 	}
 
 	detail := uiGet26(t, srv, "/api/ui/agents/"+row["id"].(string))
@@ -127,6 +184,174 @@ func TestTokenDatacenterMintEnrollAgentsRow(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("the token's datacenter was not created: %+v", dcs)
+	}
+}
+
+func TestEnrollmentDatacenterIDCannotAdoptReusedInventory(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	_, tok := mint26(t, srv, `{"role":"iran","datacenter":"Original"}`)
+	if code := enroll26(t, srv, tok["token"].(string), "A"); code != 200 {
+		t.Fatal(code)
+	}
+	regs, _ := agentTestLoadRegistry(t)
+	id := regs[0].EnrollmentDCID
+	if err := s.DeleteDatacenter(id); err != nil {
+		t.Fatal(err)
+	}
+	other, e := s.UpsertDatacenter(store.Datacenter{Name: "Replacement", Kind: "foreign"})
+	if e != nil || other != id {
+		t.Fatalf("reuse fixture: %d,%v", other, e)
+	}
+	list := uiGet26(t, srv, "/api/ui/agents")["agents"].([]any)[0].(map[string]any)
+	detail := uiGet26(t, srv, "/api/ui/agents/"+regs[0].ID)["agent"].(map[string]any)
+	for _, row := range []map[string]any{list, detail} {
+		if dc, exists := row["datacenter_id"]; !exists || dc != nil || row["datacenter"] != "Original" || row["linked"] != false {
+			t.Errorf("stale enrollment label now references a different inventory record: id=%v label=%v", dc, row["datacenter"])
+		}
+	}
+}
+
+func TestConcurrentEnrollmentSpendsOnlyWinningToken(t *testing.T) {
+	withTempConfig(t)
+	s := meshStoreMust(t)
+	_, a := agentTestCreateToken(t, "iran", 1)
+	_, b := agentTestCreateToken(t, "iran", 1)
+	type result struct {
+		code  int
+		token string
+	}
+	start := make(chan struct{})
+	done := make(chan result, 2)
+	enroll := func(token, name, peer string) int {
+		req := httptest.NewRequest("POST", "/api/agents/enroll", strings.NewReader(`{"name":"`+name+`"}`))
+		req.RemoteAddr = peer
+		req.Header.Set(agentEnrollHeader, token)
+		w := httptest.NewRecorder()
+		handleAgentEnroll(w, req)
+		return w.Code
+	}
+	for i, token := range []string{a, b} {
+		go func() {
+			<-start
+			done <- result{enroll(token, []string{"A", "B"}[i], []string{"[2001:db8::5]:42", "[2001:0db8:0:0:0:0:0:5]:43"}[i]), token}
+		}()
+	}
+	close(start)
+	wins := 0
+	loser := ""
+	for range 2 {
+		r := <-done
+		switch r.code {
+		case 200:
+			wins++
+		case 409:
+			loser = r.token
+		default:
+			t.Fatal(r.code)
+		}
+	}
+	if wins != 1 || loser == "" {
+		t.Fatalf("two registrations claimed one canonical observed address: %d winners", wins)
+	}
+	if code := enroll(loser, "Other", "198.51.100.25:80"); code != 200 {
+		t.Fatalf("losing token unusable: %d", code)
+	}
+	ags, e := s.ListAgents()
+	if e != nil || len(ags) != 2 || ags[0].ServerID != 0 || ags[1].ServerID != 0 {
+		t.Fatalf("wrong unlinked identity count: %d err=%v", len(ags), e)
+	}
+}
+
+func TestEnrollmentCommitFailureRestoresToken(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	_, tok := mint26(t, srv, `{"role":"iran","datacenter":"New DC"}`)
+	// A deferred FK fails on COMMIT, after registry publication, unlike a
+	// BEFORE INSERT trigger. The same token must still work after repair.
+	if _, err := s.DB().Exec(`CREATE TABLE fixture_guard (id INTEGER REFERENCES servers(id) DEFERRABLE INITIALLY DEFERRED);CREATE TRIGGER refuse_commit AFTER INSERT ON agents BEGIN INSERT INTO fixture_guard VALUES(-100); END`); err != nil {
+		t.Fatal(err)
+	}
+	if code := enroll26(t, srv, tok["token"].(string), "node"); code != 503 {
+		t.Fatalf("failed commit: %d", code)
+	}
+	ags, toks := agentTestLoadRegistry(t)
+	rows, err := s.ListAgents()
+	dcs, e := s.ListDatacenters()
+	if err != nil || e != nil || len(rows) != 0 || len(ags) != 0 || len(dcs) != 0 || len(toks) != 1 || toks[0].UsedBy != "" {
+		t.Fatalf("commit failure left partial enrollment: registry=%d tokens=%d spent=%v agents=%d dcs=%d err=%v/%v", len(ags), len(toks), len(toks) == 1 && toks[0].UsedBy != "", len(rows), len(dcs), err, e)
+	}
+	if _, err := s.DB().Exec(`DROP TRIGGER refuse_commit`); err != nil {
+		t.Fatal(err)
+	}
+	if code := enroll26(t, srv, tok["token"].(string), "node"); code != 200 {
+		t.Fatalf("retry: %d", code)
+	}
+}
+
+func TestEnrollmentRejectsOccupiedInventoryWithoutSpendingToken(t *testing.T) {
+	for _, tc := range []string{"server name", "server address", "agent name", "agent address", "dc role", "write failure"} {
+		t.Run(tc, func(t *testing.T) {
+			srv := uiServer(t)
+			s := meshStoreMust(t)
+			_, token := mint26(t, srv, `{"role":"iran","datacenter":"West"}`)
+			name, addr := "New  Agent", "[::ffff:192.0.2.21]:10000"
+			want := 409
+			switch tc {
+			case "server name", "server address":
+				sv := store.Server{Name: "Spare", Role: "iran", Address: "192.0.2.33"}
+				if tc == "server name" {
+					sv.Name = " nEW Agent "
+				} else {
+					sv.Address = "192.0.2.21"
+				}
+				sid, e := s.UpsertServer(sv)
+				if e != nil {
+					t.Fatal(e)
+				}
+				tp, e := s.UpsertTopology(store.Topology{Name: "active-inventory", Enabled: true})
+				if e != nil {
+					t.Fatal(e)
+				}
+				if e = s.AddTopologyMember(tp, sid); e != nil {
+					t.Fatal(e)
+				}
+			case "agent name", "agent address":
+				a := store.Agent{ID: "existing", Name: "Another", PublicIP: "2001:db8::f"}
+				if tc == "agent name" {
+					a.Name = "New Agent"
+				} else {
+					a.PublicIP = "192.0.2.21"
+				}
+				if e := s.UpsertAgent(a); e != nil {
+					t.Fatal(e)
+				}
+			case "dc role":
+				if _, e := s.UpsertDatacenter(store.Datacenter{Name: "wEST", Kind: "foreign"}); e != nil {
+					t.Fatal(e)
+				}
+			case "write failure":
+				want = 503
+				if _, e := s.DB().Exec(`CREATE TRIGGER fail_enroll BEFORE INSERT ON agents BEGIN SELECT RAISE(ABORT,'fixture'); END`); e != nil {
+					t.Fatal(e)
+				}
+			}
+			before, _ := s.ListAgents()
+			servers, _ := s.ListServers()
+			dcs, _ := s.ListDatacenters()
+			req := httptest.NewRequest("POST", "/api/agents/enroll", strings.NewReader(`{"name":"`+name+`"}`))
+			req.RemoteAddr = addr
+			req.Header.Set(agentEnrollHeader, token["token"].(string))
+			w := httptest.NewRecorder()
+			handleAgentEnroll(w, req)
+			regs, toks := agentTestLoadRegistry(t)
+			after, _ := s.ListAgents()
+			svAfter, _ := s.ListServers()
+			dcAfter, _ := s.ListDatacenters()
+			if w.Code != want || len(regs) != 0 || len(toks) != 1 || toks[0].UsedBy != "" || len(after) != len(before) || len(svAfter) != len(servers) || len(dcAfter) != len(dcs) {
+				t.Fatalf("rejected enrollment must leave the token and both stores intact: status=%d want=%d registry=%d tokenSpent=%v mirror=%d servers=%d dcs=%d", w.Code, want, len(regs), len(toks) == 1 && toks[0].UsedBy != "", len(after), len(svAfter), len(dcAfter))
+			}
+		})
 	}
 }
 

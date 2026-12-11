@@ -115,6 +115,8 @@ func meshErr(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeAPIError(w, r, "E-IN-04", "no such record")
+	case errors.Is(err, store.ErrRelationship), errors.Is(err, store.ErrNameConflict):
+		writeAPIError(w, r, "E-IN-05", err.Error())
 	case err != nil && strings.Contains(err.Error(), "referenced by other records"):
 		writeAPIError(w, r, "E-IN-05", err.Error())
 	default:
@@ -638,6 +640,10 @@ func handleMeshTopoGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := GenerateTopology(req)
+	if errors.Is(err, store.ErrCoreRestricted) {
+		uiErrWrite(w, r, "E-ENGINE-UNTESTED", map[string]any{"field": "engine"}, "")
+		return
+	}
 	if err != nil {
 		writeAPIError(w, r, "E-IN-06", err.Error())
 		return
@@ -702,14 +708,8 @@ func handleMeshTopoDelete(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-IN-04", "")
 		return
 	}
-	h := uiStoreHandle{s}
-	if dep := h.topologyDependencies(id); len(dep) > 0 {
-		if !requireConfirm(w, r, "topology", fmt.Sprintf("%d", id),
-			dependencyReport{Resource: "topology", Depend: dep, HasBlock: true,
-				Token: mintConfirmToken("topology", fmt.Sprintf("%d", id))}) {
-			return
-		}
-	}
+	// A confirmation cannot override stored dependencies. The store's
+	// foreign keys make this true even when a new member/tunnel just landed.
 	if err := s.DeleteTopology(id); err != nil {
 		meshErr(w, r, err)
 		return
@@ -867,7 +867,10 @@ func handleMeshTunnelCreate(w http.ResponseWriter, r *http.Request) {
 	if body.Enabled && !uiValidateTunnelEngines(w, r, s, body.LocalServerID, body.RemoteServerID, body.Engine) {
 		return
 	}
-	id, err := s.UpsertTunnel(store.Tunnel{
+	if !requireNewManagedCore(w, r, body.Engine) {
+		return
+	}
+	id, err := s.UpsertManagedTunnel(store.Tunnel{
 		TunnelKey: key, TopologyID: body.TopologyID,
 		LocalServerID: body.LocalServerID, RemoteServerID: body.RemoteServerID,
 		Engine: body.Engine, EngineParams: params, Enabled: body.Enabled,
@@ -898,14 +901,26 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Engine       *string          `json:"engine"`
-		EngineParams *json.RawMessage `json:"engine_params"`
-		Enabled      *bool            `json:"enabled"`
+		Engine         *string          `json:"engine"`
+		EngineParams   *json.RawMessage `json:"engine_params"`
+		Enabled        *bool            `json:"enabled"`
+		TopologyID     *int64           `json:"topology_id"`
+		LocalServerID  *int64           `json:"local_server_id"`
+		RemoteServerID *int64           `json:"remote_server_id"`
+		TunnelKey      *string          `json:"tunnel_key"`
 	}
 	if !meshReadBody(w, r, &body) {
 		return
 	}
+	if (body.TopologyID != nil && *body.TopologyID != t.TopologyID) || (body.LocalServerID != nil && *body.LocalServerID != t.LocalServerID) || (body.RemoteServerID != nil && *body.RemoteServerID != t.RemoteServerID) || (body.TunnelKey != nil && *body.TunnelKey != t.TunnelKey) {
+		meshErr(w, r, fmt.Errorf("%w: tunnel key, topology and endpoints are immutable", store.ErrRelationship))
+		return
+	}
 	if body.Engine != nil {
+		if *body.Engine != t.Engine {
+			uiErrWrite(w, r, "E-ENGINE-UNTESTED", map[string]any{"field": "engine", "engine": *body.Engine}, "An existing tunnel keeps its engine; no conversion performed.")
+			return
+		}
 		if warn, err := validateEngineAgainstCatalog(s, t.LocalServerID, *body.Engine); err != nil {
 			writeAPIError(w, r, "E-IN-06", err.Error())
 			return

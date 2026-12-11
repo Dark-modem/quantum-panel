@@ -78,12 +78,20 @@ func TestMigration2AndForwardRules(t *testing.T) {
 	if err := s.SetTopologyBalancing(topo, "{broken", ""); err == nil {
 		t.Fatal("broken health_check JSON must be refused")
 	}
-	// Topology delete cascades its dependents but not the servers.
+	// Parent deletion is not permission to delete the tunnel.
 	tun, err := s.UpsertTunnel(Tunnel{TunnelKey: "t1", TopologyID: topo, LocalServerID: sv, RemoteServerID: sv, Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = tun
+	if err := s.DeleteTopology(topo); err == nil {
+		t.Fatal("topology delete silently cascaded to a tunnel")
+	}
+	if _, err := s.GetTunnel(tun); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteTunnel(tun); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.DeleteTopology(topo); err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +100,80 @@ func TestMigration2AndForwardRules(t *testing.T) {
 	}
 	if _, err := s.GetServer(sv); err != nil {
 		t.Fatalf("servers must survive a topology delete: %v", err)
+	}
+}
+
+func TestManagedNamesAndReferencesSurviveWrites(t *testing.T) {
+	s := openTestStore(t)
+	id, err := s.UpsertTopology(Topology{Name: "West  Node", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpsertTopology(Topology{Name: "  wESt Node  ", Enabled: false}); err == nil {
+		t.Error("normalized name created a duplicate or silently updated the original")
+	}
+	if tops, err := s.ListTopologies(); err != nil || len(tops) != 1 || tops[0].ID != id || !tops[0].Enabled {
+		t.Errorf("topologies changed: %+v %v", tops, err)
+	}
+	sv, err := s.UpsertServer(Server{Name: "local", Role: "iran"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, agent := range []string{"a", "b"} {
+		if err = s.UpsertAgent(Agent{ID: agent, Name: agent}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = s.LinkAgentServer("a", sv); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.LinkAgentServer("b", sv); err == nil {
+		t.Error("two agents linked to the same server")
+	}
+	if err = s.AddTopologyMember(id, sv); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.DeleteAgent("a"); err == nil {
+		t.Error("deleted agent with membership only")
+	}
+	if err = s.UpsertAgent(Agent{ID: "a", Name: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.GetAgent("a")
+	if err != nil || a.ServerID != sv {
+		t.Errorf("identity mirror erased stable link: %+v %v", a, err)
+	}
+}
+
+func TestManagedTunnelDeleteDoesNotPurgePolicyOrAccounting(t *testing.T) {
+	s := openTestStore(t)
+	sv, err := s.UpsertServer(Server{Name: "endpoint", Role: "iran"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	topo, err := s.UpsertTopology(Topology{Name: "hold"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.UpsertTunnel(Tunnel{TunnelKey: "hold", TopologyID: topo, LocalServerID: sv, RemoteServerID: sv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SetWeightPolicy(topo, 0, 0, id, 8); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.AddTrafficSamplesBatch([]TrafficSample{{TunnelID: id, At: 1, WireRx: 123}}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.DeleteTunnel(id); err == nil {
+		t.Error("silently purged a dependent record")
+	}
+	var count int
+	if err = s.DB().QueryRow(`SELECT count(*) FROM traffic_samples WHERE tunnel_id=? AND wire_rx=123`, id).Scan(&count); err != nil || count != 1 {
+		t.Errorf("accounting lost: count=%d err=%v", count, err)
+	}
+	if ws, err := s.ListWeights(topo); err != nil || len(ws) != 1 {
+		t.Errorf("weights lost: %v %v", ws, err)
 	}
 }
 

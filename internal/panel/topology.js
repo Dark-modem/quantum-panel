@@ -2458,7 +2458,7 @@ function topoCreateOpen() {
     topoCreate.pool = {
       agents: (ag.agents || []).filter(a => a.linked && a.server),
       dcs: (dc && dc.datacenters) || [],
-      engines: ((tpls && tpls.templates) || []).map(t => t.engine).filter(Boolean),
+      engines: ((tpls && tpls.templates) || []).map(t => t.engine).filter(en => en === 'ctunnel'),
       addr: {}, dcOfServer: {}
     };
     (sv.servers || []).forEach(s => {
@@ -2783,6 +2783,9 @@ async function topoCreateFinish() {
       iran: { datacenter_id: v.dcIran, agent_ids: v.agentsIran.slice() },
       foreign: { datacenter_id: v.dcForeign, agent_ids: v.agentsForeign.slice() }
     };
+    if (v.engine && (v.engine !== 'ctunnel' || !topoCreate.pool || !topoCreate.pool.engines.includes(v.engine))) {
+      topoCreateError(topoIsFa() ? 'این هسته برای پیکربندی جدید مجاز نیست.' : 'This core is not available for a new configuration.'); return;
+    }
     if (v.engine) { body.engine = v.engine; body.push = true; }
     const r = await api('/api/mesh/topologies/dc', body);
     // the display anchor row: reuse (PATCH) when the name already sits in the

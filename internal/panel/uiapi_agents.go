@@ -5,9 +5,12 @@ package panel
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Dark-modem/quantum-panel/internal/store"
@@ -35,6 +38,42 @@ func uiAgentResourceViews(ag store.Agent) (cpu, mem, disk any) {
 	return cpu, mem, disk
 }
 
+// An enrollment records a label, not ownership of a datacenter row. SQLite
+// may reuse a deleted ID. Keep the label as provenance but expose no live
+// reference unless the row still has the recorded name and role.
+func (h uiStoreHandle) onboardDisplayFacts() (map[string]agentOnboardFacts, error) {
+	facts, err := agentOnboardSnapshot()
+	if err != nil {
+		return nil, err
+	}
+	needed := false
+	for _, f := range facts {
+		if f.EnrollmentDCID != 0 {
+			needed = true
+			break
+		}
+	}
+	if !needed {
+		return facts, nil
+	}
+	dcs, err := h.ListDatacenters()
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]store.Datacenter, len(dcs))
+	for _, dc := range dcs {
+		byID[dc.ID] = dc
+	}
+	for id, f := range facts {
+		dc, ok := byID[f.EnrollmentDCID]
+		if !ok || dc.Kind != f.role || !store.SameDisplayName(dc.Name, f.EnrollmentDC) {
+			f.EnrollmentDCID = 0
+			facts[id] = f
+		}
+	}
+	return facts, nil
+}
+
 func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	h, ok := uiOpen(w, r)
 	if !ok {
@@ -43,6 +82,13 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	agents, err := h.ListAgents()
 	if err != nil {
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list agents"}, err.Error())
+		return
+	}
+	// Read public onboarding facts once; do not dump credential records or
+	// discover addresses while rendering a page.
+	facts, err := h.onboardDisplayFacts()
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", nil, "cannot read agent facts")
 		return
 	}
 	// agent -> topology names (via the agent's server membership)
@@ -65,7 +111,18 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []map[string]any{}
 	for _, a := range agents {
-		var agentTopos []string
+		f := facts[a.ID]
+		ref := h.uiServerRef(a.ServerID)
+		dcName := f.EnrollmentDC
+		var dcID any
+		if f.EnrollmentDCID > 0 {
+			dcID = f.EnrollmentDCID
+		}
+		if m, ok := ref.(map[string]any); ok {
+			dcName, _ = m["datacenter"].(string)
+			dcID = m["datacenter_id"]
+		}
+		agentTopos := []string{}
 		for _, id := range serverTopos[a.ServerID] {
 			if nm, ok := topoName[id]; ok {
 				agentTopos = append(agentTopos, nm)
@@ -78,7 +135,7 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 			"status":     uiAgentStatus(a),
 			"version":    a.Version, "arch": a.Arch,
 			"last_seen": a.LastSeen,
-			"server":    h.uiServerRef(a.ServerID),
+			"server":    ref, "datacenter": dcName, "datacenter_id": dcID, "addresses": f.addresses(), "public_ip_override": nilIfEmpty(a.PublicIPOverride),
 			// UI-API-REQUESTS #3 (decided: option b): an UNLINKED agent is
 			// invisible in the per-datacenter views by design (bytes need
 			// a datacenter to land in); the UI shows the "link this
@@ -118,7 +175,11 @@ func (h uiStoreHandle) uiServerRef(serverID int64) any {
 			dcEn = dc.DatacenterEN // phase 26 §9: English display name (empty = unset)
 		}
 	}
-	return map[string]any{"id": sv.ID, "name": sv.Name, "role": sv.Role,
+	var dcID any
+	if sv.DatacenterID != 0 {
+		dcID = sv.DatacenterID
+	}
+	return map[string]any{"id": sv.ID, "name": sv.Name, "role": sv.Role, "datacenter_id": dcID,
 		"datacenter": dcName, "datacenter_en": dcEn}
 }
 
@@ -138,12 +199,22 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	if ag.PublicIPOverride != "" {
 		effective = ag.PublicIPOverride
 	}
-	// The agent's datacenter (phase 26 §9): derived from its linked server's
-	// datacenter exactly like the agents rows' a.server.datacenter; empty
-	// for an unlinked agent.
-	dcName, dcEn := "", ""
+	// A deliberate server link supplies its datacenter; until then display
+	// only the enrollment snapshot, which confers no topology membership.
+	facts, e := h.onboardDisplayFacts()
+	if e != nil {
+		uiErrWrite(w, r, "E-STORE", nil, "cannot read agent facts")
+		return
+	}
+	f := facts[id]
+	dcName, dcEn := f.EnrollmentDC, ""
+	var dcID any
+	if f.EnrollmentDCID > 0 {
+		dcID = f.EnrollmentDCID
+	}
 	if ref := h.uiServerRef(ag.ServerID); ref != nil {
 		if m, ok := ref.(map[string]any); ok {
+			dcID = m["datacenter_id"]
 			dcName, _ = m["datacenter"].(string)
 			dcEn, _ = m["datacenter_en"].(string)
 		}
@@ -247,11 +318,12 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 			"linked":  ag.ServerID != 0,
 			"status":  uiAgentStatus(ag),
 			"version": ag.Version, "arch": ag.Arch, "os": ag.OS,
-			"hostname":            ag.Hostname,
-			"last_seen":           ag.LastSeen,
-			"applied_revision":    ag.AppliedRevision,
-			"public_ip":           ag.PublicIP,
-			"public_ip_override":  nilIfEmpty(ag.PublicIPOverride),
+			"hostname":           ag.Hostname,
+			"last_seen":          ag.LastSeen,
+			"applied_revision":   ag.AppliedRevision,
+			"public_ip":          ag.PublicIP,
+			"public_ip_override": nilIfEmpty(ag.PublicIPOverride),
+			"addresses":          f.addresses(), "datacenter_id": dcID, "enrollment_datacenter": nilIfEmpty(f.EnrollmentDC), "server": h.uiServerRef(ag.ServerID),
 			"effective_public_ip": effective,
 			"cpu":                 cpu, "mem": mem, "disk": disk,
 			"uptime_s": ag.UptimeS, "virt": nilIfEmpty(ag.Virt),
@@ -406,18 +478,11 @@ func handleUIAgentEngines(w http.ResponseWriter, r *http.Request) {
 	for _, e := range list {
 		engine := e["engine"].(string)
 		e["artifact"] = nil
+		if e["can_enable"] == false {
+			continue
+		} // shared with the detail view
 		e["can_enable"] = true
 		e["block_reason"] = nil
-		// The tested-engine gate (uiInstallableEngines): an engine that may
-		// not be newly installed on this agent is not enableable here —
-		// the same verdict handleUIEngineEnable enforces. Already-installed
-		// engines stay enableable (Update/re-enable), and the reason rides
-		// block_reason like the artifact verdict below.
-		if uiEngineInstallBlocked(h.Store, ag.ID, engine) {
-			e["can_enable"] = false
-			e["block_reason"] = "not yet tested — installation disabled (only Matrix and Ctunnel are cleared)"
-			continue
-		}
 		if !uiArtifactEngines[engine] {
 			continue // kernel tooling / distro packages / lab engines need no artifact
 		}
@@ -461,21 +526,63 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": agentID}, "")
 		return
 	}
+	if q := r.URL.Query(); q.Has("recover") {
+		if q.Get("recover") != "orphan" || len(q["recover"]) != 1 {
+			uiErrWrite(w, r, "E-VALIDATION", nil, "unknown recovery action")
+			return
+		}
+		j, changed, err := h.RecoverOrphanInstall(agentID, engine)
+		if err != nil {
+			uiErrWrite(w, r, "E-STORE", nil, meshSafeDetail(err))
+			return
+		}
+		if !changed {
+			meshErr(w, r, store.ErrRelationship)
+			return
+		}
+		meshAudit(meshActor(r), "engine.install.recover", fmt.Sprintf(`{"agent":%q,"engine":%q}`, agentID, engine))
+		uiEngineInstallNote(agentID, engine, "failed", j.Percent, j.Note)
+		writeJSON(w, map[string]any{"status": "local_tracker_recovered", "agent": agentID, "engine": engine, "remote_state": "unknown", "pushed": false})
+		return
+	}
 	if !knownEngineName(h.Store, agentID, engine) {
 		uiErrWrite(w, r, "E-ENGINE-UNKNOWN", map[string]any{"engine": engine, "agent": agentID}, "")
 		return
 	}
-	// Owner's tested-engine gate (2026-12-11): only Matrix and Ctunnel may
-	// be newly installed. Every other engine is refused while it is NOT
-	// installed on this agent — desired-but-not-installed refuses the same
-	// way, so a stuck desired flag cannot sneak an untested install in.
-	// An engine already installed on the agent keeps its enable path
-	// (re-enable / Update cycle below), so live tunnels never break.
-	// This refusal runs BEFORE the artifact gate: an untested engine is
-	// disabled regardless of whether an artifact exists for it.
-	if uiEngineInstallBlocked(h.Store, agentID, engine) {
-		uiErrWrite(w, r, "E-ENGINE-UNTESTED",
-			map[string]any{"engine": engine, "agent": agentID}, "")
+	// Joining an active install must not dispatch or turn a transient gate
+	// failure into a terminal result for the request already on the wire.
+	job, _, err := h.EngineInstallJob(agentID, engine)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "read install"}, err.Error())
+		return
+	}
+	if job.State == "running" {
+		state, e := h.AgentV2(agentID)
+		if e != nil {
+			uiErrWrite(w, r, "E-STORE", nil, meshSafeDetail(e))
+			return
+		}
+		var d protocol.DesiredV2
+		proven := false
+		if json.Unmarshal([]byte(currentDesiredV2(state)), &d) == nil && d.Revision != "" {
+			for _, spec := range d.Engines {
+				if spec.ID == engine && spec.Enabled {
+					proven = true
+					break
+				}
+			}
+		}
+		if !proven {
+			writeAPIError(w, r, "E-IN-05", "Running tracker has no matching desired document. Review before requesting local orphan recovery (?recover=orphan).")
+			return
+		}
+		writeJSON(w, map[string]any{"status": "ok", "engine": engine, "desired": true, "agent": agentID, "push": installAlreadyRunning(agentID)})
+		return
+	}
+	// Only an actual installed report qualifies for legacy maintenance;
+	// a desired flag or hello catalog alone is not an installation.
+	if engine != newManagedCore && !uiEngineInstalled(h.Store, agentID, engine) {
+		requireNewManagedCore(w, r, engine)
 		return
 	}
 	if uiArtifactEngines[engine] {
@@ -489,16 +596,27 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !found {
-			// A job left running from an earlier attempt would keep showing a
-			// step that can never advance: close it with the real reason.
-			if _, changed, err := h.FailEngineInstallJob(agentID, engine,
-				"no signed artifact for "+arch+" — upload it on the Cores page"); err == nil && changed {
-				uiEngineInstallNote(agentID, engine, "failed", 0, "no signed artifact for "+arch)
-			}
 			uiErrWrite(w, r, "E-ENGINE-NO-ARTIFACT",
 				map[string]any{"engine": engine, "agent": agentID, "arch": arch}, "")
 			return
 		}
+	}
+	if !uiEngineInstalled(h.Store, agentID, engine) {
+		if !requireNewManagedCore(w, r, engine) {
+			return
+		}
+		push, err := compileAndPush(h.Store, agentID, true, engine)
+		if err != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "queue engine install"}, err.Error())
+			return
+		}
+		if push["pushed"] != true && push["queued"] != true && push["already_running"] != true {
+			reason, _ := push["skip"].(string)
+			uiErrWrite(w, r, "E-VALIDATION", map[string]any{"agent": agentID, "engine": engine}, reason)
+			return
+		}
+		writeJSON(w, map[string]any{"status": "ok", "engine": engine, "desired": true, "agent": agentID, "push": push})
+		return
 	}
 	var push map[string]any
 	update := ""
@@ -547,18 +665,9 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 		}
 		push = uiPushAgent(w, r, h.Store, agentID)
 	}
-	// A fresh install is a job the store keeps: the card shows its step as a
-	// percentage and the same percentage survives a refresh. An engine that
-	// is already installed (Update/Start) has nothing to install.
-	if !uiEngineInstalled(h.Store, agentID, engine) {
-		step := 20
-		if pushed, _ := push["pushed"].(bool); pushed {
-			step = 40
-		}
-		if err := h.StartEngineInstallJob(agentID, engine, step, ""); err == nil {
-			uiEngineInstallNote(agentID, engine, "start", step, "")
-		}
-	}
+	if push["error"] != nil {
+		return
+	} // uiPushAgent already wrote the error
 	resp := map[string]any{
 		"status": "ok", "engine": engine, "desired": true, "agent": agentID, "push": push,
 	}
@@ -622,7 +731,11 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 	_ = ag
 	// Refuse while enabled tunnels of this engine exist on this agent.
 	if ag.ServerID != 0 {
-		tunnels, _ := h.TunnelsForServer(ag.ServerID)
+		tunnels, err := h.TunnelsForServer(ag.ServerID)
+		if err != nil {
+			uiErrWrite(w, r, "E-STORE", nil, "cannot verify tunnel dependencies")
+			return
+		}
 		var blocking []string
 		for _, t := range tunnels {
 			if t.Enabled && t.Engine == engine {
@@ -637,6 +750,10 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.SetAgentEngineDesired(agentID, engine, false); err != nil {
+		if errors.Is(err, store.ErrRelationship) {
+			meshErr(w, r, err)
+			return
+		}
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "engine disable"}, err.Error())
 		return
 	}
@@ -644,6 +761,9 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 	// earlier run or by hand), so the document would look unchanged and the
 	// agent would never run the pass that deletes it.
 	push := uiPushAgentForce(w, r, h.Store, agentID)
+	if push["error"] != nil {
+		return
+	}
 	writeJSON(w, map[string]any{
 		"status": "ok", "engine": engine, "desired": false, "agent": agentID, "push": push,
 	})
@@ -714,56 +834,28 @@ func handleUIAgentPublicIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		PublicIP string `json:"public_ip"`
+		PublicIP *string `json:"public_ip"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "public_ip"}, err.Error())
+	if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil || body.PublicIP == nil {
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "public_ip"}, "provide a literal address or an explicit empty string")
 		return
 	}
-	if body.PublicIP != "" && !validIPOrHost(body.PublicIP) {
-		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "public_ip"}, "not an IP or hostname")
+	raw := strings.TrimSpace(*body.PublicIP)
+	ip := store.CanonicalAgentAddress(raw)
+	if raw != "" && ip == "" {
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "public_ip"}, "not a usable IPv4 or IPv6 literal")
 		return
 	}
-	if err := h.SetAgentPublicIPOverride(agentID, body.PublicIP); err != nil {
-		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "public-ip"}, err.Error())
+	if err = editRegisteredAgent(h.Store, agentID, agentEditOverride, ip); err != nil {
+		uiAgentChangeError(w, r, agentID, err)
 		return
 	}
 	effective := ag.PublicIP
-	if body.PublicIP != "" {
-		effective = body.PublicIP
+	if ip != "" {
+		effective = ip
 	}
-	writeJSON(w, map[string]any{"status": "ok", "agent": agentID, "effective_public_ip": effective})
-}
-
-func validIPOrHost(s string) bool {
-	if len(s) == 0 || len(s) > 253 {
-		return false
-	}
-	for _, part := range splitHostParts(s) {
-		if part == "" {
-			return false
-		}
-		for _, c := range part {
-			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '-' || c == '.' || c == ':') {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func splitHostParts(s string) []string {
-	out := []string{}
-	cur := ""
-	for _, c := range s {
-		if c == '.' || c == ':' {
-			out = append(out, cur)
-			cur = ""
-			continue
-		}
-		cur += string(c)
-	}
-	return append(out, cur)
+	meshAudit(meshActor(r), "mesh.agent.public_ip", fmt.Sprintf(`{"agent":%q}`, agentID))
+	writeJSON(w, map[string]any{"status": "ok", "ok": true, "agent": agentID, "public_ip_override": ip, "effective_public_ip": effective})
 }
 
 func timeNowUnix() int64 { return time.Now().Unix() }
@@ -795,33 +887,46 @@ func handleUIAgentRename(w http.ResponseWriter, r *http.Request) {
 		uiErrWrite(w, r, "E-IN-04", map[string]any{"agent": id}, "name required")
 		return
 	}
-	if err := agentRegistryRename(id, name); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, err.Error())
-		return
-	}
-	if err := h.SetAgentName(id, name); err != nil {
-		uiErrWrite(w, r, "E-STORE", map[string]any{"agent": id}, err.Error())
+	name = strings.Join(strings.Fields(name), " ")
+	if err := editRegisteredAgent(h.Store, id, agentEditName, name); err != nil {
+		uiAgentChangeError(w, r, id, err)
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "name": name})
 }
 
-// handleUIAgentDelete removes the agent entirely: registry record (its
-// credential) + the store row. A live hub session for a now-unknown agent is
-// dropped by the hub on its next message.
+// Decommission is not local record deletion. No frozen agent supports a
+// verified post-cleanup receipt. Never dispatch a command or retire identity.
 func handleUIAgentDelete(w http.ResponseWriter, r *http.Request) {
 	h, ok := uiOpen(w, r)
 	if !ok {
 		return
 	}
 	id := r.PathValue("id")
-	if err := agentRegistryDelete(id); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, err.Error())
+	facts, err := agentOnboardSnapshot()
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", nil, "cannot verify enrolled identity")
 		return
 	}
-	if err := h.DeleteAgent(id); err != nil {
-		uiErrWrite(w, r, "E-STORE", map[string]any{"agent": id}, err.Error())
+	if _, ok := facts[id]; !ok {
+		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, "")
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true})
+	if err := h.AgentDecommissionPreflight(id); err != nil {
+		uiAgentChangeError(w, r, id, err)
+		return
+	}
+	uiErrWrite(w, r, "E-DECOMMISSION-UNAVAILABLE", map[string]any{"agent": id, "op": "decommission"}, "")
+}
+
+func uiAgentChangeError(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, store.ErrNameConflict) || errors.Is(err, store.ErrRelationship) {
+		meshErr(w, r, err)
+		return
+	}
+	code := "E-STORE"
+	if errors.Is(err, agentErrUnknownAgent) || errors.Is(err, store.ErrNotFound) {
+		code = "E-NOTFOUND"
+	}
+	uiErrWrite(w, r, code, map[string]any{"agent": id}, meshSafeDetail(err))
 }

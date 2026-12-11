@@ -25,7 +25,6 @@ package panel
 import (
 	"encoding/json"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -305,89 +304,13 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	}
 }
 
-// TestPhase46EngineRowsSurviveManifestNameCollisions pins the engine-first
-// identity rule at the probe level: the "hysteria"/"wireguard" engine rows
-// probe AS THEMSELVES with {} params (the manifests publish methods with
-// those literal names), while a true manifest method probes under its core's
-// engine with the method param.
+// Engine-first naming still applies when reading old catalog/history rows.
 func TestPhase46EngineRowsSurviveManifestNameCollisions(t *testing.T) {
 	phase46RealManifestFixture(t)
 	phase46FeedFixture(t, "feed")
 	phase46WireJoin(t)
 
-	st, _ := mboardProbeFixture(t)
-	st.methods = []string{"hysteria", "wireguard", "vless"}
-	// the manifest fill is background — wait for the reverse lookup before
-	// probing so the params decision reads filled manifests
 	phase46WaitEntry(t, "vless")
-
-	// the actual probe tunnels: engine rows get {} (their driver's default
-	// shape), manifest rows get the method param. probeOne's cleanup deletes
-	// the tunnel on every exit path — assert MID-PROBE (the tunnel lives for
-	// the converge window) while the probe runs in a goroutine.
-	assertProbeTunnel := func(method, engine, params string) {
-		t.Helper()
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			st.probeOne(method)
-		}()
-		var found *store.Tunnel
-		deadline := time.Now().Add(1500 * time.Millisecond) // inside the 2s converge window
-		for time.Now().Before(deadline) {
-			tuns, err := st.store.ListTunnels(st.topoID)
-			if err == nil {
-				for i := range tuns {
-					if strings.HasPrefix(tuns[i].TunnelKey, "mprobe-"+method+"-") {
-						found = &tuns[i]
-					}
-				}
-			}
-			if found != nil {
-				break
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
-		if found == nil {
-			t.Fatalf("no %s probe tunnel appeared", method)
-		}
-		if found.Engine != engine || found.EngineParams != params {
-			t.Fatalf("%s probe tunnel: Engine %q params %q, want %q / %q",
-				method, found.Engine, found.EngineParams, engine, params)
-		}
-		<-done
-	}
-	assertProbeTunnel("hysteria", "hysteria", "{}")
-	assertProbeTunnel("wireguard", "wireguard", "{}")
-	assertProbeTunnel("vless", "singbox", `{"method":"vless"}`)
-
-	rows := map[string]methodBoardRow{}
-	for _, r := range st.rows {
-		rows[r.Method] = r
-	}
-	hys, ok := rows["hysteria"]
-	if !ok {
-		t.Fatalf("no hysteria row: %+v", st.rows)
-	}
-	if hys.Engine != "hysteria" || hys.Layer != "l4" || hys.Transport != "udp" || hys.IPVer != "v4+v6" {
-		t.Fatalf("hysteria engine row hijacked: %+v", hys)
-	}
-	wg, ok := rows["wireguard"]
-	if !ok {
-		t.Fatalf("no wireguard row: %+v", st.rows)
-	}
-	if wg.Engine != "wireguard" || wg.Layer != "l3" || wg.Transport != "udp" || wg.IPVer != "v4+v6" {
-		t.Fatalf("wireguard engine row hijacked: %+v", wg)
-	}
-	vl, ok := rows["vless"]
-	if !ok {
-		t.Fatalf("no vless row: %+v", st.rows)
-	}
-	if vl.Engine != "singbox" || vl.Layer != "l4" || vl.Transport != "tcp" || vl.IPVer != "both" {
-		t.Fatalf("vless manifest row identity: %+v", vl)
-	}
-
-	// the unprobed render obeys the same precedence
 	unprobed := unprobedRows([]string{"hysteria", "wireguard", "vless", "quic"})
 	if len(unprobed) != 4 {
 		t.Fatalf("unprobed rows %d", len(unprobed))

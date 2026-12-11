@@ -72,7 +72,7 @@ func genShapeA(t *testing.T, name string, iran, foreign []int64) *topoGenResult 
 	t.Helper()
 	res, err := GenerateTopology(TopoGenRequest{
 		Name: name, IranServers: iran, ForeignServers: foreign,
-		TunnelsPerPair: 3, Engines: []string{"matrix", "tinc", "matrix"}, Enabled: true,
+		TunnelsPerPair: 3, Engines: []string{"ctunnel", "ctunnel", "ctunnel"}, Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("generate %s: %v", name, err)
@@ -140,12 +140,12 @@ func TestTopogenShapeA2x2x3(t *testing.T) {
 func TestTopogenShapeB3x4x2SharedForeign(t *testing.T) {
 	withMeshStore(t)
 	iran, foreign := topogenFixture(t, 1, 1, 3, 4) // 3 Iran servers, 4 foreign (SHARED below)
-	// Shape B: 3 × 4 × 2 = 24 tunnels with TWO engines per slot. (The full
+	// Shape B: 3 × 4 × 2 = 24 tunnels with two slots per pair. (The full
 	// 3×4×2 grid is split across two topologies that SHARE the foreign
 	// servers, which is the shape the brief asks to test.)
 	resB, err := GenerateTopology(TopoGenRequest{
 		Name: "shape-b2", IranServers: iran[:2], ForeignServers: foreign,
-		TunnelsPerPair: 2, Engines: []string{"matrix", "tinc"}, Enabled: true,
+		TunnelsPerPair: 2, Engines: []string{"ctunnel", "ctunnel"}, Enabled: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestTopogenShapeB3x4x2SharedForeign(t *testing.T) {
 	// both topologies alive at once.
 	resC, err := GenerateTopology(TopoGenRequest{
 		Name: "shape-b3", IranServers: iran[1:3], ForeignServers: foreign,
-		TunnelsPerPair: 2, Engines: []string{"matrix", "matrix"}, Enabled: true,
+		TunnelsPerPair: 2, Engines: []string{"ctunnel", "ctunnel"}, Enabled: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -190,12 +190,12 @@ func TestTopogenValidation(t *testing.T) {
 	withMeshStore(t)
 	iran, foreign := topogenFixture(t, 1, 1, 1, 1)
 	bad := []TopoGenRequest{
-		{Name: "", IranServers: iran, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"matrix"}},
-		{Name: "ok", IranServers: nil, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"matrix"}},
+		{Name: "", IranServers: iran, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"ctunnel"}},
+		{Name: "ok", IranServers: nil, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"ctunnel"}},
 		{Name: "ok", IranServers: iran, ForeignServers: foreign, TunnelsPerPair: 0, Engines: nil},
-		{Name: "ok", IranServers: iran, ForeignServers: foreign, TunnelsPerPair: 2, Engines: []string{"matrix"}},
+		{Name: "ok", IranServers: iran, ForeignServers: foreign, TunnelsPerPair: 2, Engines: []string{"ctunnel"}},
 		{Name: "ok", IranServers: iran, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"BAD ENGINE"}},
-		{Name: "ok", IranServers: []int64{999999}, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"matrix"}},
+		{Name: "ok", IranServers: []int64{999999}, ForeignServers: foreign, TunnelsPerPair: 1, Engines: []string{"ctunnel"}},
 	}
 	for i, req := range bad {
 		if _, err := GenerateTopology(req); err == nil {
@@ -205,7 +205,7 @@ func TestTopogenValidation(t *testing.T) {
 	// Engine params: wrong count refused, matching count accepted.
 	_, err := GenerateTopology(TopoGenRequest{
 		Name: "params-bad", IranServers: iran, ForeignServers: foreign,
-		TunnelsPerPair: 1, Engines: []string{"matrix"},
+		TunnelsPerPair: 1, Engines: []string{"ctunnel"},
 		EngineParams: []json.RawMessage{json.RawMessage(`{}`), json.RawMessage(`{}`)},
 	})
 	if err == nil {
@@ -213,7 +213,7 @@ func TestTopogenValidation(t *testing.T) {
 	}
 	if _, err := GenerateTopology(TopoGenRequest{
 		Name: "params-ok", IranServers: iran, ForeignServers: foreign,
-		TunnelsPerPair: 1, Engines: []string{"matrix"},
+		TunnelsPerPair: 1, Engines: []string{"ctunnel"},
 		EngineParams: []json.RawMessage{json.RawMessage(`{"port":1}`)},
 	}); err != nil {
 		t.Fatalf("matching params refused: %v", err)
@@ -246,7 +246,7 @@ func TestTopogenRejectsTwoDatacentersOnOneSide(t *testing.T) {
 	}
 	res, err := GenerateTopology(TopoGenRequest{
 		Name: "two-dc-iran", IranServers: iranIDs, ForeignServers: []int64{fx},
-		TunnelsPerPair: 1, Engines: []string{"matrix"}, Enabled: true,
+		TunnelsPerPair: 1, Engines: []string{"ctunnel"}, Enabled: true,
 	})
 	if err == nil {
 		t.Fatalf("a topology spanning two Iran DCs must be rejected, got topology %d", res.TopologyID)

@@ -179,7 +179,7 @@ func TestUIFoldMutationAliases(t *testing.T) {
 	// topology generate + weight through the ALIAS
 	gen := meshPut(t, c, srv, "POST", "/api/ui/topologies/generate", map[string]any{
 		"name": "p18-mesh", "iran_servers": []int64{iran}, "foreign_servers": []int64{foreign},
-		"tunnels_per_pair": 2, "engines": []string{"matrix", "matrix"}, "enabled": true})
+		"tunnels_per_pair": 2, "engines": []string{"ctunnel", "ctunnel"}, "enabled": true})
 	topoID := int64(gen["topology_id"].(float64))
 	tunnels := meshGetMap(t, c, srv, fmt.Sprintf("/api/mesh/topologies/%d", topoID))
 	tl := tunnels["tunnels"].([]any)
@@ -189,11 +189,10 @@ func TestUIFoldMutationAliases(t *testing.T) {
 	meshPut(t, c, srv, "POST", fmt.Sprintf("/api/mesh/topologies/%d/weights", topoID),
 		map[string]any{"tunnel_id": first["id"].(float64), "weight": 7})
 
-	// link through the ALIAS: the seeded store ids (agt_ir_seeded) do not
-	// pass validAgentID's shape check, so enroll a REAL agent through the
-	// real handlers and re-link it (a re-link is a plain UPDATE)
+	// Link the real agent to its own server, not the seeded agent's server.
+	newServer := meshPut(t, c, srv, "POST", "/api/ui/servers", map[string]any{"name": "p18-link", "role": "foreign"})
 	agReal, _ := agentHubEnrollAgent(t, srv, []string{"matrix"})
-	meshPut(t, c, srv, "POST", "/api/ui/agents/"+agReal+"/link", map[string]any{"server_id": foreign})
+	meshPut(t, c, srv, "POST", "/api/ui/agents/"+agReal+"/link", map[string]any{"server_id": newServer["id"]})
 	detail := meshGetMap(t, c, srv, "/api/ui/agents/"+agReal)
 	ag := detail["agent"].(map[string]any)
 	if ag["linked"] != true {

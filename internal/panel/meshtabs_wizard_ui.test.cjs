@@ -136,6 +136,13 @@ assert.equal(JSON.stringify(P.tuParamCollect(
   { tap_mtu: '1420', service: 'tap', pw: '' })), JSON.stringify({ tap_mtu: 1420, service: 'tap' }), 'the collected params omit the empty secret');
 assert.equal(JSON.stringify(P.tuParamCollect([{ json: 'pw', kind: 'secret' }], {})), '{}', 'an empty form collects nothing');
 
+// Execute the real create-card builder with stock/absent choices. The
+// display catalog still describes legacy engines; selection only narrows it.
+const pickerSource=source.slice(source.indexOf('    function engCards()'),source.indexOf('    function methodCards()'));
+const pick = names=>vm.runInNewContext(pickerSource+';engCards()', {TU_ENG_DISP:Object.fromEntries(names.map(n=>[n,n])),WIZC:{cores:null},sel:{},tuCoreMethods:()=>null,tuCoreRow:()=>null,esc:String,tuEngLogo:()=>'',card:(_ic,_title,_sub,_attr,n)=>n+','});
+assert.equal(pick(['matrix','frp','ctunnel']),'ctunnel,','only a preexisting CTunnel choice may be selected');
+assert.equal(pick(['matrix','frp']),'','never synthesize a CTunnel fallback');
+
 // ---- static markup the wizard renders --------------------------------------
 assert.ok(source.includes("data-tupick=\"method\""), 'the wizard renders method pick cards');
 assert.ok(source.includes("tuMethodDefault"), 'the engine-default card exists');

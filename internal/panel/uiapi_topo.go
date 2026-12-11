@@ -495,109 +495,106 @@ func handleUITopologyPorts(w http.ResponseWriter, r *http.Request) {
 // The owner rule: agents ARE the servers; an agent may sit in several
 // topologies (many-to-many), while a tunnel belongs to exactly one.
 
-// uiTopoStoreID returns the mesh-store topology id for a panel topology name,
-// creating the row on first use so panel topologies gain memberships too.
-func uiTopoStoreID(s *store.Store, name string) (int64, error) {
-	if topos, err := s.ListTopologies(); err == nil {
-		for _, tp := range topos {
-			if strings.EqualFold(tp.Name, name) {
-				return tp.ID, nil
+// A supplied managed ID is authoritative if its name still agrees. Old
+// clients can use a name only when it resolves unambiguously. Only add may
+// establish a managed row for an existing display topology, never remove.
+func uiTopoStoreID(s *store.Store, name string, id *int64, add bool) (int64, error) {
+	if id != nil {
+		tp, err := s.GetTopology(*id)
+		if err != nil {
+			return 0, err
+		}
+		if !store.SameDisplayName(name, tp.Name) {
+			return 0, fmt.Errorf("%w: stale topology name and ID", store.ErrRelationship)
+		}
+		return tp.ID, nil
+	}
+	topos, err := s.ListTopologies()
+	if err != nil {
+		return 0, err
+	}
+	var match int64
+	for _, tp := range topos {
+		if store.SameDisplayName(name, tp.Name) {
+			if match != 0 {
+				return 0, store.ErrNameConflict
 			}
+			match = tp.ID
 		}
 	}
-	return s.UpsertTopology(store.Topology{Name: name, Enabled: true})
+	if match != 0 {
+		return match, nil
+	}
+	if !add {
+		return 0, store.ErrNotFound
+	}
+	topologyMu.Lock()
+	defer topologyMu.Unlock()
+	display, err := loadTopologies()
+	if err != nil {
+		return 0, err
+	}
+	var anchor string
+	for _, tp := range display {
+		if store.SameDisplayName(tp.Name, name) {
+			if anchor != "" {
+				return 0, store.ErrNameConflict
+			}
+			anchor = tp.Name
+		}
+	}
+	if anchor == "" {
+		return 0, store.ErrNotFound
+	}
+	return s.EnsureTopology(anchor)
 }
 
-// uiTopoMemberBody is the add/remove members body (agent-scoped: the agent's
-// linked server is what joins a topology).
 type uiTopoMemberBody struct {
-	AgentID string `json:"agent_id"`
+	AgentID    string `json:"agent_id"`
+	TopologyID *int64 `json:"topology_id,omitempty"`
 }
 
-func handleUITopoMemberAdd(w http.ResponseWriter, r *http.Request) {
-	h, ok := uiOpen(w, r)
-	if !ok {
-		return
-	}
-	name := r.PathValue("name")
-	if strings.TrimSpace(name) == "" || len(name) > 120 {
-		uiErrWrite(w, r, "E-IN-04", map[string]any{"op": "topology member add"}, "invalid topology name")
-		return
-	}
-	var body uiTopoMemberBody
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		uiErrWrite(w, r, "E-IN-06", map[string]any{"op": "topology member add"}, "body must be a JSON object with agent_id")
-		return
-	}
-	agents, err := h.ListAgents()
-	if err != nil {
-		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "topology member add"}, err.Error())
-		return
-	}
-	var ag *store.Agent
-	for i := range agents {
-		if agents[i].ID == body.AgentID {
-			ag = &agents[i]
-			break
-		}
-	}
-	if ag == nil || ag.ServerID == 0 {
-		uiErrWrite(w, r, "E-IN-06", map[string]any{"op": "topology member add", "agent": body.AgentID}, "agent not found or has no linked server")
-		return
-	}
-	topoID, err := uiTopoStoreID(h.Store, name)
-	if err != nil {
-		uiErrWrite(w, r, "E-SYS-01", map[string]any{"op": "topology member add"}, err.Error())
-		return
-	}
-	if err := h.AddTopologyMember(topoID, ag.ServerID); err != nil {
-		uiErrWrite(w, r, "E-SYS-01", map[string]any{"op": "topology member add"}, err.Error())
-		return
-	}
-	meshAudit("panel", "mesh.topology.member.add", fmt.Sprintf(`{"topology":%q,"agent":%q,"server_id":%d}`, name, body.AgentID, ag.ServerID))
-	writeJSON(w, map[string]any{"status": "ok"})
-}
-
+func handleUITopoMemberAdd(w http.ResponseWriter, r *http.Request) { handleUITopoMember(w, r, true) }
 func handleUITopoMemberRemove(w http.ResponseWriter, r *http.Request) {
+	handleUITopoMember(w, r, false)
+}
+func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 	h, ok := uiOpen(w, r)
 	if !ok {
 		return
 	}
 	name := r.PathValue("name")
 	if strings.TrimSpace(name) == "" || len(name) > 120 {
-		uiErrWrite(w, r, "E-IN-04", map[string]any{"op": "topology member remove"}, "invalid topology name")
+		uiErrWrite(w, r, "E-IN-04", nil, "invalid topology name")
 		return
 	}
 	var body uiTopoMemberBody
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		uiErrWrite(w, r, "E-IN-06", map[string]any{"op": "topology member remove"}, "body must be a JSON object with agent_id")
+		uiErrWrite(w, r, "E-IN-06", nil, "body must be a JSON object with agent_id")
 		return
 	}
-	agents, err := h.ListAgents()
+	ag, err := h.GetAgent(body.AgentID)
 	if err != nil {
-		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "topology member remove"}, err.Error())
+		meshErr(w, r, err)
 		return
 	}
-	var ag *store.Agent
-	for i := range agents {
-		if agents[i].ID == body.AgentID {
-			ag = &agents[i]
-			break
-		}
-	}
-	if ag == nil || ag.ServerID == 0 {
-		uiErrWrite(w, r, "E-IN-06", map[string]any{"op": "topology member remove", "agent": body.AgentID}, "agent not found or has no linked server")
+	if ag.ServerID == 0 {
+		uiErrWrite(w, r, "E-IN-06", map[string]any{"agent": ag.ID}, "agent is not linked to a server")
 		return
 	}
-	topoID, err := uiTopoStoreID(h.Store, name)
+	topoID, err := uiTopoStoreID(h.Store, name, body.TopologyID, add)
 	if err != nil {
-		uiErrWrite(w, r, "E-SYS-01", map[string]any{"op": "topology member remove"}, err.Error())
+		meshErr(w, r, err)
 		return
 	}
-	if err := h.RemoveTopologyMember(topoID, ag.ServerID); err != nil {
-		uiErrWrite(w, r, "E-SYS-01", map[string]any{"op": "topology member remove"}, err.Error())
+	if err = h.ChangeAgentMembership(topoID, ag.ServerID, ag.ID, add); err != nil {
+		meshErr(w, r, err)
 		return
 	}
-	meshAudit("panel", "mesh.topology.member.remove", fmt.Sprintf(`{"topology":%q,"agent":%q,"server_id":%d}`, name, body.AgentID, ag.ServerID))
-	writeJSON(w, map[string]any{"status": "ok"})
+	action := "mesh.topology.member.remove"
+	if add {
+		action = "mesh.topology.member.add"
+	}
+	meshAudit(meshActor(r), action, fmt.Sprintf(`{"topology_id":%d,"agent":%q,"server_id":%d}`, topoID, ag.ID, ag.ServerID))
+	writeJSON(w, map[string]any{"status": "ok", "topology_id": topoID})
 }

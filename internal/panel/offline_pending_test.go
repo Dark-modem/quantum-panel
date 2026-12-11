@@ -238,7 +238,7 @@ func TestHubV1AgentRefusesOfflinePush(t *testing.T) {
 // desired doc has real content.
 func offlineSeed(t *testing.T, f *e2eFixture, name string) int64 {
 	t.Helper()
-	meshPut(t, f.client, f.srv, "POST", "/api/mesh/topologies/generate", TopoGenRequest{
+	seedLegacyTopology(t, TopoGenRequest{
 		Name: name, IranServers: f.iran[0:1], ForeignServers: f.foreign[0:1],
 		TunnelsPerPair: 1, Engines: []string{"matrix"}, Enabled: true,
 	})

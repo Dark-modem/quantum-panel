@@ -42,8 +42,8 @@
   font-family: inherit;
   font-size: var(--fs-body);
   font-weight: 600;
-  padding: var(--sp-2) var(--sp-4);
-  border-radius: 8px;
+  padding: var(--sp-2) var(--ctl-px);
+  border-radius: var(--ctl-r);
   border: 1px solid var(--ln);
   background: var(--s2);
   color: var(--tx);
@@ -52,17 +52,18 @@
   line-height: 1;
 }
 
-.btn:hover, button:hover:not(:disabled) {
+.btn { min-height: var(--ctl-h); }
+:where(.btn, button):hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--sunk);
   border-color: var(--ln2);
 }
 
-.btn:active, button:active:not(:disabled) {
+:where(.btn, button):active:where(:not(:disabled, [aria-disabled="true"])) {
   transform: scale(0.97);
 }
 
-.btn:disabled, button:disabled {
-  opacity: 0.5;
+:is(button, input, select, textarea):disabled, [aria-disabled="true"] {
+  opacity: var(--ctl-disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -72,7 +73,7 @@
   color: var(--ac-on, #fff);
 }
 
-.btn.primary:hover {
+.btn.primary:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--ac-btn-dark);
   border-color: var(--ac-btn-dark);
 }
@@ -83,19 +84,14 @@
   background: color-mix(in srgb, var(--er) 10%, transparent);
 }
 
-.btn.danger:hover {
+.btn.danger:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: color-mix(in srgb, var(--er) 20%, transparent);
 }
 
-/* One focus ring, everywhere, and only for keyboards.
- *
- * Half the screens set outline:0 on their inputs — the previews did, because a
- * mock is never tabbed through. A visible ring has to come back somewhere, and
- * one rule here covers every control instead of thirty. */
+/* Use an outline rather than only a shadow: high-contrast modes suppress shadows. */
 :focus-visible {
-  outline: 2px solid var(--tx2);
+  outline: 2px solid var(--ent-focus);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline-offset: 1px;
@@ -190,10 +186,11 @@ button, a, input, select, textarea, [role="button"], [role="menuitem"] {
 .badge.u-pill-sky, .bench-proto-pill.u-pill-sky { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); border: 1px solid color-mix(in srgb, var(--info) 30%, transparent); }
 .badge.u-pill-violet, .bench-proto-pill.u-pill-violet { background: color-mix(in srgb, var(--sc) 15%, transparent); color: var(--sc); border: 1px solid color-mix(in srgb, var(--sc) 30%, transparent); }
 
-/* ---- Touch targets: >=44x44 CSS px for every interactive control on coarse pointers ---- */
-@media (pointer: coarse) {
-  button, [role="button"], [role="tab"], .nav-item, .quantum-btn, .det-copy, .ent-x, .drawer-x, .menu-btn, summary, select,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: 44px; min-width: 44px; }
-  .u-check-row, label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; }
+/* Keep dense desktop controls; narrow viewports and touch tablets need a real hit area. */
+@media (pointer: coarse), (max-width: 640px) {
+  button, [role="button"], [role="tab"], .nav-item, .quantum-btn, .det-copy, .ent-x, .drawer-x, .menu-btn, summary, select, textarea,
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: var(--ctl-touch); min-width: var(--ctl-touch); }
+  .u-check-row, label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: var(--ctl-touch); }
   input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
+  :root { --ctl-h: var(--ctl-touch); --ctl-icon: var(--ctl-touch); }
 }

@@ -126,10 +126,9 @@ func TestMatrixInstanceCompileDoesNotRewriteStore(t *testing.T) {
 	}
 }
 
-// Create/patch: a matrix tunnel created without an instance is stored
-// with the legacy default; an explicit invalid instance is refused with
-// the field named (E-IN-06); a valid matrix2 is stored untouched.
-func TestMatrixTunnelCreateDefaultsInstance(t *testing.T) {
+// Pre-policy Matrix rows keep their normal PATCH validation: default an
+// absent instance, preserve matrix2, and reject invalid values unchanged.
+func TestLegacyMatrixTunnelMaintenanceDefaultsInstance(t *testing.T) {
 	srv := uiServer(t)
 	s := meshStoreMust(t)
 	_, frServer, agIr, agFr := uiSeedWorld(t, s)
@@ -151,7 +150,13 @@ func TestMatrixTunnelCreateDefaultsInstance(t *testing.T) {
 		if params != nil {
 			body["engine_params"] = params
 		}
-		resp, text := meshPutRaw(t, c, srv, "POST", "/api/mesh/tunnels", body)
+		// These rows predate the restriction. Validate normalization through
+		// the retained PATCH path; POST must no longer create Matrix rows.
+		id, err := s.UpsertTunnel(store.Tunnel{TunnelKey: key, TopologyID: 1, LocalServerID: 1, RemoteServerID: frServer, Engine: "matrix", EngineParams: "{}", Enabled: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, text := meshPutRaw(t, c, srv, "PATCH", "/api/mesh/tunnels/"+strconv.FormatInt(id, 10), body)
 		return resp.StatusCode, text
 	}
 
@@ -199,8 +204,8 @@ func TestMatrixTunnelCreateDefaultsInstance(t *testing.T) {
 	if !strings.Contains(text, "E-IN-06") || !strings.Contains(text, "instance") {
 		t.Fatalf("refusal must be E-IN-06 naming the instance field: %s", text)
 	}
-	if _, err := s.GetTunnelByKey("mx-create-bad"); err == nil {
-		t.Fatal("refused tunnel must not be stored")
+	if unchanged, err := s.GetTunnelByKey("mx-create-bad"); err != nil || unchanged.EngineParams != "{}" {
+		t.Fatal("refusal modified the preexisting Matrix row")
 	}
 
 	// Patch to an invalid instance is refused too, stored row unchanged.

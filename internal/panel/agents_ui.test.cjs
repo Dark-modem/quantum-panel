@@ -19,7 +19,7 @@ const mintURL = base + '/api/agents/tokens';
 const now = 1_700_000_000;
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function harness(respond) {
+function harness(respond, lang = 'en') {
   const calls = [], toasts = [], attached = new Map(), clicks = [], saved = new Map();
   const location = { origin: 'https://panel.example.test', hash: '#t=dashboard' };
   let role = 'iran';
@@ -46,6 +46,7 @@ function harness(respond) {
       _navHandlers: [],
       addEventListener(type, handler) { handlers[type] = handler; if (type === 'click') this._navHandlers.push(handler); },
       appendChild(child) {
+        if (child.className === 'mtb-modal-ov') attached.set('lastOverlay', child);
         if (child.id) attached.set(child.id, child);
         if (this.className === 'mtb-toasts') toasts.push(child.querySelector('.mtb-toast-tx').textContent);
       },
@@ -82,7 +83,7 @@ function harness(respond) {
     window: { goTab() {} }, location, history: { replaceState(_state, _unused, hash) { location.hash = hash; } },
     Date: class extends Date { static now() { return now * 1000; } },
     document: { readyState: 'complete', cookie: '', body, head: element(),
-      documentElement: { lang: 'en', getAttribute: key => key === 'data-base' ? base : null },
+      documentElement: { lang, getAttribute: key => key === 'data-base' ? base : null },
       getElementById: id, createElement: element, querySelector: s => s === '#sideNav' ? side : null, querySelectorAll: () => [],
       addEventListener(type, handler) { if (type === 'click') clicks.push(handler); },
     },
@@ -170,6 +171,18 @@ test('an empty Agents list keeps the table instead of hiding it', async () => {
   assert.match(html, /<table class="ent-tbl">/);
   assert.match(html, /No agents connected yet/);
   assert.equal((html.match(/<th>/g) || []).length, 8, 'all eight columns stay visible');
+});
+
+test('the add-agent dialog has a name, a named close control and in-flow help for each step', async () => {
+  const h = harness(({url}) => url === listURL ? {data: {agents: []}} : null);
+  h.open(); await settle(); h.addAgent();
+  const html = h.id('mtbAgentModal').innerHTML;
+  assert.match(html, /role="dialog"[^>]*aria-labelledby="mtbNewAgentTitle"/);
+  assert.match(html, /id="mtbNewAgentTitle"[^>]*>[^<]+/);
+  assert.match(html, /class="mtb-x"[^>]*aria-label="Close"/);
+  const help = [...html.matchAll(/<button[^>]+data-tipopen[^>]+aria-controls="([\w-]+)"[^>]+aria-expanded="false"/g)];
+  assert.equal(help.length, 3);
+  for (const [,id] of help) assert.match(html, new RegExp('<p[^>]*id="' + id + '"[^>]*hidden[^>]*>[^<]+</p>'));
 });
 
 test('the country picker starts hidden for the default Iran side', async () => {
@@ -279,6 +292,22 @@ test('re-clicking the Agents tab leaves the open agent detail', async () => {
 // which reset the view even from a hidden tab. These tests drive the REAL
 // document click handlers and the REAL wrapped goTab→activate→loadAgt path.
 const detailURL = id => base + '/api/ui/agents/' + id;
+for (const [lang,labels] of Object.entries({en:['Last observed IPv4','Last observed IPv6','Unknown','Operator override (unverified)','Not linked','Remote removal unavailable'],fa:['آخرین IPv4 مشاهده‌شده','آخرین IPv6 مشاهده‌شده','نامشخص','آدرس دستی (تأییدنشده)','متصل نشده','حذف از سرور در دسترس نیست']})) {
+  test('agent list and detail distinguish address evidence and unlinked datacenter: '+lang,async()=>{
+    const agent={id:'agt_stable',name:'West & East',datacenter:'Delta <DC>',linked:false,server:null,addresses:{ipv4:{observed:'192.0.2.30',observed_at:now},ipv6:{observed:null}},public_ip_override:'2001:db8::50',effective_public_ip:'2001:db8::50'};
+    const h=harness(({url,method})=> method!=='GET'?null:url===listURL?{data:{agents:[agent]}}:url===detailURL(agent.id)?{data:{agent,topologies:[],engines:[],tunnels:[]}}:null,lang);
+    h.open();await settle();const list=row(h.list().innerHTML,agent.id);assert.ok(list.includes('Delta &lt;DC&gt;'),'registration datacenter must display even without server link');assert.ok(list.includes(labels[4]),'link state must be separate from DC');assert.ok(list.includes('data-agedit="agt_stable"'));assert.ok(list.includes(labels[5]));
+    h.openDetail(agent.id);await settle();const html=h.list().innerHTML;for(const label of labels){assert.ok(html.includes(label),'missing: '+label)};assert.ok(html.indexOf('192.0.2.30')>html.indexOf(labels[0]));assert.ok(html.slice(html.indexOf(labels[1]),html.indexOf(labels[3])).includes(labels[2]),'missing family is explicitly unknown');assert.ok(html.indexOf('2001:db8::50')>html.indexOf(labels[3]),'override must never be the observed IPv6');assert.ok(html.includes('data-agedit="agt_stable"'));assert.equal(h.calls.filter(c=>c.method!=='GET').length,0);
+  });
+}
+
+test('editing by immutable agent ID never copies a socket observation into the override', async()=>{
+  const agent={id:'agt_edit',name:'Changed <name>',public_ip:'192.0.2.11',public_ip_override:'2001:db8::31'};
+  const h=harness(({url,method})=>method==='GET'&&url===listURL?{data:{agents:[agent]}}:method==='GET'&&url===detailURL(agent.id)?{data:{agent}}:null);
+  h.open();await settle();h.clicks.forEach(fn=>fn({target:{closest:sel=>sel==='[data-agedit]'?{getAttribute:()=>agent.id}:null}}));await settle();
+  const modal=h.id('lastOverlay');assert.ok(modal,'edit dialog fetched with stable ID');assert.match(modal.innerHTML,/id="mtbAgIP"[^>]*value="2001:db8::31"/);assert.doesNotMatch(modal.innerHTML,/value="192\.0\.2\.11"/);assert.match(modal.innerHTML,/Operator override \(unverified\)/);assert.ok(h.calls.some(c=>c.url===detailURL(agent.id)));
+});
+
 function agentClickHarness() {
   const agents = [{ id: 'agt_a', name: 'A-node', role: 'iran', status: 'online', last_seen: now }];
   const h = harness(({ url, method }) => {
@@ -287,7 +316,7 @@ function agentClickHarness() {
     if (url === detailURL('agt_a')) return { data: { agent: agents[0], topologies: [], tunnels: [], engines: [] } };
     return null;
   });
-  // A click target shaped like the table's <b data-agd> / view button, and a
+  // A click target shaped like the table's name/view button, and a
   // topology map node <g data-agview> (closest matches either selector shape).
   const targetFor = id => ({
     closest(sel) {
@@ -303,7 +332,8 @@ test('clicking an agent name while on the Agents tab opens its detail', async ()
   const { h, targetFor, clickOn } = agentClickHarness();
   h.open();
   await settle();
-  assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'the table rendered with the agent name link');
+  assert.ok(/<button\b[^>]*data-agd="agt_a"[^>]*>[^]*?A-node<\/button>/.test(h.list().innerHTML), 'the name itself must open detail with the keyboard, not just the separate View icon');
+  assert.ok(/<div\b(?=[^>]*class="ent-tbl-wrap")(?=[^>]*role="region")(?=[^>]*tabindex="0")(?=[^>]*aria-label="Agents")[^>]*>/.test(h.list().innerHTML), 'the scrollable agent inventory is named and reachable with Tab');
   const listsBefore = h.calls.filter(c => c.url === listURL).length;
   clickOn(targetFor('agt_a'));
   await settle();

@@ -122,6 +122,18 @@ func agentTestRawAgent(t *testing.T, id string) agentRecord {
 	return agentRecord{}
 }
 
+func TestAgentDeleteRequiresConfirmedRemoteDecommission(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	id, _ := agentHubEnrollAgent(t, srv, nil)
+	r, b := meshPutRaw(t, meshSession(t), srv, "DELETE", "/api/ui/agents/"+id, nil)
+	regs, _ := agentTestLoadRegistry(t)
+	_, e := s.GetAgent(id)
+	if r.StatusCode != 409 || len(regs) != 1 || regs[0].ID != id || e != nil || !strings.Contains(b, "E-DECOMMISSION-UNAVAILABLE") {
+		t.Fatalf("unsupported purge must preserve enrolled identity: status=%d n=%d err=%v", r.StatusCode, len(regs), e)
+	}
+}
+
 func TestAgentRegEnrollLifecycle(t *testing.T) {
 	withTempConfig(t)
 	// The enroll flow lazily opens the file-backed mesh store; close it

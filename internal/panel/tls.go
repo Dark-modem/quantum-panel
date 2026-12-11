@@ -590,50 +590,43 @@ func startHTTPSListener() {
 	go tlsServeWithRetry(srvToStart)
 }
 
-// tlsBindRetryDelays is the HTTPS bind-retry backoff schedule
-// (RUNBOOK-FIXES item 5: the RC2 panel lost HTTPS for good after ONE
-// failed bind — a co-tenant port race between the portFree() check and
-// the actual bind must not silently leave the panel on plain HTTP).
-// A transient bind error is retried with backoff; a port that stays busy
-// after the schedule is exhausted fails the unit LOUDLY so systemd
-// restarts it and the journal shows why. Tests shrink the schedule.
-var tlsBindRetryDelays = []time.Duration{
-	500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second,
+// Each listener owns its retry settings; a listener that is still serving
+// cannot observe a different listener's clock or callbacks.
+type tlsBindPolicy struct {
+	delays []time.Duration
+	serve  func(*http.Server) error
+	fatalf func(string, ...any)
 }
 
-// tlsBindFatalf seams the loud unit failure so tests can observe it
-// without os.Exit.
-var tlsBindFatalf = log.Fatalf
+func defaultTLSBindPolicy() tlsBindPolicy {
+	return tlsBindPolicy{
+		delays: []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
+		serve:  func(srv *http.Server) error { return srv.ListenAndServeTLS("", "") },
+		fatalf: log.Fatalf,
+	}
+}
 
-// tlsListenAndServeFn seams the actual TLS serve call so tests can script
-// bind failures deterministically: on Windows Go's listener sets
-// SO_REUSEADDR, so a second bind to a squatted port SUCCEEDS and the real
-// loopback cannot simulate a busy port. Production behavior is unchanged.
-var tlsListenAndServeFn = func(srv *http.Server) error { return srv.ListenAndServeTLS("", "") }
+func tlsServeWithRetry(srv *http.Server) { defaultTLSBindPolicy().run(srv) }
 
-// tlsServeWithRetry runs the HTTPS listener: retry bind-class failures
-// with backoff, record non-bind failures once (they will not heal), and
-// fail the unit loudly when the port stays busy through every attempt.
-func tlsServeWithRetry(srv *http.Server) {
-	for i, delay := range tlsBindRetryDelays {
-		err := tlsListenAndServeFn(srv)
+// Retry transient bind failures only. A persistent bind failure must not
+// silently leave the service on plain HTTP.
+func (p tlsBindPolicy) run(srv *http.Server) {
+	for i, delay := range p.delays {
+		err := p.serve(srv)
 		if err == nil || err == http.ErrServerClosed {
 			return
 		}
 		if !tlsIsBindErr(err) {
-			// A non-bind error (e.g. a broken certificate configuration)
-			// will not heal by retrying — record it and keep serving
-			// plain HTTP, as before the fix.
 			recordError("E-TLS-08", "HTTPS listener", err.Error())
 			return
 		}
-		if i == len(tlsBindRetryDelays)-1 {
-			tlsBindFatalf("panel HTTPS bind on %s failed after %d attempts: %v — failing the unit loudly so systemd restarts it (RUNBOOK-FIXES 5)",
-				srv.Addr, len(tlsBindRetryDelays), err)
+		if i == len(p.delays)-1 {
+			p.fatalf("panel HTTPS bind on %s failed after %d attempts: %v — failing the unit loudly so systemd restarts it (RUNBOOK-FIXES 5)",
+				srv.Addr, len(p.delays), err)
 			return
 		}
 		log.Printf("HTTPS bind on %s failed (attempt %d/%d): %v — retrying in %v",
-			srv.Addr, i+1, len(tlsBindRetryDelays), err, delay)
+			srv.Addr, i+1, len(p.delays), err, delay)
 		time.Sleep(delay)
 	}
 }
