@@ -149,7 +149,7 @@
     topoRelH: ['توپولوژی‌های مرتبط', 'Related topologies'], topoSrv: ['سرور', 'servers'],
     topoMemberN: ['عضو', 'members'], topoViewDtl: ['مشاهده جزئیات', 'View details'],
     agNotInstalled: ['نصب نشده', 'Not installed'], agEnable: ['فعال‌سازی', 'Enable'], agDisable: ['غیرفعال‌سازی', 'Disable'],
-    engStateRun: ['در حال اجرا', 'Running'], engStateStop: ['متوقف', 'Stopped'], engStateNot: ['نصب نشده', 'Not installed'],
+    engStateRun: ['فعال', 'Active'], engStateStop: ['متوقف شده', 'Stopped'], engStateNot: ['نصب نشده', 'Not installed'], engStateInstalled: ['نصب شده', 'Installed'],
     engInstalling: ['در حال نصب', 'Installing'],
     engInstFailed: ['نصب ناموفق', 'Install failed'],
     engInstall: ['نصب', 'Install'], engStart: ['اجرای', 'Start'], engStop: ['توقف', 'Stop'],
@@ -3115,11 +3115,19 @@
         '<span class="mtb-topo-count">' + num0(topos.length) + '</span></p></div>' +
         '<div class="mtb-topo-tiles">' + topoTiles + '</div></div>';
 
-      // engine cards: install-first lifecycle
+      // engine cards: install-first lifecycle.
+      // A core that is installed counts as ready/running in the backend even
+      // with no tunnel: the UI separates 'active' (has an active tunnel) from
+      // 'installed' (ready but idle) from 'stopped' from 'notinst'.
+      var activeEngSet = {};
+      (tuns || []).forEach(function (tn) {
+        if (tn && tn.engine && tn.state === 'healthy') activeEngSet[tn.engine] = true;
+      });
       var engState = function (en) {
-        if (!en.installed) return 'notinst';
-        if (en.enabled && ((en.instances || 0) > 0 || en.health === 'healthy')) return 'run';
-        return 'stopped';
+        if (!en || !en.installed) return 'notinst';
+        if (!en.enabled) return 'stopped';
+        if (activeEngSet[en.engine]) return 'run';
+        return 'installed';
       };
       var engDisp = { aestun: 'AESTun', rakhsh: 'Rakhsh', matrix: 'Matrix', frp: 'FRP', backhaul: 'Backhaul', gost: 'Gost', xray: 'Xray', wireguard: 'WireGuard', wst: 'wstunnel', wstunnel: 'wstunnel', chisel: 'Chisel', rathole: 'Rathole', tinc: 'Tinc', backpack: 'BackPack', dagger: 'DaggerConnect', easytier: 'EasyTier', hysteria: 'Hysteria', midos: 'Midos', narnia: 'Narnia', paqet: 'Paqet', pengo: 'Pengo', singbox: 'sing-box', spoof: 'Spoof', udp2raw: 'udp2raw', waterwall: 'WaterWall', wattunnel: 'WatTunnel' };
       var ENGINE_IMG = { aestun: 'img/engines/aestun.png', rakhsh: 'img/engines/rakhsh.png', gost: 'img/engines/gost.png', xray: 'img/engines/xray.svg', wireguard: 'img/engines/wireguard.png', rathole: 'img/engines/rathole.png', wst: 'img/engines/wstunnel.png', wstunnel: 'img/engines/wstunnel.png', tinc: 'img/engines/tinc.svg', hysteria: 'img/engines/hysteria.png', singbox: 'img/engines/singbox.png', midos: 'img/engines/midos.png', dagger: 'img/engines/dagger.png', pengo: 'img/engines/pengo.png', backhaul: 'img/engines/backhaul.png', backpack: 'img/engines/backpack.png', narnia: 'img/engines/narnia.png', waterwall: 'img/engines/waterwall.png', wattunnel: 'img/engines/wattunnel.png', udp2raw: 'img/engines/udp2raw.png', paqet: 'img/engines/paqet.png', frp: 'img/engines/frp.png', easytier: 'img/engines/easytier.png', chisel: 'img/engines/chisel.png' };
@@ -3142,6 +3150,7 @@
       var engChips = [
         { k: 'all', lbl: L('engAll'), dot: 'var(--ac)' },
         { k: 'run', lbl: L('engStateRun'), dot: 'var(--ok)' },
+        { k: 'installed', lbl: L('engStateInstalled'), dot: 'var(--ac)' },
         { k: 'stopped', lbl: L('engStateStop'), dot: 'var(--er)' },
         { k: 'notinst', lbl: L('engStateNot'), dot: 'var(--mu)' }
       ];
@@ -3174,12 +3183,14 @@
           ? '<span class="mtb-eng-state stop" title="' + esc(job.note || '') + '"><i></i>' + esc(L('engInstFailed')) + '</span>'
           : (st === 'run'
             ? '<span class="mtb-eng-state run">' + MTB_ICO.okmark + esc(L('engStateRun')) + '</span>'
+            : st === 'installed'
+            ? '<span class="mtb-eng-state installed"><i></i>' + esc(L('engStateInstalled')) + '</span>'
             : '<span class="mtb-eng-state ' + (st === 'stopped' ? 'stop' : 'notinst') + '"><i></i>' + esc(st === 'stopped' ? L('engStateStop') : L('engStateNot')) + '</span>');
         var act = jobRun ? '' : (st === 'notinst'
           ? (installBlocked
             ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" disabled title="' + esc(en.block_reason || L('engUntested')) + '">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>'
             : '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.dl + esc(L('engInstall')) + '</button>')
-          : (st === 'run'
+          : (st === 'run' || st === 'installed'
             ? '<button type="button" class="quantum-btn quantum-btn-secondary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="disable">' + MTB_ICO.stop + esc(L('engStop')) + '</button>'
             : '<button type="button" class="quantum-btn quantum-btn-primary mtb-eng-btn" data-engtoggle="' + esc(en.engine || '') + '" data-engto="enable">' + MTB_ICO.play + esc(L('engStart')) + '</button>'));
         // An installed engine can be removed completely: stopping it and

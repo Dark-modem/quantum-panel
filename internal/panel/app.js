@@ -12358,6 +12358,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtb-eng-state.run{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}',
     '.mtb-eng-state.stop{background:color-mix(in srgb, var(--er) 14%, transparent);color:var(--er)}',
     '.mtb-eng-state.notinst{background:color-mix(in srgb, var(--mu) 14%, transparent);color:var(--tx2)}',
+    '.mtb-eng-state.installed{background:color-mix(in srgb, var(--ac) 10%, transparent);color:var(--ac)}',
     '.mtb-eng-btn{width:100%;min-height:var(--ctl-h);font-size:var(--ctl-fs);display:inline-flex;align-items:center;justify-content:center;gap:7px}',
     '.mtb-eng-acts{display:flex;gap:8px}',
     '.mtb-eng-acts .mtb-eng-btn{flex:1 1 auto;width:auto}',
