@@ -315,7 +315,7 @@
   /* One grid for the whole group: the label column is sized once, so the two
      values line up in a single column instead of drifting with each label. */
   .trf-group .trf-col { display:contents; }
-  .trf-group .kpi-val { font-variant-numeric:tabular-nums; min-width:6.5ch; text-align:left; direction:ltr; }
+  .trf-group .kpi-val { font-variant-numeric:tabular-nums; min-width:6.5ch; text-align:start; direction:ltr; unicode-bidi:isolate; }
   /* Persian is joined script: uppercase/letter-spacing break the side labels. */
   [dir="rtl"] .trf-side { letter-spacing:0; text-transform:none; }
   .mtr-chart text { font-family:inherit; text-rendering:auto; }
@@ -1038,10 +1038,6 @@
     border-left: none;
     border-right: 1px solid var(--ln);
   }
-  body.is-rtl .sidebar {
-    border-right: none;
-    border-left: 1px solid var(--ln);
-  }
   body.is-rtl .sidebar-nav .nav-item:hover {
     transform: translate(-4px, -1px);
   }
@@ -1114,15 +1110,12 @@
   /* Every text run takes its own direction, so "0 B", IPs, ports and English names stay
      LTR inside Persian, and untranslated English keeps its punctuation in place. */
   html[dir="rtl"] body * { unicode-bidi: plaintext; }
-  html[dir="rtl"] :is(.kpi-val, .kpi-sub, .det-v, td, th) { text-align: right; }
+  html[dir="rtl"] :is(.kpi-val, .kpi-sub, .det-v, td, th) { text-align: start; }
+  .kpi-val, .dkpi-val { unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
   /* Machine text and drawings stay left-to-right. */
   html[dir="rtl"] :is(canvas, pre, code, kbd, .xterm, .mono, .u-mono) { direction: ltr; unicode-bidi: isolate; }
   /* Hidden until the Persian text is in, so English never flashes (app.js clears it, 3s cap). */
   .i18n-wait body { visibility: hidden; }
-  html[dir="rtl"] .sidebar {
-    border-right: none;
-    border-left: 1px solid var(--ln);
-  }
   html[dir="rtl"] .chart-legend {
     justify-content: flex-start;
   }
@@ -1613,12 +1606,12 @@
             <div class="dkpi-head dcard-head"><span class="dkpi-k" data-i18n="dash_trf_total">Total agent traffic</span><span class="dkpi-chip ic-ac"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cx-a-up" d="M7 4v16M7 20l-4-4M7 20l4-4"/><path class="cx-a-dn" d="M17 20V4M17 4l-4 4M17 4l4 4"/></svg></span></div>
             <div class="trf-grid">
               <div class="trf-group"><div class="trf-side" data-i18n="side_iran">Iran</div>
-                <div class="trf-col"><span class="trf-k"><i class="sw sw-ir"></i><span data-i18n="download">Download</span></span><span class="kpi-val" id="trfIrDl">—</span></div>
-                <div class="trf-col"><span class="trf-k"><i class="sw sw-ir"></i><span data-i18n="upload">Upload</span></span><span class="kpi-val" id="trfIrUl">—</span></div>
+                <div class="trf-col"><span class="trf-k"><i class="sw sw-ir"></i><span data-i18n="download">Download</span></span><span class="kpi-val" id="trfIrDl"><bdi>—</bdi></span></div>
+                <div class="trf-col"><span class="trf-k"><i class="sw sw-ir"></i><span data-i18n="upload">Upload</span></span><span class="kpi-val" id="trfIrUl"><bdi>—</bdi></span></div>
               </div>
               <div class="trf-group"><div class="trf-side" data-i18n="side_foreign">Foreign</div>
-                <div class="trf-col"><span class="trf-k"><i class="sw sw-fo"></i><span data-i18n="download">Download</span></span><span class="kpi-val" id="trfFoDl">—</span></div>
-                <div class="trf-col"><span class="trf-k"><i class="sw sw-fo"></i><span data-i18n="upload">Upload</span></span><span class="kpi-val" id="trfFoUl">—</span></div>
+                <div class="trf-col"><span class="trf-k"><i class="sw sw-fo"></i><span data-i18n="download">Download</span></span><span class="kpi-val" id="trfFoDl"><bdi>—</bdi></span></div>
+                <div class="trf-col"><span class="trf-k"><i class="sw sw-fo"></i><span data-i18n="upload">Upload</span></span><span class="kpi-val" id="trfFoUl"><bdi>—</bdi></span></div>
               </div>
             </div>
           </div>
@@ -1645,8 +1638,8 @@
           <div class="tunnel-card dsum" id="connSummary">
             <div class="tc-header dcard-head"><p class="tc-title" data-i18n="dash_conns">Active connections</p><span class="dkpi-chip ic-ac"><svg class="cx-pulse" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg></span></div>
             <div class="conn-split">
-              <div class="conn-side"><span class="conn-k"><i class="li-dot ir"></i> <span data-i18n="side_iran">Iran</span></span><span class="dkpi-val" id="connIr">—</span></div>
-              <div class="conn-side"><span class="conn-k"><i class="li-dot fo"></i> <span data-i18n="side_foreign">Foreign</span></span><span class="dkpi-val" id="connFo">—</span></div>
+              <div class="conn-side"><span class="conn-k"><i class="li-dot ir"></i> <span data-i18n="side_iran">Iran</span></span><span class="dkpi-val" id="connIr"><bdi>—</bdi></span></div>
+              <div class="conn-side"><span class="conn-k"><i class="li-dot fo"></i> <span data-i18n="side_foreign">Foreign</span></span><span class="dkpi-val" id="connFo"><bdi>—</bdi></span></div>
             </div>
             <div id="agtConnChart" class="mtr-chart mini"></div>
           </div>
