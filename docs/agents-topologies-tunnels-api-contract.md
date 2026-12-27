@@ -1,6 +1,6 @@
 # Agents, Topologies, and Tunnels — Current API Map and Proposed Contract
 
-Status: phase-0 proposal (documentation only; no code change in this PR)
+Status: phase-0 proposal, updated in phase 1 (UI tunnels list + corrections)
 Owner: Backend Go #1
 Base reviewed: `Dark-modem/quantum-panel` branch `dev`
 Scope: agents, topologies, and tunnels in `quantum-panel`, plus the panel/agent
@@ -162,15 +162,12 @@ observed IPv4/IPv6.
 | POST | `/api/mesh/topologies/dc` | Create from two datacenters (Iran + foreign) |
 | GET · PATCH · DELETE | `/api/mesh/topologies/{id}` | Mesh detail/update/delete (numeric ID); PATCH body `enabled, health_check, failover` (raw JSON) |
 | GET · POST | `/api/mesh/topologies/{id}/weights` | List/set tunnel weights |
+| GET | `/api/ui/topologies` | UI list (uifold alias to the mesh list handler) |
 | GET | `/api/ui/topologies/{id}` | UI detail: `{topology:{id,name,enabled}, members, totals}` |
+| POST | `/api/ui/topologies/{name}/members/add` · `/members/remove` | Membership add/remove (uifold; addressed by topology **name**, body `agent_id`, `topology_id?`) |
 | GET | `/api/ui/topologies/{id}/ports` | Per-member port ledger/reservations/observed |
 | POST | `/api/ui/topologies/{id}/tunnels/{key}/weight` | Body `weight` (0–1000) |
 
-**Unregistered handlers:** `handleUITopoMemberAdd` /
-`handleUITopoMemberRemove` (`uiapi_topo.go`, body `agent_id`,
-`topology_id?`) are defined but not registered in `registerUIAPIRoutes`, so
-topology membership add/remove is not reachable over HTTP today. This is
-either dead code or a missing route — it needs an explicit decision.
 
 ### 4.2 Current data model
 
@@ -185,13 +182,14 @@ from that graph. `panel.Topology` instead stores role/IPs/country and a
 
 - Creation has three different semantics (legacy record, mesh generate,
   mesh DC-pair create) with no documented equivalence or migration.
-- Membership is not a first-class resource on any surface (see unregistered
-  handlers above); clients cannot reliably add/remove an agent.
+- Membership add/remove exists only on the UI surface and is addressed by
+  topology name (`{name}`), while every other topology endpoint uses the
+  numeric ID; rename therefore changes the membership URL.
 - `health_check` / `failover` are opaque blobs at the API boundary; their
   schema lives in the protocol module and is not referenced from the HTTP
   contract.
-- No `GET /api/ui/topologies` list on the UI surface (detail only), while
-  agents have both list and detail.
+- The UI topologies list is a mesh-handler alias, so its row shape
+  (store fields + `tunnel_count`) differs from the UI detail shape.
 
 ## 5. Tunnels
 
@@ -204,6 +202,7 @@ from that graph. `panel.Topology` instead stores role/IPs/country and a
 | DELETE | `/api/agent-tunnels/{id}` | Legacy-gated; tombstone until both agents ack teardown |
 | POST | `/api/mesh/tunnels` | Create; body `topology_id, local_server_id, remote_server_id, tunnel_key, engine, engine_params, enabled` |
 | PATCH · DELETE | `/api/mesh/tunnels/{id}` | Patch body: any of `engine, engine_params, enabled, topology_id, local_server_id, remote_server_id, tunnel_key` |
+| GET | `/api/ui/tunnels` | UI list across topologies (phase 1): shared tunnel rows + topology ref; empty state is `[]`, never null |
 | GET | `/api/ui/tunnels/{key}` | UI detail by tunnel key: tunnel, topology ref, now/ratios/history |
 | POST | `/api/ui/topologies/{id}/tunnels/{key}/weight` | Set weight (0–1000) |
 | GET | `/api/tunnel-health`, POST `/api/tunnel-health/run` | Health view/run (run is legacy-gated) |
@@ -244,11 +243,11 @@ heartbeats, not from either record.
    topologies and tunnels numeric store ID as primary, `tunnel_key` as a
    unique human alias accepted anywhere an ID is; legacy `at_…` IDs only in
    a `legacy_id` field during migration.
-3. **Membership as a resource:** register (or deliberately drop) topology
-   member add/remove as
+3. **Membership as a resource:** move member add/remove from the
+   name-addressed UI routes to
    `POST /api/mesh/topologies/{id}/members {agent_id}` and
    `DELETE /api/mesh/topologies/{id}/members/{agent_id}`, returning the
-   updated member list; decide this before frontend work depends on it.
+   updated member list.
 4. **Typed schemas:** replace ad-hoc maps for these three domains with
    named request/response structs; publish the JSON field list per endpoint
    (this document is the starting point) and treat field removal/rename as
@@ -273,11 +272,20 @@ heartbeats, not from either record.
    never appear in any response; enroll tokens are shown once at mint time
    (prefix thereafter), as today.
 
-## 7. Verification for this PR
+## 7. Verification
 
-Documentation-only change. No Go code was modified, so no build or test run
-applies to the change itself; the endpoint/model map above was derived by
-reading the route registrations and model definitions on `dev`
-(`main.go`, `meshapi.go`, `uiapi.go`, `uiapi_agents.go`, `uiapi_topo.go`,
-`agentreg.go`, `agent_topology.go`, `topology.go`, `store/models.go`).
-Any test that was not run is reported as not run, per team rule 6.
+Phase 0 was documentation-only. Phase 1 adds `GET /api/ui/tunnels`
+(`uiapi_lists.go`) with empty-state and seeded tests
+(`uiapi_lists_test.go`) and corrects two phase-0 map errors found on
+re-reading `uifold.go`: the UI topologies list alias and the
+name-addressed membership routes already existed. Test results are
+reported in the phase-1 PR description; any test not run is reported
+as not run, per team rule 6.
+
+Phase 1 error contract (UI surface, agents/topologies/tunnels): list
+reads return `200 + []` when empty (never `null`, never fabricated
+rows); a genuine miss on detail/dependency/member reads is
+`404 E-NOTFOUND`; membership name/relationship conflicts are `409`;
+any other store failure is `E-STORE` with the UI error envelope and a
+non-200 status, so error is never mistaken for empty or not-found.
+The `/api/mesh` twins keep their mesh-shaped errors unchanged.
