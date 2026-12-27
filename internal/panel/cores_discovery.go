@@ -236,25 +236,29 @@ type coreAssetView struct {
 // populated when the core is discoverable but its latest release lists no
 // usable artifacts (normally empty). BACKEND-43 addendum fields (all
 // additive, ALWAYS present): methods is the core MANIFEST.json methods[]
-// VERBATIM (null when the manifest does not publish one or is
-// unreachable); installed_version is the newest version any enrolled
+// with every id normalized to a JSON string (null when the manifest does
+// not publish one or is unreachable); installed_version is the newest version any enrolled
 // agent reported installed ("" = none reported); outdated compares that
 // against latest_version (null when either side is unknown — the §2.20
-// honest-unknown rule). license/upstream (ui/ux-1 addendum, ALWAYS
+// honest-unknown rule). agents (phase 1) is the per-agent matrix behind
+// that fleet aggregate: every enrolled agent with its own reported
+// version/outdated (null = that agent reported nothing — never guessed),
+// always an array. license/upstream (ui/ux-1 addendum, ALWAYS
 // present) are the manifest's own informational lines VERBATIM
 // ("" = not published / manifest unreachable — never guessed).
 type coreRow struct {
-	Core             string          `json:"core"`
-	LatestTag        string          `json:"latest_tag"`
-	LatestVersion    string          `json:"latest_version"`
-	PublishedAt      string          `json:"published_at,omitempty"`
-	Assets           []coreAssetView `json:"assets"`
-	Error            string          `json:"error,omitempty"`
-	Methods          json.RawMessage `json:"methods"`
-	InstalledVersion string          `json:"installed_version"`
-	Outdated         *bool           `json:"outdated"`
-	License          string          `json:"license"`
-	Upstream         string          `json:"upstream"`
+	Core             string             `json:"core"`
+	LatestTag        string             `json:"latest_tag"`
+	LatestVersion    string             `json:"latest_version"`
+	PublishedAt      string             `json:"published_at,omitempty"`
+	Assets           []coreAssetView    `json:"assets"`
+	Error            string             `json:"error,omitempty"`
+	Methods          json.RawMessage    `json:"methods"`
+	InstalledVersion string             `json:"installed_version"`
+	Outdated         *bool              `json:"outdated"`
+	Agents           []coreAgentVersion `json:"agents"`
+	License          string             `json:"license"`
+	Upstream         string             `json:"upstream"`
 }
 
 // parseCoreAssetOSArch extracts the os/arch segments from
@@ -377,11 +381,23 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 		if s != nil {
 			rows[i].InstalledVersion, rows[i].Outdated =
 				coreRowInstalledOutdated(s, rows[i].Core, rows[i].LatestVersion)
+			rows[i].Agents = coreRowAgentVersions(s, rows[i].Core, rows[i].LatestVersion)
+		}
+		if rows[i].Agents == nil {
+			rows[i].Agents = []coreAgentVersion{}
 		}
 	}
-	resp := map[string]any{"cores": rows}
+	if rows == nil {
+		rows = []coreRow{}
+	}
+	resp := map[string]any{"cores": rows, "data_state": coresDataState(len(rows), err)}
 	if err != nil {
+		// Partial-error 200 keeps the legacy "error" string and adds the
+		// standard error envelope fields (error_code/hint) so clients see
+		// one error shape across cores/benchmark endpoints.
 		resp["error"] = err.Error()
+		resp["error_code"] = "E-UPDATE-01"
+		resp["hint"] = errCatalog["E-UPDATE-01"].Hint
 	} else if t := coresReleaseCheckedAt(); !t.IsZero() {
 		resp["checked_at"] = t.Unix()
 	}
@@ -1064,4 +1080,17 @@ func resolveCoreArtifactFromRepo(w http.ResponseWriter, r *http.Request, engine,
 		map[string]any{"source": "repo", "tag": tag}) {
 		cleanup = false
 	}
+}
+
+// coresDataState mirrors the dashboard skeleton contract for the cores
+// feed: "error" when discovery failed (never an empty-looking success),
+// "empty" when the feed answered with no cores, otherwise "ready".
+func coresDataState(rowCount int, err error) string {
+	if err != nil {
+		return "error"
+	}
+	if rowCount == 0 {
+		return "empty"
+	}
+	return "ready"
 }
