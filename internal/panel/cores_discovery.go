@@ -393,8 +393,7 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]any{"cores": rows, "data_state": coresDataState(len(rows), err)}
 	if err != nil {
 		resp["error"] = err.Error()
-	}
-	if t := coresReleaseCheckedAt(); !t.IsZero() {
+	} else if t := coresReleaseCheckedAt(); !t.IsZero() {
 		resp["checked_at"] = t.Unix()
 	}
 	writeJSON(w, resp)
