@@ -170,9 +170,10 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 		}
 	}
 	manifestRows := got[len(uiKnownEngines):]
-	// ctunnel is NOT a uiKnownEngines id (the C-Tunnel engine rides the cores
-	// catalog) — it lands as the catalog-agreed extra engine row FIRST, then
-	// the 155 unique manifest methods: the 13 cores publish 177 rows, of
+	// ctunnel IS a uiKnownEngines id (phase 1: the only in-scope core is a
+	// first-class known engine), so no catalog-agreed extra engine row
+	// follows the known set — only the 155 unique manifest methods: the 13
+	// cores publish 177 rows, of
 	// which 20 dedup away — wireguard engine-shadowed (ctunnel/sing-box/
 	// waterwall all publish the name) + hysteria engine-shadowed (sing-box)
 	// + 18 cross-core dups resolving to the sorted-first core (backhaul's
@@ -183,10 +184,12 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	// udp2raw's) — per-core winners: backhaul 8 / chisel 1 / ctunnel 41 /
 	// frp 16 / gost 37 / hysteria 2 / rathole 6 / sing-box 12 / waterwall 13
 	// / wstunnel 1 / xray 16 / udp2raw 2
-	if len(manifestRows) == 0 || manifestRows[0] != "ctunnel" {
-		t.Fatalf("ctunnel extra engine row missing/first: %v", manifestRows)
+	for _, m := range manifestRows {
+		if m == "ctunnel" {
+			t.Fatalf("ctunnel duplicated as extra engine row: %v", manifestRows)
+		}
 	}
-	if want := 1 + 155; len(manifestRows) != want {
+	if want := 155; len(manifestRows) != want {
 		t.Fatalf("manifest rows %d, want %d", len(manifestRows), want)
 	}
 	// every landed ctunnel method enumerates (all 49 — the BACKEND-45 test
