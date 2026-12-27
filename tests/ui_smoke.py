@@ -95,7 +95,7 @@ def main():
 
         r = mesh("POST", "topologies/generate", {
             "name": "drak-hz", "iran_servers": iran, "foreign_servers": foreign,
-            "tunnels_per_pair": 3, "engines": ["matrix", "matrix", "matrix"], "enabled": True})
+            "tunnels_per_pair": 3, "engines": ["ctunnel", "ctunnel", "ctunnel"], "enabled": True})
         assert r["status"] < 300, f"generate: {r}"
         tunnels = r["body"]["tunnels"]
         assert len(tunnels) == 12, f"want 12 tunnels, got {len(tunnels)}"
@@ -216,13 +216,12 @@ def main():
                 body = page.inner_text("#tab-engines")
                 if "frp-0.61.1-linux-amd64.tar.gz" not in body:
                     console_errors.append("tab engines: uploaded artifact not rendered")
-                # the seeded topology enables matrix on 12 tunnels and no
+                # the seeded topology enables ctunnel on 12 tunnels and no
                 # agent is connected → the coverage warning must be visible
                 if "no connected agent reports it" not in body and "no signed artifact" not in body:
                     console_errors.append("tab engines: coverage warning missing")
                 if "go build -ldflags" not in body:
                     console_errors.append("tab engines: agent build snippet missing")
-
             if tab == "alerts":
                 body = page.inner_text("#tab-alerts")
                 if "Alert rules" not in body:
@@ -246,6 +245,7 @@ def main():
         page.fill("#eng-sig", sig_b64)
         page.click("#eng-upload")
         time.sleep(2.0)
+
         ebody = page.inner_text("#tab-engines")
         if "0.61.2" not in ebody:
             console_errors.append("engines form upload: 0.61.2 artifact not rendered after upload")
