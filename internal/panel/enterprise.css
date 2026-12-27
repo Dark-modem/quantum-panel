@@ -2716,3 +2716,21 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 @media (prefers-reduced-motion:reduce) { .quantum-btn[aria-busy="true"]::before { animation:none; } }
 .quantum-input[aria-invalid="true"], .quantum-select[aria-invalid="true"] { border-color:var(--er); }
 .qs-error { display:block; margin-top:var(--sp-1); font-size:12px; color:var(--er); }
+/* Dashboard G8 slice 1: moved from JS-injected dashCss, tokenized. */
+.dash-topbar{display:flex;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-3)}
+.dash-upd{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--tx2);font-size:var(--fs-body)}
+.dash-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+.dash-refresh svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dash-refresh.spin svg{animation:dashSpin .8s linear infinite}
+@keyframes dashSpin{to{transform:rotate(360deg)}}
+.dkpi{grid-column:span 3;display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
+.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:var(--sp-2);min-width:0;padding:var(--sp-4)}
+.dsum .tc-header{margin-bottom:0}
+.dkpi-k{color:var(--tx2);font-size:var(--fs-body)}
+.dkpi-val{font-size:var(--fs-h2);font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}
+.dkpi-val.big{font-size:var(--fs-h2)}
+.dkpi-sub{color:var(--dim);font-size:var(--fs-small);min-height:1em}
+#dashGrid > .dkpi,#dashGrid > .dsum{position:relative;z-index:0;overflow:hidden;background:linear-gradient(150deg,color-mix(in srgb, var(--ac) 7%, var(--s1)) 0%,color-mix(in srgb, var(--ac) 3%, var(--s1)) 48%,color-mix(in srgb, var(--ac) 5%, var(--s1)) 100%) !important;border-color:color-mix(in srgb, var(--ac) 12%, var(--ln)) !important}
+#dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}
+#dashGrid > .dkpi::after,#dashGrid > .dsum::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;top:-28px;inset-inline-start:-28px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 22%, transparent) 0%, color-mix(in srgb, var(--ac) 7%, transparent) 72%)}
+.mc-head{display:flex;align-items:center;gap:var(--sp-2)}

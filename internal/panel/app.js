@@ -12122,23 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.dash-topbar{display:flex;align-items:center;gap:10px;margin:0 0 12px}',
-    '.dash-upd{display:inline-flex;align-items:center;gap:8px;color:var(--tx2);font-size:13px}',
-    '.dash-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}',
-    '.dash-refresh svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.dash-refresh.spin svg{animation:dashSpin .8s linear infinite}',
-    '@keyframes dashSpin{to{transform:rotate(360deg)}}',
-    '.dkpi{grid-column:span 3;display:flex;flex-direction:column;gap:10px;min-width:0}',
-    '.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:6px;min-width:0;padding:var(--sp-4)}',
-    '.dsum .tc-header{margin-bottom:0}',
-    '.dkpi-k{color:var(--tx2);font-size:13px}',
-    '.dkpi-val{font-size:var(--fs-h2);font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}',
-    '.dkpi-val.big{font-size:var(--fs-h2)}',
-    '.dkpi-sub{color:var(--dim);font-size:12px;min-height:1em}',
-    '#dashGrid > .dkpi,#dashGrid > .dsum{position:relative;z-index:0;overflow:hidden;background:linear-gradient(150deg,color-mix(in srgb, var(--ac) 7%, var(--s1)) 0%,color-mix(in srgb, var(--ac) 3%, var(--s1)) 48%,color-mix(in srgb, var(--ac) 5%, var(--s1)) 100%) !important;border-color:color-mix(in srgb, var(--ac) 12%, var(--ln)) !important}',
-    '#dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}',
-    '#dashGrid > .dkpi::after,#dashGrid > .dsum::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;top:-28px;inset-inline-start:-28px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 22%, transparent) 0%, color-mix(in srgb, var(--ac) 7%, transparent) 72%)}',
-    '.mc-head{display:flex;align-items:center;gap:8px}',
     '.mtb-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}',
     '.mtb-detail-name{font-size:19px;font-weight:700;color:var(--tx);transform:translateY(3px)}',
     '.mtb-kv-k{color:var(--tx2);font-size:12.5px;width:130px}',
