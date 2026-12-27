@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quantum Panel</title>
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0a0e17">
+<meta name="theme-color" content="#09090b">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1459,9 +1459,9 @@
       <svg width="72" height="72" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="loginMustacheGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#38bdf8"/>
-            <stop offset="50%" stop-color="#3b82f6"/>
-            <stop offset="100%" stop-color="#2563eb"/>
+            <stop offset="0%" stop-color="#55bbf6"/>
+            <stop offset="50%" stop-color="#0c78b6"/>
+            <stop offset="100%" stop-color="#0a689e"/>
           </linearGradient>
           <filter id="loginGlow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3.5" result="blur"/>
@@ -1587,7 +1587,7 @@
   </aside>
     <main class="page">
       <section id="tab-dashboard" role="tabpanel">
-        <div class="dash-grid ent-dense" id="dashGrid">
+        <div class="dash-grid ent-dense dash-loading" id="dashGrid" aria-busy="true">
                                         <div class="tunnel-card dkpi">
             <div class="mc-head dcard-head"><span class="mc-title" data-i18n="dash_cpu">CPU</span><span class="dkpi-chip ic-cpu mc-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect class="cx-core" x="10" y="10" width="4" height="4"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span></div>
             <div class="mc-main"><div class="cx-badges"><span class="cx-circ"><b id="cpuCores">—</b><i id="cpuCoresLbl">—</i></span><span class="cx-circ"><b id="cpuLoad">—</b><i id="cpuLoadLbl">—</i></span><span class="cx-circ"><b id="cpuFreq">—</b><i id="cpuFreqLbl">—</i></span></div><div class="ring-wrap mid"><svg id="ringCpu" viewBox="0 0 42 42" aria-hidden="true"></svg><span class="ring-val" id="cpuVal">—</span></div></div>

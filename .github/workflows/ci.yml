@@ -17,6 +17,23 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Report UI test environment (no silent skips)
+        run: |
+          {
+            echo "## UI test environment"
+            if command -v node >/dev/null 2>&1; then
+              echo "- Node: $(node --version) - Node-driven .test.cjs UI suites will run"
+            else
+              echo "- Node: UNAVAILABLE - Node-driven .test.cjs UI suites will SKIP"
+              echo "::warning title=UI tests skipped::Node unavailable; .test.cjs UI regression suites will be skipped"
+            fi
+            if [ "${QUANTUM_UI_RENDERER:-}" = "1" ]; then
+              echo "- QUANTUM_UI_RENDERER=1 - env-gated UI renderer tests will run"
+            else
+              echo "- QUANTUM_UI_RENDERER is not 1 - env-gated UI renderer tests will SKIP"
+              echo "::warning title=UI renderer tests skipped::QUANTUM_UI_RENDERER is not 1; env-gated UI renderer tests will be skipped"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build (default)
         run: go build ./...
       - name: Vet (default)

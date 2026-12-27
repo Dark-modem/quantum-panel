@@ -52,7 +52,7 @@ import "net/http"
 
 func registerUIFoldRoutes(mux *http.ServeMux, base string) {
 	// reads (phase 17, §2.16)
-	mux.HandleFunc("GET "+base+"/api/ui/topologies", requireAuth(handleMeshTopoList))
+	mux.HandleFunc("GET "+base+"/api/ui/topologies", requireAuth(handleUITopologiesList))
 	mux.HandleFunc("GET "+base+"/api/ui/mesh/overview", requireAuth(handleMeshOverview))
 	mux.HandleFunc("GET "+base+"/api/ui/engines", requireAuth(handleEngineTab))
 	mux.HandleFunc("GET "+base+"/api/ui/engines/artifacts", requireAuth(handleEngineArtifactList))

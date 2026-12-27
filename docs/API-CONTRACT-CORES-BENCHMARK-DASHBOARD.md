@@ -320,3 +320,34 @@ the `data` payloads.
    namespace with the frontend owners?
 5. Agent measurement driver: which repo owns the opt-in capability and
    cleanup receipt protocol (agent, protocol, or cores)?
+
+## 5. Phase 1 implemented: dashboard skeleton states
+
+The first phase-1 slice implements the state contract the dashboard
+skeleton renders against. Loading is a client state (before the first
+response, or while refetching with no prior data); the API never
+fabricates placeholder values for it. Every dashboard payload now
+carries `contract_version: 1` and a `data_state`:
+
+| `data_state` | Meaning | Skeleton rendering |
+| --- | --- | --- |
+| `empty` | Nothing exists yet (no datacenters/servers/agents/topologies/tunnels for `/api/ui/overview`; no links for `/api/dashboard`) | Empty state with the next setup action; counts are real zeros, resource maxima are `null` |
+| `ready` | Data exists and every section loaded | Normal cards |
+| `partial_error` | At least one store section failed (`/api/ui/overview` only) | Ready sections render; failed sections show an error state from `errors[]` (`{section, code, message}`), never silent zeros |
+
+Companion rules implemented with it:
+
+- `/api/ui/overview` surfaces per-section store errors in `errors[]`
+  (always present, empty when healthy) and adds `generated_at_rfc3339`
+  beside the legacy unix `generated_at`.
+- Resource `max` entries are `null` when no agent has reported yet,
+  instead of a fake `{agent: "", value: 0}` row.
+- `/api/dashboard` renders unknown `latency_ms` as `null`, never `-1`.
+- `/api/dashboard?range=` is validated against `1h|24h|7d|30d|90d`
+  (empty means the 24h default); anything else is `400 E-IN-06`
+  instead of a silent fallback.
+
+Still open from section 2: pair-benchmark measurement driver, legacy
+benchmark apply/autopilot approval gate, ctunnel in `uiKnownEngines`,
+cores feed-failure shape, typed `methods[]`, and converging the three
+dashboard snapshots.
