@@ -248,3 +248,209 @@ and 375px widths, both themes, Persian (RTL) and English (LTR).
   error and loading states in one theme/language.
 - [ ] Any checklist item that cannot pass is listed in the PR with
   reason and follow-up task; silent skips fail acceptance.
+
+## 4. Visual acceptance criteria — remaining five sections
+
+Same rules as §3: each item passes or fails as written; test at
+1440px, 1024px, 768px and 375px, both themes, Persian (RTL) and
+English (LTR). Shared specs are not repeated here: brand/contrast
+per §1/§1.1, component states per §2, RTL rules per §3.4,
+responsive/interaction rules per §3.5. A section passes only when
+its checklist below **and** §3.4/§3.5 pass on that section. No
+section-local component (`.mtb-*`, `.eng-*`, `.pbw-*`, `.topo-*`
+duplicates) may ship without a shared equivalent in §2.
+
+### 4.1 Agents
+
+Purpose/layout: one list surface (search/filter/pager/table/detail)
+built from §2.2/§2.6; the two "Add agent" flows (audit §2.3) become
+one §2.4 modal/wizard with one name in each language.
+
+- [ ] Table is `.ent-tbl` in `.ent-tbl-wrap` (§2.2) with no
+  `.mtb-*` overrides; row height, header and numeric alignment
+  match §2.2 exactly; status shown as badge with dot + text label,
+  never color alone; row actions are §2.1 buttons (32px fine
+  pointer, ≥44px coarse), each icon-only action named in the
+  active language.
+- [ ] Filter bar follows §2.6 (search + dropdowns + clear, one
+  pattern, no `.mtb-cdd` dialect); pager uses §2.1 ghost buttons,
+  current page marked with `--ac` text/border (§1), disabled
+  prev/next at the ends are visibly disabled and unfocusable.
+- [ ] Add/edit/delete use the single §2.4 modal and §2.5 form
+  (label + control + hint/error); validation is inline per §2.5,
+  never toast-only; submit shows §2.1 loading state and cannot be
+  double-submitted; destructive confirm uses danger variant with
+  the agent name in the dialog.
+- [ ] Empty: no agents yet → empty pattern with "Add agent" CTA;
+  filtered-empty → §2.2 filtered-empty with Clear filters; the two
+  are visually distinct. Error: list load failure → per-card error
+  with Retry, filter bar and shell stay usable. Loading: skeleton
+  rows at final row height, no layout shift when data lands.
+- [ ] RTL/English: §3.4 holds — table numeric columns, filter order
+  and modal footer mirror via logical properties; agent names, IPs
+  and tokens render LTR in `<bdi>` with tabular numerals; long
+  names truncate with ellipsis, never overflow at 375px.
+- [ ] Responsive: ≥1024px full table; ≤640px stacked card mode with
+  `data-label` on every cell (§3.5), filter bar wraps, primary CTA
+  stays reachable without horizontal scroll at 375px.
+
+### 4.2 Topologies
+
+Purpose/layout: list table + detail header + graph/map + tunnel
+sub-list + creation wizard (audit §3); hero numbers use the shared
+KPI/stat component (§2.3), wizard steps use the shared
+selectable-card pattern.
+
+- [ ] List is `.ent-tbl` (§2.2), not a section dialect; hero stats
+  match §2.3 anatomy (label, tabular value, sub-caption), equal
+  heights in a row; detail header has one H1 (24px), status badge
+  with dot + text, and §2.1 actions; flag artwork is the only
+  hex-literal exemption (§3.5 grep check).
+- [ ] Graph/map area: min-height 240px desktop / 180px at 375px
+  (same as chart area, §3.1); node/link colors from tokens
+  (`--sc1`/`--sc2`, status tokens), selected node ring uses `--ac`
+  (§1); legend is dot + label, never color alone; graph controls
+  are §2.1 buttons with accessible names.
+- [ ] Wizard: one stepper pattern (step dots/labels from tokens,
+  current step `--ac`, completed step check + label); selectable
+  cards show selected state by border + check + `aria-pressed`/
+  radio semantics, not color alone; Next is disabled until the
+  step is valid, with the reason visible as §2.5 hint/error text;
+  Back/Next labels identical across steps in each language.
+- [ ] Empty: no topologies → empty pattern with create CTA; detail
+  with no tunnels → empty pattern inside the sub-list card, header
+  and stats still render. Error: list/detail/graph load failure →
+  per-card error with Retry, other cards stay usable; a failed
+  graph never blanks the page. Loading: skeleton table rows, stat
+  cards and graph block at final heights, no layout shift.
+- [ ] RTL/English: §3.4 holds — detail header actions, wizard step
+  order and footer mirror; topology names, node addresses and
+  rates render LTR in `<bdi>`; directional icons mirror, flag and
+  graph artwork do not.
+- [ ] Responsive: ≥1024px list + detail side by side per shell;
+  768px stats 2×2; ≤640px single column, table stacked with
+  `data-label`, wizard cards 1 column, graph keeps 180px min-height
+  with no horizontal scroll at 375px.
+
+### 4.3 Tunnels
+
+Purpose/layout: exactly one tunnels list — the table surface; the
+legacy div list inside the topology tab (audit §3) is retired or
+aligned in implementation, never a second dialect. One row-action
+pattern, one detail header.
+
+- [ ] Table is `.ent-tbl` (§2.2) with no `.mtb-tun-tbl` overrides;
+  status (active/stopped/error) is badge dot + text from the shared
+  status mapping; weight/rate/port cells are tabular numerals,
+  right-aligned in LTR and mirrored in RTL per §3.4; row actions
+  are §2.1 buttons (32px / ≥44px coarse) with names in the active
+  language; no `.mtb-act` dialect remains.
+- [ ] Create/edit/weight/delete use the single §2.4 modal and §2.5
+  form; selectable options (core/method) use the shared
+  selectable-card with border + check + pressed/radio semantics;
+  submit loading per §2.1, no double-submit; delete confirm names
+  the tunnel and uses the danger variant.
+- [ ] Disabled state: actions unavailable for a tunnel's state
+  (e.g. stop on a stopped tunnel) are disabled with the reason in
+  a tooltip/hint, not silently hidden or clickable-but-no-op.
+- [ ] Empty: no tunnels → empty pattern with create CTA;
+  filtered-empty → §2.2 filtered-empty with Clear filters. Error:
+  list load failure → per-card error with Retry; a failed action
+  (start/stop/delete) shows inline error and the row returns to its
+  prior state, never a stuck spinner. Loading: skeleton rows at
+  final height; per-row action spinner does not shift row layout.
+- [ ] RTL/English: §3.4 holds — numeric alignment mirrors (no
+  `[dir=rtl]` special-case hacks), filter order and modal footer
+  mirror; tunnel names, endpoints, ports and keys render LTR in
+  `<bdi>`; long names truncate with ellipsis at 375px.
+- [ ] Responsive: ≥1024px full table; ≤640px stacked card mode with
+  `data-label` on every cell, status badge and primary action
+  visible without expanding; no horizontal scroll at 375px.
+
+### 4.4 Cores
+
+Purpose/layout: card grid + artifact store + methods checker as one
+section on shared components (audit §3): shared card, §2.1 buttons,
+`.ent-skel`/`.ent-empty` states, status only via badge variants.
+
+- [ ] Engine cards use the shared card shell (padding `--sp-4`,
+  gap `--sp-4`, §3.1); card title 14px, nothing below 12px; engine
+  state badge maps exactly four states — active / installed /
+  stopped / not-installed — each dot + text label from the shared
+  status mapping, distinguishable without color; filter chips use
+  the §2.6 pattern with selected chip `--ac` border/text (§1).
+- [ ] Card actions are §2.1 variants only (primary for the main
+  action, secondary/ghost for Details/Manage); no `.eng-act`
+  dialect; install/update shows §2.1 loading with progress text,
+  and the button is disabled while running (no double-install);
+  unavailable actions for a state are disabled with a visible
+  reason, not hidden.
+- [ ] Artifact store and methods checker sub-lists use §2.2 table
+  or shared list rows (same header/row metrics), not table-like
+  divs; checker results show pass/fail as badge dot + text, with
+  the failing check named in plain language, no raw codes in the
+  title (§3.3 rule).
+- [ ] Empty: no cores/artifacts → empty pattern with next step +
+  CTA where an action exists; checker not run yet → empty pattern
+  with Run CTA, distinct from "all checks passed". Error: load or
+  install failure → per-card error with Retry, other cards stay
+  usable, failed install returns the card to its prior state.
+  Loading: `.ent-skel` card skeletons at final card height, grid
+  does not reflow when data lands.
+- [ ] RTL/English: §3.4 holds — card action alignment and chip row
+  mirror via logical properties; version strings, sizes and hashes
+  render LTR in `<bdi>` with tabular numerals; long engine names
+  truncate with ellipsis, controls never wrap at 375px.
+- [ ] Responsive: card grid 3 columns ≥1024px, 2 at 768px, 1 at
+  375px, equal heights within a row; artifact/checker tables use
+  stacked card mode with `data-label` ≤640px; no horizontal scroll
+  at any test width.
+
+### 4.5 Benchmark
+
+Purpose/layout: multi-step wizard (stepper, selectable cards,
+summary, consent/cleanup copy) + history/results tables on shared
+patterns (audit §3); no `.pbw-*` duplicates of shared components.
+
+- [ ] Stepper matches §4.2 wizard rules (current step `--ac`,
+  completed check + label, one pattern for both wizards);
+  selectable cards (pair/method) show selected by border + check +
+  `aria-pressed`/radio semantics; Next disabled until valid with
+  the reason as visible §2.5 hint/error; summary step restates
+  choices with the same labels used in earlier steps, per language.
+- [ ] Running state: progress uses token colors (`--ac` fill on
+  `--s2` track), percentage is tabular numerals ≥12px, current
+  phase named in text (not spinner-only); cancel is a §2.1
+  secondary/danger button, disabled only while cancellation is in
+  flight; consent/cleanup copy is body text ≥12px `--mu`, never
+  below 12px fine print.
+- [ ] Results table is `.ent-tbl` (§2.2); every row has an explicit
+  state — measured (tabular value + unit), unmeasured, pending, or
+  error — with badge dot + text for non-measured rows; "unmeasured
+  is not ranked" holds visually: unmeasured rows show no rank and
+  no fake zero; best result marked by badge + label, not color
+  alone.
+- [ ] Empty: no history → empty pattern with run CTA, history card
+  does not render as a blank shell; results before first run show
+  the empty pattern, not an empty table. Error: run failure or
+  poll error → inline error with Retry/re-run, partial results
+  already measured stay visible and labeled partial. Loading:
+  skeleton results rows / progress block at final height, no
+  layout shift when results land.
+- [ ] RTL/English: §3.4 holds — stepper order, card grid and footer
+  mirror; rates, latencies and pair names render LTR in `<bdi>`
+  with tabular numerals; long labels truncate with ellipsis in
+  cards and table cells at 375px.
+- [ ] Responsive: ≥1024px wizard cards in grid, results full table;
+  ≤640px cards 1 column, results stacked with `data-label` (no
+  horizontal scroll — the current scroll behavior fails), summary
+  and consent copy wrap without overflow at 375px.
+
+### 4.6 Sign-off (all five sections)
+
+- [ ] Screenshots attached to each implementation PR: the section
+  at 1440px and 375px × dark/light × FA/EN (8 shots), plus empty,
+  error and loading states in one theme/language (same rule as
+  §3.6).
+- [ ] Any checklist item that cannot pass is listed in the PR with
+  reason and follow-up task; silent skips fail acceptance (§3.6).
