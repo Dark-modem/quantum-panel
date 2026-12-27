@@ -2447,7 +2447,7 @@ async function refresh() {
     }
   } catch(e) {
     reportErr('status', e);
-    { const g0 = $('dashGrid'); if (g0) g0.classList.remove('dash-loading'); }
+    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
     const pc = $('peerCards');
     if (pc && !pc.children.length) pc.innerHTML = stateError(e.message, 'status');
     ok = false;
@@ -3147,7 +3147,7 @@ async function refreshDash() {
     const { matrix: mx, legacy: legacyConfigured, unset, state, role, on } = model;
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
-    { const g0 = $('dashGrid'); if (g0) g0.classList.remove('dash-loading'); }
+    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
     window._lastBagher = bObj;
@@ -3516,7 +3516,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); /* keep old values; N/A already default */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } } /* keep old values; N/A already default */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
