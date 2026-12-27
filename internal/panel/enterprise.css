@@ -2759,3 +2759,21 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-acts-kebab{display:none;color:var(--tx2)}
 .mtb-acts-kebab svg{width:16px;height:16px}
+/* Dashboard G8 slice 3: mtb popover/update/agent-card rules moved from JS, tokenized. */
+.mtb-acts-pop{display:contents}
+@media (max-width:760px){.mtb-acts-row{position:relative}.mtb-acts-kebab{display:inline-flex}.mtb-acts-row.open .mtb-acts-kebab{color:var(--ac);border-color:var(--ac-b30)}.mtb-acts-pop{display:none;position:absolute;top:calc(100% + var(--sp-2));inset-inline-end:0;z-index:8;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2);background:var(--sunk);border:1px solid var(--ln);border-radius:var(--r-md);box-shadow:0 12px 30px rgba(0,0,0,.5)}.mtb-acts-row.mtb-acts-up .mtb-acts-pop{top:auto;bottom:calc(100% + var(--sp-2))}.mtb-acts-row.open .mtb-acts-pop{display:flex}}
+.mtb-act-del{color:var(--er);background:color-mix(in srgb, var(--er) 9%, transparent);border-color:color-mix(in srgb, var(--er) 26%, transparent)}
+@media (hover: hover){.mtb-act.mtb-act-del:hover{color:var(--er);background:color-mix(in srgb, var(--er) 18%, transparent);border-color:color-mix(in srgb, var(--er) 45%, transparent)}}
+.mtb-aglink{display:inline-flex;align-items:center;gap:var(--sp-1);vertical-align:middle}
+.mtb-detail-head .quantum-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-dtl-head .quantum-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mtb-upd-btn{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.mtb-upd-line{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap}
+.mtb-upd-k{font-weight:600;color:var(--tx);font-size:var(--fs-body)}
+.mtb-upd-err{color:var(--er);font-size:var(--fs-small)}
+.mtb-detail-head .mtb-act{width:36px;height:36px}
+.mtb-agent-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-2)}
+.mtb-form .mtb-agent-card{position:relative;display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.mtb-agent-card input{position:absolute;opacity:0;pointer-events:none}
+.mtb-agent-card:hover{border-color:var(--ac-b30)}
+.mtb-agent-card.on{border-color:var(--ac);background:color-mix(in srgb, var(--ac) 8%, var(--sunk))}
