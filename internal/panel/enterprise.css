@@ -2703,3 +2703,11 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 /* Kernel Tuning card */
 .kt-tblwrap { overflow:auto; border:1px solid var(--ln); border-radius:var(--r-md); }
 .kt-tbl td b { color:var(--tx); }
+
+/* Shared button disabled/loading + form error states (G9/G11). */
+.quantum-btn:disabled, .quantum-btn[aria-disabled="true"] { opacity:var(--ctl-disabled-opacity); cursor:not-allowed; }
+.quantum-btn[aria-busy="true"]::before { content:""; width:16px; height:16px; flex:none; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:entSpin .8s linear infinite; }
+@keyframes entSpin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .quantum-btn[aria-busy="true"]::before { animation:none; } }
+.quantum-input[aria-invalid="true"], .quantum-select[aria-invalid="true"] { border-color:var(--er); }
+.qs-error { display:block; margin-top:var(--sp-1); font-size:12px; color:var(--er); }

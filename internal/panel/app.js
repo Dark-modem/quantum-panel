@@ -113,6 +113,22 @@ function stateError(msg, actionKey, compact) {
     + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
+// Shared button loading + form error wiring (gap review G9/G11).
+function setBtnLoading(btn, on) {
+  if (!btn) return;
+  if (on) { btn.dataset.w = btn.offsetWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
+  else { btn.removeAttribute('aria-busy'); btn.disabled = false; btn.style.minWidth = ''; }
+}
+function setFieldError(input, msg) {
+  if (!input) return;
+  const id = (input.id || 'field') + '-error';
+  let err = document.getElementById(id);
+  if (!msg) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); if (err) err.remove(); return; }
+  if (!err) { err = document.createElement('span'); err.id = id; err.className = 'qs-error'; input.after(err); }
+  err.textContent = msg;
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', id);
+}
 // Retry / action buttons re-run the loader that rendered them.
 const STATE_ACTIONS = {
   benchmark: () => loadBenchWizard(), logs: () => loadLogs(),
