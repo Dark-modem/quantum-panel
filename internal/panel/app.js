@@ -12113,11 +12113,11 @@ window.loadClusterStatus = loadClusterStatus;
     '.dash-refresh.spin svg{animation:dashSpin .8s linear infinite}',
     '@keyframes dashSpin{to{transform:rotate(360deg)}}',
     '.dkpi{grid-column:span 3;display:flex;flex-direction:column;gap:10px;min-width:0}',
-    '.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:6px;min-width:0;padding:11px 14px}',
+    '.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:6px;min-width:0;padding:var(--sp-4)}',
     '.dsum .tc-header{margin-bottom:0}',
     '.dkpi-k{color:var(--tx2);font-size:13px}',
-    '.dkpi-val{font-size:26px;font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}',
-    '.dkpi-val.big{font-size:34px}',
+    '.dkpi-val{font-size:var(--fs-h2);font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}',
+    '.dkpi-val.big{font-size:var(--fs-h2)}',
     '.dkpi-sub{color:var(--dim);font-size:12px;min-height:1em}',
     '#dashGrid > .dkpi,#dashGrid > .dsum{position:relative;z-index:0;overflow:hidden;background:linear-gradient(150deg,color-mix(in srgb, var(--ac) 7%, var(--s1)) 0%,color-mix(in srgb, var(--ac) 3%, var(--s1)) 48%,color-mix(in srgb, var(--ac) 5%, var(--s1)) 100%) !important;border-color:color-mix(in srgb, var(--ac) 12%, var(--ln)) !important}',
     '#dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}',
@@ -12606,7 +12606,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.ring-wrap.small{width:46px;height:46px}',
     '.ring-wrap.small .ring-track,.ring-wrap.small .ring-seg{stroke-width:4.4}',
     '.ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}',
-    '.dkpi-val.dv-big{font-size:24px}',
+    '.dkpi-val.dv-big{font-size:var(--fs-h2)}',
     '.badge-sub{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--tx2);background:var(--sunk);border:1px solid var(--ln);border-radius:99px;padding:2px 9px;width:fit-content;margin-top:4px}',
     '.dkpi-main{justify-content:space-between}',
     '.ring-wrap .ring-track{fill:none;stroke:color-mix(in srgb, var(--tx) 10%, transparent);stroke-width:5}',
@@ -12776,8 +12776,8 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtr-tip .tr2{display:flex;align-items:center;gap:8px;justify-content:space-between;white-space:nowrap}',
     '.mtr-tip .tr2 b{color:var(--tx);direction:ltr}',
     '.mtr-cross{stroke:var(--tx2);stroke-width:1;stroke-dasharray:3 3;opacity:.55}',
-    '@container dash (max-width:1100px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}',
-    '@container dash (max-width:700px){.dkpi,.dsum{grid-column:1/-1}}'
+    '@container dash (max-width:720px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}',
+    '@container dash (max-width:420px){.dkpi,.dsum{grid-column:1/-1}}'
   ].join('\n');
   document.head.appendChild(dashCss);
 
