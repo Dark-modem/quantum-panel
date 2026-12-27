@@ -405,9 +405,9 @@
   #actLiveBadge.is-ok { background:var(--ok-soft); border-color:var(--ok-b40); color:var(--ok); }
   #actLiveBadge.is-ok .live-dot { background:var(--ok); box-shadow:none; animation:none; }
   .chart-live-badge[hidden] { display:none; }
-  .chart-filters { display:flex; gap:4px; padding:4px; border-radius:10px; border:1px solid var(--ln); background:var(--s2); }
-  .chart-filters button { border:0; background:transparent; color:var(--mu); border-radius:7px;
-    padding:6px 12px; font-size:var(--fs-small); font-weight:600; cursor:pointer;
+  .chart-filters { display:flex; gap:var(--sp-1); padding:var(--sp-1); border-radius:var(--ctl-r); border:1px solid var(--ln); background:var(--s2); }
+  .chart-filters button { border:0; background:transparent; color:var(--mu); border-radius:var(--r-sm);
+    min-height:30px; padding:0 var(--sp-3); font-size:var(--fs-small); font-weight:600; cursor:pointer;
     transition:background .18s ease, color .18s ease; }
   .chart-filters button[aria-pressed="true"] { background:var(--ac-fill); color:var(--ac-on); }
   /* Sidebar sections */
@@ -427,11 +427,11 @@
   .chart-title { font-size:15px; font-weight:700; color:var(--tx); margin:0; letter-spacing:-.01em; }
   .chart-sub { font-size:var(--fs-small); color:var(--mu); margin-top:2px; }
   .chart-card .chart-filters { background:color-mix(in srgb, var(--tx) 4%, transparent); border-color:transparent;
-    border-radius:11px; padding:4px; box-shadow:inset 0 1px 2px rgba(0,0,0,.25); }
-  .chart-card .chart-filters button { color:var(--mu); border-radius:8px; padding:7px 14px; }
+    border-radius:var(--ctl-r); padding:var(--sp-1); box-shadow:inset 0 1px 2px rgba(0,0,0,.25); }
+  .chart-card .chart-filters button { color:var(--mu); border-radius:var(--r-sm); min-height:30px; padding:0 var(--sp-3); }
   .chart-card .chart-filters button:hover { color:var(--tx); }
-  .chart-card .chart-filters button[aria-pressed="true"] { background:color-mix(in srgb, var(--tx) 13%, transparent);
-    color:var(--tx); box-shadow:0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+  .chart-card .chart-filters button[aria-pressed="true"] { background:var(--ac-fill);
+    color:var(--ac-on); box-shadow:0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
   #trafficChart { width:100%; height:260px; display:block; }
   .chart-down { border:1px solid var(--ln); border-radius:var(--r-md); padding:10px 14px;
     font-size:var(--fs-small); color:var(--mu); background:var(--sunk); margin-top:10px; margin-bottom:6px; }
@@ -535,7 +535,7 @@
     font-size:var(--fs-body); font-weight:500; }
   .topbar h1 { letter-spacing:-.02em; }
   .sidebar-brand .brand-name { letter-spacing:.04em; }
-  .chart-filters button { min-height:32px; }
+  .chart-filters button { min-height:30px; }
   .nav-item, .drawer-nav .nav-item { min-height:40px; }
   .sysbar { height:8px; border-radius:99px; background:var(--sunk); overflow:hidden;
     box-shadow:inset 0 1px 2px rgba(0,0,0,.18); }
