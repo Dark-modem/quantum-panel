@@ -1,7 +1,8 @@
 # Quantum Panel — Open Design Decisions (Phase 2)
 
-Status: decision list only. This document collects every
-explicit open item from the four phase-2 section specs —
+Status: **decided 2026-12-28 by the senior manager.** This
+document collects every explicit open item from the four
+phase-2 section specs —
 [`agents-design-spec.md`](./agents-design-spec.md) §9 (PR #83),
 [`topologies-design-spec.md`](./topologies-design-spec.md) §10
 (PR #84), [`tunnels-design-spec.md`](./tunnels-design-spec.md)
@@ -10,13 +11,16 @@ explicit open item from the four phase-2 section specs —
 §13 (PR #93). Those PRs were open and unmerged when this list
 was authored, on upstream `dev` `f44a535`; the file links
 resolve once they merge, in whatever order the senior manager
-sets. Nothing here is decided: each item gives options, a
-UI/UX recommendation with a short reason, the implementation
-impact of deciding either way, and the decision owner. The
-final verdict on every item belongs to the senior manager.
-Until an item is decided, the specs' current behaviour (the
-"until decided" line in each source) stands and no
-implementation may treat a recommendation below as approval.
+sets. Each item below keeps its options, UI/UX recommendation,
+implementation impact, and decision owner for the record, and
+now carries the senior manager's verdict. All twelve verdicts
+adopt the UI/UX recommendation; where a verdict names a value
+that still needs Backend/QA evidence (D3, D12) or Backend
+semantics (D9, D11), no value or behaviour is invented here —
+implementation waits for that evidence. The owning spec
+sections are updated when those specs merge or in a follow-up;
+until then this document is the decision record and the specs'
+"until decided" lines are superseded by the verdicts below.
 
 Count: 17 open items across the four specs, deduplicated to
 12 below — bulk actions (D1), pending threshold (D2), and
@@ -24,6 +28,8 @@ benchmark freshness (D3) each recur in several specs and are
 decided once, then applied everywhere they appear.
 
 ## D1. Bulk actions (agents, tunnels, cores/benchmark)
+
+**Verdict (2026-12-28, senior manager): (a) — no bulk actions in phase 2.**
 
 Sources: agents §9.1 (#83), tunnels §9 (#89),
 cores-benchmark §13 (#93). Multi-select delete/restart
@@ -52,6 +58,8 @@ line with the ctunnel-first, one-by-one addition rule.
 
 ## D2. Pending threshold (agents, topologies, cores/benchmark)
 
+**Verdict (2026-12-28, senior manager): (c) — Backend owns the pending transition; no UI threshold.**
+
 Sources: agents §9.4 (#83), topologies §10.3 (#84),
 cores-benchmark §13 (#93). How long provisioning (agents),
 link probing (topologies), or a core install / benchmark run
@@ -77,6 +85,8 @@ until the API reports otherwise.
 
 ## D3. Benchmark result freshness (tunnels, cores/benchmark)
 
+**Verdict (2026-12-28, senior manager): (c) — visible "stale" style instead of suppression; the exact age limit comes only from Backend/QA evidence (no invented value), and the run timestamp is required in the payload.**
+
 Sources: tunnels §9 (#89), cores-benchmark §13 (#93). How
 old a benchmark run may be before the tunnels suggestion
 chip (§4.1 of #89) is suppressed and a measured row stops
@@ -99,6 +109,8 @@ shows run age and never auto-applies.
 
 ## D4. Sortable columns (agents)
 
+**Verdict (2026-12-28, senior manager): (a) — fixed default order, no sortable columns.**
+
 Source: agents §9.2 (#83). Acceptance §4.1 does not require
 sorting; the spec fixes default order (status, then name)
 and pre-writes the `aria-sort` rules if sorting is added.
@@ -117,6 +129,8 @@ and pre-writes the `aria-sort` rules if sorting is added.
 
 ## D5. Agent detail page vs dialog-only (agents)
 
+**Verdict (2026-12-28, senior manager): (a) — dialog-only; no agent detail page.**
+
 Source: agents §9.3 (#83). The spec is dialog-only (§1):
 row detail, if any, opens the unified modal; a detail
 surface is a new decision, not an implementation choice.
@@ -134,6 +148,8 @@ surface is a new decision, not an implementation choice.
 - Owner: senior manager.
 
 ## D6. Graph layout algorithm (topologies)
+
+**Verdict (2026-12-28, senior manager): (a) — force-directed layout; any node cap is set from a large-topology fixture, not assumed.**
 
 Source: topologies §10.1 (#84). Force-directed vs layered
 layout and node-overlap rules at high member counts; no
@@ -155,6 +171,8 @@ and token colours stand either way.
 
 ## D7. Inline link-weight editing (topologies)
 
+**Verdict (2026-12-28, senior manager): (a) — link weights edited in the wizard only.**
+
 Source: topologies §10.2 (#84). Weights are read-only in
 detail (§4) and edited in the wizard (§5); inline editing
 from detail is undecided.
@@ -173,6 +191,8 @@ from detail is undecided.
 
 ## D8. Topology templates/presets (topologies)
 
+**Verdict (2026-12-28, senior manager): (a) — no topology templates/presets.**
+
 Source: topologies §10 item 4 (#84). No fix-queue item and no
 decision; out of phase-2 scope until decided.
 
@@ -189,6 +209,8 @@ decision; out of phase-2 scope until decided.
   picker only if approved.
 
 ## D9. Tunnel start/stop row actions (tunnels)
+
+**Verdict (2026-12-28, senior manager): (b) — start/stop only in the row overflow menu, and only if real Backend semantics exist; otherwise the actions are not shown at all.**
 
 Source: tunnels §9 (#89). Not in the P0 nine-column action
 set (#60 decision 3). If added, they join §4.3 of #89
@@ -210,6 +232,8 @@ set (#60 decision 3). If added, they join §4.3 of #89
 
 ## D10. Traffic window choice (tunnels)
 
+**Verdict (2026-12-28, senior manager): (a) — fixed 7d/30d traffic windows.**
+
 Source: tunnels §9 (#89). 7d/30d columns are fixed by P0
 decision 3 (#60); a user-selectable window is out of scope
 in the spec.
@@ -228,6 +252,8 @@ in the spec.
   UI/UX-only call).
 
 ## D11. Uninstall core (cores)
+
+**Verdict (2026-12-28, senior manager): (b) — uninstall for non-ctunnel cores only, with danger confirmation, after Backend removal semantics are clear; ctunnel is excluded.**
 
 Source: cores-benchmark §13 (#93). Whether uninstall is
 offered at all, and its confirmation copy; §5 of #93 only
@@ -249,6 +275,8 @@ one-by-one addition stand either way.
 
 ## D12. Health-check cadence and staleness (cores)
 
+**Verdict (2026-12-28, senior manager): (b) — fixed health-check cadence with a visible stale style; cadence/threshold values come from Backend evidence.**
+
 Source: cores-benchmark §13 (#93). Cadence and staleness
 threshold for the §2 health line in #93; the four-state
 status mapping (C2) stands either way.
@@ -265,13 +293,28 @@ status mapping (C2) stands either way.
 - Owner: senior manager with Backend (values), UI/UX
   (presentation).
 
-## Decision log (to fill as verdicts land)
+## Decision log
 
 | ID | Verdict | Date | Decided by | Specs updated |
 |---|---|---|---|---|
-| D1–D12 | pending | — | senior manager | — |
+| D1 | (a) no bulk actions in phase 2 | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D2 | (c) Backend owns pending transition, no UI threshold | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D3 | (c) stale style, limit from Backend/QA evidence | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D4 | (a) fixed order, no sorting | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D5 | (a) dialog-only | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D6 | (a) force-directed, cap via large-topology fixture | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D7 | (a) wizard-only weight editing | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D8 | (a) no topology templates | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D9 | (b) start/stop in overflow only if Backend semantics exist | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D10 | (a) fixed 7d/30d windows | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D11 | (b) uninstall non-ctunnel cores only, danger confirmation | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D12 | (b) fixed cadence + stale style, values from Backend evidence | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
 
-When a verdict lands, the owning spec section is updated in
-the same PR that records it here, so this list and the specs
-never disagree. Recommendations above remain recommendations
-until then.
+The owning spec sections (#83, #84, #89, #93) still carry
+their "until decided" wording because those PRs are unmerged;
+they are updated when they merge or in a follow-up PR, so
+this list and the specs never disagree once landed. Until
+then, the verdicts above govern and the recommendations are
+superseded by them (all twelve verdicts adopt the
+recommendation, with the evidence conditions noted in D3,
+D9, D11, and D12).
