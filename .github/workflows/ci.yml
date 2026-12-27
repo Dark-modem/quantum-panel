@@ -8,6 +8,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GOPRIVATE: "github.com/Dark-modem/*"
+      # The dashboard renderer VM tests are env-gated on this flag; without
+      # it they skip and a green run says nothing about the UI renderer.
+      QUANTUM_UI_RENDERER: "1"
     steps:
       - uses: actions/checkout@v4
       # The panel requires the private github.com/Dark-modem/quantum-protocol
@@ -17,6 +20,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # The UI regression suites are Node .test.cjs files driven from Go
+      # wrapper tests; they skip silently when Node is unavailable, so pin
+      # Node explicitly instead of relying on the runner image.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Build (default)
         run: go build ./...
       - name: Vet (default)
@@ -30,6 +39,24 @@ jobs:
             echo "gofmt needed on: $unformatted"
             exit 1
           fi
+      # UI gate: run the Node-driven UI wrapper tests on their own, with
+      # verbose output, and fail if any of them skips — a skipped UI suite
+      # must never look like a passing one in a Pull Request.
+      - name: UI tests (Node, no skips allowed)
+        run: |
+          set -o pipefail
+          go test -count=1 -v -run 'Test.*UI|TestDashboardServerRenderer' ./internal/panel/ 2>&1 | tee ui-tests.log
+          if grep -q -- '--- SKIP' ui-tests.log; then
+            echo "::error::UI tests were skipped; the UI gate requires them to run"
+            grep -- '--- SKIP' ui-tests.log
+            exit 1
+          fi
+          passed=$(grep -c -- '--- PASS' ui-tests.log || true)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::no UI tests matched the gate pattern; refusing to pass with zero UI tests"
+            exit 1
+          fi
+          echo "UI tests passed: $passed" >> "$GITHUB_STEP_SUMMARY"
       - name: Test (default)
         run: go test -count=1 ./...
       - name: Test (legacy tag)
