@@ -19,3 +19,17 @@ func uiDetailGetErr(w http.ResponseWriter, r *http.Request, err error, details m
 	}
 	uiErrWrite(w, r, "E-STORE", details, err.Error())
 }
+
+// uiMemberErr maps topology-membership store errors onto the UI
+// envelope, preserving the mesh twin's statuses: miss 404, name or
+// relationship conflict 409, any other store failure E-STORE non-200.
+func uiMemberErr(w http.ResponseWriter, r *http.Request, err error, details map[string]any) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		uiErrWrite(w, r, "E-NOTFOUND", details, "")
+	case errors.Is(err, store.ErrNameConflict), errors.Is(err, store.ErrRelationship):
+		uiErrWrite(w, r, "E-TOPOLOGY-DC-CONFLICT", details, err.Error())
+	default:
+		uiErrWrite(w, r, "E-STORE", details, err.Error())
+	}
+}
