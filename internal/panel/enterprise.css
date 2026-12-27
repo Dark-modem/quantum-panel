@@ -1919,7 +1919,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 #mtrChart svg, #agtConnChart svg { display:block; max-width:100%; }
 /* Vazirmatn's Latin digits render with a double edge inside an SVG at 12px;
    the chart axis uses the system UI face, which stays crisp at 1:1. */
-#mtrChart .mtr-axis, #agtConnChart .mtr-axis { fill:var(--tx); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0; font-family:var(--font-sans); }
+#mtrChart .mtr-axis, #agtConnChart .mtr-axis { fill:var(--mu); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0; font-family:var(--font-sans); }
 .mtr-grid { stroke:var(--ln); }
 
 /* --- topology page, third mockup pass (2026-11-17) ---------------------- */
