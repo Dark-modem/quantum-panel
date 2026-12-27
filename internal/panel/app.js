@@ -12743,7 +12743,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.tun-count b{font-size:30px;font-weight:700;color:var(--tx);line-height:1.1}',
     '.tun-count span{font-size:12px;color:var(--dim)}',
     '.li-dot.ir{background:var(--ac)}',
-    ':root{--dash-fo:#a66bfa;--dash-cpu:#34d399;--dash-ram:#38bdf8;--dash-disk:#f59e0b}',
+    ':root{--dash-fo:var(--sc2);--dash-cpu:var(--ok);--dash-ram:var(--sc1);--dash-disk:var(--wr)}',
     '.dkpi-chip.ic-cpu{color:var(--dash-cpu)}',
     '.dkpi-chip.ic-ram{color:var(--dash-ram)}',
     '.dkpi-chip.ic-disk{color:var(--dash-disk)}',
@@ -13106,11 +13106,11 @@ window.loadClusterStatus = loadClusterStatus;
       pushH(sysHist.cpu, cpu); pushH(sysHist.ram, ram); pushH(sysHist.disk, disk);
       saveHist();
       drawRing('ringCpu', cpu, 'var(--dash-cpu)');
-      drawSpark($('sparkCpu'), sysHist.cpu, '#34d399', 100);
+      drawSpark($('sparkCpu'), sysHist.cpu, 'var(--ok)', 100);
       drawRing('ringRam', ram, 'var(--dash-ram)');
-      drawSpark($('sparkRam'), sysHist.ram, '#38bdf8', 100);
+      drawSpark($('sparkRam'), sysHist.ram, 'var(--sc1)', 100);
       drawRing('ringDisk', disk, 'var(--dash-disk)');
-      drawSpark($('sparkDisk'), sysHist.disk, '#f59e0b', 100);
+      drawSpark($('sparkDisk'), sysHist.disk, 'var(--wr)', 100);
       // agents summary
       var onN = agc.online || 0, tot = onN + offN;
       drawDonut($('agDonut'), onN, offN);
@@ -13143,10 +13143,10 @@ window.loadClusterStatus = loadClusterStatus;
   // violet, download solid / upload dashed (mockup palette) --
   var mtrRange = '24h';
   var SERIES = [
-    { key: 'iran_dl', color: '#38bdf8', dash: null },
-    { key: 'iran_ul', color: '#38bdf8', dash: '7 5' },
-    { key: 'foreign_dl', color: '#a66bfa', dash: null },
-    { key: 'foreign_ul', color: '#a66bfa', dash: '7 5' }
+    { key: 'iran_dl', color: 'var(--sc1)', dash: null },
+    { key: 'iran_ul', color: 'var(--sc1)', dash: '7 5' },
+    { key: 'foreign_dl', color: 'var(--sc2)', dash: null },
+    { key: 'foreign_ul', color: 'var(--sc2)', dash: '7 5' }
   ];
   var mtrHidden = {}, mtrPoints = [];
   function serLabel(key) {
@@ -13155,7 +13155,7 @@ window.loadClusterStatus = loadClusterStatus;
   }
   function renderMtr(host, points) {
     if (!points.length) { host.innerHTML = stateEmpty({ title: tr('', 'No traffic data in this range'), msg: mtrSub(), compact: true }); return; }
-    var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = 260, pad = { l: 46, r: 18, t: 12, b: 34 };
+    var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = (window.innerWidth <= 640 ? 180 : 240), pad = { l: 46, r: 18, t: 12, b: 34 };
     var vis = SERIES.filter(function (s) { return !mtrHidden[s.key]; });
     var maxV = 1;
     points.forEach(function (p) { vis.forEach(function (s) { if (p[s.key] > maxV) maxV = p[s.key]; }); });
@@ -13318,9 +13318,9 @@ window.loadClusterStatus = loadClusterStatus;
       var xC = pad.l + bw * i + bw / 2, base = Hc - pad.b;
       var hI = h(ir[i]), hF = h(fo[i]);
       g += '<rect x="' + (xC - barW - 1).toFixed(1) + '" y="' + (base - hI).toFixed(1) + '" width="' + barW.toFixed(1) +
-        '" height="' + Math.max(1.5, hI).toFixed(1) + '" rx="1.5" fill="#38bdf8"/>';
+        '" height="' + Math.max(1.5, hI).toFixed(1) + '" rx="1.5" fill="var(--sc1)"/>';
       g += '<rect x="' + (xC + 1).toFixed(1) + '" y="' + (base - hF).toFixed(1) + '" width="' + barW.toFixed(1) +
-        '" height="' + Math.max(1.5, hF).toFixed(1) + '" rx="1.5" fill="#a66bfa" opacity=".85"/>';
+        '" height="' + Math.max(1.5, hF).toFixed(1) + '" rx="1.5" fill="var(--sc2)" opacity=".85"/>';
     }
     var step2 = Math.ceil(ir.length / 4);
     for (var i = 0; i < ir.length; i += step2) {
