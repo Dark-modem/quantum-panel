@@ -18,7 +18,7 @@ func topologyListTestSource(t *testing.T, name string) string {
 
 func TestTopologyListSemanticTable(t *testing.T) {
 	html := topologyListTestSource(t, "index.html")
-	table := regexp.MustCompile(`(?s)<table\b[^>]*class="topo-list-table"[^>]*>(.*?)</table>`).FindStringSubmatch(html)
+	table := regexp.MustCompile(`(?s)<table\b[^>]*class="[^"]*\btopo-list-table\b[^"]*"[^>]*>(.*?)</table>`).FindStringSubmatch(html)
 	if len(table) != 2 {
 		t.Fatal("topology overview must remain a semantic table")
 	}

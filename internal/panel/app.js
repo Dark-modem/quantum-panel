@@ -113,6 +113,22 @@ function stateError(msg, actionKey, compact) {
     + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
+// Shared button loading + form error wiring (gap review G9/G11).
+function setBtnLoading(btn, on) {
+  if (!btn) return;
+  if (on) { btn.dataset.w = btn.offsetWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
+  else { btn.removeAttribute('aria-busy'); btn.disabled = false; btn.style.minWidth = ''; }
+}
+function setFieldError(input, msg) {
+  if (!input) return;
+  const id = (input.id || 'field') + '-error';
+  let err = document.getElementById(id);
+  if (!msg) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); if (err) err.remove(); return; }
+  if (!err) { err = document.createElement('span'); err.id = id; err.className = 'qs-error'; input.after(err); }
+  err.textContent = msg;
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', id);
+}
 // Retry / action buttons re-run the loader that rendered them.
 const STATE_ACTIONS = {
   benchmark: () => loadBenchWizard(), logs: () => loadLogs(),
@@ -123,6 +139,8 @@ const STATE_ACTIONS = {
   kt: () => loadKernelTuning(),
   cores: () => loadCores(true),
   topologies: () => topologyReload(),
+  dashboard: () => refreshDash(),
+  chart: () => { if (window.__dashChartRetry) window.__dashChartRetry(); },
 };
 // Command output of a tunnel action, in a closable panel under the actions.
 function showActOut(title, text) {
@@ -3148,6 +3166,7 @@ async function refreshDash() {
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
     { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
+    { const de = $('dashError'); if (de) { de.hidden = true; de.innerHTML = ''; } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
     window._lastBagher = bObj;
@@ -3160,6 +3179,7 @@ async function refreshDash() {
       if (_tunnelDetail === 'matrix') renderMatrixDetail();
     }
     if (mx.enabled) { window._quantumEmpty = false; const c = $('onbCard'); if (c) c.hidden = true; }
+    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ title: tr('', 'No tunnel on this server yet'), msg: tr('', 'Set one up from the Setup tab. It takes about a minute on each server.'), actionKey: 'setup', actionLabel: tr('onb_go', 'Open Setup'), compact: true }); } }
     const g = d.gre || {}, f = d.frp || {};
     const iran = /iran|master/.test(role), foreign = /foreign/.test(role);
     const engine = engLabel(d.active_engine);
@@ -3516,7 +3536,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } } /* keep old values; N/A already default */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true); } } /* keep old values, labelled by the error banner above */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
@@ -12109,11 +12129,11 @@ window.loadClusterStatus = loadClusterStatus;
     '.dash-refresh.spin svg{animation:dashSpin .8s linear infinite}',
     '@keyframes dashSpin{to{transform:rotate(360deg)}}',
     '.dkpi{grid-column:span 3;display:flex;flex-direction:column;gap:10px;min-width:0}',
-    '.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:6px;min-width:0;padding:11px 14px}',
+    '.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:6px;min-width:0;padding:var(--sp-4)}',
     '.dsum .tc-header{margin-bottom:0}',
     '.dkpi-k{color:var(--tx2);font-size:13px}',
-    '.dkpi-val{font-size:26px;font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}',
-    '.dkpi-val.big{font-size:34px}',
+    '.dkpi-val{font-size:var(--fs-h2);font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}',
+    '.dkpi-val.big{font-size:var(--fs-h2)}',
     '.dkpi-sub{color:var(--dim);font-size:12px;min-height:1em}',
     '#dashGrid > .dkpi,#dashGrid > .dsum{position:relative;z-index:0;overflow:hidden;background:linear-gradient(150deg,color-mix(in srgb, var(--ac) 7%, var(--s1)) 0%,color-mix(in srgb, var(--ac) 3%, var(--s1)) 48%,color-mix(in srgb, var(--ac) 5%, var(--s1)) 100%) !important;border-color:color-mix(in srgb, var(--ac) 12%, var(--ln)) !important}',
     '#dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}',
@@ -12602,7 +12622,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.ring-wrap.small{width:46px;height:46px}',
     '.ring-wrap.small .ring-track,.ring-wrap.small .ring-seg{stroke-width:4.4}',
     '.ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}',
-    '.dkpi-val.dv-big{font-size:24px}',
+    '.dkpi-val.dv-big{font-size:var(--fs-h2)}',
     '.badge-sub{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--tx2);background:var(--sunk);border:1px solid var(--ln);border-radius:99px;padding:2px 9px;width:fit-content;margin-top:4px}',
     '.dkpi-main{justify-content:space-between}',
     '.ring-wrap .ring-track{fill:none;stroke:color-mix(in srgb, var(--tx) 10%, transparent);stroke-width:5}',
@@ -12723,7 +12743,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.tun-count b{font-size:30px;font-weight:700;color:var(--tx);line-height:1.1}',
     '.tun-count span{font-size:12px;color:var(--dim)}',
     '.li-dot.ir{background:var(--ac)}',
-    ':root{--dash-fo:#a66bfa;--dash-cpu:#34d399;--dash-ram:#38bdf8;--dash-disk:#f59e0b}',
+    ':root{--dash-fo:var(--sc2);--dash-cpu:var(--ok);--dash-ram:var(--sc1);--dash-disk:var(--wr)}',
     '.dkpi-chip.ic-cpu{color:var(--dash-cpu)}',
     '.dkpi-chip.ic-ram{color:var(--dash-ram)}',
     '.dkpi-chip.ic-disk{color:var(--dash-disk)}',
@@ -12772,8 +12792,8 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtr-tip .tr2{display:flex;align-items:center;gap:8px;justify-content:space-between;white-space:nowrap}',
     '.mtr-tip .tr2 b{color:var(--tx);direction:ltr}',
     '.mtr-cross{stroke:var(--tx2);stroke-width:1;stroke-dasharray:3 3;opacity:.55}',
-    '@container dash (max-width:1100px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}',
-    '@container dash (max-width:700px){.dkpi,.dsum{grid-column:1/-1}}'
+    '@container dash (max-width:720px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}',
+    '@container dash (max-width:420px){.dkpi,.dsum{grid-column:1/-1}}'
   ].join('\n');
   document.head.appendChild(dashCss);
 
@@ -13086,11 +13106,11 @@ window.loadClusterStatus = loadClusterStatus;
       pushH(sysHist.cpu, cpu); pushH(sysHist.ram, ram); pushH(sysHist.disk, disk);
       saveHist();
       drawRing('ringCpu', cpu, 'var(--dash-cpu)');
-      drawSpark($('sparkCpu'), sysHist.cpu, '#34d399', 100);
+      drawSpark($('sparkCpu'), sysHist.cpu, 'var(--ok)', 100);
       drawRing('ringRam', ram, 'var(--dash-ram)');
-      drawSpark($('sparkRam'), sysHist.ram, '#38bdf8', 100);
+      drawSpark($('sparkRam'), sysHist.ram, 'var(--sc1)', 100);
       drawRing('ringDisk', disk, 'var(--dash-disk)');
-      drawSpark($('sparkDisk'), sysHist.disk, '#f59e0b', 100);
+      drawSpark($('sparkDisk'), sysHist.disk, 'var(--wr)', 100);
       // agents summary
       var onN = agc.online || 0, tot = onN + offN;
       drawDonut($('agDonut'), onN, offN);
@@ -13123,10 +13143,10 @@ window.loadClusterStatus = loadClusterStatus;
   // violet, download solid / upload dashed (mockup palette) --
   var mtrRange = '24h';
   var SERIES = [
-    { key: 'iran_dl', color: '#38bdf8', dash: null },
-    { key: 'iran_ul', color: '#38bdf8', dash: '7 5' },
-    { key: 'foreign_dl', color: '#a66bfa', dash: null },
-    { key: 'foreign_ul', color: '#a66bfa', dash: '7 5' }
+    { key: 'iran_dl', color: 'var(--sc1)', dash: null },
+    { key: 'iran_ul', color: 'var(--sc1)', dash: '7 5' },
+    { key: 'foreign_dl', color: 'var(--sc2)', dash: null },
+    { key: 'foreign_ul', color: 'var(--sc2)', dash: '7 5' }
   ];
   var mtrHidden = {}, mtrPoints = [];
   function serLabel(key) {
@@ -13134,8 +13154,8 @@ window.loadClusterStatus = loadClusterStatus;
     return { iran_dl: ir + ' · ' + dl, iran_ul: ir + ' · ' + ul, foreign_dl: fo + ' · ' + dl, foreign_ul: fo + ' · ' + ul }[key] || key;
   }
   function renderMtr(host, points) {
-    if (!points.length) { host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>'; return; }
-    var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = 260, pad = { l: 46, r: 18, t: 12, b: 34 };
+    if (!points.length) { host.innerHTML = stateEmpty({ title: tr('', 'No traffic data in this range'), msg: mtrSub(), compact: true }); return; }
+    var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = (window.innerWidth <= 640 ? 180 : 240), pad = { l: 46, r: 18, t: 12, b: 34 };
     var vis = SERIES.filter(function (s) { return !mtrHidden[s.key]; });
     var maxV = 1;
     points.forEach(function (p) { vis.forEach(function (s) { if (p[s.key] > maxV) maxV = p[s.key]; }); });
@@ -13216,6 +13236,7 @@ window.loadClusterStatus = loadClusterStatus;
     return t + ' ' + unit;
   }
   var mtrRequest = 0;
+  window.__dashChartRetry = function () { loadMtr(); };
   async function loadMtr() {
     var host = $('mtrChart'); if (!host) return;
     var request = ++mtrRequest;
@@ -13227,7 +13248,7 @@ window.loadClusterStatus = loadClusterStatus;
     } catch (e) {
       if (request !== mtrRequest) return;
       mtrPoints = [];
-      host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>';
+      host.innerHTML = stateError(e.message, 'chart', true);
     }
   }
   function mtrRedraw() {
@@ -13297,9 +13318,9 @@ window.loadClusterStatus = loadClusterStatus;
       var xC = pad.l + bw * i + bw / 2, base = Hc - pad.b;
       var hI = h(ir[i]), hF = h(fo[i]);
       g += '<rect x="' + (xC - barW - 1).toFixed(1) + '" y="' + (base - hI).toFixed(1) + '" width="' + barW.toFixed(1) +
-        '" height="' + Math.max(1.5, hI).toFixed(1) + '" rx="1.5" fill="#38bdf8"/>';
+        '" height="' + Math.max(1.5, hI).toFixed(1) + '" rx="1.5" fill="var(--sc1)"/>';
       g += '<rect x="' + (xC + 1).toFixed(1) + '" y="' + (base - hF).toFixed(1) + '" width="' + barW.toFixed(1) +
-        '" height="' + Math.max(1.5, hF).toFixed(1) + '" rx="1.5" fill="#a66bfa" opacity=".85"/>';
+        '" height="' + Math.max(1.5, hF).toFixed(1) + '" rx="1.5" fill="var(--sc2)" opacity=".85"/>';
     }
     var step2 = Math.ceil(ir.length / 4);
     for (var i = 0; i < ir.length; i += step2) {
