@@ -469,6 +469,10 @@ html[data-rs="0"] .right-sidebar { display:none; }
 
 /* ---- tables: tools, sort, density, phone stacking ---- */
 .ent-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0 8px; }
+/* Shared filter bar (design-standard §6.4): search + dropdowns/chips in one
+   row across topologies/tunnels/cores; section classes keep only their
+   local padding/margins. */
+.ent-filter-bar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-3); }
 .ent-tools .quantum-input { flex:1 1 220px; max-width:360px; min-height:40px; }
 .ent-tbl th[data-sort] { cursor:pointer; user-select:none; position:sticky; }
 .ent-tbl th[data-sort]::after { content:"\2195"; margin-inline-start:6px; opacity:.35; font-size:12px; }
