@@ -575,7 +575,7 @@ func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 	}
 	ag, err := h.GetAgent(body.AgentID)
 	if err != nil {
-		meshErr(w, r, err)
+		uiMemberErr(w, r, err, map[string]any{"agent": body.AgentID})
 		return
 	}
 	if ag.ServerID == 0 {
@@ -584,11 +584,11 @@ func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 	}
 	topoID, err := uiTopoStoreID(h.Store, name, body.TopologyID, add)
 	if err != nil {
-		meshErr(w, r, err)
+		uiMemberErr(w, r, err, map[string]any{"topology": name})
 		return
 	}
 	if err = h.ChangeAgentMembership(topoID, ag.ServerID, ag.ID, add); err != nil {
-		meshErr(w, r, err)
+		uiMemberErr(w, r, err, map[string]any{"topology": name, "agent": ag.ID})
 		return
 	}
 	action := "mesh.topology.member.remove"

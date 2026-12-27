@@ -449,7 +449,7 @@ func handleUIAgentTopologies(w http.ResponseWriter, r *http.Request) {
 	}
 	ag, err := h.GetAgent(r.PathValue("id"))
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": r.PathValue("id")})
 		return
 	}
 	writeJSON(w, map[string]any{
@@ -465,7 +465,7 @@ func handleUIAgentEngines(w http.ResponseWriter, r *http.Request) {
 	}
 	ag, err := h.GetAgent(r.PathValue("id"))
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": r.PathValue("id")})
 		return
 	}
 	list := h.uiEngineList(ag, h.uiCatalogOf(ag.ID), h.uiCatalogSchemas(ag.ID))
