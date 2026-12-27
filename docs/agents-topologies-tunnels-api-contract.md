@@ -281,3 +281,11 @@ re-reading `uifold.go`: the UI topologies list alias and the
 name-addressed membership routes already existed. Test results are
 reported in the phase-1 PR description; any test not run is reported
 as not run, per team rule 6.
+
+Phase 1 error contract (UI surface, agents/topologies/tunnels): list
+reads return `200 + []` when empty (never `null`, never fabricated
+rows); a genuine miss on detail/dependency/member reads is
+`404 E-NOTFOUND`; membership name/relationship conflicts are `409`;
+any other store failure is `E-STORE` with the UI error envelope and a
+non-200 status, so error is never mistaken for empty or not-found.
+The `/api/mesh` twins keep their mesh-shaped errors unchanged.

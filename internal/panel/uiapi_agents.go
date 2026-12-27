@@ -523,7 +523,7 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 	agentID, engine := r.PathValue("id"), r.PathValue("engine")
 	ag, err := h.GetAgent(agentID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": agentID}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": agentID})
 		return
 	}
 	if q := r.URL.Query(); q.Has("recover") {
@@ -537,7 +537,7 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !changed {
-			meshErr(w, r, store.ErrRelationship)
+			uiErrWrite(w, r, "E-TOPOLOGY-DC-CONFLICT", map[string]any{"agent": agentID, "engine": engine}, "")
 			return
 		}
 		meshAudit(meshActor(r), "engine.install.recover", fmt.Sprintf(`{"agent":%q,"engine":%q}`, agentID, engine))
@@ -725,7 +725,7 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 	agentID, engine := r.PathValue("id"), r.PathValue("engine")
 	ag, err := h.GetAgent(agentID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": agentID}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": agentID})
 		return
 	}
 	_ = ag
@@ -751,7 +751,7 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.SetAgentEngineDesired(agentID, engine, false); err != nil {
 		if errors.Is(err, store.ErrRelationship) {
-			meshErr(w, r, err)
+			uiErrWrite(w, r, "E-TOPOLOGY-DC-CONFLICT", map[string]any{"agent": agentID, "engine": engine}, meshSafeDetail(err))
 			return
 		}
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "engine disable"}, err.Error())
@@ -830,7 +830,7 @@ func handleUIAgentPublicIP(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("id")
 	ag, err := h.GetAgent(agentID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": agentID}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": agentID})
 		return
 	}
 	var body struct {
@@ -921,7 +921,7 @@ func handleUIAgentDelete(w http.ResponseWriter, r *http.Request) {
 
 func uiAgentChangeError(w http.ResponseWriter, r *http.Request, id string, err error) {
 	if errors.Is(err, store.ErrNameConflict) || errors.Is(err, store.ErrRelationship) {
-		meshErr(w, r, err)
+		uiErrWrite(w, r, "E-TOPOLOGY-DC-CONFLICT", map[string]any{"agent": id}, meshSafeDetail(err))
 		return
 	}
 	code := "E-STORE"
