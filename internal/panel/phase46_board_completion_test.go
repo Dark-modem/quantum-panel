@@ -25,6 +25,7 @@ package panel
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -476,8 +477,9 @@ func TestPhase46NewCoresFeedEndToEnd(t *testing.T) {
 		t.Fatalf("no %s row", core)
 		return nil
 	}
-	// the passthrough is VERBATIM: the served methods[] bytes equal the
-	// manifest's own methods[] block
+	// the passthrough is verbatim except the typed id contract: served
+	// methods[] equal the manifest's own block with numeric ids
+	// normalized to decimal strings
 	for core, body := range map[string]string{
 		"ctunnel": phase46Manifestctunnel, "sing-box": phase46Manifestsingbox,
 		"hysteria": phase46Manifesthysteria, "waterwall": phase46Manifestwaterwall,
@@ -492,6 +494,13 @@ func TestPhase46NewCoresFeedEndToEnd(t *testing.T) {
 		var a, b []any
 		if json.Unmarshal(m.Methods, &a) != nil || json.Unmarshal(row(core).Methods, &b) != nil {
 			t.Fatalf("%s methods decode", core)
+		}
+		for _, r := range a {
+			if rowMap, ok := r.(map[string]any); ok {
+				if idNum, ok := rowMap["id"].(float64); ok {
+					rowMap["id"] = strconv.FormatInt(int64(idNum), 10)
+				}
+			}
 		}
 		aj, _ := json.Marshal(a)
 		bj, _ := json.Marshal(b)
