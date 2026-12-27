@@ -379,10 +379,14 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 				coreRowInstalledOutdated(s, rows[i].Core, rows[i].LatestVersion)
 		}
 	}
-	resp := map[string]any{"cores": rows}
+	if rows == nil {
+		rows = []coreRow{}
+	}
+	resp := map[string]any{"cores": rows, "data_state": coresDataState(len(rows), err)}
 	if err != nil {
 		resp["error"] = err.Error()
-	} else if t := coresReleaseCheckedAt(); !t.IsZero() {
+	}
+	if t := coresReleaseCheckedAt(); !t.IsZero() {
 		resp["checked_at"] = t.Unix()
 	}
 	writeJSON(w, resp)
@@ -1064,4 +1068,17 @@ func resolveCoreArtifactFromRepo(w http.ResponseWriter, r *http.Request, engine,
 		map[string]any{"source": "repo", "tag": tag}) {
 		cleanup = false
 	}
+}
+
+// coresDataState mirrors the dashboard skeleton contract for the cores
+// feed: "error" when discovery failed (never an empty-looking success),
+// "empty" when the feed answered with no cores, otherwise "ready".
+func coresDataState(rowCount int, err error) string {
+	if err != nil {
+		return "error"
+	}
+	if rowCount == 0 {
+		return "empty"
+	}
+	return "ready"
 }
