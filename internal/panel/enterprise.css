@@ -241,7 +241,7 @@ pre.logs .ent-empty { white-space: normal; font-family: var(--font-sans); }
 
 
 /* ================= Accent presets (WCAG AA checked) =================
-   Default (no data-acc) keeps the original blue. Dark: accent as text/ring on
+   Default (no data-acc) is the sky-blue brand accent. Dark: accent as text/ring on
    #121214 >= 4.5:1, button label is near-black (>= 4.6:1). Light: accent on
    white >= 4.6:1 with white button label. */
 :root[data-acc="indigo"]  { --accent-h:243; --accent-s:75%; --accent-l:68%; --ac-on:#09090b; }
@@ -256,10 +256,9 @@ pre.logs .ent-empty { white-space: normal; font-family: var(--font-sans); }
 :root[data-acc="emerald"][data-t="light"] { --accent-l:26%; --ac-on:#fff; }
 :root[data-acc="teal"][data-t="light"]    { --accent-l:26%; --ac-on:#fff; }
 :root[data-acc="orange"][data-t="light"]  { --accent-l:40%; --ac-on:#fff; }
-/* Default blue: white on hsl(217 91% 60%) is 3.6:1. Dark: darker fill only (5.5:1), the
-   accent stays bright as text (5.5:1 on --bg). Light: darker accent (5.6:1 both ways). */
-:root:not([data-acc]):not([data-t="light"]) { --ac-fill: color-mix(in srgb, var(--ac) 78%, black); }
-:root:not([data-acc])[data-t="light"] { --accent-l:47%; }
+/* Default sky blue (no data-acc) lives in tokens.css: dark --ac
+   hsl(202 90% 65%), --ac-fill hsl(202 88% 38%); light --ac/--ac-fill
+   hsl(202 88% 33%); --ac-on white in both themes. */
 
 .acc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:10px; margin-top:10px; }
 .acc-sw {
