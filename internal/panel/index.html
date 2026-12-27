@@ -1680,7 +1680,7 @@
             <div class="topo-hero-text">
               <div class="topo-title-row">
                 <span class="topo-title-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
-                <p class="tc-title" data-i18n="topology_hero_title">Topologies</p>
+                <p class="tc-title card-title" data-i18n="topology_hero_title">Topologies</p>
               </div>
             </div>
             <div class="topo-hero-side">
@@ -1718,7 +1718,7 @@
               </select>
             </div>
           </div>
-          <div class="topo-list-wrap"><table class="topo-list-table" id="topologyListTable" role="table">
+          <div class="topo-list-wrap ent-tbl-wrap" role="region" aria-label="Topologies" tabindex="0"><table class="topo-list-table ent-tbl" id="topologyListTable" role="table">
             <thead role="rowgroup"><tr class="topo-list-head" role="row"><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6a2 2 0 0 0-1.4-.6H5a2 2 0 0 0-2 2v6.2a2 2 0 0 0 .6 1.4l7.6 7.6a2 2 0 0 0 2.8 0l7.2-7.2a2 2 0 0 0 0-2.8L12.6 2.6z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-i18n="topology_col_name">Name</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span data-i18n="topology_list_state">Status</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/><path d="M16.5 8.5L20 12l-3.5 3.5"/><path d="M7.5 8.5L4 12l3.5 3.5"/></svg><span data-i18n="tunnels_title">Tunnels</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9z"/></svg><span data-i18n="topology_col_foreign">Foreign server</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9z"/></svg><span data-i18n="topology_col_iran">Iran servers</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span data-i18n="topology_list_actions">Actions</span></span></th></tr></thead>
             <tbody id="topologiesList" role="rowgroup"></tbody>
           </table></div>
@@ -1730,7 +1730,7 @@
               <span class="topo-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
               <div class="topo-head-namewrap">
                 <div class="topo-head-namerow">
-                  <p class="tc-title topo-head-name" id="topologyHeadName">—</p>
+                  <p class="tc-title card-title topo-head-name" id="topologyHeadName">—</p>
 
                 </div>
                 <span class="topo-state-pill st-none" id="topologyHeadPill"><i aria-hidden="true"></i><span id="topologyHeadPillTx">—</span></span>
@@ -1740,10 +1740,10 @@
               <button type="button" id="topologyAddTunnelBtn" class="quantum-btn quantum-btn-primary"><svg class="topo-addtun-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="tunnels_new">New Tunnel</span></button>
 
               <span class="topo-act-sep" aria-hidden="true"></span>
-              <button type="button" id="topologyActivateBtn" class="topo-act topo-act-green" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Activate">Activate</span></button>
-              <button type="button" id="topologyDeactivateBtn" class="topo-act topo-act-power" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Deactivate">Deactivate</span></button>
-              <button type="button" id="topologyEditBtn" class="topo-act topo-act-orange"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4z"/></svg><span data-i18n="Edit">Edit</span></button>
-              <button type="button" id="topologyDeleteBtn" class="topo-act topo-act-danger"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span data-i18n="Delete">Delete</span></button>
+              <button type="button" id="topologyActivateBtn" class="quantum-btn quantum-btn-secondary u-btn-30" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Activate">Activate</span></button>
+              <button type="button" id="topologyDeactivateBtn" class="quantum-btn quantum-btn-secondary u-btn-30" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Deactivate">Deactivate</span></button>
+              <button type="button" id="topologyEditBtn" class="quantum-btn quantum-btn-secondary u-btn-30"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4z"/></svg><span data-i18n="Edit">Edit</span></button>
+              <button type="button" id="topologyDeleteBtn" class="quantum-btn quantum-btn-danger u-btn-30"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span data-i18n="Delete">Delete</span></button>
               <span class="topo-act-sep" aria-hidden="true"></span>
               <button type="button" id="topologyBackBtn" class="quantum-btn topo-back"><span data-i18n="topology_back">Back to the list</span><svg class="topo-back-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 19l7-7-7-7"/></svg></button>
             </div>
@@ -1774,7 +1774,7 @@
         <!-- Tunnels: a real table — one row per tunnel, quick actions, click the name for full settings -->
         <div class="tunnel-card" id="tunnelsListCard" hidden>
           <div class="tc-header u-flex-wrap-gap8">
-            <p class="tc-title" data-i18n="tunnels_title">Tunnels</p>
+            <p class="tc-title card-title" data-i18n="tunnels_title">Tunnels</p>
             <span class="badge dim" id="tunnelsCountBadge">—</span>
             <span class="u-flex-1"></span>
             <button type="button" class="quantum-btn quantum-btn-primary u-btn-30" id="tunnelsAddBtn">+ <span data-i18n="tunnels_new">New Tunnel</span></button>
@@ -2083,12 +2083,12 @@
         <div class="ent-card eng-headcard">
           <div class="eng-head">
             <span class="eng-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)"/></svg></span>
-            <p class="tc-title" data-i18n="eng_title">Cores</p>
+            <p class="tc-title card-title" data-i18n="eng_title">Cores</p>
           </div>
           <div class="eng-tools">
             <div class="eng-search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-              <input id="engSearch" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
+              <input id="engSearch" class="quantum-input" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
             </div>
             <div class="mtb-eng-filters" id="engFilters"></div>
           </div>
@@ -2099,14 +2099,14 @@
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title" data-i18n="eng_art_title">Artifact store</p>
+                <p class="tc-title card-title" data-i18n="eng_art_title">Artifact store</p>
                 <p class="ent-help eng-art-sub" data-i18n="eng_art_sub">Signed core binaries the agents install — fetch from the quantum-cores repo or upload manually.</p>
               </div>
             </div>
             <div class="eng-art-actions">
               <span class="eng-art-feed" id="engArtFeed"></span>
-              <button type="button" class="eng-act" id="engArtRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
-              <button type="button" class="eng-act pri" id="engArtAdd"><span data-i18n="eng_art_add">Add artifact</span></button>
+              <button type="button" class="quantum-btn quantum-btn-secondary" id="engArtRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
+              <button type="button" class="quantum-btn quantum-btn-primary" id="engArtAdd"><span data-i18n="eng_art_add">Add artifact</span></button>
             </div>
           </div>
           <div id="engArtList"></div>
@@ -2117,13 +2117,13 @@
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 15l3 3 4-5"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title" data-i18n="chk_title">Methods checker</p>
+                <p class="tc-title card-title" data-i18n="chk_title">Methods checker</p>
                 <p class="ent-help eng-art-sub" data-i18n="chk_sub">Per source project: tunnel methods found upstream vs added to the cores manifests — the overnight completeness program.</p>
               </div>
             </div>
             <div class="eng-art-actions">
               <span class="eng-art-feed" id="chkFeed"></span>
-              <button type="button" class="eng-act" id="chkRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
+              <button type="button" class="quantum-btn quantum-btn-secondary" id="chkRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
             </div>
           </div>
           <div id="chkBody"></div>
@@ -3109,7 +3109,7 @@
             <div class="bw-hero">
               <span class="bw-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 18l4-8 4 4 3-6 5 10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.6"/></svg></span>
               <div>
-                <span class="tc-title u-fs-18 u-fw-700" data-i18n="bench_wiz_title">Pair Benchmark</span>
+                <span class="tc-title card-title" data-i18n="bench_wiz_title">Pair Benchmark</span>
                 <div class="qs-hint u-mt-4" data-i18n="bench_wiz_sub">Compare installed CTunnel methods between two enrolled topology members.</div>
                 <div class="bw-hero-note" data-i18n="bench_wiz_note">Active measurement requires consent from both endpoints; cleanup must be acknowledged separately by each.</div>
               </div>
@@ -3120,7 +3120,7 @@
         </div>
         <div class="tunnel-card u-mb-20" id="benchHistCard" hidden>
           <div class="tc-header u-bb-ln u-pb-16 u-mb-16">
-            <p class="tc-title u-fs-18 u-fw-700" data-i18n="bench_hist_t">Previous tests</p>
+            <p class="tc-title card-title" data-i18n="bench_hist_t">Previous tests</p>
             <span class="badge dim" id="benchHistN">—</span>
             <span class="u-flex-1"></span>
             <span class="qs-hint" data-i18n="bench_hist_d">The last ten runs, newest first.</span>
