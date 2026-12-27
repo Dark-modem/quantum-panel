@@ -75,8 +75,9 @@ func TestCoresManifestPassthroughVerbatim(t *testing.T) {
 	if len(entry.Methods) == 0 {
 		t.Fatalf("manifest fetch never landed (fetched=%v)", fetched)
 	}
-	// VERBATIM: the row carries the manifest's own bytes (no reshaping)
-	if !strings.Contains(string(entry.Methods), `"id":1`) ||
+	// typed methods contract: ids normalized to strings, every other
+	// field verbatim (no other reshaping)
+	if !strings.Contains(string(entry.Methods), `"id":"1"`) ||
 		!strings.Contains(string(entry.Methods), `"name":"kernel-l3-1"`) ||
 		!strings.Contains(string(entry.Methods), `"family":"udp-crypt"`) {
 		t.Fatalf("methods passthrough lost fidelity: %s", entry.Methods)
@@ -291,7 +292,7 @@ func TestCoresAvailableHandlerAdditiveFields(t *testing.T) {
 	if methodsEmpty() {
 		t.Fatalf("ctunnel methods[] never landed")
 	}
-	if !strings.Contains(string(ct.Methods), `"id":2`) ||
+	if !strings.Contains(string(ct.Methods), `"id":"2"`) ||
 		!strings.Contains(string(ct.Methods), `"name":"udpcrypt-1"`) {
 		t.Fatalf("methods passthrough altered: %s", ct.Methods)
 	}
