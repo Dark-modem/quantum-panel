@@ -32,12 +32,12 @@ section (see audit §4). No page is rewritten by adopting this document.
 ## 2. Color
 
 Identity: **dark = black/sky-blue, light = white/sky-blue.** The brand
-color is **sky blue (آبی آسمانی)**. The current default accent token is
-blue (hue 217 in `tokens.css`); this docs change does not alter token
-values, and any later alignment of the accent hue toward the sky-blue
-range belongs in `internal/panel/tokens.css` as its own reviewed change.
-User accent presets (`data-acc` in `enterprise.css`) may re-hue the
-accent; components must therefore reference accent tokens only and never
+color is **sky blue (آبی آسمانی)**. The default accent token is sky blue
+(hue 202 in `tokens.css`); the dark fill and light-theme accent are
+darkened there so accent text and white labels on the fill
+stay at or above 4.5:1. User accent presets (`data-acc` in
+`enterprise.css`) may re-hue the accent; components must therefore
+reference accent tokens only and never
 hard-code the brand color.
 
 Source of truth: `internal/panel/tokens.css`. Key roles:
@@ -48,7 +48,7 @@ Source of truth: `internal/panel/tokens.css`. Key roles:
 | Surfaces | `--s1` card, `--s2` elevated/field, `--s3` hover/active, `--sunk` inset | `#121214` / `#18181b` / `#222226` | `#ffffff` / `#fafafa` / `#f4f4f4` |
 | Borders | `--ln`, `--ln2`, `--ln3` | white 7% / 12% / `#27272a` | black 8% / 14% / `#e4e4e7` |
 | Text | `--tx` titles/metrics, `--tx2` body, `--mu` labels, `--dim` captions, `--faint` timestamps | `#f4f4f5` → `#888893` | `#18181b` → `#686b72` |
-| Accent (brand: sky blue / آبی آسمانی) | `--ac` text/rings, `--ac-fill` filled primary, `--ac-on` text on fill, `--ac-soft` tint | hsl(217 91% 60%), fill darkened for contrast | same hue, lightness 47% |
+| Accent (brand: sky blue / آبی آسمانی) | `--ac` text/rings, `--ac-fill` filled primary, `--ac-on` text on fill, `--ac-soft` tint | hsl(202 90% 65%), fill hsl(202 88% 38%) | hsl(202 88% 33%) for text and fill |
 | Status | `--ok`, `--wr`, `--er`, `--info` (+ `-soft` tints, `-fill` solids) | green/yellow/red/sky text variants | darker text variants for ≥4.5:1 on tints |
 | Secondary | `--sc` chart second series, `--gold` premium tier only | purple / champagne | purple / deep gold |
 
