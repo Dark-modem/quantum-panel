@@ -214,7 +214,7 @@ func handleTopologyDependencies(w http.ResponseWriter, r *http.Request) {
 	}
 	id := atoiDefault(r.PathValue("id"), 0)
 	if _, err := h.GetTopology(id); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	dep := h.topologyDependencies(id)
@@ -230,7 +230,7 @@ func handleTunnelDependencies(w http.ResponseWriter, r *http.Request) {
 	}
 	tun, err := h.GetTunnelByKey(r.PathValue("key"))
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"tunnel": r.PathValue("key")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"tunnel": r.PathValue("key")})
 		return
 	}
 	dep := h.tunnelDependencies(tun)
@@ -246,7 +246,7 @@ func handleAgentDependencies(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := h.GetAgent(id); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": id})
 		return
 	}
 	dep := h.agentDependencies(id)

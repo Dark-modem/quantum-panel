@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quantum Panel</title>
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0a0e17">
+<meta name="theme-color" content="#09090b">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -69,7 +69,7 @@
   img, canvas, table { max-width:100%; }
   .tunnel-card, .qs, .det-card { min-width:0; }
   .app-layout { display:flex; min-height:100dvh; width:100%; background:var(--bg); }
-  .sidebar { width:248px; background:var(--sidebar-bg); border-right:1px solid var(--ln);
+  .sidebar { width:var(--ent-w-sidebar); background:var(--sidebar-bg); border-inline-end:1px solid var(--ln);
     display:flex; flex-direction:column; position:sticky; top:0; height:100dvh; z-index:50; flex-shrink:0; }
   .sidebar-brand { padding:14px 14px 12px; display:flex; flex-direction:row; align-items:center;
     gap:8px; border-bottom:1px solid var(--ln); flex-shrink:0; }
@@ -152,9 +152,9 @@
   /* Content hugs the sidebar edge and fills the remaining width (no centered
      max-width dead gap). Direction-agnostic: works for LTR and RTL
      (body.is-rtl / html[dir="rtl"]) because .page is a plain block in .main. */
-  .page { width:100%; padding:20px 24px 72px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
-  .tunnel-card, .qs { background:var(--s1); border:1px solid var(--ln); border-radius:var(--r-lg);
-    padding:18px; display:flex; flex-direction:column; gap:12px;
+  .page { width:100%; max-width:var(--ent-w-page); margin-inline:auto; padding:var(--sp-4) var(--sp-4) var(--sp-12); display:grid; grid-template-columns:minmax(0,1fr); gap:var(--sp-4); }
+  .tunnel-card, .qs { background:var(--s1); border:1px solid var(--ln); border-radius:var(--r-md);
+    padding:var(--sp-4); display:flex; flex-direction:column; gap:12px;
     box-shadow:var(--lift-sm); transition:border-color .2s ease, background-color .2s ease, box-shadow .25s ease, transform .25s var(--spring); }
   .tunnel-card[hidden], .qs[hidden] { display:none; }
   .kpi:hover { border-color:var(--ln2); box-shadow:var(--lift); }
@@ -232,7 +232,7 @@
     overflow:auto; max-height:340px; font-size:12.5px; line-height:1.6;
     font-family:var(--font-mono); color:var(--tx2); margin:0; white-space:pre-wrap;
     box-shadow:inset 0 2px 8px rgba(0,0,0,.12); }
-  .dash-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:12px; container:dash / inline-size; }
+  .dash-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:var(--sp-4); container:dash / inline-size; }
   .kpi { grid-column:span 3; container-type:inline-size; }
   .dash-span { grid-column:1 / -1; }
   @media (max-width:900px) { .kpi { grid-column:span 6; } }
@@ -405,9 +405,9 @@
   #actLiveBadge.is-ok { background:var(--ok-soft); border-color:var(--ok-b40); color:var(--ok); }
   #actLiveBadge.is-ok .live-dot { background:var(--ok); box-shadow:none; animation:none; }
   .chart-live-badge[hidden] { display:none; }
-  .chart-filters { display:flex; gap:4px; padding:4px; border-radius:10px; border:1px solid var(--ln); background:var(--s2); }
-  .chart-filters button { border:0; background:transparent; color:var(--mu); border-radius:7px;
-    padding:6px 12px; font-size:var(--fs-small); font-weight:600; cursor:pointer;
+  .chart-filters { display:flex; gap:var(--sp-1); padding:var(--sp-1); border-radius:var(--ctl-r); border:1px solid var(--ln); background:var(--s2); }
+  .chart-filters button { border:0; background:transparent; color:var(--mu); border-radius:var(--r-sm);
+    min-height:30px; padding:0 var(--sp-3); font-size:var(--fs-small); font-weight:600; cursor:pointer;
     transition:background .18s ease, color .18s ease; }
   .chart-filters button[aria-pressed="true"] { background:var(--ac-fill); color:var(--ac-on); }
   /* Sidebar sections */
@@ -427,11 +427,11 @@
   .chart-title { font-size:15px; font-weight:700; color:var(--tx); margin:0; letter-spacing:-.01em; }
   .chart-sub { font-size:var(--fs-small); color:var(--mu); margin-top:2px; }
   .chart-card .chart-filters { background:color-mix(in srgb, var(--tx) 4%, transparent); border-color:transparent;
-    border-radius:11px; padding:4px; box-shadow:inset 0 1px 2px rgba(0,0,0,.25); }
-  .chart-card .chart-filters button { color:var(--mu); border-radius:8px; padding:7px 14px; }
+    border-radius:var(--ctl-r); padding:var(--sp-1); box-shadow:inset 0 1px 2px rgba(0,0,0,.25); }
+  .chart-card .chart-filters button { color:var(--mu); border-radius:var(--r-sm); min-height:30px; padding:0 var(--sp-3); }
   .chart-card .chart-filters button:hover { color:var(--tx); }
-  .chart-card .chart-filters button[aria-pressed="true"] { background:color-mix(in srgb, var(--tx) 13%, transparent);
-    color:var(--tx); box-shadow:0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+  .chart-card .chart-filters button[aria-pressed="true"] { background:var(--ac-fill);
+    color:var(--ac-on); box-shadow:0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
   #trafficChart { width:100%; height:260px; display:block; }
   .chart-down { border:1px solid var(--ln); border-radius:var(--r-md); padding:10px 14px;
     font-size:var(--fs-small); color:var(--mu); background:var(--sunk); margin-top:10px; margin-bottom:6px; }
@@ -535,7 +535,7 @@
     font-size:var(--fs-body); font-weight:500; }
   .topbar h1 { letter-spacing:-.02em; }
   .sidebar-brand .brand-name { letter-spacing:.04em; }
-  .chart-filters button { min-height:32px; }
+  .chart-filters button { min-height:30px; }
   .nav-item, .drawer-nav .nav-item { min-height:40px; }
   .sysbar { height:8px; border-radius:99px; background:var(--sunk); overflow:hidden;
     box-shadow:inset 0 1px 2px rgba(0,0,0,.18); }
@@ -1459,9 +1459,9 @@
       <svg width="72" height="72" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="loginMustacheGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#38bdf8"/>
-            <stop offset="50%" stop-color="#3b82f6"/>
-            <stop offset="100%" stop-color="#2563eb"/>
+            <stop offset="0%" stop-color="#55bbf6"/>
+            <stop offset="50%" stop-color="#0c78b6"/>
+            <stop offset="100%" stop-color="#0a689e"/>
           </linearGradient>
           <filter id="loginGlow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3.5" result="blur"/>
@@ -1587,7 +1587,8 @@
   </aside>
     <main class="page">
       <section id="tab-dashboard" role="tabpanel">
-        <div class="dash-grid ent-dense" id="dashGrid">
+        <div id="dashError" hidden></div>
+        <div class="dash-grid ent-dense dash-loading" id="dashGrid" aria-busy="true">
                                         <div class="tunnel-card dkpi">
             <div class="mc-head dcard-head"><span class="mc-title" data-i18n="dash_cpu">CPU</span><span class="dkpi-chip ic-cpu mc-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect class="cx-core" x="10" y="10" width="4" height="4"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span></div>
             <div class="mc-main"><div class="cx-badges"><span class="cx-circ"><b id="cpuCores">—</b><i id="cpuCoresLbl">—</i></span><span class="cx-circ"><b id="cpuLoad">—</b><i id="cpuLoadLbl">—</i></span><span class="cx-circ"><b id="cpuFreq">—</b><i id="cpuFreqLbl">—</i></span></div><div class="ring-wrap mid"><svg id="ringCpu" viewBox="0 0 42 42" aria-hidden="true"></svg><span class="ring-val" id="cpuVal">—</span></div></div>
@@ -1680,7 +1681,7 @@
             <div class="topo-hero-text">
               <div class="topo-title-row">
                 <span class="topo-title-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
-                <p class="tc-title" data-i18n="topology_hero_title">Topologies</p>
+                <p class="tc-title card-title" data-i18n="topology_hero_title">Topologies</p>
               </div>
             </div>
             <div class="topo-hero-side">
@@ -1718,7 +1719,7 @@
               </select>
             </div>
           </div>
-          <div class="topo-list-wrap"><table class="topo-list-table" id="topologyListTable" role="table">
+          <div class="topo-list-wrap ent-tbl-wrap" role="region" aria-label="Topologies" tabindex="0"><table class="topo-list-table ent-tbl" id="topologyListTable" role="table">
             <thead role="rowgroup"><tr class="topo-list-head" role="row"><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6a2 2 0 0 0-1.4-.6H5a2 2 0 0 0-2 2v6.2a2 2 0 0 0 .6 1.4l7.6 7.6a2 2 0 0 0 2.8 0l7.2-7.2a2 2 0 0 0 0-2.8L12.6 2.6z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-i18n="topology_col_name">Name</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span data-i18n="topology_list_state">Status</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/><path d="M16.5 8.5L20 12l-3.5 3.5"/><path d="M7.5 8.5L4 12l3.5 3.5"/></svg><span data-i18n="tunnels_title">Tunnels</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9z"/></svg><span data-i18n="topology_col_foreign">Foreign server</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9z"/></svg><span data-i18n="topology_col_iran">Iran servers</span></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span></th><th scope="col" role="columnheader"><span class="topo-th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span data-i18n="topology_list_actions">Actions</span></span></th></tr></thead>
             <tbody id="topologiesList" role="rowgroup"></tbody>
           </table></div>
@@ -1730,7 +1731,7 @@
               <span class="topo-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
               <div class="topo-head-namewrap">
                 <div class="topo-head-namerow">
-                  <p class="tc-title topo-head-name" id="topologyHeadName">—</p>
+                  <p class="tc-title card-title topo-head-name" id="topologyHeadName">—</p>
 
                 </div>
                 <span class="topo-state-pill st-none" id="topologyHeadPill"><i aria-hidden="true"></i><span id="topologyHeadPillTx">—</span></span>
@@ -1740,10 +1741,10 @@
               <button type="button" id="topologyAddTunnelBtn" class="quantum-btn quantum-btn-primary"><svg class="topo-addtun-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="tunnels_new">New Tunnel</span></button>
 
               <span class="topo-act-sep" aria-hidden="true"></span>
-              <button type="button" id="topologyActivateBtn" class="topo-act topo-act-green" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Activate">Activate</span></button>
-              <button type="button" id="topologyDeactivateBtn" class="topo-act topo-act-power" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Deactivate">Deactivate</span></button>
-              <button type="button" id="topologyEditBtn" class="topo-act topo-act-orange"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4z"/></svg><span data-i18n="Edit">Edit</span></button>
-              <button type="button" id="topologyDeleteBtn" class="topo-act topo-act-danger"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span data-i18n="Delete">Delete</span></button>
+              <button type="button" id="topologyActivateBtn" class="quantum-btn quantum-btn-secondary u-btn-30" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Activate">Activate</span></button>
+              <button type="button" id="topologyDeactivateBtn" class="quantum-btn quantum-btn-secondary u-btn-30" hidden><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8.5 8.5 0 1011.4 0"/></svg><span data-i18n="Deactivate">Deactivate</span></button>
+              <button type="button" id="topologyEditBtn" class="quantum-btn quantum-btn-secondary u-btn-30"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16v4z"/></svg><span data-i18n="Edit">Edit</span></button>
+              <button type="button" id="topologyDeleteBtn" class="quantum-btn quantum-btn-danger u-btn-30"><svg class="topo-act-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span data-i18n="Delete">Delete</span></button>
               <span class="topo-act-sep" aria-hidden="true"></span>
               <button type="button" id="topologyBackBtn" class="quantum-btn topo-back"><span data-i18n="topology_back">Back to the list</span><svg class="topo-back-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 19l7-7-7-7"/></svg></button>
             </div>
@@ -1774,7 +1775,7 @@
         <!-- Tunnels: a real table — one row per tunnel, quick actions, click the name for full settings -->
         <div class="tunnel-card" id="tunnelsListCard" hidden>
           <div class="tc-header u-flex-wrap-gap8">
-            <p class="tc-title" data-i18n="tunnels_title">Tunnels</p>
+            <p class="tc-title card-title" data-i18n="tunnels_title">Tunnels</p>
             <span class="badge dim" id="tunnelsCountBadge">—</span>
             <span class="u-flex-1"></span>
             <button type="button" class="quantum-btn quantum-btn-primary u-btn-30" id="tunnelsAddBtn">+ <span data-i18n="tunnels_new">New Tunnel</span></button>
@@ -2083,12 +2084,12 @@
         <div class="ent-card eng-headcard">
           <div class="eng-head">
             <span class="eng-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)"/></svg></span>
-            <p class="tc-title" data-i18n="eng_title">Cores</p>
+            <p class="tc-title card-title" data-i18n="eng_title">Cores</p>
           </div>
           <div class="eng-tools">
             <div class="eng-search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-              <input id="engSearch" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
+              <input id="engSearch" class="quantum-input" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
             </div>
             <div class="mtb-eng-filters" id="engFilters"></div>
           </div>
@@ -2099,14 +2100,14 @@
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title" data-i18n="eng_art_title">Artifact store</p>
+                <p class="tc-title card-title" data-i18n="eng_art_title">Artifact store</p>
                 <p class="ent-help eng-art-sub" data-i18n="eng_art_sub">Signed core binaries the agents install — fetch from the quantum-cores repo or upload manually.</p>
               </div>
             </div>
             <div class="eng-art-actions">
               <span class="eng-art-feed" id="engArtFeed"></span>
-              <button type="button" class="eng-act" id="engArtRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
-              <button type="button" class="eng-act pri" id="engArtAdd"><span data-i18n="eng_art_add">Add artifact</span></button>
+              <button type="button" class="quantum-btn quantum-btn-secondary" id="engArtRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
+              <button type="button" class="quantum-btn quantum-btn-primary" id="engArtAdd"><span data-i18n="eng_art_add">Add artifact</span></button>
             </div>
           </div>
           <div id="engArtList"></div>
@@ -2117,13 +2118,13 @@
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 15l3 3 4-5"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title" data-i18n="chk_title">Methods checker</p>
+                <p class="tc-title card-title" data-i18n="chk_title">Methods checker</p>
                 <p class="ent-help eng-art-sub" data-i18n="chk_sub">Per source project: tunnel methods found upstream vs added to the cores manifests — the overnight completeness program.</p>
               </div>
             </div>
             <div class="eng-art-actions">
               <span class="eng-art-feed" id="chkFeed"></span>
-              <button type="button" class="eng-act" id="chkRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
+              <button type="button" class="quantum-btn quantum-btn-secondary" id="chkRefresh"><span data-i18n="eng_refresh">Refresh</span></button>
             </div>
           </div>
           <div id="chkBody"></div>
@@ -3109,7 +3110,7 @@
             <div class="bw-hero">
               <span class="bw-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 18l4-8 4 4 3-6 5 10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.6"/></svg></span>
               <div>
-                <span class="tc-title u-fs-18 u-fw-700" data-i18n="bench_wiz_title">Pair Benchmark</span>
+                <span class="tc-title card-title" data-i18n="bench_wiz_title">Pair Benchmark</span>
                 <div class="qs-hint u-mt-4" data-i18n="bench_wiz_sub">Compare installed CTunnel methods between two enrolled topology members.</div>
                 <div class="bw-hero-note" data-i18n="bench_wiz_note">Active measurement requires consent from both endpoints; cleanup must be acknowledged separately by each.</div>
               </div>
@@ -3120,7 +3121,7 @@
         </div>
         <div class="tunnel-card u-mb-20" id="benchHistCard" hidden>
           <div class="tc-header u-bb-ln u-pb-16 u-mb-16">
-            <p class="tc-title u-fs-18 u-fw-700" data-i18n="bench_hist_t">Previous tests</p>
+            <p class="tc-title card-title" data-i18n="bench_hist_t">Previous tests</p>
             <span class="badge dim" id="benchHistN">—</span>
             <span class="u-flex-1"></span>
             <span class="qs-hint" data-i18n="bench_hist_d">The last ten runs, newest first.</span>
