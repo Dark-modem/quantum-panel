@@ -54,7 +54,7 @@ func requireNewManagedCore(w http.ResponseWriter, r *http.Request, engine string
 // what CAN be installed (install-first lifecycle). bagher is the panel's
 // own SSH-pool carrier (the Bagher topology type's engine).
 var uiKnownEngines = []string{
-	"aestun", "rakhsh", "backpack", "backhaul", "bagher", "chisel", "dagger", "easytier", "frp", "gost",
+	"aestun", "rakhsh", "backpack", "backhaul", "bagher", "chisel", "ctunnel", "dagger", "easytier", "frp", "gost",
 	"hysteria", "matrix", "midos", "narnia", "paqet", "pengo", "rathole",
 	"singbox", "spoof", "tinc", "udp2raw", "waterwall", "wattunnel",
 	"wireguard", "wst", "xray",
