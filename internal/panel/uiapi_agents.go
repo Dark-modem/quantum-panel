@@ -191,7 +191,7 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ag, err := h.GetAgent(id)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": id})
 		return
 	}
 	cpu, mem, disk := uiAgentResourceViews(ag)

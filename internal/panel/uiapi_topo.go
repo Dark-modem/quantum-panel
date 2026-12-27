@@ -32,7 +32,7 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	topoID := atoiDefault(r.PathValue("id"), 0)
 	topo, err := h.GetTopology(topoID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	now := timeNowUnix()
@@ -162,7 +162,7 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	t, err := h.GetTunnelByKey(key)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"tunnel": key}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"tunnel": key})
 		return
 	}
 	topo, err := h.GetTopology(t.TopologyID)
@@ -377,12 +377,12 @@ func handleUITunnelWeight(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	topo, err := h.GetTopology(topoID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	t, err := h.GetTunnelByKey(key)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"tunnel": key}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"tunnel": key})
 		return
 	}
 	if t.TopologyID != topo.ID {
@@ -436,7 +436,7 @@ func handleUITopologyPorts(w http.ResponseWriter, r *http.Request) {
 	}
 	topoID := atoiDefault(r.PathValue("id"), 0)
 	if _, err := h.GetTopology(topoID); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	members, err := h.TopologyMembers(topoID)
