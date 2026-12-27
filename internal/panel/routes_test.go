@@ -255,6 +255,7 @@ var goldenRouteManifest = []routeRow{
 	{"GET {base}/api/ui/topologies/{id}/dependencies", "requireAuth"},
 	{"GET {base}/api/ui/topologies/{id}/ports", "requireAuth"},
 	{"GET {base}/api/ui/traffic-series", "requireAuth"},
+	{"GET {base}/api/ui/tunnels", "requireAuth"},
 	{"GET {base}/api/ui/tunnels/{key}", "requireAuth"},
 	{"GET {base}/api/ui/tunnels/{key}/dependencies", "requireAuth"},
 	{"GET {base}/api/update/available", "requireAuth"},
