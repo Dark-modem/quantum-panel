@@ -118,13 +118,17 @@ html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:1
   --gold-soft: color-mix(in srgb, var(--gold) 10%, transparent);
   --gold-line: color-mix(in srgb, var(--gold) 34%, transparent);
   --spring: cubic-bezier(.32, .72, 0, 1);
-  /* Accent — single identity color, derived tints. Dark & light share the hue. */
-  --accent-h: 217;
-  --accent-s: 91%;
-  --accent-l: 60%;
+  /* Accent — sky blue (آبی آسمانی), the single identity color, with derived
+     tints. Dark & light share hue 202; text accent and fill accent are
+     separate lightness steps so every text pair stays >= 4.5:1
+     (docs/design/phase1-acceptance.md §1). */
+  --accent-h: 202;
+  --accent-s: 90%;
+  --accent-l: 65%;
   --ac: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
   --ac-on: #ffffff;
-  /* Fill behind --ac-on text; the default blue needs a darker fill for 4.5:1 (see enterprise.css). */
+  /* Fill behind --ac-on text. Presets (data-acc) fill with their accent;
+     the default sky-blue fill is set by the rules below. */
   --ac-fill: var(--ac);
   --ac-soft: color-mix(in srgb, var(--ac) 12%, transparent);
   --ac-b30: color-mix(in srgb, var(--ac) 30%, transparent);
@@ -142,6 +146,17 @@ html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:1
   --info-badge-b: color-mix(in srgb, var(--info) 30%, transparent);
   --ac-btn-dark: color-mix(in srgb, var(--ac) 90%, black);
   --er-btn-b40: color-mix(in srgb, var(--er) 40%, transparent);
+}
+
+/* Default sky-blue brand (no data-acc preset): dark --ac is
+   hsl(202 90% 65%) with a darker hsl(202 88% 38%) fill (white label
+   4.80:1); light --ac and --ac-fill are both hsl(202 88% 33%)
+   (6.02:1 on white, white label 6.02:1). */
+:root:not([data-acc]):not([data-t="light"]) { --ac-fill: hsl(202 88% 38%); }
+:root:not([data-acc])[data-t="light"] {
+  --accent-s: 88%;
+  --accent-l: 33%;
+  --ac-fill: var(--ac);
 }
 
 /* Numbers line up in columns: metrics, IPs, ports, rates. */
@@ -182,7 +197,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--ac, #3b82f6) 28%, transparent);
+  background: color-mix(in srgb, var(--ac) 28%, transparent);
   color: inherit;
 }
 
@@ -212,9 +227,10 @@ body[data-t="dark"], body {
   --lift: 0 4px 20px rgba(0, 0, 0, 0.5);
   --lift-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
 
-  --ac-hover: color-mix(in srgb, var(--ac-fill) 90%, #ffffff);
+  /* Hover darkens in both themes so white labels stay >= 4.5:1. */
+  --ac-hover: color-mix(in srgb, var(--ac-fill) 88%, #000000);
   --ac-subtle: rgba(255, 255, 255, 0.06);
-  --neon-blue: #60a5fa;
+  --neon-blue: #55bbf6;
   --sc: #a855f7;
   --field: var(--s2);
 }
@@ -246,7 +262,7 @@ body[data-t="dark"], body {
 
   --ac-hover: color-mix(in srgb, var(--ac-fill) 88%, #000000);
   --ac-subtle: rgba(0, 0, 0, 0.05);
-  --neon-blue: #2563eb;
+  --neon-blue: #0a689e;
   --sc: #9333ea;
   --field: var(--s1);
 

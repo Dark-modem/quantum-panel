@@ -9043,7 +9043,7 @@ rsSync();
 // Accent presets (contrast-checked; see enterprise.css)
 // ============================================================
 const ACCENTS = [
-  ['blue', 'hsl(217 91% 60%)'], ['indigo', 'hsl(243 75% 62%)'], ['violet', 'hsl(265 83% 60%)'], ['rose', 'hsl(341 75% 50%)'],
+  ['blue', 'hsl(202 90% 65%)'], ['indigo', 'hsl(243 75% 62%)'], ['violet', 'hsl(265 83% 60%)'], ['rose', 'hsl(341 75% 50%)'],
   ['emerald', 'hsl(160 84% 36%)'], ['teal', 'hsl(178 80% 34%)'], ['orange', 'hsl(22 90% 46%)'],
 ];
 function accCurrent() { return document.documentElement.dataset.acc || 'blue'; }
