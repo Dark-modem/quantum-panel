@@ -123,6 +123,8 @@ const STATE_ACTIONS = {
   kt: () => loadKernelTuning(),
   cores: () => loadCores(true),
   topologies: () => topologyReload(),
+  dashboard: () => refreshDash(),
+  chart: () => { if (window.__dashChartRetry) window.__dashChartRetry(); },
 };
 // Command output of a tunnel action, in a closable panel under the actions.
 function showActOut(title, text) {
@@ -3148,6 +3150,7 @@ async function refreshDash() {
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
     { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
+    { const de = $('dashError'); if (de) { de.hidden = true; de.innerHTML = ''; } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
     window._lastBagher = bObj;
@@ -3160,6 +3163,7 @@ async function refreshDash() {
       if (_tunnelDetail === 'matrix') renderMatrixDetail();
     }
     if (mx.enabled) { window._quantumEmpty = false; const c = $('onbCard'); if (c) c.hidden = true; }
+    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ title: tr('', 'No tunnel on this server yet'), msg: tr('', 'Set one up from the Setup tab. It takes about a minute on each server.'), actionKey: 'setup', actionLabel: tr('onb_go', 'Open Setup'), compact: true }); } }
     const g = d.gre || {}, f = d.frp || {};
     const iran = /iran|master/.test(role), foreign = /foreign/.test(role);
     const engine = engLabel(d.active_engine);
@@ -3516,7 +3520,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } } /* keep old values; N/A already default */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true); } } /* keep old values, labelled by the error banner above */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
@@ -13134,7 +13138,7 @@ window.loadClusterStatus = loadClusterStatus;
     return { iran_dl: ir + ' · ' + dl, iran_ul: ir + ' · ' + ul, foreign_dl: fo + ' · ' + dl, foreign_ul: fo + ' · ' + ul }[key] || key;
   }
   function renderMtr(host, points) {
-    if (!points.length) { host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>'; return; }
+    if (!points.length) { host.innerHTML = stateEmpty({ title: tr('', 'No traffic data in this range'), msg: mtrSub(), compact: true }); return; }
     var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = 260, pad = { l: 46, r: 18, t: 12, b: 34 };
     var vis = SERIES.filter(function (s) { return !mtrHidden[s.key]; });
     var maxV = 1;
@@ -13216,6 +13220,7 @@ window.loadClusterStatus = loadClusterStatus;
     return t + ' ' + unit;
   }
   var mtrRequest = 0;
+  window.__dashChartRetry = function () { loadMtr(); };
   async function loadMtr() {
     var host = $('mtrChart'); if (!host) return;
     var request = ++mtrRequest;
@@ -13227,7 +13232,7 @@ window.loadClusterStatus = loadClusterStatus;
     } catch (e) {
       if (request !== mtrRequest) return;
       mtrPoints = [];
-      host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>';
+      host.innerHTML = stateError(e.message, 'chart', true);
     }
   }
   function mtrRedraw() {
