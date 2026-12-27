@@ -187,16 +187,20 @@ func TestCoresAvailableDiscovery(t *testing.T) {
 	}
 }
 
-// TestCoresAvailableUnreachable: the feed fails → cores null + the error
-// field, and checked_at is NOT dated to the failure.
+// TestCoresAvailableUnreachable: the feed fails → cores [] (never null),
+// data_state "error" + the error field, and checked_at is NOT dated to
+// the failure.
 func TestCoresAvailableUnreachable(t *testing.T) {
 	swapCoresSeams(t, nil, errors.New("github api: 403 — the API rate limit was hit"), nil)
 	code, out := coresAvailable(t, "")
 	if code != 200 {
 		t.Fatalf("status %d (honest partial must still be 200)", code)
 	}
-	if v, has := out["cores"]; !has || v != nil {
-		t.Fatalf("cores must be null when unreachable: %v", v)
+	if v, ok := out["cores"].([]any); !ok || len(v) != 0 {
+		t.Fatalf("cores must be [] when unreachable: %v", out["cores"])
+	}
+	if out["data_state"] != "error" {
+		t.Fatalf("data_state must be error when unreachable: %v", out["data_state"])
 	}
 	if msg, _ := out["error"].(string); !strings.Contains(msg, "403") {
 		t.Fatalf("error field wrong: %v", out["error"])
@@ -207,13 +211,16 @@ func TestCoresAvailableUnreachable(t *testing.T) {
 }
 
 // TestCoresAvailableEmptyRepo: an empty feed (and a feed with no
-// contract-shaped tags) answers cores null with NO error — fetch
-// succeeded, there is simply nothing there.
+// contract-shaped tags) answers cores [] with data_state "empty" and NO
+// error — fetch succeeded, there is simply nothing there.
 func TestCoresAvailableEmptyRepo(t *testing.T) {
 	swapCoresSeams(t, []ghRelease{}, nil, nil)
 	_, out := coresAvailable(t, "")
-	if v, has := out["cores"]; !has || v != nil {
-		t.Fatalf("cores must be null for an empty repo: %v", v)
+	if v, ok := out["cores"].([]any); !ok || len(v) != 0 {
+		t.Fatalf("cores must be [] for an empty repo: %v", out["cores"])
+	}
+	if out["data_state"] != "empty" {
+		t.Fatalf("data_state must be empty for an empty repo: %v", out["data_state"])
 	}
 	if _, has := out["error"]; has {
 		t.Fatalf("empty repo is not an error: %v", out["error"])
@@ -221,8 +228,11 @@ func TestCoresAvailableEmptyRepo(t *testing.T) {
 
 	swapCoresSeams(t, []ghRelease{{Tag: "not-a-core-tag"}, {Tag: "frp-0.61.0"}}, nil, nil)
 	_, out = coresAvailable(t, "")
-	if v, _ := out["cores"]; v != nil {
-		t.Fatalf("no contract-shaped tags must answer null: %v", v)
+	if v, ok := out["cores"].([]any); !ok || len(v) != 0 {
+		t.Fatalf("no contract-shaped tags must answer []: %v", out["cores"])
+	}
+	if out["data_state"] != "empty" {
+		t.Fatalf("data_state must be empty with no contract-shaped tags: %v", out["data_state"])
 	}
 }
 
