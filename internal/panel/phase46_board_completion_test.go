@@ -118,7 +118,7 @@ func phase46WaitEntry(t *testing.T, method string) methodManifestEntry {
 }
 
 // TestPhase46BoardEnumeratesAllLandedManifestMethods drives the REAL five
-// manifests through the full join: 26 engine rows + every manifest method
+// manifests through the full join: 27 engine rows + every manifest method
 // the agreed cores publish, deduped deterministically.
 func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	phase46RealManifestFixture(t)
@@ -257,7 +257,7 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	// per-core winner counts (the 177 published rows minus 18 dedup losses:
 	// 2 engine-id shadowed + 16 cross-core dups)
 	perCore := map[string]int{}
-	for _, e := range got[len(uiKnownEngines)+1:] {
+	for _, e := range got[len(uiKnownEngines):] {
 		if entry, ok := mboardManifestEntryOf(e); ok {
 			perCore[entry.Engine]++
 		}
