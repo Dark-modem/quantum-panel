@@ -6,7 +6,12 @@ Scope: the status vocabulary and the data the tunnel, core and benchmark
 page skeletons may display, plus the test scenarios later phases will run.
 No server test is run or implied by this document.
 
-Inputs (all on `dev`): `docs/CORE-CONTRACT.md`,
+Canonical reference: `docs/network-lab-status-data-contract.md` (PR #40,
+network lab) is the single reference for status and display data. This
+document aligns to its enums and adds only the derivation, skeleton-state
+and test-scenario detail below; where the two differ, PR #40 wins.
+
+Inputs (all on `dev` unless noted): `docs/CORE-CONTRACT.md`,
 `docs/API-CONTRACT-CORES-BENCHMARK-DASHBOARD.md`,
 `docs/agents-topologies-tunnels-api-contract.md`,
 `docs/FRONTEND2-PAGE-PLAN.md`, `docs/ctunnel-test-matrix-and-lab-plan.md`.
@@ -14,39 +19,63 @@ Where those documents already specify endpoints or fields, this contract
 references them instead of restating them; it only fixes the shared status
 language, the display-data rules, and the skeleton states.
 
-## 1. One status vocabulary
+## 1. One status vocabulary (canonical: PR #40)
 
-Today three vocabularies coexist: core health
-(`starting|healthy|degraded|unhealthy|stopped|failed`, CORE-CONTRACT §3.4),
-dashboard health (`healthy|degraded|down|unknown`, API-CONTRACT §3.4) and
-tunnel lifecycle (`provisioning→registering→active`, plus
-`stopped|error|deleting`, agents-topologies-tunnels §5). The skeletons use
-exactly one display vocabulary, mapped as follows:
+The enums in `docs/network-lab-status-data-contract.md` §2 are canonical.
+Pages and APIs use exactly these values and invent no local status
+strings:
 
-| Display state | Meaning | Sources |
-|---|---|---|
-| `starting` | Desired on, not yet proven working | lifecycle provisioning/registering; core starting |
-| `healthy` | Observed working within thresholds | core healthy; dashboard healthy |
-| `degraded` | Working, but a threshold or redundancy is lost | core/dashboard degraded |
-| `unhealthy` | Observed not working | core unhealthy/failed; dashboard down; lifecycle error |
-| `stopped` | Desired off, or observed stopped | core stopped; lifecycle stopped; `enabled:false` |
-| `unknown` | No fresh observation | dashboard unknown; stale/missing heartbeat |
+- `tunnel.status`: `unknown`, `provisioning`, `up`, `degraded`,
+  `failover`, `down`, `recovering`, `disabled`
+- `core.status`: `available`, `installing`, `installed`, `running`,
+  `error`, `unavailable`
+- `benchmark.status`: `queued`, `running`, `completed`, `partial`,
+  `failed`, `not_executed`
+- `failure_cause`: `link_down`, `peer_unreachable`, `process_died`,
+  `panel_unreachable`, `agent_unreachable`, `auth_failed`,
+  `config_invalid`, `method_unsupported`, `packet_loss_breach`,
+  `jitter_breach`, `rtt_breach`, `resource_exhausted`, `timeout`,
+  `unknown`; free text goes in scrubbed `failure_detail`.
 
-Rules:
+Required fields and freshness follow PR #40 §2.1–§2.5: every payload
+carries `observed_at` (RFC 3339 UTC) and `source`
+(`agent`/`panel_probe`/`benchmark`/`lab`); `stale_after_s` is declared
+per payload type (tunnel status 30 s, core status 300 s, benchmark
+results show run time). Past `stale_after_s` the last value stays visible
+marked stale and tunnel status falls back to `unknown`. Null is not
+zero: an unmeasured metric is `null` with a reason, never `0` and never
+a sentinel such as `latency_ms:-1`.
 
-- Every status carries `state`, a machine-readable `reason_code`, a human
-  `detail`, and `observed_at` (RFC 3339). Lifecycle phase is shown beside
-  the state, never instead of it.
-- Display precedence is **observed > lifecycle > desired**: what the agent
-  last reported wins over provisioning state, which wins over the
-  `enabled` flag. A tunnel desired-on but observed-down shows
-  `unhealthy`, not `active`.
-- `unknown` is honest and first-class. Stale data shows its age; a feed
-  failure never renders as an empty list or as `healthy`.
-- No sentinel values in display data (`latency_ms:-1` and friends are
-  replaced by `null` + `unknown`). Absent metrics are unknown, never 0.
-- Identity: numeric tunnel ID is primary, `tunnel_key` is an alias, legacy
-  `at_…` appears only as `legacy_id`.
+### Mapping from existing vocabularies
+
+Existing core-health, dashboard-health and tunnel-lifecycle values map
+onto the canonical enums; they are inputs to derivation, not display
+strings:
+
+| Existing value | Canonical value |
+|---|---|
+| lifecycle provisioning/registering; core starting | `tunnel.status=provisioning` |
+| core/dashboard healthy, data plane verified | `tunnel.status=up` |
+| core/dashboard degraded | `tunnel.status=degraded` (+ breach `failure_cause`) |
+| backup carrying traffic | `tunnel.status=failover` |
+| core unhealthy/failed; dashboard down; lifecycle error | `tunnel.status=down` (+ `failure_cause`) |
+| restart/repair after down | `tunnel.status=recovering` |
+| desired off; lifecycle/core stopped | `tunnel.status=disabled` |
+| no/expired observation; dashboard unknown | `tunnel.status=unknown` |
+| artifact present and verified | `core.status=available` |
+| download/install in progress | `core.status=installing` |
+| installed, not running | `core.status=installed` |
+| a tunnel using the core is up/degraded/failover | `core.status=running` |
+| install/runtime failure | `core.status=error` (+ `failure_cause`) |
+| not present for platform/version | `core.status=unavailable` |
+
+Derivation precedence is **observed > lifecycle > desired**: what the
+agent last reported wins over provisioning state, which wins over the
+`enabled` flag. A tunnel desired-on but observed-down is `down`, never
+`up`. Identity: numeric tunnel ID is primary, `tunnel_key` is an alias,
+legacy `at_…` appears only as `legacy_id`. Metrics (RTT, jitter, loss,
+throughput) are shown only when a tunnel is `up`, `degraded` or
+`failover`.
 
 ## 2. Data allowed on the skeletons
 
@@ -59,6 +88,12 @@ Rules:
 - Signing-key material. Only `key_configured: boolean` is displayable.
 - Panel host identity: it stays out of the UI API and out of resource
   aggregates.
+- IP addresses: until a masking rule is approved, endpoints are shown
+  only as datacenter/country labels. No IP address reaches the browser
+  in any payload (PR #40 §4). This overrides any earlier allowance for
+  operator-visible IPs.
+- Artifact URLs with credentials and full checksums; at most a short
+  checksum prefix for support.
 
 ### 2.2 Allowed, with the honesty rules of §1
 
@@ -76,10 +111,8 @@ Rules:
   (`rtt_ms, loss_pct, jitter_ms, throughput_mbps, score, status, error`),
   `cleanup_confirmed`, and a recommendation with rationale and the run it
   is based on.
-- IP addresses already present in current models (`public_ip`,
-  topology local/remote IPs) may be shown to operators; they are not
-  secrets, but they are never joined with tokens or key material in one
-  payload.
+- Endpoint locations as datacenter/country labels only (see §2.1 IP
+  rule). Server names may be shown; addresses may not.
 
 ### 2.3 Product rules the skeletons must encode
 
@@ -98,13 +131,14 @@ Rules:
 
 Every skeleton renders all of: loading, empty (genuinely none), error
 (feed/API failure, distinct from empty), stale (data + age), and the
-populated state. Polling cadence and stale presentation are uniform
+populated state, rendering every canonical enum value from §1
+including `unknown`, `partial` and `not_executed`. Polling cadence and stale presentation are uniform
 across the three pages.
 
-- **Tunnels**: list + detail + health cards. Each row: display state
-  (§1), lifecycle phase, engine/method, both endpoint servers, counters,
+- **Tunnels**: list + detail + health cards. Each row: `tunnel.status` (§1), role, core/method, both endpoint
+  datacenter/country labels, counters,
   last error. Backup tunnels show weight and failover state; a backup
-  that has never been observed healthy shows `unknown`, not `healthy`.
+  that has never been observed `up` shows `unknown`, not `up`.
 - **Cores**: catalog list + detail, artifacts and checker cards,
   per-agent installed/active matrix, coverage warnings (e.g. missing
   arm64, missing panel template), `key_configured`. ctunnel is always
@@ -135,6 +169,12 @@ costly Iran/foreign server is requested.
 - ctunnel always present in the engine list; feed failure renders error,
   not empty.
 
+Contract assertions S1–S10 from PR #40 §5 are the acceptance mapping for
+these scenarios (provisioning→up, link cut→down/failover, process
+death→down/recovering, loss steps→degraded, unsupported method→partial/
+not_executed with null metrics, stale→unknown, checksum mismatch→core
+error, payload audit with no §2.1 fields).
+
 ### 4.2 Lab scenarios (later phases, checklist-gated)
 
 From the ctunnel test matrix, per method, both directions, at least
@@ -155,13 +195,17 @@ three repetitions, median + spread:
 
 ### 4.3 Display verification
 
-- Each skeleton state in §3 rendered from fixture payloads (loading,
-  empty, error, stale, populated, degraded, unknown) in FA-RTL and EN,
+- Each skeleton state in §3 rendered from fixture payloads (loading, empty, error, stale, populated, and every §1 enum value) in FA-RTL and EN,
   dark and light.
 - Benchmark skeleton shows recommendation + approval requirement, with
   no one-click apply path.
 
 ## 5. Open questions
+
+- IP masking rule: until the Senior Manager approves one, the §2.1
+  datacenter/country-label-only rule stands (PR #40 §7.1).
+- `stale_after_s` values and degraded thresholds per method vs global
+  (PR #40 §7.2–§7.3); whether the benchmark `score` formula is shown.
 
 - Envelope adoption per endpoint vs a versioned `/api/ui/v2`.
 - Legacy benchmark apply/autopilot: gate or deprecate; selective FRP
@@ -172,6 +216,11 @@ three repetitions, median + spread:
   benchmark-eligible (carried from CORE-CONTRACT §5).
 
 ## Appendix: evidence index
+
+- `docs/network-lab-status-data-contract.md` (PR #40) §1–§7 — canonical
+  status enums, failure-cause taxonomy, freshness, allowed/never
+  display data, S1–S10 scenario assertions. Single reference per QA
+  review of this document.
 
 - `docs/CORE-CONTRACT.md` §1.3, §2, §3.2, §3.4–§3.9, §5 — driver
   contract, ctunnel gaps, health/metrics/logs/errors, testing bar.
