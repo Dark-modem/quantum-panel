@@ -2734,3 +2734,28 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 #dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}
 #dashGrid > .dkpi::after,#dashGrid > .dsum::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;top:-28px;inset-inline-start:-28px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 22%, transparent) 0%, color-mix(in srgb, var(--ac) 7%, transparent) 72%)}
 .mc-head{display:flex;align-items:center;gap:var(--sp-2)}
+/* Dashboard G8 slice 2: shared mtb detail/action rules moved from JS, tokenized. */
+.mtb-detail-head{display:flex;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.mtb-detail-name{font-size:var(--fs-h2);font-weight:700;color:var(--tx);transform:translateY(3px)}
+.mtb-kv-k{color:var(--tx2);font-size:var(--fs-small);width:130px}
+.mtb-acts-row{display:flex;gap:var(--sp-2)}
+.mtb-act{width:var(--ctl-icon);height:var(--ctl-icon);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s ease,border-color .2s ease}
+.mtb-act svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media (hover: hover){.mtb-act:hover{color:var(--ac);border-color:var(--ac-b30)}}
+@media (hover: hover){.mtb-act-del:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}}
+.mtb-act-view{color:var(--tx)}
+@media (hover: hover){.mtb-act.mtb-act-view:hover{color:var(--tx);border-color:color-mix(in srgb, var(--tx) 40%, transparent)}}
+.mtb-act-edit{color:var(--ac)}
+@media (hover: hover){.mtb-act.mtb-act-edit:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}
+.mtb-act-upd{color:var(--ok)}
+@media (hover: hover){.mtb-act.mtb-act-upd:hover{color:var(--ok);background:color-mix(in srgb, var(--ok) 10%, transparent);border-color:color-mix(in srgb, var(--ok) 40%, transparent)}}
+.mtb-act-ref{color:var(--ac)}
+@media (hover: hover){.mtb-act.mtb-act-ref:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}
+.mtb-act.mtb-act-busy svg{animation:mtbSpin .8s linear infinite}
+@keyframes mtbSpin{to{transform:rotate(360deg)}}
+.mtb-backbtn{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border:1px solid color-mix(in srgb, var(--ac) 38%, transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 14px color-mix(in srgb, var(--ac) 22%, transparent)}
+.mtb-backbtn:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 18%, transparent);border-color:color-mix(in srgb, var(--ac) 60%, transparent);box-shadow:0 0 18px color-mix(in srgb, var(--ac) 35%, transparent)}
+.mtb-backbtn svg{width:16px;height:16px}
+html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
+.mtb-acts-kebab{display:none;color:var(--tx2)}
+.mtb-acts-kebab svg{width:16px;height:16px}

@@ -12122,30 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}',
-    '.mtb-detail-name{font-size:19px;font-weight:700;color:var(--tx);transform:translateY(3px)}',
-    '.mtb-kv-k{color:var(--tx2);font-size:12.5px;width:130px}',
-    '.mtb-acts-row{display:flex;gap:6px}',
-    '.mtb-act{width:var(--ctl-icon);height:var(--ctl-icon);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s ease,border-color .2s ease}',
-    '.mtb-act svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-    '@media (hover: hover){.mtb-act:hover{color:var(--ac);border-color:var(--ac-b30)}}',
-    '@media (hover: hover){.mtb-act-del:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}}',
-    '.mtb-act-view{color:var(--tx)}',
-    '@media (hover: hover){.mtb-act.mtb-act-view:hover{color:var(--tx);border-color:color-mix(in srgb, var(--tx) 40%, transparent)}}',
-    '.mtb-act-edit{color:var(--ac)}',
-    '@media (hover: hover){.mtb-act.mtb-act-edit:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}',
-    '.mtb-act-upd{color:var(--ok)}',
-    '@media (hover: hover){.mtb-act.mtb-act-upd:hover{color:var(--ok);background:color-mix(in srgb, var(--ok) 10%, transparent);border-color:color-mix(in srgb, var(--ok) 40%, transparent)}}',
-    '.mtb-act-ref{color:var(--ac)}',
-    '@media (hover: hover){.mtb-act.mtb-act-ref:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}',
-    '.mtb-act.mtb-act-busy svg{animation:mtbSpin .8s linear infinite}',
-    '@keyframes mtbSpin{to{transform:rotate(360deg)}}',
-    '.mtb-backbtn{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border:1px solid color-mix(in srgb, var(--ac) 38%, transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 14px color-mix(in srgb, var(--ac) 22%, transparent)}',
-    '.mtb-backbtn:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 18%, transparent);border-color:color-mix(in srgb, var(--ac) 60%, transparent);box-shadow:0 0 18px color-mix(in srgb, var(--ac) 35%, transparent)}',
-    '.mtb-backbtn svg{width:15px;height:15px}',
-    'html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}',
-    '.mtb-acts-kebab{display:none;color:var(--tx2)}',
-    '.mtb-acts-kebab svg{width:16px;height:16px}',
     '.mtb-acts-pop{display:contents}',
     '@media (max-width:760px){.mtb-acts-row{position:relative}' +
       '.mtb-acts-kebab{display:inline-flex}' +
