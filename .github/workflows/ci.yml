@@ -8,6 +8,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GOPRIVATE: "github.com/Dark-modem/*"
+      # Enable the env-gated dashboard renderer tests; without this they
+      # always skip in CI.
+      QUANTUM_UI_RENDERER: "1"
     steps:
       - uses: actions/checkout@v4
       # The panel requires the private github.com/Dark-modem/quantum-protocol
@@ -17,6 +20,28 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # The Node-driven UI regression suites (.test.cjs) skip silently
+      # when Node is unavailable; pin Node so they always run.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Report UI test environment (no silent skips)
+        run: |
+          {
+            echo "## UI test environment"
+            if command -v node >/dev/null 2>&1; then
+              echo "- Node: $(node --version) - Node-driven .test.cjs UI suites will run"
+            else
+              echo "- Node: UNAVAILABLE - Node-driven .test.cjs UI suites will SKIP"
+              echo "::warning title=UI tests skipped::Node unavailable; .test.cjs UI regression suites will be skipped"
+            fi
+            if [ "${QUANTUM_UI_RENDERER:-}" = "1" ]; then
+              echo "- QUANTUM_UI_RENDERER=1 - env-gated UI renderer tests will run"
+            else
+              echo "- QUANTUM_UI_RENDERER is not 1 - env-gated UI renderer tests will SKIP"
+              echo "::warning title=UI renderer tests skipped::QUANTUM_UI_RENDERER is not 1; env-gated UI renderer tests will be skipped"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build (default)
         run: go build ./...
       - name: Vet (default)
@@ -30,6 +55,21 @@ jobs:
             echo "gofmt needed on: $unformatted"
             exit 1
           fi
+      - name: UI tests (Node, no skips allowed)
+        run: |
+          set -o pipefail
+          go test -count=1 -v -run 'Test.*UI|TestDashboardServerRenderer' ./internal/panel/ | tee ui-tests.log
+          if grep -q -- '--- SKIP' ui-tests.log; then
+            echo "::error::UI tests skipped; Node/renderer gate is not satisfied"
+            grep -- '--- SKIP' ui-tests.log
+            exit 1
+          fi
+          passed=$(grep -c -- '--- PASS' ui-tests.log || true)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::No UI tests passed; the UI test pattern matched nothing"
+            exit 1
+          fi
+          echo "UI tests passed: $passed (no skips)" >> "$GITHUB_STEP_SUMMARY"
       - name: Test (default)
         run: go test -count=1 ./...
       - name: Test (legacy tag)

@@ -75,8 +75,9 @@ func TestCoresManifestPassthroughVerbatim(t *testing.T) {
 	if len(entry.Methods) == 0 {
 		t.Fatalf("manifest fetch never landed (fetched=%v)", fetched)
 	}
-	// VERBATIM: the row carries the manifest's own bytes (no reshaping)
-	if !strings.Contains(string(entry.Methods), `"id":1`) ||
+	// typed methods contract: ids normalized to strings, every other
+	// field verbatim (no other reshaping)
+	if !strings.Contains(string(entry.Methods), `"id":"1"`) ||
 		!strings.Contains(string(entry.Methods), `"name":"kernel-l3-1"`) ||
 		!strings.Contains(string(entry.Methods), `"family":"udp-crypt"`) {
 		t.Fatalf("methods passthrough lost fidelity: %s", entry.Methods)
@@ -291,7 +292,7 @@ func TestCoresAvailableHandlerAdditiveFields(t *testing.T) {
 	if methodsEmpty() {
 		t.Fatalf("ctunnel methods[] never landed")
 	}
-	if !strings.Contains(string(ct.Methods), `"id":2`) ||
+	if !strings.Contains(string(ct.Methods), `"id":"2"`) ||
 		!strings.Contains(string(ct.Methods), `"name":"udpcrypt-1"`) {
 		t.Fatalf("methods passthrough altered: %s", ct.Methods)
 	}
@@ -367,25 +368,31 @@ func TestWireCoresManifestJoinBoard(t *testing.T) {
 	}
 	t.Cleanup(func() { coresReleasesFetcher = oldFeed })
 
-	// the board candidates: uiKnownEngines + the catalog-agreed ctunnel
-	// ENGINE row (ctunnel is not in uiKnownEngines — it carries the
-	// methodCatalog metadata) + the manifest methods of the agreed core.
+	// the board candidates: uiKnownEngines (ctunnel included since phase 1
+	// made the only in-scope core a first-class known engine) + the
+	// manifest methods of the agreed core — no extra ctunnel engine row.
 	// The manifest fetch is background — poll until it lands (the seam is
 	// local, so this is fast).
 	var got []string
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		got = methodBoardCandidates([]string{"ctunnel"}, []string{"ctunnel"})
-		if len(got) == len(uiKnownEngines)+1+2 {
+		if len(got) == len(uiKnownEngines)+2 {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if len(got) != len(uiKnownEngines)+1+2 {
-		t.Fatalf("candidates %d, want %d + 1 engine row + 2 manifest methods", len(got), len(uiKnownEngines))
+	if len(got) != len(uiKnownEngines)+2 {
+		t.Fatalf("candidates %d, want %d + 2 manifest methods", len(got), len(uiKnownEngines))
 	}
-	if got[len(uiKnownEngines)] != "ctunnel" {
-		t.Fatalf("the agreed engine row must precede its manifest methods: %v", got)
+	ctunnelRows := 0
+	for _, c := range got {
+		if c == "ctunnel" {
+			ctunnelRows++
+		}
+	}
+	if ctunnelRows != 1 {
+		t.Fatalf("ctunnel must appear exactly once (known engine, no extra row): %v", got)
 	}
 	// BACKEND-45: the manifest method ids are the NAME column (the
 	// driver-consumable spelling) — the numeric id is the manifest's row

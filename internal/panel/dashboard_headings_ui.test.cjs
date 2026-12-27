@@ -1,0 +1,4 @@
+const test=require('node:test'); const assert=require('node:assert/strict'); const fs=require('node:fs'); const path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8'); const css=fs.readFileSync(path.join(__dirname,'enterprise.css'),'utf8');
+test('dashboard card titles are semantic h4 at token size',()=>{const dash=html.slice(html.indexOf('id="tab-dashboard"'),html.indexOf('id="tab-tunnel"')); assert.equal((dash.match(/<h4 /g)||[]).length,9); assert.match(html,/\.dash-card-title \{[^}]*font-size:var\(--fs-h4\)/); assert.match(html,/\.tc-title \{ font-size:var\(--fs-h4\)/); assert.match(html,/\.chart-title \{ font-size:var\(--fs-h4\)/);});
+test('shell screen title is the h1 at 24px token',()=>{assert.match(html,/<h1 class="tb-title">/); assert.match(css,/\.topbar h1\.tb-title \{[^}]*font-size:var\(--fs-h1\)/);});

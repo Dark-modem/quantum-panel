@@ -1,0 +1,23 @@
+# Dependabot version updates for the CI supply chain: GitHub Actions used
+# by the workflows and the Go module dependencies. Weekly cadence with a
+# small open-PR cap so updates stay reviewable instead of flooding the
+# repository. Target branch is dev, matching the team workflow (merging
+# into main auto-builds a prerelease).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    target-branch: "dev"
+    commit-message:
+      prefix: "ci"
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    target-branch: "dev"
+    commit-message:
+      prefix: "deps"

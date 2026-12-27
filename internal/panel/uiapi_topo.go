@@ -32,7 +32,7 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	topoID := atoiDefault(r.PathValue("id"), 0)
 	topo, err := h.GetTopology(topoID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	now := timeNowUnix()
@@ -162,7 +162,7 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	t, err := h.GetTunnelByKey(key)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"tunnel": key}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"tunnel": key})
 		return
 	}
 	topo, err := h.GetTopology(t.TopologyID)
@@ -377,12 +377,12 @@ func handleUITunnelWeight(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	topo, err := h.GetTopology(topoID)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	t, err := h.GetTunnelByKey(key)
 	if err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"tunnel": key}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"tunnel": key})
 		return
 	}
 	if t.TopologyID != topo.ID {
@@ -436,7 +436,7 @@ func handleUITopologyPorts(w http.ResponseWriter, r *http.Request) {
 	}
 	topoID := atoiDefault(r.PathValue("id"), 0)
 	if _, err := h.GetTopology(topoID); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"topology": r.PathValue("id")}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
 	members, err := h.TopologyMembers(topoID)
@@ -575,7 +575,7 @@ func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 	}
 	ag, err := h.GetAgent(body.AgentID)
 	if err != nil {
-		meshErr(w, r, err)
+		uiMemberErr(w, r, err, map[string]any{"agent": body.AgentID})
 		return
 	}
 	if ag.ServerID == 0 {
@@ -584,11 +584,11 @@ func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 	}
 	topoID, err := uiTopoStoreID(h.Store, name, body.TopologyID, add)
 	if err != nil {
-		meshErr(w, r, err)
+		uiMemberErr(w, r, err, map[string]any{"topology": name})
 		return
 	}
 	if err = h.ChangeAgentMembership(topoID, ag.ServerID, ag.ID, add); err != nil {
-		meshErr(w, r, err)
+		uiMemberErr(w, r, err, map[string]any{"topology": name, "agent": ag.ID})
 		return
 	}
 	action := "mesh.topology.member.remove"

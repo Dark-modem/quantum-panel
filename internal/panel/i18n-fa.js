@@ -2112,6 +2112,7 @@ window.FA_TEXT = {
  "Not connected": "متصل نیست",
  "Last error": "آخرین خطا",
  "No tunnel on this server yet": "هنوز روی این سرور تونلی نیست",
+ "No traffic data in this range": "در این بازه داده ترافیکی نیست",
  "Set one up from the Setup tab. It takes about a minute on each server.": "از تب راه‌اندازی یکی بسازید. روی هر سرور حدود یک دقیقه طول می‌کشد.",
  "More foreign servers can be added from Setup → Add another foreign server.": "سرورهای خارج بیشتر را می‌شود از راه‌اندازی ← افزودن سرور خارج دیگر اضافه کرد.",
  "The tunnel on this server is deleted: its GRE interface, tunnel service and their configs. The other server keeps its side until you remove it there. The panel stays.": "تونل این سرور حذف می‌شود: اینترفیس GRE، سرویس تونل و تنظیماتشان. سرور مقابل سمت خودش را نگه می‌دارد تا آنجا هم حذفش کنید. پنل باقی می‌ماند.",
