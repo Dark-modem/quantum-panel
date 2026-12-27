@@ -87,7 +87,9 @@ import (
 // GET /api/optimization/kernel (kernel-tuning read surface).
 // Breakdown now 120 requireAuth.
 // Selective FRP: +1 administrator/CSRF write and +1 rate-limited agent grant read.
-const expectedRouteRegistrationSites = 376
+// Phase 1 dashboard skeleton: +1 requireAuth read — GET /api/ui/tunnels
+// (tunnels list across topologies). Breakdown now 121 requireAuth.
+const expectedRouteRegistrationSites = 377
 
 // unroutedHandlerExceptions lists handler-shaped package functions that are
 // intentionally NOT mux-registered, each with the reason. Everything else
@@ -255,6 +257,7 @@ var goldenRouteManifest = []routeRow{
 	{"GET {base}/api/ui/topologies/{id}/dependencies", "requireAuth"},
 	{"GET {base}/api/ui/topologies/{id}/ports", "requireAuth"},
 	{"GET {base}/api/ui/traffic-series", "requireAuth"},
+	{"GET {base}/api/ui/tunnels", "requireAuth"},
 	{"GET {base}/api/ui/tunnels/{key}", "requireAuth"},
 	{"GET {base}/api/ui/tunnels/{key}/dependencies", "requireAuth"},
 	{"GET {base}/api/update/available", "requireAuth"},
