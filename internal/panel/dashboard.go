@@ -35,6 +35,10 @@ type cpuSample struct {
 }
 
 func handleDashboard(w http.ResponseWriter, r *http.Request) {
+	if !dashboardRangeValid(r.URL.Query().Get("range")) {
+		writeAPIError(w, r, "E-IN-06", "range must be one of 1h, 24h, 7d, 30d, 90d")
+		return
+	}
 	// Everything host-derived comes from the shared snapshot: this handler never forks.
 	snap := currentSnapshot()
 	setSnapshotAgeHeader(w, snap)
@@ -170,7 +174,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"health_state":    strings.ToLower(health),
 		"icmp_filtered":   icmpFiltered,
 		"reasons":         reasons,
-		"latency_ms":      latMs,
+		"latency_ms":      dashboardLatencyValue(latMs),
 		"latency_kind":    latKind,
 		"snapshot_age_ms": snap.AgeMs(),
 		"snapshot_at":     nilIfEmpty(snapAt),
@@ -213,7 +217,37 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"xray":        xrayDashLinks(snap),
 		"checked":     time.Now().UTC().Format(time.RFC3339),
 	}
+	d["contract_version"] = 1
+	d["data_state"] = dashboardDataState(len(all), bagherActive)
 	writeJSON(w, d)
+}
+
+// dashboardRangeValid pins the history range contract; unknown values are
+// a client error instead of silently falling back to 24h.
+func dashboardRangeValid(rng string) bool {
+	switch rng {
+	case "", "1h", "24h", "7d", "30d", "90d":
+		return true
+	}
+	return false
+}
+
+// dashboardLatencyValue renders unknown latency as null, never the -1
+// sentinel, so the skeleton can show an honest unknown state.
+func dashboardLatencyValue(latMs float64) any {
+	if latMs < 0 {
+		return nil
+	}
+	return latMs
+}
+
+// dashboardDataState mirrors overviewDataState for the legacy snapshot:
+// "empty" when no tunnel/peer exists yet, otherwise "ready".
+func dashboardDataState(linkCount int, bagherActive bool) string {
+	if linkCount == 0 && !bagherActive {
+		return "empty"
+	}
+	return "ready"
 }
 
 // countersAtMs is the snapshot's counter reading time in unix ms (nil before
