@@ -270,8 +270,9 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, code, detail string) 
 	recordError(code, ep, msg)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(info.Status)
-	_ = json.NewEncoder(w).Encode(map[string]string{
-		"error_code": code, "error": msg, "hint": info.Hint,
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"contract_version": 1,
+		"error_code":       code, "error": msg, "hint": info.Hint,
 	})
 }
 
