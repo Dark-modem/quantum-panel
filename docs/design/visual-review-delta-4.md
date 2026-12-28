@@ -15,7 +15,25 @@ re-verified against live code, not assumed.
 - Queue 2 (#176) denominator **54** = 26 carried unresolved
   (14 partial + 12 open) + 28 new Q01–Q28, **0 closed**; no
   Q-item has merged implementation evidence yet.
-- Screenshots **0/108**; **no visual sign-off**.
+- Screenshots **0/109** (94 shootable / 15 blocked / 0 taken);
+  **no visual sign-off**.
+
+Manager verdict (2026-12-29): the denominator stays **59** at
+**7 pass / 41 partial / 11 fail**; no criterion moved and no
+separate drawer criterion is added, because pilot X41 and the
+defined agent-detail drawer shot already cover it — double
+counting is forbidden. Acceptance evidence for the criteria
+below is bound to the later decisions: DD1 (agent detail is an
+inline-end drawer, dialog only for confirmation/bounded forms;
+Frontend #1 implements, QA verifies), dashboard Q1–Q6 (sole
+Q5 title «نرخ ترافیک ایجنت‌ها» / Agent traffic rate, sole stale
+word «کهنه», FA Jalali / EN Gregorian with explicit locale and
+no stored-calendar override), SC9 (one copy registry, 69
+`state.*` keys plus `tuNoVitals`, 0/69 wired, no parallel or
+synonym copy), and the sorting ban (no sorting in any of the
+six sections this phase, fixed order, `i-sort` unused).
+Decisions are not implementation claims; a future pass may not
+rest on pre-decision wording.
 
 Key live evidence: `setBtnLoading` still shadowed
 (`internal/panel/app.js:117` vs `internal/panel/app.js:1542`),
@@ -35,7 +53,7 @@ in `app.js`, two `<h1>` remain.
 
 | ID | Criterion | Verdict | Evidence |
 |---|---|---|---|
-| 3.1.1 | Page/sidebar tokens, no h-scroll | partial | tokens shell; h-scroll needs shots (0/108) |
+| 3.1.1 | Page/sidebar tokens, no h-scroll | partial | tokens shell; h-scroll needs shots (0/109) |
 | 3.1.2 | Spacing tokens only | partial | literal gaps remain `enterprise.css:269`, `enterprise.css:312` |
 | 3.1.3 | One H1, card titles H4, ≥12px | partial | h4 titles `index.html:1587`; two `<h1>` `index.html:1469`, `index.html:1536` |
 | 3.1.4 | KPI row 4/2×2/1 | pass | container breakpoints (delta 1, re-verified in CSS) |
@@ -60,7 +78,7 @@ in `app.js`, two `<h1>` remain.
 | 3.5.4 | Contrast ≥4.5 accent pairs | pass | hue 202 pairs `tokens.css:152`–`tokens.css:155` |
 | 3.5.5 | Reduced motion/transparency | partial | reduced-motion `enterprise.css:55`; transparency open |
 | 3.5.6 | No literals in new CSS/JS | partial | injected `dashCss` gone (0 in `app.js`); 11 hex remain e.g. `app.js:5664` |
-| 3.6.1 | Screenshot set dashboard | fail | 0/108 screenshots exist |
+| 3.6.1 | Screenshot set dashboard | fail | 0/109 screenshots exist |
 | 3.6.2 | Non-passing listed | pass | this document |
 | 4.1.1 | Agents ent-tbl, no mtb | partial | `.mtb-cdd` 44 refs `meshtabs.js:1231` |
 | 4.1.2 | Agents filter bar + pager | fail | `.mtb-cdd`/pager dialect remains `meshtabs.js:1227` |
@@ -92,7 +110,7 @@ in `app.js`, two `<h1>` remain.
 | 4.5.4 | Benchmark empty/error/skeleton | partial | partial_error backend (#165) not rendered as UI state |
 | 4.5.5 | Benchmark RTL/bdi/ellipsis | partial | stepper mirroring unverified |
 | 4.5.6 | Benchmark stacked ≤640 | fail | `min-width: 620px` `enterprise.css:480` |
-| 4.6.1 | Screenshot set five sections | fail | 0/108 screenshots exist |
+| 4.6.1 | Screenshot set five sections | fail | 0/109 screenshots exist |
 | 4.6.2 | Non-passing listed | pass | this document |
 
 ## Fix queue F01–F28 (28)
@@ -126,16 +144,16 @@ in `app.js`, two `<h1>` remain.
 | F25 | badge colour discipline | open | needs populated shots |
 | F26 | keyboard pass | partial | focus ring; trap/Esc unverified |
 | F27 | reduced motion/transparency | partial | motion guard; transparency open |
-| F28 | screenshot sign-off set | open | 0/108; Docker host blocker |
+| F28 | screenshot sign-off set | open | 0/109; Docker host blocker |
 
 Queue accounting: **2 closed** (F05, F17), **14 partial**,
 **12 open** = 28. Queue 2 accounting: 26 carried + 28 new
 Q01–Q28 = **54**, 0 closed, owners Frontend #1 32 / #2 14 /
 shared 8 per #176. F28/Q-wave-6 screenshot sign-off remains
 blocked on a Docker host with the pinned Playwright image;
-0/108 taken, no sign-off claimed.
+0/109 taken, no sign-off claimed.
 
 Next remeasurement triggers: any merged Frontend fix (F10/Q22
 un-shadow, Q16 danger-focus, F01–F04 dialect removal, range
-30px→32px) or the 108-shot run. Final verdict/order is the
+30px→32px) or the 109-shot run. Final verdict/order is the
 senior manager's.
