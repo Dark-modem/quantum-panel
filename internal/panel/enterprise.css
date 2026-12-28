@@ -2967,3 +2967,75 @@ html[dir="ltr"] .mtb-topo-chev svg{transform:scaleX(-1)}
 .mtb-topo-state.off i{background:var(--mu)}
 .mtb-topo-view{display:flex;align-items:center;justify-content:center;gap:var(--sp-2);border:1px solid var(--ln);border-radius:var(--ctl-r);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-small);font-weight:600;color:var(--tx2);text-decoration:none;transition:border-color .2s ease,color .2s ease}
 .mtb-topo-view:hover{border-color:var(--ac);color:var(--ac)}
+
+/* Dashboard G8 slice 18: mtb engine/hero/agent-intro rules moved from JS, tokenized. */
+.mtb-eng-filters{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:0 0 var(--sp-3)}
+.mtb-lat.ok{color:var(--ok);font-weight:700}
+.mtb-lat.warn{color:var(--wr);font-weight:700}
+.mtb-lat.bad{color:var(--er);font-weight:700}
+.mtb-lat.na{color:var(--tx2)}
+.mtb-eng-chip{display:inline-flex;align-items:center;gap:var(--sp-2);border:1px solid var(--ln);border-radius:999px;background:var(--sunk);padding:5px var(--sp-3);font-size:var(--fs-small);font-weight:600;color:var(--tx2);cursor:pointer;transition:border-color .2s,color .2s}
+.mtb-eng-chip i{width:8px;height:8px;border-radius:999px;flex:none}
+.mtb-eng-chip:hover{color:var(--tx)}
+.mtb-eng-chip.on{border-color:color-mix(in srgb, var(--ac) 45%, transparent);color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-eng-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--sp-3)}
+.mtb-eng-card{border:1px solid var(--ln);border-radius:var(--r-md);background:var(--sunk);padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-3)}
+.mtb-eng-card.run{border-color:color-mix(in srgb, var(--ok) 45%, transparent);background:color-mix(in srgb, var(--ok) 6%, var(--sunk))}
+.mtb-eng-top{display:flex;align-items:center;gap:var(--sp-3);min-width:0;flex-wrap:wrap}
+.mtb-eng-card .mtb-eng-state{align-self:flex-start}
+.mtb-eng-logo{width:46px;height:46px;border-radius:999px;display:grid;place-items:center;flex:none;overflow:hidden}
+.mtb-eng-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:999px}
+.mtb-eng-logo svg{width:34px;height:34px;display:block}
+.mtb-eng-id{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;flex:1}
+.mtb-eng-id b{display:inline-flex;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px var(--sp-3);border-radius:var(--r-sm);background:color-mix(in srgb, var(--ac) 12%, transparent);border:1px solid color-mix(in srgb, var(--ac) 28%, transparent)}
+.mtb-eng-ver{align-self:flex-start;font-size:var(--fs-small);color:var(--tx2);background:color-mix(in srgb, var(--tx) 5%, transparent);border:1px solid var(--ln);border-radius:var(--r-sm);padding:1px var(--sp-2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.mtb-eng-state{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-small);font-weight:700;padding:var(--sp-1) var(--sp-3);border-radius:999px;flex:none;white-space:nowrap}
+.mtb-eng-state svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.mtb-eng-state i{width:8px;height:8px;border-radius:999px;background:currentColor}
+.mtb-eng-state.run{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}
+.mtb-eng-state.stop{background:color-mix(in srgb, var(--er) 14%, transparent);color:var(--er)}
+.mtb-eng-state.notinst{background:color-mix(in srgb, var(--mu) 14%, transparent);color:var(--tx2)}
+.mtb-eng-state.installed{background:color-mix(in srgb, var(--ac) 10%, transparent);color:var(--ac)}
+.mtb-eng-btn{width:100%;min-height:var(--ctl-h);font-size:var(--ctl-fs);display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2)}
+.mtb-eng-acts{display:flex;gap:var(--sp-2)}
+.mtb-eng-acts .mtb-eng-btn{flex:1 1 auto;width:auto}
+.mtb-eng-acts .mtb-eng-uninst{flex:0 0 auto;padding:0 var(--sp-3);color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}
+.mtb-eng-state.inst{background:color-mix(in srgb, var(--ac) 14%, transparent);color:var(--ac)}
+.mtb-eng-prog{display:flex;flex-direction:column;gap:var(--sp-2)}
+.mtb-eng-prog-bar{height:6px;border-radius:999px;background:color-mix(in srgb, var(--ac) 20%, transparent);overflow:hidden}
+.mtb-eng-prog-bar i{display:block;height:100%;border-radius:999px;background:var(--ac);transition:width .4s ease}
+.mtb-eng-prog-tx{display:flex;justify-content:space-between;gap:var(--sp-2);font-size:var(--fs-small);color:var(--tx2)}
+.mtb-eng-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-eng-err{font-size:var(--fs-small);color:var(--er)}
+.mtb-hero{min-height:420px;display:flex;align-items:center;justify-content:center;background:radial-gradient(620px 320px at 50% 0%, color-mix(in srgb, var(--ac) 7%, transparent), transparent 72%)}
+.mtb-hero-in{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);text-align:center;padding:var(--sp-12) var(--sp-5);max-width:580px}
+.mtb-hero-logo{width:110px;height:110px;border-radius:var(--r-xl)}
+.mtb-hero-title{font-size:var(--fs-h2);font-weight:700;color:var(--tx);margin:var(--sp-1) 0 0}
+.mtb-hero-desc{font-size:var(--fs-body);color:var(--tx2);margin:0;line-height:1.9}
+.mtb-hero-cta{margin-top:var(--sp-2)}
+.mtb-hero-doc{margin-top:var(--sp-3);display:flex;align-items:center;gap:var(--sp-3);border:1px solid var(--ln);border-radius:var(--r-md);background:var(--sunk);padding:var(--sp-3) var(--sp-4);text-align:start}
+.mtb-hero-doc-ico{width:32px;height:32px;border-radius:var(--r-sm);background:color-mix(in srgb, var(--tx) 6%, transparent);color:var(--tx2);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mtb-hero-doc-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-hero-doc-tx{display:flex;flex-direction:column;gap:1px}
+.mtb-hero-doc-tx b{font-size:var(--fs-small);color:var(--tx)}
+.mtb-hero-doc-tx span{font-size:var(--fs-small);color:var(--tx2)}
+.tunnel-card.mtb-agintro{position:relative;isolation:isolate;overflow:hidden}
+.tunnel-card.mtb-agintro::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}
+.tunnel-card.mtb-agintro::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;top:-28px;inset-inline-start:-28px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 22%, transparent) 0%, color-mix(in srgb, var(--ac) 7%, transparent) 72%)}
+.mtb-agintro .tc-header{margin-bottom:var(--sp-2)}
+.mtb-agintro-row{display:flex;flex-direction:row-reverse;align-items:center;gap:var(--sp-4);flex-wrap:wrap}
+.mtb-agintro-row .qs-hint{flex:1;min-width:220px;margin:0}
+.mtb-agstatbig{display:flex;gap:var(--sp-5)}
+.mtb-agstat-i{display:flex;align-items:center;gap:var(--sp-3)}
+.mtb-agico{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mtb-agico svg{width:19px;height:19px;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-agstat-i.ok .mtb-agico{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}
+.mtb-agstat-i.err .mtb-agico{background:color-mix(in srgb, var(--er) 14%, transparent);color:var(--er)}
+.mtb-agdiv{width:1px;align-self:stretch;background:var(--ln);margin:2px var(--sp-1)}
+.mtb-agres{display:flex;align-items:center;gap:var(--sp-3)}
+.mtb-agres .mtb-agico{width:34px;height:34px;border-radius:var(--ctl-r)}
+.mtb-agres.disk .mtb-agico{background:color-mix(in srgb, var(--dash-fo) 16%, transparent);color:var(--dash-fo)}
+.mtb-agres.ram .mtb-agico{background:color-mix(in srgb, var(--ok) 16%, transparent);color:var(--ok)}
+.mtb-agres.cores .mtb-agico{background:color-mix(in srgb, var(--ac) 16%, transparent);color:var(--ac)}
+.mtb-agstat-i.all .mtb-agico{background:color-mix(in srgb, var(--tx) 10%, transparent);color:var(--tx2)}
+@media (min-width:761px){.mtb-agintro-row{justify-content:space-between}}
