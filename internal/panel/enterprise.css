@@ -3413,7 +3413,7 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 
 /* DD1 agent details drawer shell (inline-end). */
 .ent-drawer-ov{position:fixed;inset:0;background:color-mix(in srgb,var(--tx) 45%,transparent);z-index:60}
-.ent-drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(520px,100vw);background:var(--sf);color:var(--tx);display:flex;flex-direction:column;box-shadow:var(--lift);z-index:61}
+.ent-drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(520px,100vw);background:var(--s1);color:var(--tx);display:flex;flex-direction:column;box-shadow:var(--lift);z-index:61}
 .ent-drawer-h,.ent-drawer-f{flex:none;padding:var(--sp-4);border-color:var(--ln)}
 .ent-drawer-h{border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:var(--sp-3)}
 .ent-drawer-b{flex:1;overflow:auto;padding:var(--sp-4)}
