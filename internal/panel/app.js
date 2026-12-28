@@ -12122,21 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-bc{display:inline-flex;align-items:center;gap:8px}',
-    '.mtb-bc-link{color:var(--ac);text-decoration:none;font-weight:600;cursor:pointer}',
-    '.mtb-bc-link:hover{text-decoration:none;background:color-mix(in srgb, var(--ac) 13%, transparent);border-radius:7px}',
-    '.mtb-bc-sep{color:var(--mu);display:inline-block}',
-    'html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}',
-    '.mtb-bc-cur{color:var(--tx)}',
-    '.mtb-fico svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-fbtn.on .mtb-fico{color:var(--ac)}',
-    '.mtb-optglob{display:inline-flex;color:var(--tx2)}',
-    '.mtb-optglob svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}',
-    '.mtb-cdd-opt .topo-flag-svg{flex:none}',
-    '.mtb-optico{display:inline-flex;color:var(--tx2)}',
-    '.mtb-optico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}',
-    '.mtb-optico.ok{color:var(--ok)}',
-    '.mtb-optico.er{color:var(--er)}',
     '.mtb-agfilter{position:relative;z-index:5}',
     '.mtb-dtl-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}',
     '.mtb-dtl-id{display:flex;align-items:center;gap:10px}',
