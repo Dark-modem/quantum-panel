@@ -17,27 +17,34 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().Unix()
 
-	// Phase 1 dashboard skeleton contract: store failures surface as
-	// section errors instead of silent zero counts, so the UI can render
-	// an honest error state rather than fake empty data.
+	// Store failures in the five overview reads surface as E-STORE,
+	// never as silent zero counts with status 200.
 	sectionErrors := []map[string]any{}
-	noteErr := func(section string, err error) {
-		if err != nil {
-			sectionErrors = append(sectionErrors, map[string]any{
-				"section": section, "code": "E-SYS-01", "message": err.Error(),
-			})
-		}
-	}
 	dcs, err := h.ListDatacenters()
-	noteErr("datacenters", err)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list datacenters"}, err.Error())
+		return
+	}
 	servers, err := h.ListServers()
-	noteErr("servers", err)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list servers"}, err.Error())
+		return
+	}
 	agents, err := h.ListAgents()
-	noteErr("agents", err)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list agents"}, err.Error())
+		return
+	}
 	topos, err := h.ListTopologies()
-	noteErr("topologies", err)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list topologies"}, err.Error())
+		return
+	}
 	tunnels, err := h.ListAllTunnels()
-	noteErr("tunnels", err)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list tunnels"}, err.Error())
+		return
+	}
 
 	dcCounts := map[string]int{"iran": 0, "foreign": 0}
 	for _, d := range dcs {
