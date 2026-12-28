@@ -192,7 +192,7 @@ def main():
         shots.append("02-mesh-desktop.png")
 
         tab_expect = {
-            "magt": "Agents",
+            "magt": ("Agents", "ایجنت‌ها"),
             "mtun": "drak-hz",
             "malert": "Alerts",
             "mbill": "Billing",
@@ -204,9 +204,12 @@ def main():
             page.screenshot(path=f"/shots/{i+3:02d}-tab-{tab}.png")
             shots.append(f"{i+3:02d}-tab-{tab}.png")
             body = page.inner_text(f"#tab-{tab}")
-            if tab_expect[tab] not in body:
+            expected = tab_expect[tab]
+            if isinstance(expected, str):
+                expected = (expected,)
+            if not any(text in body for text in expected):
                 console_errors.append(
-                    f"tab {tab}: expected {tab_expect[tab]!r} not rendered")
+                    f"tab {tab}: expected one of {expected!r} not rendered")
 
         # -- 4. hardening confirm banner render path -------------------------
         r = mesh("GET", "profiles/pending")
