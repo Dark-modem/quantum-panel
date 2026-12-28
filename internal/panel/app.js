@@ -736,7 +736,7 @@ const I18N = {
     theme: "Theme",
     logout: "Logout",
     refresh: "Refresh",
-    kpi_traffic: "Traffic & Speed",
+    kpi_traffic: "Traffic rate",
     kpi_status: "Tunnel Status",
     kpi_links: "Links (GRE / FRP)",
     kpi_latency: "Latency",
