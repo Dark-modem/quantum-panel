@@ -6,14 +6,13 @@ import (
 	"testing"
 )
 
-// auto_pilot contract: explicit boolean both ways.
+// auto_pilot contract: object with enabled/threshold_loss/
+// last_triggered/trigger_count, explicit zeros.
 func TestBenchmarkAutoPilotContract(t *testing.T) {
-	off, _ := json.Marshal(benchmarkReport{})
-	if !strings.Contains(string(off), `"auto_pilot":false`) {
-		t.Errorf("wire = %s", off)
-	}
-	on, _ := json.Marshal(benchmarkReport{AutoPilot: true})
-	if !strings.Contains(string(on), `"auto_pilot":true`) {
-		t.Errorf("wire = %s", on)
+	data, _ := json.Marshal(benchmarkReport{})
+	for _, want := range []string{`"auto_pilot":{"enabled":false`, `"threshold_loss":0`, `"last_triggered":""`, `"trigger_count":0`} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("wire = %s, want %s", data, want)
+		}
 	}
 }
