@@ -197,7 +197,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 			"30d":            cachedBlock["30d"],
 			"per_datacenter": cachedBlock["per_datacenter"],
 		},
-		"alerts":                map[string]any{"open": alertsOpen},
+		"alerts":                overviewAlertsBlock(alertsOpen),
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
 	}
@@ -266,6 +266,11 @@ func overviewSumOrNil(reportingAgents int, sum float64) any {
 // down, never as disabled. total-up therefore equals
 // degraded+down+disabled, so clients must not label that remainder
 // "Disabled".
+// overviewAlertsBlock is the alerts summary: open count only.
+func overviewAlertsBlock(open int) map[string]any {
+	return map[string]any{"open": open}
+}
+
 func overviewTunnelCounts(tunnels []store.Tunnel, verdicts map[string]string) map[string]int {
 	counts := map[string]int{"total": len(tunnels), "up": 0, "degraded": 0, "down": 0, "disabled": 0}
 	for _, t := range tunnels {
