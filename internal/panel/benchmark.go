@@ -40,6 +40,9 @@ type carrierMetric struct {
 type benchmarkReport struct {
 	ContractVersion int             `json:"contract_version,omitempty"`
 	DataState       string          `json:"data_state,omitempty"`
+	Error           string          `json:"error,omitempty"`
+	ErrorCode       string          `json:"error_code,omitempty"`
+	Hint            string          `json:"hint,omitempty"`
 	Timestamp       string          `json:"timestamp"`
 	DurationSec     float64         `json:"duration_sec"`
 	TargetHost      string          `json:"target_host,omitempty"`
@@ -412,6 +415,7 @@ func runCarrierBenchmark(customReq ...benchmarkRunRequest) *benchmarkReport {
 		Metrics: candidates,
 	}
 
+	stampBenchmarkReportContract(report)
 	saveBenchmarkReport(report)
 
 	// Check AutoPilot triggering
@@ -774,6 +778,33 @@ func applyBenchmarkCarrier(target string) (string, error) {
 	return detail, nil
 }
 
+// stampBenchmarkReportContract stamps the shared payload contract on a
+// benchmark report: contract_version 1 always, data_state "ready" when
+// every carrier probe answered, and "partial_error" with the standard
+// error_code/hint envelope when some probes failed (their per-carrier
+// error_detail stays in metrics). GET and POST /run share this so a
+// saved partial report never reads back as fully ready.
+func stampBenchmarkReportContract(rep *benchmarkReport) {
+	rep.ContractVersion = 1
+	failed := 0
+	for _, m := range rep.Metrics {
+		if m.ErrorDetail != "" {
+			failed++
+		}
+	}
+	if failed == 0 {
+		rep.DataState = "ready"
+		rep.Error = ""
+		rep.ErrorCode = ""
+		rep.Hint = ""
+		return
+	}
+	rep.DataState = "partial_error"
+	rep.Error = fmt.Sprintf("%d of %d carrier probes failed", failed, len(rep.Metrics))
+	rep.ErrorCode = "E-BENCH-01"
+	rep.Hint = errCatalog["E-BENCH-01"].Hint
+}
+
 // GET /api/benchmark is a side-effect-free read: it returns the saved
 // report, or an explicit empty state when no benchmark has run yet. It
 // never runs probes; POST /api/benchmark/run is the only way to measure.
@@ -799,8 +830,7 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := *rep
-	out.ContractVersion = 1
-	out.DataState = "ready"
+	stampBenchmarkReportContract(&out)
 	if out.Metrics == nil {
 		out.Metrics = []carrierMetric{}
 	}
@@ -864,6 +894,12 @@ func handleBenchmarkRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep := runCarrierBenchmark(req)
+	if rep == nil {
+		// A benchmark is already running and no earlier report exists:
+		// answer the standard error envelope, never a bare null.
+		writeAPIError(w, r, "E-BENCH-02", "benchmark already running")
+		return
+	}
 	writeJSON(w, rep)
 }
 

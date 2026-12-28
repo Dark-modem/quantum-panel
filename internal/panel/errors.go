@@ -71,6 +71,8 @@ var errCatalog = map[string]errInfo{
 	"E-PEER-06":     {400, "use POST /api/setup with role=add-peer", "This endpoint is read-only; create peers from the Tunnel tab."},
 	"E-PEER-07":     {400, "invalid peer edit request", "Check the peer ID and forwarded ports list."},
 	"E-PEER-08":     {409, "foreign IP already used by another tunnel", "One foreign server can only back one tunnel; edit the existing peer instead."},
+	"E-BENCH-01":    {502, "some carrier probes failed", "See error_detail per carrier in metrics; retry the benchmark or check the target host and ports."},
+	"E-BENCH-02":    {409, "benchmark already running", "Wait for the running benchmark to finish, then retry."},
 	"E-CARRIER-01":  {500, "carrier switch failed", "See the detail; both servers must be able to apply the same carrier (check the Peer Link)."},
 	"E-PATHTEST-01": {400, "path test could not start", "See the detail: usually a port in use (pick another first port) or a damaged code (copy it again from the Iran server)."},
 	"E-ENGINE-01":   {500, "engine switch failed", "See the detail: nothing changed or the previous engine was restored. Check journalctl for the unit it names."},
