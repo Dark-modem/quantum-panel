@@ -11,7 +11,9 @@ gaps T1–T4 in [`sections-gap-review.md`](./sections-gap-review.md),
 fix-queue items F03/F14 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77). Where this spec and an earlier decision conflict, the
+(#77), and D2/D6/D7/D8 verdicts in
+[`open-design-decisions.md`](./open-design-decisions.md) (#95,
+senior-manager verdicts 2026-12-28). Where this spec and an earlier decision conflict, the
 earlier decision wins and this file is corrected. Docs only: no
 code or token change is claimed. UI/UX owns acceptance;
 Frontend #2 owns implementation (F03/F14 owners per #75).
@@ -67,6 +69,13 @@ never color alone. Non-interactive stats have no hover.
 
 ## 3. Graph
 
+Layout is force-directed with collision spacing (D6(a),
+#95 verdict 2026-12-28) — no layered/tiered layout, as mesh
+topologies have no natural tiers. Any node cap or
+clustering threshold is set only from a large-topology
+fixture with Frontend #2 evidence, not assumed here; no
+large-graph acceptance is claimed until that fixture passes.
+
 The #60 decision 2 contract, referenced not re-decided:
 fixed-height block (240px ≥768px, 200px 641–767px, 180px
 ≤640px), final height in every state, internal pan/zoom only,
@@ -98,7 +107,9 @@ cell (P1 A3 pattern); member names/IPs in `<bdi>`, status dot
 + text. Members are read-only here — add/remove membership is
 the wizard/edit flow (§5), not inline row editing. Related
 tunnels: read-only sub-list card per #60 decision 3 showing
-count + top rows (name, endpoints, status badge, weight) and
+count + top rows (name, endpoints, status badge, weight —
+read-only here; weights are edited in the wizard only, never
+inline in detail or on the graph edge, D7(a)) and
 one "View all tunnels" action opening `#tab-mtun` filtered to
 this topology; the legacy `#tunnelsListCard` div list is
 deleted, not restyled. Empty sub-list keeps detail header and
@@ -120,7 +131,9 @@ completed step check + label), shared selectable cards
 color), shared §2.6 dropdowns (country picker included), no
 `.tu-cards`/`.tu-pick-ok`/`.topo-dd-*` dialects. Steps:
 identity (name, description), members (selectable agent
-cards), links (pairing/weights), review. Back/Next labels are
+cards), links (pairing/weights), review. No topology
+templates or presets in phase 2 — create always starts from
+the blank wizard (D8(a)); no preset content is invented here. Back/Next labels are
 identical across steps in each language; Next is disabled
 until the step is valid, with the reason visible as §2.5
 hint/error text under the footer. Validation is inline §2.5
@@ -157,7 +170,7 @@ failed graph never blanks the page.
 | empty | List card replaced by empty pattern; CTA is `state.shared.add_agent` per #77 (topologies are built from agents); detail with no tunnels: empty pattern inside tunnels card, header/stats/graph stay | `state.topologies.empty.*`, `state.shared.add_agent` |
 | error | Per-card `.ent-empty.ent-error` with Retry refetching only that card; other cards stay usable; stale content, if any, stays visible and marked stale | `state.topologies.error.*`, `state.shared.retry` |
 | loading | Skeleton rows/stats/graph block at final heights (§3); no layout shift when data lands | `state.topologies.loading.*` (aria-live) |
-| pending | Link-probing state: graph and health stats show pending text + badge while links are measured; nodes/links render, values update in place without height change | `state.topologies.pending.*` |
+| pending | Link-probing state: graph and health stats show pending text + badge while links are measured; nodes/links render, values update in place without height change. Backend owns the pending→degraded/down transition; the UI sets no threshold and only renders API state (D2) | `state.topologies.pending.*` |
 | disabled | Graph controls visible disabled with visible reason until a node exists; focus skips disabled controls | `state.topologies.disabled.*` |
 
 - Acceptance: empty vs error vs loading screenshots are
@@ -240,22 +253,26 @@ pointers at every width (P2 G18), graph controls included.
   violations on populated and empty states; focus ring
   visible in graph-selected screenshot.
 
-## 10. Open items (explicit, not decided here)
+## 10. Resolved decisions (D1–D12 alignment)
 
-1. Graph layout algorithm (force-directed vs layered) and
-   node overlap rules at high member counts: no decision in
-   #60/#63; needs a UI/UX + Frontend #2 decision with a
-   large-topology fixture before implementation claims
-   large-graph acceptance.
-2. Link weight editing from detail: weights are read-only in
-   §4 and edited in the wizard (§5); inline weight editing
-   is a new decision, not an implementation choice.
-3. Pending threshold: how long link probing stays "pending"
-   before links report degraded/down is a backend/product
-   value; UI shows pending until the API reports otherwise.
-   Owner: manager to confirm the threshold.
-4. Topology templates/presets in create: no fix-queue item
-   and no decision; out of phase-2 scope until decided.
+Former open items are closed by the #95 senior-manager
+verdicts (2026-12-28); none remains open here:
+
+1. Graph layout — **closed, D6(a):** force-directed (§3);
+   any node cap comes from a large-topology fixture, not an
+   assumed value, and large-graph acceptance waits for it.
+2. Link weight editing — **closed, D7(a):** wizard-only;
+   read-only in detail, no inline or graph-edge editing
+   (§4, §5).
+3. Pending threshold — **closed, D2(c):** Backend owns the
+   pending transition; no UI threshold (§6). Any backend-side
+   value is Backend's to define; none is invented here.
+4. Templates/presets — **closed, D8(a):** none in phase 2
+   (§5).
+5. Stale content stays visible and marked stale on error
+   (§6), never silently suppressed; D3's benchmark-freshness
+   limit does not set a topologies value and none is invented
+   here.
 
 ## 11. Sign-off
 
