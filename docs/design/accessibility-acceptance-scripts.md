@@ -1,7 +1,8 @@
 # Accessibility acceptance test scripts — six sections (phase 2)
 
 Owner: Quantum UI Lead — UI/UX. Evidence base: live `dev`
-`4c782e9` (2026-12-28), merged panel code only; open PRs are
+`f662e58` rechecked 2026-12-28 (design docs unchanged since
+`4c782e9`), merged panel code only; open PRs are
 pending and earn no credit. Companions:
 [`accessibility-standard.md`](./accessibility-standard.md) (#106,
 A11Y-1…13), [`keyboard-focus-audit.md`](./keyboard-focus-audit.md)
@@ -68,7 +69,18 @@ focus loss to `<body>`, zero keyboard-only dead ends.
    tier focuses the input; confirming with keyboard announces the
    result (S4) and focus lands on the updated row or list heading.
 4. Repeat on mobile width: drawer behaves as a modal dialog.
-Pass: one `.ent-modal` contract everywhere (#122); the injected
+5. Agents only: open agent detail — it opens in the inline-end
+   detail drawer (D5 as amended by the DD1 verdict, 2026-12-28;
+   verdict already given, not pending). Focus lands on the drawer
+   heading or first control, Tab order is logical, Escape closes
+   the drawer and focus returns to the invoking row control. A
+   separate detail page or dialog-only detail is a fail; dialog
+   remains only for confirmation/limited forms. DD1 is a decision,
+   not an implementation claim: drawer shell and agent-detail
+   connection are Frontend #1, Frontend #2 connects drawers only
+   in its own sections.
+Pass: one `.ent-modal` contract for confirmation/limited forms
+(#122) plus the DD1 drawer contract for agent detail; the injected
 `.mtb-modal` dialect (`meshtabs.js:1841`) is a fail until removed.
 
 ### S3 — Screen-reader names, roles, structure
@@ -156,7 +168,7 @@ until QA records device + OS in the evidence record.
 | Section | Must-open surfaces during S1–S8 |
 |---|---|
 | dashboard | KPI cards, traffic chart + table alternative, activity list, onboarding card dismiss/return |
-| agents | List + pager, add-agent wizard (3 steps + result), agent detail (D5: dialog-only — page drill-in today is a recorded fail), delete type-to-confirm |
+| agents | List + pager, add-agent wizard (3 steps + result), agent detail in the inline-end drawer (D5 as amended by DD1 — page drill-in or dialog-only detail today is a recorded fail until Frontend #1 connects the drawer), delete type-to-confirm |
 | topologies | Graph canvas keyboard path (nodes/edges focusable, named), list fallback, weight edit wizard-only (D7) |
 | tunnels | 9-column table (sole `#tab-mtun` view), recommender chip + Apply (no auto-decide), stale marker with timestamp (D3) |
 | cores | ctunnel pinned first, install picker multi-select counts, uninstall danger tier (D11, ctunnel excluded) |
@@ -164,7 +176,7 @@ until QA records device + OS in the evidence record.
 
 ## 5. Readiness matrix (code audit, not execution)
 
-Scored from merged code on `dev` `4c782e9` only: ✓ ready to pass,
+Scored from merged code on `dev` `f662e58` only: ✓ ready to pass,
 ~ partial (script will find defects), ✗ blocked/failing by
 construction. This predicts runs; it is not a result.
 
@@ -179,7 +191,7 @@ construction. This predicts runs; it is not a result.
 
 Tally: **0 ✓ / 33 ~ / 15 ✗ of 48**. S4 fails everywhere (0/62 SC9
 keys wired, two toast systems), S5 fails everywhere (zero
-`forced-colors`), S2 fails in agents (`.mtb-modal` + D5 drill-in),
+`forced-colors`), S2 fails in agents (`.mtb-modal` + D5/DD1 drill-in, drawer not yet connected),
 S6 fails where columns hide or 620px tables ship. No section is
 ready to pass a full script today; that is the honest baseline QA
 executes against.
@@ -190,7 +202,7 @@ executes against.
 |---|---|---|
 | AX1 | Close both P0s (G1 danger focus, G2 `aria-busy`) before any pass is recorded | Frontend #1 |
 | AX2 | Skip link + landmark/heading sweep (S1/S3) | Frontend #1, #2 adoption |
-| AX3 | Single `.ent-modal` contract; remove `.mtb-modal`; D5 agent detail verdict | Frontend #1/#2, manager verdict |
+| AX3 | Single `.ent-modal` contract for confirmation/limited forms; remove `.mtb-modal`; connect agent-detail inline-end drawer per DD1 verdict (already given 2026-12-28) | Frontend #1 (drawer shell + agent connection), Frontend #2 own sections only, UI/UX text/acceptance, QA verify |
 | AX4 | Wire 62 SC9 `state.*` keys + `tuNoVitals`; one toast/live system (S4) | Frontend #1/#2, UI/UX text |
 | AX5 | `forced-colors` layer with system colours (S5) | Frontend #1 |
 | AX6 | Reflow: remove 620px tables and column hiding (S6) | Frontend #2 |
