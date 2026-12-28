@@ -3111,3 +3111,72 @@ html[dir="rtl"] .mtb-del-warn-i{translate:none}
 .mtb-del-type{display:flex;align-items:center;gap:var(--sp-2);color:var(--tx)}
 #mtbAgDelName{height:48px;margin-top:var(--sp-3);border-radius:var(--r-md);font-size:var(--fs-h4)}
 .mtb-del-type-i{width:24px;height:24px;flex:none;color:var(--ac);display:inline-flex;align-items:center;justify-content:center}
+
+/* Dashboard G8 slice 20: mtb delete/edit/update/pager rules moved from JS, tokenized. */
+.mtb-del-type-i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-del-panel{display:flex;align-items:center;gap:var(--sp-3);border:1px solid var(--ln);border-radius:var(--r-lg);background:color-mix(in srgb, var(--tx) 4%, transparent);padding:var(--sp-4) var(--sp-4);margin:2px 0 var(--sp-3)}
+.mtb-del-foot-hint{display:inline-flex;align-items:center;gap:var(--sp-3);margin-inline-end:auto;color:var(--tx2);font-size:var(--fs-small);min-width:0}
+.mtb-del-foot-hint-ico{width:22px;height:22px;border-radius:50%;border:1px solid color-mix(in srgb, var(--ac) 45%, transparent);background:color-mix(in srgb, var(--ac) 10%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mtb-del-foot-hint-ico svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+@media (max-width:760px){.mtb-del-modal .mtb-del-foot-hint{display:none}}
+.mtb-del-idcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.mtb-del-k{margin:0;font-size:var(--fs-small);color:var(--tx2)}
+.mtb-del-nmrow{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap}
+.mtb-del-name{font-size:var(--fs-h2);color:var(--tx);font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;letter-spacing:.02em}
+.mtb-del-copy{height:44px;min-width:44px;padding-inline:var(--sp-4);border-radius:var(--r-md);border:1px solid color-mix(in srgb, var(--ac) 40%, transparent);background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);cursor:pointer;flex:none;font-size:var(--fs-body);font-weight:600;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .15s, border-color .15s, box-shadow .15s}
+.mtb-del-copy.done{border-color:color-mix(in srgb, var(--ok) 55%, transparent);background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}
+.mtb-del-copy:hover{background:color-mix(in srgb, var(--ac) 20%, transparent);border-color:color-mix(in srgb, var(--ac) 60%, transparent);box-shadow:0 0 14px color-mix(in srgb, var(--ac) 25%, transparent)}
+.mtb-del-copy svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-del-modal .mtb-acts .quantum-btn,.mtb-ed-modal .mtb-acts .quantum-btn{min-height:48px;border-radius:var(--r-lg);font-size:var(--fs-h4);padding-inline:var(--sp-6);display:inline-flex;align-items:center;gap:var(--sp-3)}
+.mtb-acts [data-mtb-close]{margin-inline-end:auto}
+.mtb-del-modal .mtb-acts .quantum-btn svg,.mtb-ed-modal .mtb-acts .quantum-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-del-modal .tc-title{font-size:var(--fs-h3);translate:0 -1px}
+.mtb-del-inwrap{display:flex;align-items:center;gap:var(--sp-2)}
+.mtb-del-inwrap .quantum-input{flex:1;min-width:0;}
+.mtb-del-paste{flex:none;width:32px;height:32px;padding:0;border-radius:var(--ctl-r);border:1px solid color-mix(in srgb, var(--ac) 40%, transparent);background:color-mix(in srgb, var(--ac) 10%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.mtb-del-paste svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-del-paste:hover{border-color:var(--ac);background:color-mix(in srgb, var(--ac) 20%, transparent)}
+.mtb-del-badge svg{width:18px;height:18px}
+.mtb-ed-modal{width:min(640px,92vw)}
+.mtb-modal-badge{width:44px;height:44px;border-radius:var(--r-md);border:1px solid color-mix(in srgb, var(--ac) 50%, transparent);background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 0 14px color-mix(in srgb, var(--ac) 22%, transparent)}
+.mtb-modal-badge svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-ed-panel{border:1px solid var(--ln);border-radius:var(--r-lg);background:color-mix(in srgb, var(--tx) 4%, transparent);padding:var(--sp-4) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-4)}
+.mtb-ed-row{display:flex;flex-direction:column;gap:var(--sp-2)}
+.mtb-ed-k{font-size:var(--fs-body);color:var(--tx);font-weight:600;display:flex;align-items:center;gap:var(--sp-1);margin:0}
+.mtb-ed-req{color:var(--er);font-style:normal;font-weight:700}
+.mtb-ed-rev-r{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);border-bottom:1px dashed var(--ln);padding-bottom:var(--sp-2)}
+.mtb-ed-rev-r span{color:var(--tx2);font-size:var(--fs-small)}
+.mtb-ed-rev-r b{color:var(--tx);font-size:var(--fs-h4)}
+.mtb-upd-k{display:flex;align-items:center;gap:var(--sp-2);color:var(--tx);font-size:var(--fs-body);font-weight:600;margin-top:var(--sp-1)}
+.mtb-upd-k svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;color:var(--ac)}
+.mtb-field-end{position:absolute;inset-inline-end:16px;width:18px;height:18px;color:var(--ac);pointer-events:none;display:inline-flex}
+.mtb-field-end svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.mtb-upd-info{display:flex;align-items:flex-start;gap:var(--sp-3);border:1px solid color-mix(in srgb, var(--ac) 35%, transparent);background:color-mix(in srgb, var(--ac) 8%, transparent);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);margin:var(--sp-1) 0 var(--sp-2)}
+.mtb-upd-ico{width:22px;height:22px;flex:none;color:var(--ac);display:inline-flex}
+.mtb-upd-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.mtb-upd-info-tx{font-size:var(--fs-small);color:var(--tx2);line-height:1.6}
+.mtb-upd-modal .mtb-field .quantum-input{padding-inline-start:16px;height:50px;border-radius:var(--r-lg)}
+.tc-header .mtb-wiz-hero{flex-wrap:nowrap;align-items:center}
+.mtb-agtx{display:flex;flex-direction:row;align-items:baseline;gap:var(--sp-2)}
+.mtb-agtx b{font-size:var(--fs-h2);color:var(--tx);line-height:1.15}
+.mtb-agtx span{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-topocdd{display:inline-flex;min-width:0}
+.mtb-topocdd .mtb-cdd-btn{min-height:26px;padding:3px var(--sp-3);gap:var(--sp-2);font-size:var(--fs-small);border-radius:999px;background:color-mix(in srgb, var(--ac) 12%, transparent);border-color:color-mix(in srgb, var(--ac) 30%, transparent);color:var(--ac)}
+.mtb-topocdd .mtb-cdd-pop{inset-inline-end:0;inset-inline-start:auto;min-width:160px;max-height:180px}
+.mtb-topoitem{cursor:default;font-size:var(--fs-small);color:var(--tx)}
+.mtb-topoitem:hover{background:none}
+.mtb-pager2{justify-content:space-between}
+html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
+.mtb-pg-size{display:flex;align-items:center;gap:var(--sp-3)}
+.mtb-pg-size .mtb-cdd-btn{min-height:32px;padding:var(--sp-1) var(--sp-3);gap:var(--sp-2);font-size:var(--fs-small)}
+.mtb-pg-size .mtb-cdd-pop{inset-inline-start:0;inset-inline-end:auto;min-width:70px;top:auto;bottom:calc(100% + 6px)}
+.mtb-pg-szlbl{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-pg-nav{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+.mtb-pg-navbtn{display:inline-flex;align-items:center;gap:var(--sp-2);height:var(--ctl-icon);padding:0 var(--sp-3);border-radius:var(--r-sm);border:0;background:none;color:var(--tx2);font-size:var(--fs-small);cursor:pointer}
+.mtb-pg-navbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-pg-navbtn:hover:not(:disabled){color:var(--ac)}
+.mtb-pg-navbtn:disabled{opacity:var(--ctl-disabled-opacity);cursor:not-allowed}
+.mtb-pg-dots{color:var(--tx2);font-size:var(--fs-small);padding:0 2px}
+.mtb-th{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.mtb-th svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.mtb-dest{display:flex;align-items:flex-start;gap:var(--sp-2);min-width:0}
