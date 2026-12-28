@@ -1687,14 +1687,14 @@
             <div class="topo-stat topo-stat-ok" role="listitem"><span class="topo-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 14.5l5-5"/><path d="M11 7l1.8-1.8a3.6 3.6 0 0 1 5.1 5.1L16 12.2"/><path d="M13 17l-1.8 1.8a3.6 3.6 0 0 1-5.1-5.1L8 11.8"/></svg></span><div class="topo-stat-tx"><span class="topo-stat-k" data-i18n="topology_stat_with">With tunnels</span><span class="topo-stat-v" id="topoStatWith">0</span></div></div>
             <div class="topo-stat topo-stat-warn" role="listitem"><span class="topo-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span><div class="topo-stat-tx"><span class="topo-stat-k" data-i18n="topology_stat_without">Without tunnels</span><span class="topo-stat-v" id="topoStatWithout">0</span></div></div>
           </div>
-          <div class="topo-list-tools ent-filter-bar">
+          <div class="topo-list-tools">
             <div class="topo-searchbox">
               <svg class="topo-search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5L16.7 16.7"/></svg>
               <input type="search" id="topologySearch" name="topology-search" class="quantum-input topo-search" data-i18n-ph="topology_search_ph" placeholder="Search topology name, server or IP..." aria-label="Search topology name, server or IP..." data-i18n-aria="topology_search_ph" autocomplete="off" autocapitalize="none" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore readonly aria-autocomplete="none">
             </div>
             <div class="topo-status-filter">
               <svg class="topo-filter-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"/></svg>
-              <select id="topologyStatusFilter" class="quantum-input quantum-select topo-filter" aria-label="Filter by status">
+              <select id="topologyStatusFilter" class="quantum-input topo-filter" aria-label="Filter by status">
                 <option value="all" data-i18n="topology_filter_all">All statuses</option>
                 <option value="with" data-i18n="topology_filter_with">With tunnels</option>
                 <option value="without" data-i18n="topology_filter_without">Without tunnels</option>
@@ -1702,13 +1702,13 @@
             </div>
             <div class="topo-status-filter">
               <svg class="topo-filter-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9z"/></svg>
-              <select id="topologyCountryFilter" class="quantum-input quantum-select topo-filter" aria-label="Filter by country">
+              <select id="topologyCountryFilter" class="quantum-input topo-filter" aria-label="Filter by country">
                 <option value="all" data-i18n="topology_filter_countries">All countries</option>
               </select>
             </div>
             <div class="topo-status-filter" id="topologyDcFilterBox">
               <svg class="topo-filter-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-              <select id="topologyDcFilter" class="quantum-input quantum-select topo-filter" aria-label="Filter by datacenter">
+              <select id="topologyDcFilter" class="quantum-input topo-filter" aria-label="Filter by datacenter">
                 <option value="all" data-i18n="topology_filter_dcs">All datacenters</option>
               </select>
             </div>
@@ -1747,12 +1747,12 @@
         </div>
         <div class="tunnel-card" id="topologyDetailCard" hidden>
           
-          <div class="tc-header topo-map-head"><span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span><p class="tc-title card-title" data-i18n="topology_map_t">Topology map</p><button type="button" id="topoMapAddAgentBtn" class="quantum-btn quantum-btn-primary" data-i18n="agents_add" style="margin-inline-start:auto">Add agent</button></div>
+          <div class="tc-header topo-map-head"><span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span><p class="tc-title" data-i18n="topology_map_t">Topology map</p><button type="button" id="topoMapAddAgentBtn" class="quantum-btn quantum-btn-primary" data-i18n="agents_add" style="margin-inline-start:auto">Add agent</button></div>
           <div id="topologyGraph"></div>
         </div>
         <div class="tunnel-card" id="topologyTunnelsCard" hidden>
           <div class="tc-header u-flex-wrap-gap8">
-            <span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.1 0l2.1-2.1a5 5 0 00-7.1-7.1L10.9 5"/><path d="M14 11a5 5 0 00-7.1 0L4.8 13.1a5 5 0 007.1 7.1L13.1 19"/></svg></span><p class="tc-title card-title" data-i18n="topo_tunnels_t">Established tunnels</p>
+            <span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.1 0l2.1-2.1a5 5 0 00-7.1-7.1L10.9 5"/><path d="M14 11a5 5 0 00-7.1 0L4.8 13.1a5 5 0 007.1 7.1L13.1 19"/></svg></span><p class="tc-title" data-i18n="topo_tunnels_t">Established tunnels</p>
             <span class="badge dim" id="topologyTunnelsCount">—</span>
             <span class="u-flex-1"></span>
             <button type="button" class="quantum-btn quantum-btn-primary u-btn-30" id="topologyAddTunnelBtn2" hidden>+ <span data-i18n="tunnels_new">New Tunnel</span></button>
@@ -1774,7 +1774,7 @@
             <span class="u-flex-1"></span>
             <button type="button" class="quantum-btn quantum-btn-primary u-btn-30" id="tunnelsAddBtn">+ <span data-i18n="tunnels_new">New Tunnel</span></button>
           </div>
-          <div class="ent-tbl-wrap" role="region" aria-label="Tunnels" tabindex="0"><div class="tnl-table" role="table" aria-label="Tunnels">
+          <div class="tnl-table" role="table" aria-label="Tunnels">
             <div class="tnl-head" role="row">
               <span data-i18n="tunnels_col_name">Name</span>
               <span data-i18n="tunnels_col_ip">Server address</span>
@@ -1784,13 +1784,13 @@
               <span class="tnl-head-acts" data-i18n="tunnels_col_acts">Actions</span>
             </div>
             <div id="tunnelsList" role="rowgroup"></div>
-          </div></div>
+          </div>
           <div class="qs-hint u-mt-8" data-i18n="tunnels_hint2">Click a tunnel's name to open its full settings — status details, carrier, health and every action.</div>
         </div>
         <!-- empty / hint slot for the tunnels table (no tunnel status card in list mode) -->
         <!-- Matrix tunnel detail (View on the Matrix row): content rendered from /api/matrix/status -->
         <div class="tunnel-card" id="matrixDetailCard" hidden>
-          <div class="tc-header"><p class="tc-title card-title">Matrix tunnel</p><span class="status-indicator" id="mxDot"><span class="dot"></span><span id="mxDotTxt">—</span></span></div>
+          <div class="tc-header"><p class="tc-title">Matrix tunnel</p><span class="status-indicator" id="mxDot"><span class="dot"></span><span id="mxDotTxt">—</span></span></div>
           <div id="matrixDetailBody"></div>
         </div>
         <!-- action output lives at tab level so table-row actions can show it too -->
@@ -2080,7 +2080,7 @@
             <span class="eng-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)"/></svg></span>
             <p class="tc-title card-title" data-i18n="eng_title">Cores</p>
           </div>
-          <div class="eng-tools ent-filter-bar">
+          <div class="eng-tools">
             <div class="eng-search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
               <input id="engSearch" class="quantum-input" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
@@ -3099,12 +3099,12 @@
       </section>
       <!-- Tab: Carrier Benchmark & Auto-Pilot -->
       <section id="tab-benchmark" role="tabpanel" hidden>
-        <div class="tunnel-card ent-card u-mb-20" role="region" aria-labelledby="benchTitle">
+        <div class="tunnel-card u-mb-20">
           <div class="tc-header u-bb-ln u-pb-16 u-mb-16">
             <div class="bw-hero">
               <span class="bw-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 18l4-8 4 4 3-6 5 10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.6"/></svg></span>
               <div>
-                <span class="tc-title card-title" id="benchTitle" data-i18n="bench_wiz_title">Pair Benchmark</span>
+                <span class="tc-title card-title" data-i18n="bench_wiz_title">Pair Benchmark</span>
                 <div class="qs-hint u-mt-4" data-i18n="bench_wiz_sub">Compare installed CTunnel methods between two enrolled topology members.</div>
                 <div class="bw-hero-note" data-i18n="bench_wiz_note">Active measurement requires consent from both endpoints; cleanup must be acknowledged separately by each.</div>
               </div>
@@ -3113,9 +3113,9 @@
           </div>
           <div id="benchWizard"></div>
         </div>
-        <div class="tunnel-card ent-card u-mb-20" id="benchHistCard" role="region" aria-labelledby="benchHistTitle" hidden>
+        <div class="tunnel-card u-mb-20" id="benchHistCard" hidden>
           <div class="tc-header u-bb-ln u-pb-16 u-mb-16">
-            <p class="tc-title card-title" id="benchHistTitle" data-i18n="bench_hist_t">Previous tests</p>
+            <p class="tc-title card-title" data-i18n="bench_hist_t">Previous tests</p>
             <span class="badge dim" id="benchHistN">—</span>
             <span class="u-flex-1"></span>
             <span class="qs-hint" data-i18n="bench_hist_d">The last ten runs, newest first.</span>
