@@ -40,7 +40,11 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	lat := uiLatencyMap()
 	members, _ := h.TopologyMembers(topoID)
 	tunnels := mustListTunnels(h.Store, topoID)
-	pcts := h.uiResolvedPercents(topoID, tunnels, verdicts) // once, not per row
+	pcts, perr := h.uiResolvedPercents(topoID, tunnels, verdicts) // once, not per row
+	if perr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "resolved percents"}, perr.Error())
+		return
+	}
 
 	iranRows, foreignRows := []map[string]any{}, []map[string]any{}
 	allRows := []map[string]any{}
@@ -288,7 +292,12 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	tw, _ := h.WeightFor(topo.ID, t.LocalServerID, t.RemoteServerID, t.ID)
 	resolved := any(nil)
-	if p := h.uiResolvedPercents(topo.ID, mustListTunnels(h.Store, topo.ID), verdicts)[t.ID]; p > 0 {
+	pcts, perr := h.uiResolvedPercents(topo.ID, mustListTunnels(h.Store, topo.ID), verdicts)
+	if perr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "resolved percents"}, perr.Error())
+		return
+	}
+	if p := pcts[t.ID]; p > 0 {
 		resolved = p
 	}
 	writeJSON(w, map[string]any{
@@ -406,7 +415,11 @@ func handleUITunnelWeight(w http.ResponseWriter, r *http.Request) {
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "weight"}, err.Error())
 		return
 	}
-	pcts := h.uiResolvedPercents(topo.ID, mustListTunnels(h.Store, topo.ID), uiVerdictsFn())
+	pcts, perr := h.uiResolvedPercents(topo.ID, mustListTunnels(h.Store, topo.ID), uiVerdictsFn())
+	if perr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "resolved percents"}, perr.Error())
+		return
+	}
 	writeJSON(w, map[string]any{
 		"status": "ok", "tunnel": key, "weight": weight,
 		"resolved_percent": pcts[t.ID],
