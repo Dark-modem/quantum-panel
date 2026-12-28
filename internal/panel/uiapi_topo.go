@@ -50,7 +50,11 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	for _, t := range tunnels {
 		ids = append(ids, t.ID)
 	}
-	_, billable, _ := h.RangeUsageDetailed(ids, now-now%86400, now)
+	_, billable, uerr := h.RangeUsageDetailed(ids, now-now%86400, now)
+	if uerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "topology usage"}, uerr.Error())
+		return
+	}
 	for _, sid := range members {
 		sv, err := h.GetServer(sid)
 		if err != nil {
