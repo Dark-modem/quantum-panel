@@ -1,12 +1,12 @@
 # Quantum Panel — Section Spec Alignment Re-audit
 
-Owner: Quantum UI Lead — UI/UX. Evidence: merged `dev` `4c782e9`
-(2026-12-28; dev moves fast). Open PRs were checked and treated as
+Owner: Quantum UI Lead — UI/UX. Evidence: merged `dev` rechecked live at `f662e58`
+(2026-12-28; dev moves fast; design docs unchanged since `4c782e9`). Open PRs were checked and treated as
 pending with no credit. This audits spec-to-decision alignment only;
 it claims no implementation. Real screenshots: **0/108**, no visual
 sign-off.
 
-## 1. Matrix — 6 sections × 8 checks = 48: 40 pass / 7 partial / 1 fail
+## 1. Matrix — 6 sections × 8 checks = 48: 39 pass / 8 partial / 1 fail
 
 Checks: C1 applicable D1–D12 verdicts recorded correctly; C2 Q1–Q6
 (dashboard) / SC9 one-copy-system verdict recorded; C3 #77 `state.*`
@@ -18,7 +18,7 @@ work still cited as pending).
 | section | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 |
 |---|---|---|---|---|---|---|---|---|
 | dashboard | P | P | P | ~ | P | P | P | F |
-| agents | P | ~ | P | P | P | P | P | P |
+| agents | ~ | ~ | P | P | P | P | P | P |
 | topologies | P | ~ | P | P | P | P | P | P |
 | tunnels | P | ~ | P | P | P | P | P | P |
 | cores | P | ~ | P | P | P | P | P | P |
@@ -29,8 +29,10 @@ work still cited as pending).
 - D1–D12 verdicts all recorded 2026-12-28
   (`open-design-decisions.md:32,61,88,112,132,152,174,194,213,235,256,278`):
   no bulk, Backend pending, stale style not suppression, agents fixed
-  order, dialog-only detail, force-directed graph, wizard-only weight,
-  no templates, conditional start/stop, fixed 7d/30d, conditional
+  order, inline-end detail drawer for agent detail (D5 as amended by
+  the DD1 verdict, 2026-12-28; separate detail page removed, dialog
+  only for confirmation/limited forms), force-directed graph,
+  wizard-only weight, no templates, conditional start/stop, fixed 7d/30d, conditional
   non-ctunnel uninstall, fixed cadence + stale style. No threshold
   invented anywhere.
 - Dashboard records D1/D4 scope and Q1–Q6 (`dashboard-spec.md:36,278-309`),
@@ -39,9 +41,17 @@ work still cited as pending).
   evidence (`:291-296`). Fail C8: #184/#177 still cited pending
   (`:19-22,228,296`) although both merged; `i18n-copy-pack-dashboard.md:8-15`
   has the same stale pending references.
-- Agents: D1/D4/D5/D2 (`agents-design-spec.md:59-62,155,225-237`),
+- Agents: D1/D4/D2 (`agents-design-spec.md:59-62,155,225-237`),
   Pending `info`/Unknown `dim` (`:69`), #77 verbatim (`:145`),
-  Frontend #1 implementation, UI/UX acceptance (`:20-21`).
+  Frontend #1 implementation, UI/UX acceptance (`:20-21`). Partial
+  C1: D5 was amended by the DD1 verdict (2026-12-28) to an
+  inline-end detail drawer, but the merged agents spec and
+  `open-design-decisions.md` still record dialog-only detail;
+  alignment is recorded in pending PRs #309/#310 (not merged, no
+  credit). DD1 is a decision, not an implementation claim: drawer
+  shell and agent-detail connection are Frontend #1, Frontend #2
+  connects drawers only in its own sections, UI/UX owns text and
+  acceptance, QA verifies.
 - Topologies: D6/D7/D8/D2 (`topologies-design-spec.md:80,122,146,184,269-280`),
   #77 verbatim (`:173`), Frontend #2 (`:21`).
 - Tunnels: D1/D2/D3/D9/D10 (`tunnels-design-spec.md:16-18,150,191-196,232`),
@@ -73,10 +83,11 @@ work still cited as pending).
 | SA3 | Q3 tunnels wording only after Backend semantics evidence | Backend, then UI/UX |
 | SA4 | Benchmark stacked execution vs 620px shipped table | Frontend #1 |
 | SA5 | Keep D4 agents-only; tunnels sorting stays, agents sorting stays forbidden | Frontend #1/#2, QA verify |
+| SA6 | Land DD1 alignment (#309 agents spec, #310 decisions) so merged docs stop recording dialog-only agent detail; no detail page returns | UI/UX text, Frontend #1 drawer, QA verify |
 
 ## 4. Acceptance
 
-Re-score after SA1/SA2 merge and after first Frontend implementation
+Re-score after SA1/SA2/SA6 merge and after first Frontend implementation
 wave; denominator stays 48. QA verifies D1/D4/SC9 by grep (no bulk,
 no agents sort, zero dead/missing copy keys) and the 108-screenshot
 matrix. Until then screenshots remain 0/108 and no sign-off is claimed.
