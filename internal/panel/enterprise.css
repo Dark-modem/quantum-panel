@@ -2781,3 +2781,22 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-agent-card input{position:absolute;opacity:0;pointer-events:none}
 .mtb-agent-card:hover{border-color:var(--ac-b30)}
 .mtb-agent-card.on{border-color:var(--ac);background:color-mix(in srgb, var(--ac) 8%, var(--sunk))}
+/* Dashboard G8 slice 4: mtb agent-card/chip/token rules moved from JS, tokenized. */
+.mtb-agc-ico{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--tx2)}
+.mtb-agc-ico .mtb-glob svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-agc-tx{display:flex;flex-direction:column;gap:var(--sp-1)}
+.mtb-agc-tx b{font-size:var(--fs-body);color:var(--tx)}
+.mtb-agc-tx i{font-style:normal;font-size:var(--fs-small);color:var(--tx2)}
+.mtb-chips{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-3)}
+.mtb-chip{padding:var(--sp-2) var(--sp-4);border-radius:999px;border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:var(--fs-small);cursor:pointer;transition:color .2s ease,border-color .2s ease}
+.mtb-chip:hover{color:var(--ac);border-color:var(--ac-b30)}
+.mtb-chip.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-token-ok{display:flex;align-items:center;gap:var(--sp-2);color:var(--ac);font-weight:600;font-size:var(--fs-body);margin:0 0 var(--sp-3);padding:var(--sp-3);border-radius:var(--ctl-r);border:1px solid color-mix(in srgb, var(--ac) 25%, transparent);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-outbox{border:1px solid var(--ln);border-radius:var(--r-md);background:var(--sunk);overflow:hidden;margin-bottom:var(--sp-3)}
+.mtb-outbox-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--ln);background:color-mix(in srgb, var(--tx) 3%, transparent)}
+.mtb-outbox-head span{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-outbox-body{padding:var(--sp-3)}
+.mtb-outbox-body code{display:block;direction:ltr;text-align:left;font-size:var(--fs-small);line-height:1.7;color:var(--tx);word-break:break-word;white-space:pre-wrap}
+.mtb-token-ok svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-cmd-row{display:flex;gap:var(--sp-2);align-items:flex-start}
+.mtb-cmd-row .mtb-token{flex:1}
