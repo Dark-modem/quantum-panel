@@ -17,11 +17,27 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().Unix()
 
-	dcs, _ := h.ListDatacenters()
-	servers, _ := h.ListServers()
-	agents, _ := h.ListAgents()
-	topos, _ := h.ListTopologies()
-	tunnels, _ := h.ListAllTunnels()
+	// Phase 1 dashboard skeleton contract: store failures surface as
+	// section errors instead of silent zero counts, so the UI can render
+	// an honest error state rather than fake empty data.
+	sectionErrors := []map[string]any{}
+	noteErr := func(section string, err error) {
+		if err != nil {
+			sectionErrors = append(sectionErrors, map[string]any{
+				"section": section, "code": "E-SYS-01", "message": err.Error(),
+			})
+		}
+	}
+	dcs, err := h.ListDatacenters()
+	noteErr("datacenters", err)
+	servers, err := h.ListServers()
+	noteErr("servers", err)
+	agents, err := h.ListAgents()
+	noteErr("agents", err)
+	topos, err := h.ListTopologies()
+	noteErr("topologies", err)
+	tunnels, err := h.ListAllTunnels()
+	noteErr("tunnels", err)
 
 	dcCounts := map[string]int{"iran": 0, "foreign": 0}
 	for _, d := range dcs {
@@ -114,7 +130,10 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		agentRef := func(m maxEntry) map[string]any {
+		agentRef := func(m maxEntry) any {
+			if m.agent == "" {
+				return nil // no agent reported yet: unknown, never a fake zero row
+			}
 			return map[string]any{"agent": m.agent, "name": m.name, "value": m.value}
 		}
 		avg := func(sum float64) any {
@@ -125,10 +144,10 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		}
 		res = map[string]any{
 			"agent_count": n,
-			"cpu_pct":     map[string]any{"sum": cpuSum, "avg": avg(cpuSum), "max": agentRef(cpuMax)},
-			"mem":         map[string]any{"sum_used_mb": memSum, "sum_total_mb": memTotSum, "avg_pct": avg(memPctSum), "max": agentRef(memMax)},
-			"disk":        map[string]any{"sum_used_gb": diskSum, "sum_total_gb": diskTotSum, "avg_pct": avg(diskPctSum), "max": agentRef(diskMax)},
-			"cores_total": coresSum,
+			"cpu_pct":     map[string]any{"sum": overviewSumOrNil(n, cpuSum), "avg": avg(cpuSum), "max": agentRef(cpuMax)},
+			"mem":         map[string]any{"sum_used_mb": overviewSumOrNil(n, memSum), "sum_total_mb": overviewSumOrNil(n, memTotSum), "avg_pct": avg(memPctSum), "max": agentRef(memMax)},
+			"disk":        map[string]any{"sum_used_gb": overviewSumOrNil(n, diskSum), "sum_total_gb": overviewSumOrNil(n, diskTotSum), "avg_pct": avg(diskPctSum), "max": agentRef(diskMax)},
+			"cores_total": overviewSumOrNil(n, coresSum),
 			"avg_load1":   avg(loadSum),
 			"max_uptime_s": func() any {
 				if n == 0 {
@@ -174,7 +193,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, map[string]any{
+	resp := map[string]any{
 		"generated_at": now,
 		"cached":       cacheAge > 5,
 		"counts": map[string]any{
@@ -195,5 +214,36 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		"alerts":                map[string]any{"open": alertsOpen},
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
-	})
+	}
+	resp["contract_version"] = 1
+	resp["data_state"] = overviewDataState(len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
+	resp["errors"] = sectionErrors
+	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
+	writeJSON(w, resp)
+}
+
+// overviewDataState is the dashboard skeleton state contract: "empty" when
+// nothing exists yet (render the empty state, not zeros as if measured),
+// "partial_error" when a section failed (render ready sections plus an
+// error state for the failed ones), otherwise "ready". Loading is the
+// client state before this response arrives; the API never fabricates
+// placeholder data for it.
+func overviewDataState(totalEntities, sectionErrorCount int) string {
+	if sectionErrorCount > 0 {
+		return "partial_error"
+	}
+	if totalEntities == 0 {
+		return "empty"
+	}
+	return "ready"
+}
+
+// overviewSumOrNil follows the same rule as the resources avg/max
+// entries: with no agent report yet a sum is unknown (null), never a
+// fake measured zero. agent_count stays a real 0.
+func overviewSumOrNil(reportingAgents int, sum float64) any {
+	if reportingAgents == 0 {
+		return nil
+	}
+	return sum
 }

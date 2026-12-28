@@ -6,8 +6,12 @@ package panel
 // architect-fixed schema:
 // methods:[{id,name,title,layer:'L2|L3|L4',transport,ipver,overhead,
 // needs_port,userspace,mikrotik,family}]). The panel fetches that manifest
-// per discovered core and passes methods[] through VERBATIM on the §2.22
-// rows — no reshaping, no validation beyond "it is a JSON array" — and
+// per discovered core and serves methods[] on the §2.22 rows with one
+// normalization (phase 1 piece 3): every method `id` is a JSON string —
+// numeric manifest ids become their decimal string — so consumers never
+// cope with numeric-vs-string ids. Every other field passes through
+// verbatim, and a malformed methods[] (non-object row, non-scalar id)
+// fails the manifest read honestly instead of landing silently. It also
 // wires the method-probe board's manifest join (§2.23.1): every manifest
 // method id becomes a board row under its core when BOTH agents' engine
 // catalogs agree on the core.
@@ -76,8 +80,8 @@ var coresManifestFetcher = func(core string) ([]byte, error) {
 }
 
 // coresManifestCacheEntry is one core's cached manifest view. Methods is
-// the VERBATIM methods[] JSON (nil = the manifest does not publish one,
-// has not been fetched yet, or is unreachable — the row renders null,
+// the methods[] JSON with ids normalized to strings (nil = the manifest
+// does not publish one, has not been fetched yet, or is unreachable — the row renders null,
 // never a guessed shape; Err distinguishes the failure). License and
 // Upstream are the manifest's own informational lines, passed through
 // VERBATIM ("" = the manifest does not publish the field or the manifest
@@ -163,10 +167,13 @@ func dropCoresManifestCache() {
 var coresManifestDropAt time.Time
 
 // parseCoresManifest extracts methods[] plus the informational
-// license/upstream lines from a manifest body — verbatim; the only
-// validation is "the manifest is JSON" and "methods is a JSON array".
-// A parse failure returns "" for license/upstream too: a failed read
-// never half-lands.
+// license/upstream lines from a manifest body. license/upstream are
+// verbatim; methods[] rows keep every field verbatim except `id`, which
+// is normalized to a JSON string (numeric ids become their decimal
+// string) — the typed methods contract. A malformed methods[] (not an
+// array, a non-object row, a non-scalar id) is an honest error, never a
+// silent passthrough. A parse failure returns "" for license/upstream
+// too: a failed read never half-lands.
 func parseCoresManifest(core string, body []byte) (methods json.RawMessage, license, upstream string, err error) {
 	var manifest struct {
 		Methods  json.RawMessage `json:"methods"`
@@ -189,7 +196,45 @@ func parseCoresManifest(core string, body []byte) (methods json.RawMessage, lice
 	if len(probe) == 0 {
 		return nil, license, upstream, nil
 	}
-	return manifest.Methods, license, upstream, nil
+	methods, err = normalizeCoresMethods(core, probe)
+	if err != nil {
+		return nil, "", "", err
+	}
+	return methods, license, upstream, nil
+}
+
+// normalizeCoresMethods re-encodes manifest methods[] rows with a typed
+// id: a JSON string id stays as-is, a numeric id becomes its decimal
+// string, and every other field is carried verbatim (unknown fields
+// included, so future manifest vocabulary needs no panel change). A row
+// that is not a JSON object, or an id that is neither string nor number
+// (object/array/bool/null), is malformed and fails the whole manifest
+// read honestly. A row without an id keeps no id — never invented.
+func normalizeCoresMethods(core string, rows []json.RawMessage) (json.RawMessage, error) {
+	out := make([]map[string]json.RawMessage, 0, len(rows))
+	for i, raw := range rows {
+		var row map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &row); err != nil || row == nil {
+			return nil, fmt.Errorf("cores manifest %s: methods[%d] is not an object", core, i)
+		}
+		if idRaw, ok := row["id"]; ok {
+			idText := manifestMethodIDText(idRaw)
+			if idText == "" {
+				return nil, fmt.Errorf("cores manifest %s: methods[%d] id is not a string or number", core, i)
+			}
+			encoded, err := json.Marshal(idText)
+			if err != nil {
+				return nil, fmt.Errorf("cores manifest %s: methods[%d] id encode: %w", core, i, err)
+			}
+			row["id"] = encoded
+		}
+		out = append(out, row)
+	}
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		return nil, fmt.Errorf("cores manifest %s: methods encode: %w", core, err)
+	}
+	return encoded, nil
 }
 
 // coresEngineAlias maps an engine id to the cores-repo core folder name
@@ -221,9 +266,9 @@ func coresEngineOfCore(core string) string {
 }
 
 // coresManifestMethods is the method-board join's production
-// implementation: the verbatim manifest methods[] of one core, decoded
-// ONLY into the board's identity columns (the §2.22 passthrough itself
-// stays raw).
+// implementation: the manifest methods[] of one core (ids already
+// normalized to strings by parseCoresManifest), decoded ONLY into the
+// board's identity columns.
 //
 // BACKEND-45 fixes (found by the acceptance pass against the REAL landed
 // manifests): every live manifest publishes `id` as a JSON NUMBER (ctunnel
@@ -481,6 +526,64 @@ func coreRowInstalledOutdated(s *store.Store, core, latestVersion string) (strin
 	}
 	outdated := coresVersionCompare(installed, latestVersion) < 0
 	return installed, &outdated
+}
+
+// coreAgentVersion is one cell of the per-agent cores matrix (phase 1):
+// the version ONE enrolled agent reported for a core. Version/Outdated
+// are null when that agent reported nothing (or latest is unknown) —
+// the §2.20 honest-unknown rule, per agent instead of fleet-aggregated.
+type coreAgentVersion struct {
+	AgentID  string  `json:"agent_id"`
+	Version  *string `json:"version"`
+	Outdated *bool   `json:"outdated"`
+}
+
+// coreRowAgentVersions answers the per-agent matrix for one core row:
+// every enrolled agent, sorted by agent id, with the version it reported
+// (engine_status heartbeat row first, hello catalog fallback — the same
+// source preference as coresInstalledVersions, and the same core/engine
+// alias spellings). An agent that reported no installed version for the
+// core gets null/null, never another agent's version.
+func coreRowAgentVersions(s *store.Store, core, latestVersion string) []coreAgentVersion {
+	ags, err := s.ListAgents()
+	if err != nil {
+		return []coreAgentVersion{}
+	}
+	engine := coresEngineOfCore(core)
+	out := make([]coreAgentVersion, 0, len(ags))
+	for _, a := range ags {
+		version := ""
+		if rows, err := s.AgentEngines(a.ID); err == nil {
+			for _, r := range rows {
+				if (r.Engine == core || r.Engine == engine) && r.Installed && r.Version != "" {
+					if version == "" || coresVersionCompare(r.Version, version) > 0 {
+						version = r.Version
+					}
+				}
+			}
+		}
+		if version == "" {
+			for _, e := range agentHelloCatalogVersions(s, a.ID) {
+				if (e.Engine == core || e.Engine == engine) && e.Version != "" {
+					if version == "" || coresVersionCompare(e.Version, version) > 0 {
+						version = e.Version
+					}
+				}
+			}
+		}
+		cell := coreAgentVersion{AgentID: a.ID}
+		if version != "" {
+			v := version
+			cell.Version = &v
+			if latestVersion != "" {
+				outdated := coresVersionCompare(version, latestVersion) < 0
+				cell.Outdated = &outdated
+			}
+		}
+		out = append(out, cell)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AgentID < out[j].AgentID })
+	return out
 }
 
 // wireCoresManifestJoin connects the manifest cache to the method-probe

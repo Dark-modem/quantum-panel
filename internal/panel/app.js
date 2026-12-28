@@ -113,6 +113,22 @@ function stateError(msg, actionKey, compact) {
     + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
+// Shared button loading + form error wiring (gap review G9/G11).
+function setBtnLoading(btn, on) {
+  if (!btn) return;
+  if (on) { btn.dataset.w = btn.offsetWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
+  else { btn.removeAttribute('aria-busy'); btn.disabled = false; btn.style.minWidth = ''; }
+}
+function setFieldError(input, msg) {
+  if (!input) return;
+  const id = (input.id || 'field') + '-error';
+  let err = document.getElementById(id);
+  if (!msg) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); if (err) err.remove(); return; }
+  if (!err) { err = document.createElement('span'); err.id = id; err.className = 'qs-error'; input.after(err); }
+  err.textContent = msg;
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', id);
+}
 // Retry / action buttons re-run the loader that rendered them.
 const STATE_ACTIONS = {
   benchmark: () => loadBenchWizard(), logs: () => loadLogs(),
@@ -123,6 +139,8 @@ const STATE_ACTIONS = {
   kt: () => loadKernelTuning(),
   cores: () => loadCores(true),
   topologies: () => topologyReload(),
+  dashboard: () => refreshDash(),
+  chart: () => { if (window.__dashChartRetry) window.__dashChartRetry(); },
 };
 // Command output of a tunnel action, in a closable panel under the actions.
 function showActOut(title, text) {
@@ -2447,7 +2465,7 @@ async function refresh() {
     }
   } catch(e) {
     reportErr('status', e);
-    { const g0 = $('dashGrid'); if (g0) g0.classList.remove('dash-loading'); }
+    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
     const pc = $('peerCards');
     if (pc && !pc.children.length) pc.innerHTML = stateError(e.message, 'status');
     ok = false;
@@ -3147,7 +3165,8 @@ async function refreshDash() {
     const { matrix: mx, legacy: legacyConfigured, unset, state, role, on } = model;
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
-    { const g0 = $('dashGrid'); if (g0) g0.classList.remove('dash-loading'); }
+    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
+    { const de = $('dashError'); if (de) { de.hidden = true; de.innerHTML = ''; } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
     window._lastBagher = bObj;
@@ -3160,6 +3179,7 @@ async function refreshDash() {
       if (_tunnelDetail === 'matrix') renderMatrixDetail();
     }
     if (mx.enabled) { window._quantumEmpty = false; const c = $('onbCard'); if (c) c.hidden = true; }
+    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ title: tr('', 'No tunnel on this server yet'), msg: tr('', 'Set one up from the Setup tab. It takes about a minute on each server.'), actionKey: 'setup', actionLabel: tr('onb_go', 'Open Setup'), compact: true }); } }
     const g = d.gre || {}, f = d.frp || {};
     const iran = /iran|master/.test(role), foreign = /foreign/.test(role);
     const engine = engLabel(d.active_engine);
@@ -3516,7 +3536,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); /* keep old values; N/A already default */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true); } } /* keep old values, labelled by the error banner above */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
@@ -9043,7 +9063,7 @@ rsSync();
 // Accent presets (contrast-checked; see enterprise.css)
 // ============================================================
 const ACCENTS = [
-  ['blue', 'hsl(217 91% 60%)'], ['indigo', 'hsl(243 75% 62%)'], ['violet', 'hsl(265 83% 60%)'], ['rose', 'hsl(341 75% 50%)'],
+  ['blue', 'hsl(202 90% 65%)'], ['indigo', 'hsl(243 75% 62%)'], ['violet', 'hsl(265 83% 60%)'], ['rose', 'hsl(341 75% 50%)'],
   ['emerald', 'hsl(160 84% 36%)'], ['teal', 'hsl(178 80% 34%)'], ['orange', 'hsl(22 90% 46%)'],
 ];
 function accCurrent() { return document.documentElement.dataset.acc || 'blue'; }
@@ -12102,123 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.dash-topbar{display:flex;align-items:center;gap:10px;margin:0 0 12px}',
-    '.dash-upd{display:inline-flex;align-items:center;gap:8px;color:var(--tx2);font-size:13px}',
-    '.dash-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}',
-    '.dash-refresh svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.dash-refresh.spin svg{animation:dashSpin .8s linear infinite}',
-    '@keyframes dashSpin{to{transform:rotate(360deg)}}',
-    '.dkpi{grid-column:span 3;display:flex;flex-direction:column;gap:10px;min-width:0}',
-    '.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:6px;min-width:0;padding:11px 14px}',
-    '.dsum .tc-header{margin-bottom:0}',
-    '.dkpi-k{color:var(--tx2);font-size:13px}',
-    '.dkpi-val{font-size:26px;font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}',
-    '.dkpi-val.big{font-size:34px}',
-    '.dkpi-sub{color:var(--dim);font-size:12px;min-height:1em}',
-    '#dashGrid > .dkpi,#dashGrid > .dsum{position:relative;z-index:0;overflow:hidden;background:linear-gradient(150deg,color-mix(in srgb, var(--ac) 7%, var(--s1)) 0%,color-mix(in srgb, var(--ac) 3%, var(--s1)) 48%,color-mix(in srgb, var(--ac) 5%, var(--s1)) 100%) !important;border-color:color-mix(in srgb, var(--ac) 12%, var(--ln)) !important}',
-    '#dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}',
-    '#dashGrid > .dkpi::after,#dashGrid > .dsum::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;top:-28px;inset-inline-start:-28px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 22%, transparent) 0%, color-mix(in srgb, var(--ac) 7%, transparent) 72%)}',
-    '.mc-head{display:flex;align-items:center;gap:8px}',
-    '.mtb-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}',
-    '.mtb-detail-name{font-size:19px;font-weight:700;color:var(--tx);transform:translateY(3px)}',
-    '.mtb-kv-k{color:var(--tx2);font-size:12.5px;width:130px}',
-    '.mtb-acts-row{display:flex;gap:6px}',
-    '.mtb-act{width:var(--ctl-icon);height:var(--ctl-icon);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s ease,border-color .2s ease}',
-    '.mtb-act svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-    '@media (hover: hover){.mtb-act:hover{color:var(--ac);border-color:var(--ac-b30)}}',
-    '@media (hover: hover){.mtb-act-del:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}}',
-    '.mtb-act-view{color:var(--tx)}',
-    '@media (hover: hover){.mtb-act.mtb-act-view:hover{color:var(--tx);border-color:color-mix(in srgb, var(--tx) 40%, transparent)}}',
-    '.mtb-act-edit{color:var(--ac)}',
-    '@media (hover: hover){.mtb-act.mtb-act-edit:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}',
-    '.mtb-act-upd{color:var(--ok)}',
-    '@media (hover: hover){.mtb-act.mtb-act-upd:hover{color:var(--ok);background:color-mix(in srgb, var(--ok) 10%, transparent);border-color:color-mix(in srgb, var(--ok) 40%, transparent)}}',
-    '.mtb-act-ref{color:var(--ac)}',
-    '@media (hover: hover){.mtb-act.mtb-act-ref:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}',
-    '.mtb-act.mtb-act-busy svg{animation:mtbSpin .8s linear infinite}',
-    '@keyframes mtbSpin{to{transform:rotate(360deg)}}',
-    '.mtb-backbtn{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border:1px solid color-mix(in srgb, var(--ac) 38%, transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 14px color-mix(in srgb, var(--ac) 22%, transparent)}',
-    '.mtb-backbtn:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 18%, transparent);border-color:color-mix(in srgb, var(--ac) 60%, transparent);box-shadow:0 0 18px color-mix(in srgb, var(--ac) 35%, transparent)}',
-    '.mtb-backbtn svg{width:15px;height:15px}',
-    'html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}',
-    '.mtb-acts-kebab{display:none;color:var(--tx2)}',
-    '.mtb-acts-kebab svg{width:16px;height:16px}',
-    '.mtb-acts-pop{display:contents}',
-    '@media (max-width:760px){.mtb-acts-row{position:relative}' +
-      '.mtb-acts-kebab{display:inline-flex}' +
-      '.mtb-acts-row.open .mtb-acts-kebab{color:var(--ac);border-color:var(--ac-b30)}' +
-      '.mtb-acts-pop{display:none;position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:8;flex-direction:column;gap:6px;padding:8px;background:var(--sunk);border:1px solid var(--ln);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.5)}' +
-      '.mtb-acts-row.mtb-acts-up .mtb-acts-pop{top:auto;bottom:calc(100% + 6px)}' +
-      '.mtb-acts-row.open .mtb-acts-pop{display:flex}}',
-    '.mtb-act-del{color:var(--er);background:color-mix(in srgb, var(--er) 9%, transparent);border-color:color-mix(in srgb, var(--er) 26%, transparent)}',
-    '@media (hover: hover){.mtb-act.mtb-act-del:hover{color:var(--er);background:color-mix(in srgb, var(--er) 18%, transparent);border-color:color-mix(in srgb, var(--er) 45%, transparent)}}',
-    '.mtb-aglink{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}', // the shared row action supplies its keyboard and hover treatment
-    '.mtb-detail-head .quantum-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-dtl-head .quantum-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}',
-    '.mtb-upd-btn{display:inline-flex;align-items:center;gap:6px}',
-    '.mtb-upd-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
-    '.mtb-upd-k{font-weight:600;color:var(--tx);font-size:13px}',
-    '.mtb-upd-err{color:var(--er);font-size:12.5px}',
-    '.mtb-detail-head .mtb-act{width:36px;height:36px}',
-    '.mtb-agent-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}',
-    '.mtb-form .mtb-agent-card{position:relative;display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;border:1px solid var(--ln);background:var(--sunk);cursor:pointer;transition:border-color .2s ease,background .2s ease}',
-    '.mtb-agent-card input{position:absolute;opacity:0;pointer-events:none}',
-    '.mtb-agent-card:hover{border-color:var(--ac-b30)}',
-    '.mtb-agent-card.on{border-color:var(--ac);background:color-mix(in srgb, var(--ac) 8%, var(--sunk))}',
-    '.mtb-agc-ico{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--tx2)}',
-    '.mtb-agc-ico .mtb-glob svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-agc-tx{display:flex;flex-direction:column;gap:2px}',
-    '.mtb-agc-tx b{font-size:13px;color:var(--tx)}',
-    '.mtb-agc-tx i{font-style:normal;font-size:12.5px;color:var(--tx2)}',
-    '.mtb-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}',
-    '.mtb-chip{padding:7px 14px;border-radius:999px;border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:12.5px;cursor:pointer;transition:color .2s ease,border-color .2s ease}',
-    '.mtb-chip:hover{color:var(--ac);border-color:var(--ac-b30)}',
-    '.mtb-chip.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}',
-    '.mtb-token-ok{display:flex;align-items:center;gap:8px;color:var(--ac);font-weight:600;font-size:13px;margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb, var(--ac) 25%, transparent);background:color-mix(in srgb, var(--ac) 10%, transparent)}',
-    '.mtb-outbox{border:1px solid var(--ln);border-radius:12px;background:var(--sunk);overflow:hidden;margin-bottom:10px}',
-    '.mtb-outbox-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--ln);background:color-mix(in srgb, var(--tx) 3%, transparent)}',
-    '.mtb-outbox-head span{font-size:12.5px;color:var(--tx2)}',
-    '.mtb-outbox-body{padding:10px 12px}',
-    '.mtb-outbox-body code{display:block;direction:ltr;text-align:left;font-size:12.5px;line-height:1.7;color:var(--tx);word-break:break-word;white-space:pre-wrap}',
-    '.mtb-token-ok svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-cmd-row{display:flex;gap:8px;align-items:flex-start}',
-    '.mtb-cmd-row .mtb-token{flex:1}',
-    '.mtb-cdd{position:relative;display:inline-block;min-width:190px}',
-    '.mtb-cdd-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:var(--ctl-h);padding:0 var(--ctl-px);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);color:var(--tx);font-size:13px;cursor:pointer;transition:border-color .2s ease}',
-    '.mtb-cdd-btn:hover{border-color:var(--ac-b30)}',
-    '.mtb-cdd-arrow svg{width:14px;height:14px;fill:none;stroke:var(--tx2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-cdd-pop{position:absolute;top:calc(100% + 4px);inset-inline-start:0;min-width:100%;max-height:220px;overflow:auto;z-index:10;border-radius:10px;border:1px solid var(--ln);background:var(--s1);box-shadow:0 12px 40px rgba(0,0,0,.5);padding:4px}',
-    '.mtb-cdd-opt{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--tx);font-size:13px;line-height:28px;cursor:pointer;text-align:start}',
-    '.mtb-cdd-opt img{width:18px;height:13px;flex:none;margin:0 !important;border-radius:3px}', // uniform flag slot: every name starts at the same x
-    '.mtb-cdd-pop .mtb-cdd-opt{justify-content:flex-start !important; text-align:start !important}', // some shell rule centers these; the country list must stay left-aligned
-    '.topo-list-row .topo-cell-name{text-align:start !important}',
-    '.topo-list-row .topo-cell-name .topo-name{margin-inline:0 !important; justify-content:flex-start !important}',
-    '.mtb-cdd-opt img{width:20px;height:14px;object-fit:cover;display:block;flex:none;border-radius:2px}',
-    '.mtb-cdd-opt .mtb-globe-slot{display:inline-flex;width:20px;height:14px;align-items:center;justify-content:center;flex:none}', // the None option's globe rides the same 20×14 slot as the flags
-    '.mtb-cdd-opt .mtb-globe-slot svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}',
-    '.mtb-kv-tile{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--ln);border-radius:10px;background:var(--sunk);padding:10px 12px}',
-    '.mtb-kv-k2{font-size:12.5px;color:var(--tx2)}',
-    '.mtb-kv-v2{font-size:13.5px;font-weight:600;color:color-mix(in srgb, var(--tx2) 80%, var(--bg));display:flex;align-items:center}',
-    '.mtb-rowlist{display:flex;flex-direction:column}',
-    '.mtb-topo-row{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid color-mix(in srgb, var(--ln) 55%, transparent)}',
-    '.mtb-topo-row:last-child{border-bottom:0}',
-    '.mtb-topo-row > b{font-size:13px;color:var(--tx)}',
-    '.mtb-topo-role{font-size:12.5px;color:var(--tx2)}',
-    '.mtb-topo-peers{margin-inline-start:auto;font-size:12.5px;color:var(--tx2)}',
-    '.mtb-eng-row{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid color-mix(in srgb, var(--ln) 55%, transparent)}',
-    '.mtb-eng-row:last-child{border-bottom:0}',
-    '.mtb-eng-row > b{font-size:13px;color:var(--tx)}',
-    '.mtb-eng-ver{margin:0;font-size:12.5px;color:var(--tx2)}',
-    '.mtb-body .dcard-title{display:inline-flex;align-items:center;gap:7px}',
-    '.mtb-body .dcard-title svg{width:15px;height:15px;fill:none;stroke:var(--ac);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}',
-    '.mtb-agstat{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
-    '.mtb-pager{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}',
-    '.mtb-pg-btn{min-width:var(--ctl-icon);height:var(--ctl-icon);padding:0 8px;border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:12.5px;cursor:pointer;transition:color .2s ease,border-color .2s ease}',
-    '.mtb-pg-btn:hover:not(:disabled){color:var(--ac);border-color:var(--ac-b30)}',
-    '.mtb-pg-btn.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}',
-    '.mtb-pg-btn:disabled{opacity:.45;cursor:default}',
-    '.mtb-pg-info{font-size:12.5px;color:var(--tx2);margin-inline-start:auto}',
     '.mtb-tcbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
     '.mtb-search{position:relative;display:flex;align-items:center;flex:1;min-width:180px;max-width:340px}',
     '.mtb-search svg{position:absolute;inset-inline-start:10px;width:15px;height:15px;fill:none;stroke:var(--tx2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}',
@@ -12602,7 +12505,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.ring-wrap.small{width:46px;height:46px}',
     '.ring-wrap.small .ring-track,.ring-wrap.small .ring-seg{stroke-width:4.4}',
     '.ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}',
-    '.dkpi-val.dv-big{font-size:24px}',
+    '.dkpi-val.dv-big{font-size:var(--fs-h2)}',
     '.badge-sub{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--tx2);background:var(--sunk);border:1px solid var(--ln);border-radius:99px;padding:2px 9px;width:fit-content;margin-top:4px}',
     '.dkpi-main{justify-content:space-between}',
     '.ring-wrap .ring-track{fill:none;stroke:color-mix(in srgb, var(--tx) 10%, transparent);stroke-width:5}',
@@ -12723,7 +12626,7 @@ window.loadClusterStatus = loadClusterStatus;
     '.tun-count b{font-size:30px;font-weight:700;color:var(--tx);line-height:1.1}',
     '.tun-count span{font-size:12px;color:var(--dim)}',
     '.li-dot.ir{background:var(--ac)}',
-    ':root{--dash-fo:#a66bfa;--dash-cpu:#34d399;--dash-ram:#38bdf8;--dash-disk:#f59e0b}',
+    ':root{--dash-fo:var(--sc2);--dash-cpu:var(--ok);--dash-ram:var(--sc1);--dash-disk:var(--wr)}',
     '.dkpi-chip.ic-cpu{color:var(--dash-cpu)}',
     '.dkpi-chip.ic-ram{color:var(--dash-ram)}',
     '.dkpi-chip.ic-disk{color:var(--dash-disk)}',
@@ -12772,8 +12675,8 @@ window.loadClusterStatus = loadClusterStatus;
     '.mtr-tip .tr2{display:flex;align-items:center;gap:8px;justify-content:space-between;white-space:nowrap}',
     '.mtr-tip .tr2 b{color:var(--tx);direction:ltr}',
     '.mtr-cross{stroke:var(--tx2);stroke-width:1;stroke-dasharray:3 3;opacity:.55}',
-    '@container dash (max-width:1100px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}',
-    '@container dash (max-width:700px){.dkpi,.dsum{grid-column:1/-1}}'
+    '@container dash (max-width:720px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}',
+    '@container dash (max-width:420px){.dkpi,.dsum{grid-column:1/-1}}'
   ].join('\n');
   document.head.appendChild(dashCss);
 
@@ -13086,11 +12989,11 @@ window.loadClusterStatus = loadClusterStatus;
       pushH(sysHist.cpu, cpu); pushH(sysHist.ram, ram); pushH(sysHist.disk, disk);
       saveHist();
       drawRing('ringCpu', cpu, 'var(--dash-cpu)');
-      drawSpark($('sparkCpu'), sysHist.cpu, '#34d399', 100);
+      drawSpark($('sparkCpu'), sysHist.cpu, 'var(--ok)', 100);
       drawRing('ringRam', ram, 'var(--dash-ram)');
-      drawSpark($('sparkRam'), sysHist.ram, '#38bdf8', 100);
+      drawSpark($('sparkRam'), sysHist.ram, 'var(--sc1)', 100);
       drawRing('ringDisk', disk, 'var(--dash-disk)');
-      drawSpark($('sparkDisk'), sysHist.disk, '#f59e0b', 100);
+      drawSpark($('sparkDisk'), sysHist.disk, 'var(--wr)', 100);
       // agents summary
       var onN = agc.online || 0, tot = onN + offN;
       drawDonut($('agDonut'), onN, offN);
@@ -13123,10 +13026,10 @@ window.loadClusterStatus = loadClusterStatus;
   // violet, download solid / upload dashed (mockup palette) --
   var mtrRange = '24h';
   var SERIES = [
-    { key: 'iran_dl', color: '#38bdf8', dash: null },
-    { key: 'iran_ul', color: '#38bdf8', dash: '7 5' },
-    { key: 'foreign_dl', color: '#a66bfa', dash: null },
-    { key: 'foreign_ul', color: '#a66bfa', dash: '7 5' }
+    { key: 'iran_dl', color: 'var(--sc1)', dash: null },
+    { key: 'iran_ul', color: 'var(--sc1)', dash: '7 5' },
+    { key: 'foreign_dl', color: 'var(--sc2)', dash: null },
+    { key: 'foreign_ul', color: 'var(--sc2)', dash: '7 5' }
   ];
   var mtrHidden = {}, mtrPoints = [];
   function serLabel(key) {
@@ -13134,8 +13037,8 @@ window.loadClusterStatus = loadClusterStatus;
     return { iran_dl: ir + ' · ' + dl, iran_ul: ir + ' · ' + ul, foreign_dl: fo + ' · ' + dl, foreign_ul: fo + ' · ' + ul }[key] || key;
   }
   function renderMtr(host, points) {
-    if (!points.length) { host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>'; return; }
-    var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = 260, pad = { l: 46, r: 18, t: 12, b: 34 };
+    if (!points.length) { host.innerHTML = stateEmpty({ title: tr('', 'No traffic data in this range'), msg: mtrSub(), compact: true }); return; }
+    var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = (window.innerWidth <= 640 ? 180 : 240), pad = { l: 46, r: 18, t: 12, b: 34 };
     var vis = SERIES.filter(function (s) { return !mtrHidden[s.key]; });
     var maxV = 1;
     points.forEach(function (p) { vis.forEach(function (s) { if (p[s.key] > maxV) maxV = p[s.key]; }); });
@@ -13216,6 +13119,7 @@ window.loadClusterStatus = loadClusterStatus;
     return t + ' ' + unit;
   }
   var mtrRequest = 0;
+  window.__dashChartRetry = function () { loadMtr(); };
   async function loadMtr() {
     var host = $('mtrChart'); if (!host) return;
     var request = ++mtrRequest;
@@ -13227,7 +13131,7 @@ window.loadClusterStatus = loadClusterStatus;
     } catch (e) {
       if (request !== mtrRequest) return;
       mtrPoints = [];
-      host.innerHTML = '<div class="ent-empty ent-empty-sm" role="status"><b>—</b></div>';
+      host.innerHTML = stateError(e.message, 'chart', true);
     }
   }
   function mtrRedraw() {
@@ -13297,9 +13201,9 @@ window.loadClusterStatus = loadClusterStatus;
       var xC = pad.l + bw * i + bw / 2, base = Hc - pad.b;
       var hI = h(ir[i]), hF = h(fo[i]);
       g += '<rect x="' + (xC - barW - 1).toFixed(1) + '" y="' + (base - hI).toFixed(1) + '" width="' + barW.toFixed(1) +
-        '" height="' + Math.max(1.5, hI).toFixed(1) + '" rx="1.5" fill="#38bdf8"/>';
+        '" height="' + Math.max(1.5, hI).toFixed(1) + '" rx="1.5" fill="var(--sc1)"/>';
       g += '<rect x="' + (xC + 1).toFixed(1) + '" y="' + (base - hF).toFixed(1) + '" width="' + barW.toFixed(1) +
-        '" height="' + Math.max(1.5, hF).toFixed(1) + '" rx="1.5" fill="#a66bfa" opacity=".85"/>';
+        '" height="' + Math.max(1.5, hF).toFixed(1) + '" rx="1.5" fill="var(--sc2)" opacity=".85"/>';
     }
     var step2 = Math.ceil(ir.length / 4);
     for (var i = 0; i < ir.length; i += step2) {

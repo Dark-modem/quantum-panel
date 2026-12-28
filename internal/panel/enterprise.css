@@ -24,8 +24,9 @@
 table.ent-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--ent-tbl-fs); }
 .ent-tbl thead th {
   position: sticky; top: 0; z-index: 1; background: var(--s2);
-  font-size: var(--ent-tbl-head-fs); font-weight: 700; letter-spacing: .07em;
-  text-transform: uppercase; color: var(--mu); text-align: start;
+  /* Sentence case, text only (design-standard §6.2): no uppercase headers. */
+  font-size: var(--ent-tbl-head-fs); font-weight: 500;
+  color: var(--mu); text-align: start;
   padding: var(--ent-tbl-py) var(--ent-tbl-px); border-bottom: 1px solid var(--ln2); white-space: nowrap;
 }
 .ent-tbl tbody td {
@@ -33,10 +34,11 @@ table.ent-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-
   vertical-align: middle; white-space: nowrap;
 }
 .ent-tbl tbody tr:last-child td { border-bottom: 0; }
-.ent-tbl tbody tr:is(:hover, :focus-within) > td { background: var(--sunk); }
+.ent-tbl tbody tr:is(:hover, :focus-within) > td { background: var(--s2); }
+body[data-t="light"] .ent-tbl tbody tr:is(:hover, :focus-within) > td { background: var(--s3); }
 .ent-row-action { padding: 0 var(--sp-1); background: transparent; border: 0; border-radius: var(--r-sm); color: var(--tx); font: inherit; font-weight: 650; text-align: start; }
 .ent-row-action:is(:hover, :focus-visible) { color: var(--ac); background: var(--ac-soft); }
-.ent-tbl td.num, .ent-tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ent-tbl td.num, .ent-tbl th.num { text-align: end; font-variant-numeric: tabular-nums; }
 .ent-tbl td.mono, .ent-tbl th.mono { font-family: var(--font-mono); font-size: var(--ent-code-fs); }
 .ent-tbl .rowlink { cursor: pointer; }
 .ent-tbl-wrap:focus-visible { outline: 2px solid var(--ent-focus); outline-offset: 2px; }
@@ -55,25 +57,29 @@ table.ent-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-
 /* ---------- modal (future confirm/edit dialogs) ---------- */
 .ent-modal-ov {
   position: fixed; inset: 0; z-index: 120; display: grid; place-items: center;
-  padding: 20px; background: var(--ent-modal-bg);
+  padding: var(--sp-4); background: var(--ent-modal-bg);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .ent-modal {
-  width: min(94vw, 520px); max-height: 88dvh; overflow: auto;
+  width: min(94vw, 520px); max-height: calc(100dvh - 2 * var(--sp-4)); overflow: auto;
   background: var(--s1); border: 1px solid var(--ln2); border-radius: var(--r-lg);
   box-shadow: var(--lift); animation: entPop .22s var(--spring) both;
 }
+/* Multi-field / wizard dialogs: one width modifier, not per-id overrides. */
+.ent-modal.ent-modal-wide { width: min(94vw, 640px); }
 @keyframes entPop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
-.ent-modal-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ln); }
+.ent-modal-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--ln); }
 .ent-modal-h b { color: var(--tx); font-size: var(--fs-h4); }
-.ent-modal-b { padding: 16px; display: grid; gap: 12px; }
-.ent-modal-f { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 14px 16px; border-top: 1px solid var(--ln); }
-.ent-x, .mtb-x { width: var(--ctl-h); height: var(--ctl-h); padding: 0; flex: none; border-radius: var(--ctl-r);
-  border: 1px solid color-mix(in srgb, var(--ent-ac, var(--ac)) 45%, transparent);
-  background: color-mix(in srgb, var(--ent-ac, var(--ac)) 8%, transparent);
-  color: var(--ent-ac, var(--ac)); cursor: pointer; font-size: 16px; line-height: 1;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--ent-ac, var(--ac)) 18%, transparent); transition: background .15s, border-color .15s, box-shadow .15s; }
-.ent-x:hover, .mtb-x:hover { background: color-mix(in srgb, var(--ent-ac, var(--ac)) 16%, transparent); border-color: var(--ent-ac, var(--ac)); color: var(--ent-ac, var(--ac)); box-shadow: 0 0 14px color-mix(in srgb, var(--ent-ac, var(--ac)) 30%, transparent); }
+.ent-modal-b { padding: var(--sp-4); display: grid; gap: var(--sp-3); }
+.ent-modal-f { display: flex; gap: var(--sp-2); justify-content: flex-end; flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--ln); }
+/* Shared icon button: 32px fine pointer, 44px coarse, no glow. */
+.ent-x, .mtb-x { width: var(--ctl-icon); height: var(--ctl-icon); padding: 0; flex: none; border-radius: var(--ctl-r);
+  border: 1px solid transparent; background: transparent;
+  color: var(--mu); cursor: pointer; font-size: 16px; line-height: 1;
+  transition: background var(--dur-fast), color var(--dur-fast); }
+.ent-x:hover, .mtb-x:hover { background: var(--s3); color: var(--tx); }
+.ent-x:focus-visible, .mtb-x:focus-visible { outline: 2px solid var(--ent-focus); outline-offset: 2px; }
+@media (pointer: coarse) { .ent-x, .mtb-x { width: var(--ctl-touch); height: var(--ctl-touch); } }
 
 /* ---------- Matrix setup: transport selection and read-only help ---------- */
 .mx-field-label { display: flex; align-items: center; gap: 7px; min-height: 28px; }
@@ -138,16 +144,16 @@ html[dir="rtl"] .ent-toast-life { transform-origin: right center; }
 /* ---------- empty / loading states ---------- */
 .ent-empty {
   border: 1.5px dashed var(--ln2); border-radius: var(--r-md);
-  padding: 26px 18px; text-align: center; display: grid; gap: 6px; justify-items: center;
+  padding: var(--sp-6) var(--sp-4); text-align: center; display: grid; gap: var(--sp-2); justify-items: center;
   color: var(--dim); font-size: var(--fs-body); background: var(--sunk);
 }
-.ent-empty b { color: var(--tx2); font-size: var(--fs-h4); }
+.ent-empty b { color: var(--tx); font-size: var(--fs-h4); }
 .ent-empty .ent-empty-ic {
-  width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+  width: 38px; height: 38px; border-radius: var(--r-md); display: grid; place-items: center;
   background: var(--s2); border: 1px solid var(--ln); color: var(--mu);
 }
-.ent-empty .ent-empty-ic svg { width: 18px; height: 18px; }
-.ent-skel { position: relative; overflow: hidden; background: var(--sunk); border-radius: 8px; min-height: 14px; }
+.ent-empty .ent-empty-ic svg { width: 22px; height: 22px; }
+.ent-skel { position: relative; overflow: hidden; background: var(--sunk); border-radius: var(--r-sm); min-height: 14px; }
 .ent-skel::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tx) 9%, transparent), transparent);
@@ -241,7 +247,7 @@ pre.logs .ent-empty { white-space: normal; font-family: var(--font-sans); }
 
 
 /* ================= Accent presets (WCAG AA checked) =================
-   Default (no data-acc) keeps the original blue. Dark: accent as text/ring on
+   Default (no data-acc) is the sky-blue brand accent. Dark: accent as text/ring on
    #121214 >= 4.5:1, button label is near-black (>= 4.6:1). Light: accent on
    white >= 4.6:1 with white button label. */
 :root[data-acc="indigo"]  { --accent-h:243; --accent-s:75%; --accent-l:68%; --ac-on:#09090b; }
@@ -256,10 +262,9 @@ pre.logs .ent-empty { white-space: normal; font-family: var(--font-sans); }
 :root[data-acc="emerald"][data-t="light"] { --accent-l:26%; --ac-on:#fff; }
 :root[data-acc="teal"][data-t="light"]    { --accent-l:26%; --ac-on:#fff; }
 :root[data-acc="orange"][data-t="light"]  { --accent-l:40%; --ac-on:#fff; }
-/* Default blue: white on hsl(217 91% 60%) is 3.6:1. Dark: darker fill only (5.5:1), the
-   accent stays bright as text (5.5:1 on --bg). Light: darker accent (5.6:1 both ways). */
-:root:not([data-acc]):not([data-t="light"]) { --ac-fill: color-mix(in srgb, var(--ac) 78%, black); }
-:root:not([data-acc])[data-t="light"] { --accent-l:47%; }
+/* Default sky blue (no data-acc) lives in tokens.css: dark --ac
+   hsl(202 90% 65%), --ac-fill hsl(202 88% 38%); light --ac/--ac-fill
+   hsl(202 88% 33%); --ac-on white in both themes. */
 
 .acc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:10px; margin-top:10px; }
 .acc-sw {
@@ -464,6 +469,10 @@ html[data-rs="0"] .right-sidebar { display:none; }
 
 /* ---- tables: tools, sort, density, phone stacking ---- */
 .ent-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0 8px; }
+/* Shared filter bar (design-standard §6.4): search + dropdowns/chips in one
+   row across topologies/tunnels/cores; section classes keep only their
+   local padding/margins. */
+.ent-filter-bar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-3); }
 .ent-tools .quantum-input { flex:1 1 220px; max-width:360px; min-height:40px; }
 .ent-tbl th[data-sort] { cursor:pointer; user-select:none; position:sticky; }
 .ent-tbl th[data-sort]::after { content:"\2195"; margin-inline-start:6px; opacity:.35; font-size:12px; }
@@ -482,15 +491,32 @@ html[data-rs="0"] .right-sidebar { display:none; }
   .ent-tbl.ent-stack tbody tr:hover td { background:transparent; }
 }
 
-/* ---- skeleton while the first dashboard poll is in flight ---- */
-.dash-loading :is(.kpi-val, .hero-val), .dash-loading .kpi-sub { position:relative; color:transparent !important; overflow:hidden; border-radius:8px; background:var(--sunk); min-height:1.1em; }
-.dash-loading :is(.kpi-val, .hero-val)::after, .dash-loading .kpi-sub::after {
+/* ---- dashboard skeleton while the first poll is in flight ----
+   First load shows skeletons at final layout size, never "—"
+   placeholders (phase1-acceptance §3.3). app.js removes .dash-loading
+   and clears aria-busy on success and on error. */
+.dash-loading :is(.kpi-val, .dkpi-val, .mc-val, .hc-val, .hero-val, .kpi-sub, .dkpi-sub, .donut-c, .ring-val) {
+  position:relative; color:transparent !important; overflow:hidden;
+  border-radius:var(--r-sm); background:var(--sunk); min-height:1.1em;
+}
+.dash-loading :is(.kpi-val, .dkpi-val, .mc-val, .hc-val, .hero-val, .kpi-sub, .dkpi-sub, .donut-c, .ring-val)::after {
   content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--tx) 9%, transparent), transparent);
   animation:entShimmer 1.4s ease-in-out infinite;
 }
-.dash-loading :is(.kpi-val, .hero-val) * , .dash-loading .kpi-sub * { visibility:hidden; }
+.dash-loading :is(.kpi-val, .dkpi-val, .mc-val, .hc-val, .hero-val, .kpi-sub, .dkpi-sub, .donut-c, .ring-val) * { visibility:hidden; }
+.dash-loading .dkpi-spark, .dash-loading .mtr-chart { position:relative; overflow:hidden; border-radius:var(--r-sm); background:var(--sunk); }
+.dash-loading #mtrChart { min-height:240px; }
+@media (max-width:640px) { .dash-loading #mtrChart { min-height:180px; } }
 .dash-loading canvas { opacity:.25; }
-@media (prefers-reduced-motion:reduce) { .dash-loading :is(.kpi-val, .hero-val)::after, .dash-loading .kpi-sub::after { animation:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .dash-loading :is(.kpi-val, .dkpi-val, .mc-val, .hc-val, .hero-val, .kpi-sub, .dkpi-sub, .donut-c, .ring-val)::after { animation:none; }
+}
+
+/* Dashboard error/empty banner + chart states at final chart height. */
+#dashError { margin-bottom:var(--sp-4); }
+#dashError[hidden] { display:none; }
+#mtrChart .ent-empty { min-height:240px; align-content:center; }
+@media (max-width:640px) { #mtrChart .ent-empty { min-height:180px; } }
 
 /* ---- onboarding ---- */
 .onb { position:relative; display:grid; gap:16px; margin-bottom:var(--ent-gap-lg, 16px); background:linear-gradient(145deg, var(--s1), color-mix(in srgb, var(--ac) 8%, var(--s1))) !important; }
@@ -1715,7 +1741,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 .topo-chip { height:22px; min-width:24px; padding:0 8px; font-size:12px; }
 .topo-stat { align-content:center; padding:12px 16px; gap:4px; }
 .topo-stat-v { font-size:24px; }
-.topo-list-head th { color:var(--tx2); font-weight:600; }
+.topo-list-head th { color:var(--tx2); font-size:var(--fs-body); font-weight:600; }
 .topo-list-head .topo-th { display:inline-flex; align-items:center; gap:6px; }
 .topo-list-head .topo-th svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:.8; flex:none; }
 .topo-list-head { background:var(--s2); }
@@ -1838,8 +1864,8 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 .topbar h1.tb-title {
   display:inline-flex; align-items:center;
   gap:9px;
-  height:38px; max-width:100%; margin:0; padding:0 15px;
-  font-size:15px; font-weight:600; letter-spacing:-.01em; line-height:1;
+  min-height:44px; max-width:100%; margin:0; padding:0 15px;
+  font-size:var(--fs-h1); font-weight:var(--fw-h1); line-height:var(--lh-h1); letter-spacing:-.01em; line-height:1;
   color:var(--tx); white-space:nowrap; overflow:hidden;
   border-radius:12px;
   border:1px solid color-mix(in srgb, var(--tx) 14%, transparent);
@@ -1867,7 +1893,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
   border-radius:8px;
   border:1px solid color-mix(in srgb, var(--tx) 13%, transparent);
   background:color-mix(in srgb, var(--tx) 6%, transparent);
-  color:var(--tx2); font-weight:600;
+  color:var(--tx2); font-size:var(--fs-body); font-weight:600;
   text-decoration:none; cursor:pointer;
   transition:color .18s ease, background .18s ease, border-color .18s ease;
 }
@@ -1881,7 +1907,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 .topbar .tb-head .sub { margin:0; min-width:0; max-width:32vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media (max-width:799px) {
   .topbar .tb-head .sub { display:none; }
-  .topbar h1.tb-title { height:34px; padding:0 12px; font-size:14px; max-width: calc(100vw - 260px); }
+  .topbar h1.tb-title { min-height:40px; padding:0 12px; font-size:var(--fs-h1); max-width: calc(100vw - 260px); }
 }
 @media (max-width:700px) {
   /* Not enough room for two crumbs beside the controls: show the page name only. */
@@ -1897,7 +1923,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 #mtrChart svg, #agtConnChart svg { display:block; max-width:100%; }
 /* Vazirmatn's Latin digits render with a double edge inside an SVG at 12px;
    the chart axis uses the system UI face, which stays crisp at 1:1. */
-#mtrChart .mtr-axis, #agtConnChart .mtr-axis { fill:var(--tx); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0; font-family:var(--font-sans); }
+#mtrChart .mtr-axis, #agtConnChart .mtr-axis { fill:var(--mu); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0; font-family:var(--font-sans); }
 .mtr-grid { stroke:var(--ln); }
 
 /* --- topology page, third mockup pass (2026-11-17) ---------------------- */
@@ -2686,3 +2712,132 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 /* Kernel Tuning card */
 .kt-tblwrap { overflow:auto; border:1px solid var(--ln); border-radius:var(--r-md); }
 .kt-tbl td b { color:var(--tx); }
+
+/* Shared button disabled/loading + form error states (G9/G11). */
+.quantum-btn:disabled, .quantum-btn[aria-disabled="true"] { opacity:var(--ctl-disabled-opacity); cursor:not-allowed; }
+.quantum-btn[aria-busy="true"]::before { content:""; width:16px; height:16px; flex:none; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:entSpin .8s linear infinite; }
+@keyframes entSpin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .quantum-btn[aria-busy="true"]::before { animation:none; } }
+.quantum-input[aria-invalid="true"], .quantum-select[aria-invalid="true"] { border-color:var(--er); }
+.qs-error { display:block; margin-top:var(--sp-1); font-size:12px; color:var(--er); }
+/* Dashboard G8 slice 1: moved from JS-injected dashCss, tokenized. */
+.dash-topbar{display:flex;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-3)}
+.dash-upd{display:inline-flex;align-items:center;gap:var(--sp-2);color:var(--tx2);font-size:var(--fs-body)}
+.dash-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+.dash-refresh svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dash-refresh.spin svg{animation:dashSpin .8s linear infinite}
+@keyframes dashSpin{to{transform:rotate(360deg)}}
+.dkpi{grid-column:span 3;display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
+.dsum{grid-column:span 3;display:flex;flex-direction:column;gap:var(--sp-2);min-width:0;padding:var(--sp-4)}
+.dsum .tc-header{margin-bottom:0}
+.dkpi-k{color:var(--tx2);font-size:var(--fs-body)}
+.dkpi-val{font-size:var(--fs-h2);font-weight:700;color:var(--tx);line-height:1.2;white-space:nowrap}
+.dkpi-val.big{font-size:var(--fs-h2)}
+.dkpi-sub{color:var(--dim);font-size:var(--fs-small);min-height:1em}
+#dashGrid > .dkpi,#dashGrid > .dsum{position:relative;z-index:0;overflow:hidden;background:linear-gradient(150deg,color-mix(in srgb, var(--ac) 7%, var(--s1)) 0%,color-mix(in srgb, var(--ac) 3%, var(--s1)) 48%,color-mix(in srgb, var(--ac) 5%, var(--s1)) 100%) !important;border-color:color-mix(in srgb, var(--ac) 12%, var(--ln)) !important}
+#dashGrid > .dkpi::before,#dashGrid > .dsum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 18% 112%, color-mix(in srgb, var(--ac) 18%, transparent) 0%, transparent 62%),radial-gradient(60% 48% at 68% 118%, color-mix(in srgb, var(--ac) 12%, transparent) 0%, transparent 58%)}
+#dashGrid > .dkpi::after,#dashGrid > .dsum::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;top:-28px;inset-inline-start:-28px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--ac) 22%, transparent) 0%, color-mix(in srgb, var(--ac) 7%, transparent) 72%)}
+.mc-head{display:flex;align-items:center;gap:var(--sp-2)}
+/* Dashboard G8 slice 2: shared mtb detail/action rules moved from JS, tokenized. */
+.mtb-detail-head{display:flex;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.mtb-detail-name{font-size:var(--fs-h2);font-weight:700;color:var(--tx);transform:translateY(3px)}
+.mtb-kv-k{color:var(--tx2);font-size:var(--fs-small);width:130px}
+.mtb-acts-row{display:flex;gap:var(--sp-2)}
+.mtb-act{width:var(--ctl-icon);height:var(--ctl-icon);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);display:inline-flex;align-items:center;justify-content:center;color:var(--tx2);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:color .2s ease,border-color .2s ease}
+.mtb-act svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media (hover: hover){.mtb-act:hover{color:var(--ac);border-color:var(--ac-b30)}}
+@media (hover: hover){.mtb-act-del:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}}
+.mtb-act-view{color:var(--tx)}
+@media (hover: hover){.mtb-act.mtb-act-view:hover{color:var(--tx);border-color:color-mix(in srgb, var(--tx) 40%, transparent)}}
+.mtb-act-edit{color:var(--ac)}
+@media (hover: hover){.mtb-act.mtb-act-edit:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}
+.mtb-act-upd{color:var(--ok)}
+@media (hover: hover){.mtb-act.mtb-act-upd:hover{color:var(--ok);background:color-mix(in srgb, var(--ok) 10%, transparent);border-color:color-mix(in srgb, var(--ok) 40%, transparent)}}
+.mtb-act-ref{color:var(--ac)}
+@media (hover: hover){.mtb-act.mtb-act-ref:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border-color:var(--ac-b30)}}
+.mtb-act.mtb-act-busy svg{animation:mtbSpin .8s linear infinite}
+@keyframes mtbSpin{to{transform:rotate(360deg)}}
+.mtb-backbtn{color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent);border:1px solid color-mix(in srgb, var(--ac) 38%, transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 14px color-mix(in srgb, var(--ac) 22%, transparent)}
+.mtb-backbtn:hover{color:var(--ac);background:color-mix(in srgb, var(--ac) 18%, transparent);border-color:color-mix(in srgb, var(--ac) 60%, transparent);box-shadow:0 0 18px color-mix(in srgb, var(--ac) 35%, transparent)}
+.mtb-backbtn svg{width:16px;height:16px}
+html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
+.mtb-acts-kebab{display:none;color:var(--tx2)}
+.mtb-acts-kebab svg{width:16px;height:16px}
+/* Dashboard G8 slice 3: mtb popover/update/agent-card rules moved from JS, tokenized. */
+.mtb-acts-pop{display:contents}
+@media (max-width:760px){.mtb-acts-row{position:relative}.mtb-acts-kebab{display:inline-flex}.mtb-acts-row.open .mtb-acts-kebab{color:var(--ac);border-color:var(--ac-b30)}.mtb-acts-pop{display:none;position:absolute;top:calc(100% + var(--sp-2));inset-inline-end:0;z-index:8;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2);background:var(--sunk);border:1px solid var(--ln);border-radius:var(--r-md);box-shadow:0 12px 30px rgba(0,0,0,.5)}.mtb-acts-row.mtb-acts-up .mtb-acts-pop{top:auto;bottom:calc(100% + var(--sp-2))}.mtb-acts-row.open .mtb-acts-pop{display:flex}}
+.mtb-act-del{color:var(--er);background:color-mix(in srgb, var(--er) 9%, transparent);border-color:color-mix(in srgb, var(--er) 26%, transparent)}
+@media (hover: hover){.mtb-act.mtb-act-del:hover{color:var(--er);background:color-mix(in srgb, var(--er) 18%, transparent);border-color:color-mix(in srgb, var(--er) 45%, transparent)}}
+.mtb-aglink{display:inline-flex;align-items:center;gap:var(--sp-1);vertical-align:middle}
+.mtb-detail-head .quantum-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-dtl-head .quantum-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mtb-upd-btn{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.mtb-upd-line{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap}
+.mtb-upd-k{font-weight:600;color:var(--tx);font-size:var(--fs-body)}
+.mtb-upd-err{color:var(--er);font-size:var(--fs-small)}
+.mtb-detail-head .mtb-act{width:36px;height:36px}
+.mtb-agent-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-2)}
+.mtb-form .mtb-agent-card{position:relative;display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.mtb-agent-card input{position:absolute;opacity:0;pointer-events:none}
+.mtb-agent-card:hover{border-color:var(--ac-b30)}
+.mtb-agent-card.on{border-color:var(--ac);background:color-mix(in srgb, var(--ac) 8%, var(--sunk))}
+/* Dashboard G8 slice 4: mtb agent-card/chip/token rules moved from JS, tokenized. */
+.mtb-agc-ico{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--tx2)}
+.mtb-agc-ico .mtb-glob svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-agc-tx{display:flex;flex-direction:column;gap:var(--sp-1)}
+.mtb-agc-tx b{font-size:var(--fs-body);color:var(--tx)}
+.mtb-agc-tx i{font-style:normal;font-size:var(--fs-small);color:var(--tx2)}
+.mtb-chips{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-3)}
+.mtb-chip{padding:var(--sp-2) var(--sp-4);border-radius:999px;border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:var(--fs-small);cursor:pointer;transition:color .2s ease,border-color .2s ease}
+.mtb-chip:hover{color:var(--ac);border-color:var(--ac-b30)}
+.mtb-chip.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-token-ok{display:flex;align-items:center;gap:var(--sp-2);color:var(--ac);font-weight:600;font-size:var(--fs-body);margin:0 0 var(--sp-3);padding:var(--sp-3);border-radius:var(--ctl-r);border:1px solid color-mix(in srgb, var(--ac) 25%, transparent);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-outbox{border:1px solid var(--ln);border-radius:var(--r-md);background:var(--sunk);overflow:hidden;margin-bottom:var(--sp-3)}
+.mtb-outbox-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--ln);background:color-mix(in srgb, var(--tx) 3%, transparent)}
+.mtb-outbox-head span{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-outbox-body{padding:var(--sp-3)}
+.mtb-outbox-body code{display:block;direction:ltr;text-align:left;font-size:var(--fs-small);line-height:1.7;color:var(--tx);word-break:break-word;white-space:pre-wrap}
+.mtb-token-ok svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-cmd-row{display:flex;gap:var(--sp-2);align-items:flex-start}
+.mtb-cmd-row .mtb-token{flex:1}
+
+/* Dashboard G8 slice 5: mtb country-dropdown rules moved from JS, tokenized. */
+.mtb-cdd{position:relative;display:inline-block;min-width:190px}
+.mtb-cdd-btn{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);width:100%;min-height:var(--ctl-h);padding:0 var(--ctl-px);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);color:var(--tx);font-size:var(--fs-body);cursor:pointer;transition:border-color .2s ease}
+.mtb-cdd-btn:hover{border-color:var(--ac-b30)}
+.mtb-cdd-arrow svg{width:14px;height:14px;fill:none;stroke:var(--tx2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-cdd-pop{position:absolute;top:calc(100% + var(--sp-1));inset-inline-start:0;min-width:100%;max-height:220px;overflow:auto;z-index:10;border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--s1);box-shadow:var(--sh-pop,0 12px 40px rgba(0,0,0,.5));padding:var(--sp-1)}
+.mtb-cdd-opt{display:flex;align-items:center;gap:var(--sp-2);width:100%;height:28px;padding:0 var(--sp-3);border:0;border-radius:var(--r-sm);background:none;color:var(--tx);font-size:var(--fs-body);line-height:28px;cursor:pointer;text-align:start}
+.mtb-cdd-pop .mtb-cdd-opt{justify-content:flex-start !important;text-align:start !important}
+.topo-list-row .topo-cell-name{text-align:start !important}
+.topo-list-row .topo-cell-name .topo-name{margin-inline:0 !important;justify-content:flex-start !important}
+.mtb-cdd-opt img{width:20px;height:14px;object-fit:cover;display:block;flex:none;margin:0 !important;border-radius:2px}
+.mtb-cdd-opt .mtb-globe-slot{display:inline-flex;width:20px;height:14px;align-items:center;justify-content:center;flex:none}
+.mtb-cdd-opt .mtb-globe-slot svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Dashboard G8 slice 6: mtb kv/rowlist rules moved from JS, tokenized. */
+.mtb-kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--sp-2)}
+.mtb-kv-tile{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);border:1px solid var(--ln);border-radius:var(--ctl-r);background:var(--sunk);padding:var(--sp-3) var(--sp-4)}
+.mtb-kv-k2{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-kv-v2{font-size:var(--fs-body);font-weight:600;color:color-mix(in srgb, var(--tx2) 80%, var(--bg));display:flex;align-items:center}
+.mtb-rowlist{display:flex;flex-direction:column}
+.mtb-topo-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-1);border-bottom:1px solid color-mix(in srgb, var(--ln) 55%, transparent)}
+.mtb-topo-row:last-child{border-bottom:0}
+.mtb-topo-row > b{font-size:var(--fs-body);color:var(--tx)}
+.mtb-topo-role{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-topo-peers{margin-inline-start:auto;font-size:var(--fs-small);color:var(--tx2)}
+.mtb-eng-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-1);border-bottom:1px solid color-mix(in srgb, var(--ln) 55%, transparent)}
+.mtb-eng-row:last-child{border-bottom:0}
+.mtb-eng-row > b{font-size:var(--fs-body);color:var(--tx)}
+.mtb-eng-ver{margin:0;font-size:var(--fs-small);color:var(--tx2)}
+
+/* Dashboard G8 slice 7: mtb title/agstat/pager rules moved from JS, tokenized. */
+.mtb-body .dcard-title{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.mtb-body .dcard-title svg{width:16px;height:16px;fill:none;stroke:var(--ac);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mtb-agstat{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-3)}
+.mtb-pager{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);flex-wrap:wrap}
+.mtb-pg-btn{min-width:var(--ctl-icon);height:var(--ctl-icon);padding:0 var(--sp-2);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:var(--fs-small);cursor:pointer;transition:color .2s ease,border-color .2s ease}
+.mtb-pg-btn:hover:not(:disabled){color:var(--ac);border-color:var(--ac-b30)}
+.mtb-pg-btn.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-pg-btn:disabled{opacity:var(--ctl-disabled-opacity,.45);cursor:not-allowed}
+.mtb-pg-info{font-size:var(--fs-small);color:var(--tx2);margin-inline-start:auto}

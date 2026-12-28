@@ -38,7 +38,7 @@ func handleUIAgentMaintenanceGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.GetAgent(id); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": id})
 		return
 	}
 	writeJSON(w, maintenanceView(id))
@@ -60,7 +60,7 @@ func handleUIAgentMaintenanceSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.GetAgent(id); err != nil {
-		uiErrWrite(w, r, "E-NOTFOUND", map[string]any{"agent": id}, "")
+		uiDetailGetErr(w, r, err, map[string]any{"agent": id})
 		return
 	}
 	// Empty body = clear (an operator toggle sends 0 explicitly, but an

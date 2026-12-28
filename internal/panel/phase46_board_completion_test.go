@@ -25,6 +25,7 @@ package panel
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -118,7 +119,7 @@ func phase46WaitEntry(t *testing.T, method string) methodManifestEntry {
 }
 
 // TestPhase46BoardEnumeratesAllLandedManifestMethods drives the REAL five
-// manifests through the full join: 26 engine rows + every manifest method
+// manifests through the full join: 27 engine rows + every manifest method
 // the agreed cores publish, deduped deterministically.
 func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	phase46RealManifestFixture(t)
@@ -170,9 +171,10 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 		}
 	}
 	manifestRows := got[len(uiKnownEngines):]
-	// ctunnel is NOT a uiKnownEngines id (the C-Tunnel engine rides the cores
-	// catalog) — it lands as the catalog-agreed extra engine row FIRST, then
-	// the 155 unique manifest methods: the 13 cores publish 177 rows, of
+	// ctunnel IS a uiKnownEngines id (phase 1: the only in-scope core is a
+	// first-class known engine), so no catalog-agreed extra engine row
+	// follows the known set — only the 155 unique manifest methods: the 13
+	// cores publish 177 rows, of
 	// which 20 dedup away — wireguard engine-shadowed (ctunnel/sing-box/
 	// waterwall all publish the name) + hysteria engine-shadowed (sing-box)
 	// + 18 cross-core dups resolving to the sorted-first core (backhaul's
@@ -183,10 +185,12 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	// udp2raw's) — per-core winners: backhaul 8 / chisel 1 / ctunnel 41 /
 	// frp 16 / gost 37 / hysteria 2 / rathole 6 / sing-box 12 / waterwall 13
 	// / wstunnel 1 / xray 16 / udp2raw 2
-	if len(manifestRows) == 0 || manifestRows[0] != "ctunnel" {
-		t.Fatalf("ctunnel extra engine row missing/first: %v", manifestRows)
+	for _, m := range manifestRows {
+		if m == "ctunnel" {
+			t.Fatalf("ctunnel duplicated as extra engine row: %v", manifestRows)
+		}
 	}
-	if want := 1 + 155; len(manifestRows) != want {
+	if want := 155; len(manifestRows) != want {
 		t.Fatalf("manifest rows %d, want %d", len(manifestRows), want)
 	}
 	// every landed ctunnel method enumerates (all 49 — the BACKEND-45 test
@@ -254,7 +258,7 @@ func TestPhase46BoardEnumeratesAllLandedManifestMethods(t *testing.T) {
 	// per-core winner counts (the 177 published rows minus 18 dedup losses:
 	// 2 engine-id shadowed + 16 cross-core dups)
 	perCore := map[string]int{}
-	for _, e := range got[len(uiKnownEngines)+1:] {
+	for _, e := range got[len(uiKnownEngines):] {
 		if entry, ok := mboardManifestEntryOf(e); ok {
 			perCore[entry.Engine]++
 		}
@@ -473,8 +477,9 @@ func TestPhase46NewCoresFeedEndToEnd(t *testing.T) {
 		t.Fatalf("no %s row", core)
 		return nil
 	}
-	// the passthrough is VERBATIM: the served methods[] bytes equal the
-	// manifest's own methods[] block
+	// the passthrough is verbatim except the typed id contract: served
+	// methods[] equal the manifest's own block with numeric ids
+	// normalized to decimal strings
 	for core, body := range map[string]string{
 		"ctunnel": phase46Manifestctunnel, "sing-box": phase46Manifestsingbox,
 		"hysteria": phase46Manifesthysteria, "waterwall": phase46Manifestwaterwall,
@@ -489,6 +494,13 @@ func TestPhase46NewCoresFeedEndToEnd(t *testing.T) {
 		var a, b []any
 		if json.Unmarshal(m.Methods, &a) != nil || json.Unmarshal(row(core).Methods, &b) != nil {
 			t.Fatalf("%s methods decode", core)
+		}
+		for _, r := range a {
+			if rowMap, ok := r.(map[string]any); ok {
+				if idNum, ok := rowMap["id"].(float64); ok {
+					rowMap["id"] = strconv.FormatInt(int64(idNum), 10)
+				}
+			}
 		}
 		aj, _ := json.Marshal(a)
 		bj, _ := json.Marshal(b)
