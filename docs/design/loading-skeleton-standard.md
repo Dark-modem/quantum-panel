@@ -123,7 +123,8 @@ third.
 ### 1.3 Progress — determinate only where the backend counts
 
 - Exactly one true progressbar exists: engine install on
-  the agent detail, `role="progressbar"` with
+  the agent-detail drawer (DD1 inline-end drawer;
+  decision, not an implementation claim), `role="progressbar"` with
   `aria-valuemin/max/now` and a visible percent
   (`meshtabs.js:3201-3203`). This is the correct pattern.
 - Two look-alikes are not progressbars: the cores
@@ -151,7 +152,7 @@ third.
 - First-load-only skeleton is implemented exactly twice:
   dashboard (`.dash-loading` until first poll resolves)
   and topologies (`topologyLoading && !topologyLoadedOnce`,
-  `topology.js:117`, `1487`). Agent detail has the refresh
+  `topology.js:117`, `1487`). The agent-detail drawer (DD1) has the refresh
   half: in-place actions re-render with `keepBody` so no
   skeleton flashes and scroll is restored
   (`meshtabs.js:3013`, `3273`).
