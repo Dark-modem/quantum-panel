@@ -83,9 +83,11 @@ Null means not measured, with a reason. Measured zero remains zero. Stale values
 - Secrets, tokens, keys, and raw credentials never reach the browser, logs, pull requests, or result records.
 - Benchmark score explanation remains an open manager decision; until then, show component metrics, not only a score.
 
-## 7. Open questions for the senior manager
+## 7. Manager decisions
 
-1. Approve the impairment steps and degraded/down thresholds above?
-2. Approve 60-second failover and 120-second failback stability targets?
-3. Approve 15% benchmark validation tolerance and three repetitions?
-4. Which scenarios are mandatory in simulation before the first server window?
+1. Impairment steps and degraded/down thresholds are approved as proposed defaults, not measured results. They will be recalibrated after a real Iran/abroad baseline.
+2. The 60-second backup-switch target and 120-second failback stability target are approved for simulation.
+3. The 15% benchmark validation tolerance and three repetitions are approved.
+4. Mandatory in simulation before the first server window: all of L1–L5, primary-path outage with backup switch, failback after stability, recovery after impairment removal, and benchmark repeatability validation with three repetitions.
+
+All scenarios remain `not_executed` until they run.
