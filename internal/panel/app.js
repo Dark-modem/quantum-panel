@@ -12122,13 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-dtl-manage{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}',
-    '.mtb-kv-ico{width:34px;height:34px;border-radius:9px;background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;flex:none}',
-    '.mtb-kv-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-oslogo{display:block;width:21px;height:21px}',
-    '.mtb-oslogo svg{width:21px;height:21px;display:block}',
-    '.mtb-kv-tx{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start}',
-    '.mtb-mt8{margin-top:8px}',
     '.mtb-res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}',
     '.mtb-res-tile{display:flex;align-items:center;gap:10px;border:1px solid var(--ln);border-radius:10px;background:var(--sunk);padding:10px 12px}',
     '.mtb-res-ico{width:42px;height:42px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac)}',
