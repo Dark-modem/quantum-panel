@@ -392,7 +392,12 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := map[string]any{"cores": rows, "data_state": coresDataState(len(rows), err)}
 	if err != nil {
+		// Partial-error 200 keeps the legacy "error" string and adds the
+		// standard error envelope fields (error_code/hint) so clients see
+		// one error shape across cores/benchmark endpoints.
 		resp["error"] = err.Error()
+		resp["error_code"] = "E-UPDATE-01"
+		resp["hint"] = errCatalog["E-UPDATE-01"].Hint
 	} else if t := coresReleaseCheckedAt(); !t.IsZero() {
 		resp["checked_at"] = t.Unix()
 	}
