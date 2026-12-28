@@ -2834,12 +2834,12 @@
       var row = '<tr>' +
         '<td><button type="button" class="ent-row-action mtb-aglink" data-agd="' + esc(a.id) + '"><span class="mtb-ag-ic" aria-hidden="true">' + ICO_AGT + '</span>' + esc(a.name || a.id) + '</button>' +
         (dc ? '<br><span class="mtb-muted mtb-ag-dc"><span class="mtb-dc-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>' + esc(L(a.linked === false ? 'agEnrollDC' : 'agDc')) + ': ' + esc(dc) + '</span>' : '') + '<br><span class="mtb-muted">' + esc(L('agLinkedServer')) + ': ' + esc(linkLabel) + '</span></td>' +
-        '<td>' + stateBadge(a.status) + '</td>' +
-        '<td class="mtb-muted">' + (a.last_seen ? esc(ago(a.last_seen)) : '—') + '</td>' +
-        '<td>' + agentRoleCell(a) + '</td>' +
+        '<td data-label="' + esc(L('stateCol')) + '">' + stateBadge(a.status) + '</td>' +
+        '<td class="mtb-muted" data-label="' + esc(L('agLastConn')) + '">' + (a.last_seen ? esc(ago(a.last_seen)) : '—') + '</td>' +
+        '<td data-label="' + esc(L('agRoleH')) + '">' + agentRoleCell(a) + '</td>' +
         '<td>' + (a.version ? '<span class="mtb-ver"><bdi dir="ltr">' + esc(/^[0-9]/.test(a.version) ? 'v' + a.version : a.version) + '</bdi></span>' : '—') + '</td>' +
-        '<td class="mono">' + esc(a.arch || '—') + '</td>' +
-        '<td>' + agtTopoCell(a) + '</td>' +
+        '<td class="mono" data-label="' + esc(L('archCol')) + '">' + esc(a.arch || '—') + '</td>' +
+        '<td data-label="' + esc(L('agToposH')) + '">' + agtTopoCell(a) + '</td>' +
         '<td><div class="mtb-acts-row' + (agtActsOpen === a.id ? ' open' : '') + (agtActsOpen === a.id && agtActsUp ? ' mtb-acts-up' : '') + '">' +
         '<div class="mtb-acts-pop">' +
         '<button type="button" class="mtb-act mtb-act-view" data-agview="' + esc(a.id) + '" title="' + esc(L('agActView')) + '" aria-label="' + esc(L('agActView')) + '">' + MTB_ICO.eye + '</button>' +
