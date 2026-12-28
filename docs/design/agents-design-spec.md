@@ -11,7 +11,9 @@ P2 A4 (#66), gaps A1–A4 in
 items F01/F07/F09 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77). Where this spec and an earlier decision conflict, the
+(#77), and D1/D2/D4/D5 verdicts in
+[`open-design-decisions.md`](./open-design-decisions.md) (#95,
+senior-manager verdicts 2026-12-28). Where this spec and an earlier decision conflict, the
 earlier decision wins and this file is corrected. Docs only: no
 code or token change is claimed. UI/UX owns acceptance; Frontend
 #1 owns implementation (F01/F07/F09 owners per #75).
@@ -28,7 +30,8 @@ One list surface, top to bottom: page header (one `<h1>` 24px,
 agent count as sub-caption, primary CTA at inline-end), optional
 KPI strip, filter bar (§3), table card (§2), pager. No second
 list, card grid, or detail surface on this page; row detail, if
-any, is the edit dialog (§4). Shell width/padding/gaps follow
+any, is the edit dialog (§4) — dialog-only, no agent detail
+page or expandable row detail (D5). Shell width/padding/gaps follow
 P1 G5; card radius `--r-lg`; section spacing `--sp-4` multiples
 only, no off-grid values.
 
@@ -50,7 +53,11 @@ Shared §2.2 table (`.ent-tbl` in `.ent-tbl-wrap`), no `.mtb-*`
 overrides (P1 A2 / F07). Columns, in order: status, name, role,
 location (country/datacenter), version, last seen, actions.
 Numeric/version/last-seen columns end-aligned with tabular
-numerals; name start-aligned. Row height, header style and cell
+numerals; name start-aligned. Row order is fixed — status,
+then name — with no sortable columns or sort controls (D4).
+No bulk actions in phase 2: no multi-select checkbox column,
+selection bar, or bulk delete/restart; actions are single-row
+only (D1). Row height, header style and cell
 padding are §2.2 exact; minimum font-size 12px everywhere in the
 section.
 
@@ -138,7 +145,7 @@ every state except first-load loading.
 | filtered-empty | §2.2 pattern inside table card; Clear filters action | §3 above |
 | error | Per-card error in table card, Retry refetches list only; stale rows, if any, stay visible and marked stale | `state.agents.error.*`, `state.shared.retry` |
 | loading | Skeleton rows at final row height, count = page size; no layout shift when data lands | `state.agents.loading.*` (aria-live) |
-| pending | Row-level: newly created agent shows pending badge + provisioning text until first connection; other rows unaffected | `state.agents.pending.*` |
+| pending | Row-level: newly created agent shows pending badge + provisioning text until first connection; other rows unaffected. Backend owns the pending→error transition; the UI sets no timeout/threshold and only renders API state (D2) | `state.agents.pending.*` |
 | disabled | Row action visible disabled with visible reason; focus skips it | `state.shared.action_unavailable`, `state.agents.disabled.description` |
 
 - Acceptance: empty vs filtered-empty vs error screenshots are
@@ -186,8 +193,8 @@ pointers at every width (P2 G18).
 
 - Landmarks/headings: one `<h1>`, table has a caption or
   `aria-label` in the active language, column headers are
-  `<th scope="col">`, sortable headers (if any) expose
-  `aria-sort`.
+  `<th scope="col">`; there are no sortable headers (D4), so
+  no `aria-sort` is rendered.
 - Focus: visible `--ac` focus ring on every interactive
   element; modal focus trap + restore (§4); focus order follows
   visual order in both directions.
@@ -207,22 +214,23 @@ pointers at every width (P2 G18).
   axe-equivalent check reports zero critical violations on
   populated and empty states; focus ring visible in screenshots.
 
-## 9. Open items (explicit, not decided here)
+## 9. Resolved decisions (D1–D12 alignment)
 
-1. Bulk actions (multi-select delete/restart): no decision in
-   #60/#63/#66 and no fix-queue item — needs a manager/UI-UX
-   decision before any implementation; not in phase-2 scope
-   until decided.
-2. Sortable columns: acceptance §4.1 does not require sorting;
-   if Frontend #1 adds it, §8 `aria-sort` rules apply and the
-   default order (status, then name) must be confirmed here.
-3. Agent detail page vs edit-dialog-only: current spec is
-   dialog-only (§1); a detail surface is a new decision, not
-   an implementation choice.
-4. Pending timeout: how long a provisioning agent stays
-   "pending" before it becomes an error state is a backend/
-   product value; UI shows pending until the API reports
-   otherwise. Owner: manager to confirm the threshold.
+Former open items are closed by the #95 senior-manager
+verdicts (2026-12-28); none remains open here:
+
+1. Bulk actions — **closed, D1(a):** no bulk actions in
+   phase 2 (§2); revisit only after sign-off by new verdict.
+2. Sortable columns — **closed, D4(a):** fixed order
+   (status, then name), no sorting (§2, §8).
+3. Agent detail surface — **closed, D5(a):** dialog-only,
+   no detail page (§1, §4).
+4. Pending timeout — **closed, D2(c):** Backend owns the
+   pending transition; no UI threshold (§5). Any backend-side
+   value is Backend's to define; none is invented here.
+5. D3 (benchmark freshness) does not apply to agents; the
+   §5 stale-row marking on error stands as written, with no
+   age limit set by this spec.
 
 ## 10. Sign-off
 

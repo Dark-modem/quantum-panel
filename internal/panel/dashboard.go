@@ -217,9 +217,16 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"xray":        xrayDashLinks(snap),
 		"checked":     time.Now().UTC().Format(time.RFC3339),
 	}
-	d["contract_version"] = 1
-	d["data_state"] = dashboardDataState(len(all), bagherActive)
+	dashboardContractFields(d, len(all), bagherActive)
 	writeJSON(w, d)
+}
+
+// dashboardContractFields stamps the shared payload contract pair on
+// every dashboard response state (empty and ready alike), so clients
+// can switch on data_state without probing for missing fields.
+func dashboardContractFields(d map[string]any, linkCount int, bagherActive bool) {
+	d["contract_version"] = 1
+	d["data_state"] = dashboardDataState(linkCount, bagherActive)
 }
 
 // dashboardRangeValid pins the history range contract; unknown values are

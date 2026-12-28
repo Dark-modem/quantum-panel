@@ -3099,12 +3099,12 @@
       </section>
       <!-- Tab: Carrier Benchmark & Auto-Pilot -->
       <section id="tab-benchmark" role="tabpanel" hidden>
-        <div class="tunnel-card u-mb-20">
+        <div class="tunnel-card ent-card u-mb-20" role="region" aria-labelledby="benchTitle">
           <div class="tc-header u-bb-ln u-pb-16 u-mb-16">
             <div class="bw-hero">
               <span class="bw-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 18l4-8 4 4 3-6 5 10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.6"/></svg></span>
               <div>
-                <span class="tc-title card-title" data-i18n="bench_wiz_title">Pair Benchmark</span>
+                <span class="tc-title card-title" id="benchTitle" data-i18n="bench_wiz_title">Pair Benchmark</span>
                 <div class="qs-hint u-mt-4" data-i18n="bench_wiz_sub">Compare installed CTunnel methods between two enrolled topology members.</div>
                 <div class="bw-hero-note" data-i18n="bench_wiz_note">Active measurement requires consent from both endpoints; cleanup must be acknowledged separately by each.</div>
               </div>
@@ -3113,9 +3113,9 @@
           </div>
           <div id="benchWizard"></div>
         </div>
-        <div class="tunnel-card u-mb-20" id="benchHistCard" hidden>
+        <div class="tunnel-card ent-card u-mb-20" id="benchHistCard" role="region" aria-labelledby="benchHistTitle" hidden>
           <div class="tc-header u-bb-ln u-pb-16 u-mb-16">
-            <p class="tc-title card-title" data-i18n="bench_hist_t">Previous tests</p>
+            <p class="tc-title card-title" id="benchHistTitle" data-i18n="bench_hist_t">Previous tests</p>
             <span class="badge dim" id="benchHistN">—</span>
             <span class="u-flex-1"></span>
             <span class="qs-hint" data-i18n="bench_hist_d">The last ten runs, newest first.</span>

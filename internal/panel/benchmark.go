@@ -91,24 +91,37 @@ func benchmarkReportFile() string {
 }
 
 func loadSavedBenchmarkReport() *benchmarkReport {
+	rep, _ := loadSavedBenchmarkReportState()
+	return rep
+}
+
+// loadSavedBenchmarkReportState distinguishes "no report yet" (nil, nil)
+// from a saved report that exists but is unreadable/corrupt (nil, err), so
+// GET /api/benchmark can answer data_state "error" instead of pretending
+// the benchmark never ran.
+func loadSavedBenchmarkReportState() (*benchmarkReport, error) {
 	benchmarkMu.RLock()
 	if lastBenchmarkReport != nil {
 		defer benchmarkMu.RUnlock()
-		return lastBenchmarkReport
+		return lastBenchmarkReport, nil
 	}
 	benchmarkMu.RUnlock()
 
 	data, err := os.ReadFile(benchmarkReportFile())
-	if err == nil {
-		var r benchmarkReport
-		if json.Unmarshal(data, &r) == nil {
-			benchmarkMu.Lock()
-			lastBenchmarkReport = &r
-			benchmarkMu.Unlock()
-			return &r
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
 		}
+		return nil, err
 	}
-	return nil
+	var r benchmarkReport
+	if err := json.Unmarshal(data, &r); err != nil {
+		return nil, err
+	}
+	benchmarkMu.Lock()
+	lastBenchmarkReport = &r
+	benchmarkMu.Unlock()
+	return &r, nil
 }
 
 func saveBenchmarkReport(r *benchmarkReport) {
@@ -765,7 +778,18 @@ func applyBenchmarkCarrier(target string) (string, error) {
 // report, or an explicit empty state when no benchmark has run yet. It
 // never runs probes; POST /api/benchmark/run is the only way to measure.
 func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
-	rep := loadSavedBenchmarkReport()
+	rep, loadErr := loadSavedBenchmarkReportState()
+	if loadErr != nil {
+		writeJSON(w, map[string]any{
+			"contract_version": 1,
+			"data_state":       "error",
+			"metrics":          []carrierMetric{},
+			"error":            loadErr.Error(),
+			"error_code":       "E-SYS-01",
+			"hint":             errCatalog["E-SYS-01"].Hint,
+		})
+		return
+	}
 	if rep == nil {
 		writeJSON(w, benchmarkReport{
 			ContractVersion: 1,
