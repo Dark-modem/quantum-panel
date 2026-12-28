@@ -258,7 +258,7 @@ def main():
     # unexpected 4xx/5xx) fails the run.
     known_console = [c for c in console_errors if "401 (Unauthorized)" in c or c.endswith("(Bad Request)") or c.endswith("(Conflict)")]
     known_bad = [b for b in bad_requests
-                 if ("/api/status" in b or "/api/logs" in b)
+                 if (b.startswith("401 ") and ("/api/status" in b or "/api/logs" in b or "/api/ui/overview" in b or "/api/ui/agents" in b or "/api/ui/traffic-series" in b))
                  or ("engines/artifacts" in b and (b.startswith("400 ") or b.startswith("409 ")))]
     real_console = [c for c in console_errors if c not in known_console]
     real_bad = [b for b in bad_requests if b not in known_bad]
