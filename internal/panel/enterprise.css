@@ -3039,3 +3039,9 @@ html[dir="ltr"] .mtb-topo-chev svg{transform:scaleX(-1)}
 .mtb-agres.cores .mtb-agico{background:color-mix(in srgb, var(--ac) 16%, transparent);color:var(--ac)}
 .mtb-agstat-i.all .mtb-agico{background:color-mix(in srgb, var(--tx) 10%, transparent);color:var(--tx2)}
 @media (min-width:761px){.mtb-agintro-row{justify-content:space-between}}
+.mtb-agintro-row #mtbNewAgent{grid-column:1/-1}
+.mtb-agintro-row .mtb-agstatbig{display:contents}
+.mtb-agintro-row .mtb-agres{min-width:0}
+.mtb-agintro-row .mtb-agres .mtb-agtx{flex-direction:column;align-items:flex-start;gap:1px}
+.mtb-agintro-row .mtb-agres .mtb-agtx b{font-size:16px}
+.mtb-agintro-row .mtb-agstat-i{min-width:0}}
