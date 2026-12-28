@@ -168,15 +168,15 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"online":          anyUp,
 		"health":          health,
 		"peer_count":      len(peers),
-		"peers":           peers,
+		"peers":           nonNil(peers),
 		"ping_ok":         st.PingOK,
 		"ping":            nilIfEmpty(st.PingMs),
 		"health_state":    strings.ToLower(health),
 		"icmp_filtered":   icmpFiltered,
 		"reasons":         reasons,
 		"latency_ms":      dashboardLatencyValue(latMs),
-		"latency_kind":    latKind,
-		"snapshot_age_ms": snap.AgeMs(),
+		"latency_kind":    nilIfEmpty(latKind),
+		"snapshot_age_ms": dashboardSnapshotAgeValue(snap.AgeMs()),
 		"snapshot_at":     nilIfEmpty(snapAt),
 		"role":            nilIfEmpty(st.Role),
 		// Phase 11 requirement 7: the panel host's own IP is NOT UI data
@@ -197,8 +197,8 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 			"up":          st.FrpUp,
 			"svc":         nilIfEmpty(st.FrpSvc),
 			"port":        nilIfZero(st.FrpPort),
-			"proxies":     st.Proxies,
-			"proxy_ports": st.ProxyPorts,
+			"proxies":     nonNil(st.Proxies),
+			"proxy_ports": nonNil(st.ProxyPorts),
 		},
 		"traffic":            traffic,
 		"history":            trafficHistory(r.URL.Query().Get("range")),
@@ -239,6 +239,16 @@ func dashboardLatencyValue(latMs float64) any {
 		return nil
 	}
 	return latMs
+}
+
+// dashboardSnapshotAgeValue renders an unknown snapshot age as null,
+// never the -1 sentinel AgeMs returns before the first snapshot, so the
+// skeleton can show an honest unknown state (same rule as latency_ms).
+func dashboardSnapshotAgeValue(ageMs int64) any {
+	if ageMs < 0 {
+		return nil
+	}
+	return ageMs
 }
 
 // dashboardDataState mirrors overviewDataState for the legacy snapshot:
