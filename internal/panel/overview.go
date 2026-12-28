@@ -144,10 +144,10 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		}
 		res = map[string]any{
 			"agent_count": n,
-			"cpu_pct":     map[string]any{"sum": cpuSum, "avg": avg(cpuSum), "max": agentRef(cpuMax)},
-			"mem":         map[string]any{"sum_used_mb": memSum, "sum_total_mb": memTotSum, "avg_pct": avg(memPctSum), "max": agentRef(memMax)},
-			"disk":        map[string]any{"sum_used_gb": diskSum, "sum_total_gb": diskTotSum, "avg_pct": avg(diskPctSum), "max": agentRef(diskMax)},
-			"cores_total": coresSum,
+			"cpu_pct":     map[string]any{"sum": overviewSumOrNil(n, cpuSum), "avg": avg(cpuSum), "max": agentRef(cpuMax)},
+			"mem":         map[string]any{"sum_used_mb": overviewSumOrNil(n, memSum), "sum_total_mb": overviewSumOrNil(n, memTotSum), "avg_pct": avg(memPctSum), "max": agentRef(memMax)},
+			"disk":        map[string]any{"sum_used_gb": overviewSumOrNil(n, diskSum), "sum_total_gb": overviewSumOrNil(n, diskTotSum), "avg_pct": avg(diskPctSum), "max": agentRef(diskMax)},
+			"cores_total": overviewSumOrNil(n, coresSum),
 			"avg_load1":   avg(loadSum),
 			"max_uptime_s": func() any {
 				if n == 0 {
@@ -236,4 +236,14 @@ func overviewDataState(totalEntities, sectionErrorCount int) string {
 		return "empty"
 	}
 	return "ready"
+}
+
+// overviewSumOrNil follows the same rule as the resources avg/max
+// entries: with no agent report yet a sum is unknown (null), never a
+// fake measured zero. agent_count stays a real 0.
+func overviewSumOrNil(reportingAgents int, sum float64) any {
+	if reportingAgents == 0 {
+		return nil
+	}
+	return sum
 }
