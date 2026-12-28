@@ -2800,3 +2800,17 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-token-ok svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .mtb-cmd-row{display:flex;gap:var(--sp-2);align-items:flex-start}
 .mtb-cmd-row .mtb-token{flex:1}
+
+/* Dashboard G8 slice 5: mtb country-dropdown rules moved from JS, tokenized. */
+.mtb-cdd{position:relative;display:inline-block;min-width:190px}
+.mtb-cdd-btn{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);width:100%;min-height:var(--ctl-h);padding:0 var(--ctl-px);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);color:var(--tx);font-size:var(--fs-body);cursor:pointer;transition:border-color .2s ease}
+.mtb-cdd-btn:hover{border-color:var(--ac-b30)}
+.mtb-cdd-arrow svg{width:14px;height:14px;fill:none;stroke:var(--tx2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-cdd-pop{position:absolute;top:calc(100% + var(--sp-1));inset-inline-start:0;min-width:100%;max-height:220px;overflow:auto;z-index:10;border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--s1);box-shadow:var(--sh-pop,0 12px 40px rgba(0,0,0,.5));padding:var(--sp-1)}
+.mtb-cdd-opt{display:flex;align-items:center;gap:var(--sp-2);width:100%;height:28px;padding:0 var(--sp-3);border:0;border-radius:var(--r-sm);background:none;color:var(--tx);font-size:var(--fs-body);line-height:28px;cursor:pointer;text-align:start}
+.mtb-cdd-pop .mtb-cdd-opt{justify-content:flex-start !important;text-align:start !important}
+.topo-list-row .topo-cell-name{text-align:start !important}
+.topo-list-row .topo-cell-name .topo-name{margin-inline:0 !important;justify-content:flex-start !important}
+.mtb-cdd-opt img{width:20px;height:14px;object-fit:cover;display:block;flex:none;margin:0 !important;border-radius:2px}
+.mtb-cdd-opt .mtb-globe-slot{display:inline-flex;width:20px;height:14px;align-items:center;justify-content:center;flex:none}
+.mtb-cdd-opt .mtb-globe-slot svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
