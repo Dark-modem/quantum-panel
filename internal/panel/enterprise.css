@@ -2852,3 +2852,20 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-fclear{width:28px;height:28px;border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);cursor:pointer;font-size:var(--fs-body);padding:0;flex:none}
 .mtb-fclear:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}
 .mtb-fico{display:inline-flex;color:var(--tx2);flex:none}
+
+/* Dashboard G8 slice 9: mtb breadcrumb/option-icon rules moved from JS, tokenized. */
+.mtb-bc{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.mtb-bc-link{color:var(--ac);text-decoration:none;font-weight:600;cursor:pointer}
+.mtb-bc-link:hover{text-decoration:none;background:color-mix(in srgb, var(--ac) 13%, transparent);border-radius:var(--r-sm)}
+.mtb-bc-sep{color:var(--mu);display:inline-block}
+html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}
+.mtb-bc-cur{color:var(--tx)}
+.mtb-fico svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-fbtn.on .mtb-fico{color:var(--ac)}
+.mtb-optglob{display:inline-flex;color:var(--tx2)}
+.mtb-optglob svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.mtb-cdd-opt .topo-flag-svg{flex:none}
+.mtb-optico{display:inline-flex;color:var(--tx2)}
+.mtb-optico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.mtb-optico.ok{color:var(--ok)}
+.mtb-optico.er{color:var(--er)}
