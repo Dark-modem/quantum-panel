@@ -5,20 +5,19 @@ import (
 	"time"
 )
 
-// Successful checked_at contract: a healthy feed stamps a
-// parseable RFC3339 checked_at close to now, with fresh age.
+// Successful checked_at contract: a healthy feed stamps a fresh
+// unix checked_at with checked_stale=false.
 func TestCoresCheckedAtSuccessContract(t *testing.T) {
 	swapCoresSeams(t, fakeCoresReleases(), nil, nil)
 	code, got := coresAvailable(t, "")
 	if code != 200 {
 		t.Fatalf("code = %d", code)
 	}
-	stamp, _ := got["checked_at"].(string)
-	parsed, err := time.Parse(time.RFC3339, stamp)
-	if err != nil {
-		t.Fatalf("checked_at %q not RFC3339: %v", stamp, err)
+	stamp, ok := got["checked_at"].(float64)
+	if !ok || stamp == 0 {
+		t.Fatalf("checked_at = %v, want fresh unix stamp", got["checked_at"])
 	}
-	if age := time.Since(parsed); age < -time.Minute || age > time.Minute {
+	if age := time.Since(time.Unix(int64(stamp), 0)); age < -time.Minute || age > time.Minute {
 		t.Errorf("checked_at age = %v, want fresh", age)
 	}
 	if got["checked_stale"] != false {
