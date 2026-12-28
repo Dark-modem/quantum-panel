@@ -297,14 +297,17 @@ One row (wrapping to the §3.6 mobile form), in DOM order:
 - Trigger: filtered set empty **and** unfiltered set non-empty. Distinct
   from true empty, loading, and error (#77 states; cores four-state split
   is the model).
-- Copy follows #77: title names the miss, action clears. Existing strings
-  are kept where they exist — agents `agNoMatch`, tunnels `tuNoMatch`,
-  cores "No engines match your search.", ctunnel "No methods match your
-  search." — and topologies gains the equivalent ("No topologies match
-  the search/filters" / «توپولوژی‌ای مطابق جستوجو/فیلتر نیست») instead of
-  falling through to its empty copy. New i18n keys follow the #77 scheme:
-  `state.<section>.nomatch.title` + shared
-  `state.shared.clear_filters` («پاک‌کردن فیلترها» / "Clear filters").
+- Copy follows the SC9 disposition (manager verdict, 2026-12-29;
+  recorded in #272): one copy system only, the 62 #77 `state.*` keys
+  are the sole source, and no parallel or synonym key is created.
+  Existing dictionary strings (`agNoMatch`, `tuNoMatch`, cores/ctunnel
+  no-match strings) are interim only and retire onto #77 keys during
+  migration; topologies uses its #77 empty copy until then. The
+  no-results title/description and the clear-filters action
+  («پاک‌کردن فیلترها» / "Clear filters") have no exact equivalent
+  among the 62 keys, so they are pending gaps in #272 for the manager
+  to set an explicit new denominator — no new key and no hardcoded
+  substitute ships before that verdict.
 - Anatomy: `role="status"` region in place of the rows (ctunnel pattern,
   `app.js:13989`), title + clear button (§3.2). The table header may stay
   (agents/tunnels pattern) or the region replaces the grid (cores
