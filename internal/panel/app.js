@@ -12503,7 +12503,7 @@ window.loadClusterStatus = loadClusterStatus;
       var dt = new Date(p.t * 1000);
       var lx = Math.min(Math.max(x(i), pad.l + 6), Wc - pad.r - 26);
       g += '<text class="mtr-axis" x="' + Math.round(lx) + '" y="' + (Hc - 10) + '" text-anchor="middle">' +
-        (mtrRange === '24h' ? ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) : dt.toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric' })) + '</text>';
+        (mtrRange === '24h' ? ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) : dt.toLocaleDateString(currentLang === 'fa' ? 'fa-IR' : 'en-US', { month: 'short', day: 'numeric' })) + '</text>';
     });
     g += '<line id="mtrCross" class="mtr-cross" x1="0" y1="' + pad.t + '" x2="0" y2="' + (Hc - pad.b) + '" visibility="hidden"/>';
     vis.forEach(function (s) {
@@ -12533,7 +12533,7 @@ window.loadClusterStatus = loadClusterStatus;
           d2.setAttribute('visibility', 'visible');
         }
       });
-      tip.innerHTML = '<div class="tt">' + esc(mtrRange === '24h' ? fmtHM(p.t) : new Date(p.t * 1000).toLocaleString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</div>' + vis.map(function (s) {
+      tip.innerHTML = '<div class="tt">' + esc(mtrRange === '24h' ? fmtHM(p.t) : new Date(p.t * 1000).toLocaleString(currentLang === 'fa' ? 'fa-IR' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</div>' + vis.map(function (s) {
         return '<div class="tr2"><span><span class="ev-dot" style="display:inline-block;margin:0 4px;background:' + s.color + '"></span>' + esc(serLabel(s.key)) + '</span><b>' + esc(fmtGB(Math.max(0, p[s.key]))) + '</b></div>';
       }).join('');
       tip.hidden = false;
@@ -12652,7 +12652,7 @@ window.loadClusterStatus = loadClusterStatus;
       // clamp like renderMtr: the first label must not sit on the y-axis numbers
       var lx = Math.min(Math.max(pad.l + bw * i + bw / 2, pad.l + 16), Wc - pad.r - 16);
       g += '<text class="mtr-axis" x="' + Math.round(lx) + '" y="' + (Hc - 4) + '" text-anchor="middle">' +
-        (mtrRange === '24h' ? ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) : dt.toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric' })) + '</text>';
+        (mtrRange === '24h' ? ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) : dt.toLocaleDateString(currentLang === 'fa' ? 'fa-IR' : 'en-US', { month: 'short', day: 'numeric' })) + '</text>';
     }
     host.innerHTML = '<svg viewBox="0 0 ' + Wc + ' ' + Hc + '" preserveAspectRatio="none" width="' + Wc + '" height="' + Hc + '">' + g + '</svg>';
   }
