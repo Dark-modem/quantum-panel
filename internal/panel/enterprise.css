@@ -2883,7 +2883,7 @@ html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}
 
 /* Dashboard G8 slice 11: mtb toast rules moved from JS, tokenized. */
 .mtb-toasts{position:fixed;top:var(--sp-4);inset-inline-start:var(--sp-4);z-index:400;display:flex;flex-direction:column;gap:var(--sp-2);pointer-events:none}
-.mtb-toast{position:relative;pointer-events:auto;display:flex;align-items:center;gap:var(--sp-2);min-width:250px;max-width:330px;background:var(--s1);border:1px solid color-mix(in srgb, var(--ac) 30%, transparent);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4) var(--sp-4);box-shadow:var(--shadow-lg);opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease;overflow:hidden}
+.mtb-toast{position:relative;pointer-events:auto;display:flex;align-items:center;gap:var(--sp-2);min-width:250px;max-width:330px;background:var(--s1);border:1px solid color-mix(in srgb, var(--ac) 30%, transparent);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4) var(--sp-4);box-shadow:var(--lift);opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease;overflow:hidden}
 .mtb-toast.in{opacity:1;transform:none}
 .mtb-toast.out{opacity:0;transform:translateY(-6px)}
 .mtb-toast-ico{width:26px;height:26px;border-radius:var(--r-sm);background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok);display:inline-flex;align-items:center;justify-content:center;flex:none}
