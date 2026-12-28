@@ -140,7 +140,7 @@ Pending copy exists (`setBtnLoading` shadowed, `app.js:117` vs
 | Contract | Denominator | Closed | Partial | Open |
 |---|---|---|---|---|
 | #77 sign-off (wire keys; FA/EN screenshots match) | 2 | 0 | 0 | 2 |
-| #77 `state.*` keys wired | 62 | 0 | 0 | 62 |
+| `state.*` keys wired (62 #77 + 7 approved shared) | 69 | 0 | 0 | 69 |
 | #184 i18n fails (tuNoVitals; dead keys; FA gaps) | 3 | 0 | 1 | 2 |
 | #200 decided strings | 11 | 0 | 1 | 10 |
 
@@ -149,14 +149,14 @@ Pending copy exists (`setBtnLoading` shadowed, `app.js:117` vs
 | ID | Fix | Owner |
 |---|---|---|
 | SC1 | Add `tuNoVitals` with the approved #200 §6 text (text owned by UI/UX); add a missing-key test so `L()` fallback can never ship raw | Frontend #2 (tunnels section); UI/UX owns text; QA verifies |
-| SC2 | Wire all 62 #77 `state.*` keys with their exact FA/EN text (shared keys once) in all six sections; delete ad-hoc duplicates | Frontend #1 + #2 (own sections) |
+| SC2 | Wire all 69 `state.*` keys (62 #77 + 7 approved shared, §7) with their exact FA/EN text (shared keys once) in all six sections; delete ad-hoc duplicates | Frontend #1 + #2 (own sections) |
 | SC3 | Remove the 29 dead `data-i18n` + 1 dead aria keys only after proof of no use, with a test; CI grep gate | Frontend #1 + #2 (own sections) |
 | SC4 | Apply #200 Q2/Q5/Q6 dashboard labels + keyed Live/Paused + range accessible names | Frontend #2 |
 | SC5 | FA phrases for `x038` and `carrier_switch_confirm` (template-aware), or key them properly | Frontend #2 |
 | SC6 | Stop raw backend text in error copy (`feedback.*`/`state.*` mapping, #154) | Frontend #1 + Backend |
 | SC7 | Prune 72 unreferenced `TXT` keys or document dynamic use; same for missing `tr()` keys | Frontend #2 |
 | SC8 | Global numeral/date/unit helper + `<bdi>` audit (Q4/R14), FA Jalali / EN Gregorian explicit locale | Frontend #1 |
-| SC9 | **Decided 2026-12-28 (manager verdict, §7): one copy system only** — the #77 `state.*` keys with their exact FA/EN text are the single source for state copy; no parallel system, no synonym key, no new hardcoded state text. Disposition 2026-12-29 (§7): badge keys in the same registry under `badge.*`; 7 shared keys not added in parallel (mapping + pending gaps §7) | Frontend #1 + #2 (own sections); UI/UX owns text + acceptance |
+| SC9 | **Decided 2026-12-28 (manager verdict, §7): one copy system only** — the #77 `state.*` keys with their exact FA/EN text are the single source for state copy; no parallel system, no synonym key, no new hardcoded state text. Disposition 2026-12-29 (§7): badge keys in the same registry under `badge.*`; 7 shared keys approved into the same registry, denominator 62 → 69 (§7) | Frontend #1 + #2 (own sections); UI/UX owns text + acceptance |
 
 ## 6. QA plan (real execution, not claimed here)
 
@@ -191,27 +191,31 @@ Option 2 with the single-copy-system constraint:
    (`badge.healthy` … `badge.no_tunnels`). No parallel system is
    created and the 62-key denominator is unchanged.
 2. **Shared keys.** The 7 shared keys proposed by the empty/error
-   standard are **not** added in parallel to the 62. Mapping against
-   the existing 62, with exact FA/EN text held as pending only:
+   standard were not added in parallel; after mapping and the
+   non-synonym proof below, the manager approved all 7 into the same
+   registry on 2026-12-29 (denominator 62 → 69):
 
-   | Proposed key | Exact FA / EN (pending, not added) | Existing equivalent | Disposition |
+   | Approved key | Exact FA / EN (approved 2026-12-29) | Existing equivalent | Disposition |
    |---|---|---|---|
-   | `state.shared.no_results.title` | نتیجه‌ای پیدا نشد / No results found | none — section empty titles say "No X yet", a different state (never created vs filtered out) | **gap** |
-   | `state.shared.no_results.description` | جستوجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید. / Try a different search or clear the filters to see more. | none | **gap** |
-   | `state.shared.clear_filters` | پاک‌کردن فیلترها / Clear filters | none — shared actions are only `retry` / `add_agent` | **gap** |
-   | `state.shared.offline.title` | اتصال برقرار نیست / You're offline | none — section error titles name a section load failure, not panel-unreachable | **gap** |
-   | `state.shared.offline.description` | پنل در دسترس نیست — اتصال را بررسی کنید و دوباره تلاش کنید. / The panel is unreachable — check your connection and retry. | none | **gap** |
-   | `state.shared.partial.title` | بخشی از داده‌ها بارگیری نشد / Some data could not be loaded | none — error titles say the whole section failed | **gap** |
-   | `state.shared.partial.description` | موارد نمایش‌داده‌شده ممکن است کامل یا به‌روز نباشند. / What's shown may be incomplete or out of date. | partial only: `state.dashboard.error.description` covers stale values for dashboard alone | **gap** |
+   | `state.shared.no_results.title` | نتیجه‌ای پیدا نشد / No results found | none — section empty titles say "No X yet", a different state (never created vs filtered out) | **approved into registry** |
+   | `state.shared.no_results.description` | جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید. / Try a different search or clear the filters to see more. | none | **approved into registry** |
+   | `state.shared.clear_filters` | پاک‌کردن فیلترها / Clear filters | none — shared actions are only `retry` / `add_agent` | **approved into registry** |
+   | `state.shared.offline.title` | اتصال برقرار نیست / You're offline | none — section error titles name a section load failure, not panel-unreachable | **approved into registry** |
+   | `state.shared.offline.description` | پنل در دسترس نیست — اتصال را بررسی کنید و دوباره تلاش کنید. / The panel is unreachable — check your connection and retry. | none | **approved into registry** |
+   | `state.shared.partial.title` | بخشی از داده‌ها بارگیری نشد / Some data could not be loaded | none — error titles say the whole section failed | **approved into registry** |
+   | `state.shared.partial.description` | موارد نمایش‌داده‌شده ممکن است کامل یا به‌روز نباشند. / What's shown may be incomplete or out of date. | partial only: `state.dashboard.error.description` covers stale values for dashboard alone | **approved into registry** |
 
    Non-synonym proof: each gap names a state or action no #77 key
    names (filtered-out vs never-created; clear-filters action;
    panel-unreachable vs section failure; partial load vs total
    failure), so reusing an existing key would mislabel the state.
-   These 7 strings return to the manager to set an explicit new
-   denominator (62 → 69 if all approved) before any key is created;
-   until then no key and no hardcoded substitute ships, and the
-   synonym-retention clause for legacy titles is removed.
+   **Approval (manager verdict, 2026-12-29): all 7 keys are approved
+   into the same single copy registry with the exact texts above
+   (one spelling correction: «جستجو» in the no-results description);
+   the explicit denominator is now 62 → 69.** Implementation remains
+   0/69 wired, plus `tuNoVitals`; no hardcoded substitute ships and
+   no pass is declared until real wiring + QA verification. The
+   synonym-retention clause for legacy titles stays removed.
 3. **Dead keys.** Removal only after proof of no consumption + a
    test; the condition is now referenced explicitly in the i18n copy
    pack and dashboard spec.
