@@ -44,7 +44,11 @@ func handleUITunnelsList(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, topo := range topos {
 		tunnels := mustListTunnels(h.Store, topo.ID)
-		pcts := h.uiResolvedPercents(topo.ID, tunnels, verdicts)
+		pcts, perr := h.uiResolvedPercents(topo.ID, tunnels, verdicts)
+		if perr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "resolved percents"}, perr.Error())
+			return
+		}
 		for _, t := range tunnels {
 			row := h.uiTunnelRow(h.Store, topo, t, verdicts, now, pcts, lat)
 			row["topology"] = map[string]any{"id": topo.ID, "name": topo.Name}
