@@ -173,6 +173,16 @@ func calculateScore(loss, rtt, jitter float64) int {
 	return int(math.Round(raw))
 }
 
+// benchmarkDurationSec is the report duration in whole
+// milliseconds expressed as seconds, never negative.
+func benchmarkDurationSec(start, now time.Time) float64 {
+	d := float64(now.Sub(start).Milliseconds()) / 1000.0
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
 // benchUnmeasured marks a carrier the benchmark cannot probe for real.
 const benchUnmeasured = "unmeasured"
 
@@ -397,7 +407,7 @@ func runCarrierBenchmark(customReq ...benchmarkRunRequest) *benchmarkReport {
 	t := newBenchmarkTargets(customReq)
 	candidates := probeCarrierCandidates(t)
 	best, bestName := rankCarrierCandidates(candidates)
-	duration := float64(time.Since(t.start).Milliseconds()) / 1000.0
+	duration := benchmarkDurationSec(t.start, time.Now())
 
 	report := &benchmarkReport{
 		Timestamp:       time.Now().Format("2006-01-02 15:04:05"),
