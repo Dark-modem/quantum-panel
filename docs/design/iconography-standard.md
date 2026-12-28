@@ -261,9 +261,9 @@ and added to the sprite before the surfaces that need them ship:
 | `i-menu` | mobile menu button | text `☰` — defect |
 | `i-spinner` | pending/loading actions | button text change only |
 | `i-download` / `i-upload` | core install, export | text label only |
-| `i-play` / `i-stop` | tunnel start/stop (open decision) | not shipped |
+| `i-play` / `i-stop` | tunnel start/stop (D9: overflow only, only with real Backend semantics) | not shipped |
 | `i-eye-off` canonical | password/token visibility | inline variants |
-| `i-sort` | sortable columns (open decision) | not shipped |
+| `i-sort` | not used — no sorting in any of the six sections in the current phase (manager sorting verdict, 2026-12-29) | not shipped, do not draw |
 
 Drawing these ten is Frontend #1 work under this standard; each lands as
 one sprite symbol with a §3-style FA/EN label row added here in the same
