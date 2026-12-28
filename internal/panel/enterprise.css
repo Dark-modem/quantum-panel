@@ -2918,3 +2918,10 @@ html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}
 .mtb-res-tx b{font-size:var(--fs-small);color:var(--tx)}
 .mtb-res-tx i{font-style:normal;font-size:var(--fs-h3);font-weight:700;color:var(--tx)}
 .mtb-res-tx > span{font-size:var(--fs-small);color:var(--tx2)}
+
+/* Dashboard G8 slice 14: mtb resource-ring rules moved from JS, tokenized. */
+.mtb-ring{width:52px;height:52px}
+.mtb-ringwrap{position:relative;display:inline-flex;width:52px;height:52px;flex:none;align-items:center;justify-content:center}
+.mtb-res-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:var(--fs-small);font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}
+.mtb-ring-track{fill:none;stroke:color-mix(in srgb, var(--tx) 14%, transparent);stroke-width:3.5}
+.mtb-ring-seg{fill:none;stroke-width:5}
