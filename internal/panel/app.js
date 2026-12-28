@@ -12122,15 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-body .dcard-title{display:inline-flex;align-items:center;gap:7px}',
-    '.mtb-body .dcard-title svg{width:15px;height:15px;fill:none;stroke:var(--ac);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}',
-    '.mtb-agstat{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
-    '.mtb-pager{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}',
-    '.mtb-pg-btn{min-width:var(--ctl-icon);height:var(--ctl-icon);padding:0 8px;border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:12.5px;cursor:pointer;transition:color .2s ease,border-color .2s ease}',
-    '.mtb-pg-btn:hover:not(:disabled){color:var(--ac);border-color:var(--ac-b30)}',
-    '.mtb-pg-btn.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}',
-    '.mtb-pg-btn:disabled{opacity:.45;cursor:default}',
-    '.mtb-pg-info{font-size:12.5px;color:var(--tx2);margin-inline-start:auto}',
     '.mtb-tcbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
     '.mtb-search{position:relative;display:flex;align-items:center;flex:1;min-width:180px;max-width:340px}',
     '.mtb-search svg{position:absolute;inset-inline-start:10px;width:15px;height:15px;fill:none;stroke:var(--tx2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}',

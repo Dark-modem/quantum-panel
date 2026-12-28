@@ -2826,3 +2826,14 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-eng-row:last-child{border-bottom:0}
 .mtb-eng-row > b{font-size:var(--fs-body);color:var(--tx)}
 .mtb-eng-ver{margin:0;font-size:var(--fs-small);color:var(--tx2)}
+
+/* Dashboard G8 slice 7: mtb title/agstat/pager rules moved from JS, tokenized. */
+.mtb-body .dcard-title{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.mtb-body .dcard-title svg{width:16px;height:16px;fill:none;stroke:var(--ac);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mtb-agstat{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-3)}
+.mtb-pager{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);flex-wrap:wrap}
+.mtb-pg-btn{min-width:var(--ctl-icon);height:var(--ctl-icon);padding:0 var(--sp-2);border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);font-size:var(--fs-small);cursor:pointer;transition:color .2s ease,border-color .2s ease}
+.mtb-pg-btn:hover:not(:disabled){color:var(--ac);border-color:var(--ac-b30)}
+.mtb-pg-btn.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}
+.mtb-pg-btn:disabled{opacity:var(--ctl-disabled-opacity,.45);cursor:not-allowed}
+.mtb-pg-info{font-size:var(--fs-small);color:var(--tx2);margin-inline-start:auto}
