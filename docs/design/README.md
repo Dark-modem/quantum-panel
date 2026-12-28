@@ -1,31 +1,41 @@
 # Quantum Panel — Design Documents Index and Handover Map
 
 Owner of this index: Quantum UI Lead — UI/UX.
-Baseline: `dev` at `4c782e9` (verified live 2026-12-28 after the #176, #177,
-#184, #188, #193, #196, #198, #200 and #201 merges; 18 open PRs add a new
-design doc, see §5).
-`dev` moves fast; re-count from the live listing before trusting §1. This index is a map, not a new design
-decision. Where documents overlap or disagree, the conflict is flagged in
-§7 for the senior manager / UI/UX to resolve; nothing here silently
-overrides an existing standard.
+Baseline: `dev` at `f662e58` (verified live 2026-12-28 after the manual
+merge of #45, the Playwright UI-smoke CI job; that merge changed only
+`.github/workflows/ci.yml`, `tests/ui_smoke.py` and `tests/ui_smoke_ci.sh`,
+no design doc). `dev` moves fast; re-count from the live listing before
+trusting §1. This index is a map, not a new design decision. Where
+documents overlap or disagree, the conflict is flagged in §7 for the senior
+manager / UI/UX to resolve; nothing here silently overrides an existing
+standard.
 
 ## 1. Snapshot and denominator
 
-Counted from the live `docs/design/` listing on `dev` at `4c782e9`:
+Counted from the live `docs/design/` tree on `dev` at `f662e58` and the
+live open-PR listing at the same snapshot:
 
 | Bucket | Count | Notes |
 | --- | ---: | --- |
 | Merged files in `docs/design/` | 45 | 44 design docs + this index (`README.md`, merged in #155) |
 | Related merged doc outside the folder | 1 | [`../design-system-phase0.md`](../design-system-phase0.md), Frontend #1 proposal |
-| Open PRs adding a new design doc | 18 | Re-audits #250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267, #268, #270, #272, visual delta 4 #269, screenshot seed spec #271, QA master acceptance #273 and fix queue 3 #274 (see §5) |
-| Open PRs editing merged specs | 0 | The status-vocabulary wording pass #177 has merged |
-| Total open related PRs | 18 | All base `dev`, none draft (this index-update PR #190 not counted) |
-| Distinct files in `docs/design/` after all open PRs merge | 63 | 45 merged + 18 open new; plus the 1 related doc outside the folder |
+| Open PRs adding a new design doc | 266 | Every PR in §5.1, one new `docs/design/` file each, no duplicate path |
+| Open PRs editing merged specs | 2 | #309 (agents spec) and #310 (open decisions), both recording the DD1 drawer verdict |
+| Total open related PRs | 268 | All base `dev`, none draft (this index-update PR #190 not counted) |
+| Distinct files in `docs/design/` after all open PRs merge | 311 | 45 merged + 266 open new; plus the 1 related doc outside the folder = 312 |
 
 Open documents are linked by PR, never as if the file were already merged.
 After each open PR merges, its row must move from §5 to §4 and the counts
 above must be updated in the same change or a follow-up index PR; this
-snapshot goes stale on every merge.
+snapshot goes stale on every merge and on every newly opened design PR.
+Compatibility with `f662e58`: #45 touched no `docs/design/` file, so no
+open design PR conflicts with it by file; at this snapshot every open
+design PR below read MERGEABLE against `dev` (clean or unstable/CI-pending
+is a CI state, not a merge verdict). No rebase is needed for file
+conflict; whether a doc's evidence must be refreshed for the UI-smoke job
+is a QA/manager verdict per PR, never green CI alone. Real screenshots
+remain 0/108 (94 shootable / 14 blocked) and there is no visual sign-off;
+the merged UI smoke is not the screenshot pack.
 
 Execution-owner shorthand used below:
 
@@ -168,50 +178,303 @@ Related, outside this folder:
 phase-0 map and shared-component proposal (baseline `ed54b43`, proposal
 only). It overlaps the component inventory; see §7.
 
-## 5. Open PRs at snapshot (18, plus this index update #190)
+## 5. Open PRs at snapshot (268, plus this index update #190)
 
-All base `dev`, non-draft, docs-only, one new file each. CI reruns on each
-push and its result is reported on the PR, not frozen here. Mergeable state
-is a snapshot, not a merge verdict; QA and the senior manager own that call.
-Tallies are code-read evidence on merged `dev` only; open PRs earn no credit
-in each other's counts. Real screenshots remain 0/108 and there is no visual
-sign-off.
+All base `dev`, non-draft, docs-only. The 266 PRs in §5.1 each add exactly
+one new file; §5.2 edits merged specs. CI reruns on each push and its
+result is reported on the PR, not frozen here. Mergeable state is a
+snapshot, not a merge verdict; QA and the senior manager own that call,
+and every merge needs a QA verdict for that PR, never green CI alone.
+Tallies inside each doc are code-read evidence on merged `dev` only; open
+PRs earn no credit in each other's counts. Suggested order is the
+manager's recorded order first — #250 → #251 → #255 → #256 → #259 → #260
+→ #264, then #262 → #263 → #266 → #270 → #272 → #271 → #269 → #273, then
+#267 → #268, then #274 — with every later PR placed by a fresh manager
+verdict, and this index (#190) last, after a recount, full green CI and a
+fresh QA/manager verdict.
 
-| PR | Adds | Headline tally | Execution owner after merge |
-| --- | --- | --- | --- |
-| [#250](https://github.com/Dark-modem/quantum-panel/pull/250) | `responsive-reaudit.md` | 10 pass / 34 partial / 4 fail of 48 | Frontend #1 / #2 (RQ1–RQ10), QA device checks |
-| [#251](https://github.com/Dark-modem/quantum-panel/pull/251) | `form-validation-reaudit.md` | 0 / 25 / 23 of 48; FV 0 closed / 2 partial / 7 open of 9 | Frontend #1 / #2, Backend error mapping (FQ1–FQ12) |
-| [#255](https://github.com/Dark-modem/quantum-panel/pull/255) | `table-reaudit.md` | 10 / 30 / 8 of 48 | Frontend #1 / #2 (TQ1–TQ8), QA |
-| [#256](https://github.com/Dark-modem/quantum-panel/pull/256) | `chart-graph-reaudit.md` | 8 / 21 / 11 of 40 | Frontend #1 / #2 (CG1–CG8), QA |
-| [#259](https://github.com/Dark-modem/quantum-panel/pull/259) | `navigation-reaudit.md` | 20 / 22 / 6 of 48; NAV 0 closed / 1 partial / 12 open of 13 | Frontend #1 / #2 (NQ1–NQ8), QA |
-| [#260](https://github.com/Dark-modem/quantum-panel/pull/260) | `modal-dialog-reaudit.md` | 7 / 25 / 8 of 40; P0 `entConfirm` danger focus stands | Frontend #1 / #2 (MQ1–MQ9), QA |
-| [#262](https://github.com/Dark-modem/quantum-panel/pull/262) | `loading-feedback-reaudit.md` | 1 / 29 / 18 of 48; P0 `setBtnLoading` shadow stands | Frontend #1 / #2, Backend (LF1–LF10), QA |
-| [#263](https://github.com/Dark-modem/quantum-panel/pull/263) | `iconography-typography-reaudit.md` | 0 / 45 / 3 of 48 | Frontend #1 / #2 (ITQ1–ITQ10), QA |
-| [#264](https://github.com/Dark-modem/quantum-panel/pull/264) | `status-badge-reaudit.md` | 2 / 39 / 7 of 48 | Frontend #1 / #2, Backend/QA (SB1–SB9) |
-| [#266](https://github.com/Dark-modem/quantum-panel/pull/266) | `search-filter-reaudit.md` | 9 / 30 / 9 of 48; D1/D4 hold | Frontend #1 / #2 (SQ1–SQ10), QA |
-| [#267](https://github.com/Dark-modem/quantum-panel/pull/267) | `motion-reaudit.md` | 0 / 45 / 3 of 48 | Frontend #1 / #2, QA |
-| [#268](https://github.com/Dark-modem/quantum-panel/pull/268) | `component-contract-reaudit.md` | 0 / 44 / 28 of 72; both P0s stand | Frontend #1 / #2 (CC1–CC10), QA |
-| [#269](https://github.com/Dark-modem/quantum-panel/pull/269) | `visual-review-delta-4.md` | Criteria 7 / 41 / 11 of 59, unchanged from delta 3 | QA, Frontend #1 / #2 |
-| [#270](https://github.com/Dark-modem/quantum-panel/pull/270) | `accessibility-reaudit.md` | 0 / 43 / 5 of 48; A11Y 1 closed / 3 partial / 9 open of 13 | Frontend #1 / #2 (AQ1–AQ10), QA AT checks |
-| [#271](https://github.com/Dark-modem/quantum-panel/pull/271) | `screenshot-seed-fixture-spec.md` | 108 denominator: 94 shootable / 14 blocked / 0 taken | QA / DevOps / Frontend #1 / Backend |
-| [#272](https://github.com/Dark-modem/quantum-panel/pull/272) | `state-copy-reaudit.md` | 1 / 38 / 9 of 48; SC9 manager verdict recorded: one copy system, #77 62 keys sole source | Frontend #1 / #2, UI/UX text + acceptance |
-| [#273](https://github.com/Dark-modem/quantum-panel/pull/273) | `qa-master-acceptance.md` | 8 gates; 297 named items; both P0s block all gates | QA, Frontend #1 / #2, Backend, DevOps |
-| [#274](https://github.com/Dark-modem/quantum-panel/pull/274) | `frontend-fix-queue-3.md` | 131 source items deduped to 26 (W01–W26); queue 2 denominator 54 superseded, not double-counted | Frontend #1 (16) / #2 (5) / shared (4) / QA-UI/UX (1) |
+### 5.1 New design docs (266)
 
-Merged since the previous snapshot of this index: #176 (fix queue 2,
-denominator 54), #177 (status-vocabulary wording in the four section
-specs), #184 (RTL/theme review), #188 (dashboard spec with Q1–Q6
-verdicts), #193 (screenshot run preparation), #196 (visual delta 3),
-#198 (keyboard/focus audit), #200 (dashboard FA/EN copy pack) and #201
-(frontend pilot acceptance). Their rows now live in §4 (except #177, which
-edited merged specs) and their task branches were deleted after the merges
-were verified, each deletion confirmed by a 404 read-back.
+| PR | Adds |
+| --- | --- |
+| [#250](https://github.com/Dark-modem/quantum-panel/pull/250) | `responsive-reaudit.md` |
+| [#251](https://github.com/Dark-modem/quantum-panel/pull/251) | `form-validation-reaudit.md` |
+| [#255](https://github.com/Dark-modem/quantum-panel/pull/255) | `table-reaudit.md` |
+| [#256](https://github.com/Dark-modem/quantum-panel/pull/256) | `chart-graph-reaudit.md` |
+| [#259](https://github.com/Dark-modem/quantum-panel/pull/259) | `navigation-reaudit.md` |
+| [#260](https://github.com/Dark-modem/quantum-panel/pull/260) | `modal-dialog-reaudit.md` |
+| [#262](https://github.com/Dark-modem/quantum-panel/pull/262) | `loading-feedback-reaudit.md` |
+| [#263](https://github.com/Dark-modem/quantum-panel/pull/263) | `iconography-typography-reaudit.md` |
+| [#264](https://github.com/Dark-modem/quantum-panel/pull/264) | `status-badge-reaudit.md` |
+| [#266](https://github.com/Dark-modem/quantum-panel/pull/266) | `search-filter-reaudit.md` |
+| [#267](https://github.com/Dark-modem/quantum-panel/pull/267) | `motion-reaudit.md` |
+| [#268](https://github.com/Dark-modem/quantum-panel/pull/268) | `component-contract-reaudit.md` |
+| [#269](https://github.com/Dark-modem/quantum-panel/pull/269) | `visual-review-delta-4.md` |
+| [#270](https://github.com/Dark-modem/quantum-panel/pull/270) | `accessibility-reaudit.md` |
+| [#271](https://github.com/Dark-modem/quantum-panel/pull/271) | `screenshot-seed-fixture-spec.md` |
+| [#272](https://github.com/Dark-modem/quantum-panel/pull/272) | `state-copy-reaudit.md` |
+| [#273](https://github.com/Dark-modem/quantum-panel/pull/273) | `qa-master-acceptance.md` |
+| [#274](https://github.com/Dark-modem/quantum-panel/pull/274) | `frontend-fix-queue-3.md` |
+| [#275](https://github.com/Dark-modem/quantum-panel/pull/275) | `design-token-reaudit.md` |
+| [#276](https://github.com/Dark-modem/quantum-panel/pull/276) | `section-spec-alignment-reaudit.md` |
+| [#278](https://github.com/Dark-modem/quantum-panel/pull/278) | `error-recovery-ux.md` |
+| [#279](https://github.com/Dark-modem/quantum-panel/pull/279) | `data-visualization-accessibility.md` |
+| [#280](https://github.com/Dark-modem/quantum-panel/pull/280) | `permission-role-ux.md` |
+| [#281](https://github.com/Dark-modem/quantum-panel/pull/281) | `onboarding-first-run-ux.md` |
+| [#283](https://github.com/Dark-modem/quantum-panel/pull/283) | `settings-preferences-ux.md` |
+| [#284](https://github.com/Dark-modem/quantum-panel/pull/284) | `audit-log-activity-ux.md` |
+| [#285](https://github.com/Dark-modem/quantum-panel/pull/285) | `notification-center-ux.md` |
+| [#286](https://github.com/Dark-modem/quantum-panel/pull/286) | `command-palette-shortcuts-ux.md` |
+| [#287](https://github.com/Dark-modem/quantum-panel/pull/287) | `import-export-backup-ux.md` |
+| [#288](https://github.com/Dark-modem/quantum-panel/pull/288) | `help-documentation-ux.md` |
+| [#289](https://github.com/Dark-modem/quantum-panel/pull/289) | `terminal-console-ux.md` |
+| [#290](https://github.com/Dark-modem/quantum-panel/pull/290) | `realtime-live-update-ux.md` |
+| [#291](https://github.com/Dark-modem/quantum-panel/pull/291) | `mobile-touch-gesture-ux.md` |
+| [#292](https://github.com/Dark-modem/quantum-panel/pull/292) | `print-export-report-ux.md` |
+| [#293](https://github.com/Dark-modem/quantum-panel/pull/293) | `date-time-number-format-ux.md` |
+| [#294](https://github.com/Dark-modem/quantum-panel/pull/294) | `long-operation-progress-ux.md` |
+| [#295](https://github.com/Dark-modem/quantum-panel/pull/295) | `confirmation-destructive-ux.md` |
+| [#296](https://github.com/Dark-modem/quantum-panel/pull/296) | `copy-clipboard-share-ux.md` |
+| [#297](https://github.com/Dark-modem/quantum-panel/pull/297) | `validation-copy-fa-en.md` |
+| [#299](https://github.com/Dark-modem/quantum-panel/pull/299) | `data-table-interaction-ux.md` |
+| [#300](https://github.com/Dark-modem/quantum-panel/pull/300) | `deep-link-url-state-ux.md` |
+| [#301](https://github.com/Dark-modem/quantum-panel/pull/301) | `first-load-performance-ux.md` |
+| [#303](https://github.com/Dark-modem/quantum-panel/pull/303) | `bulk-selection-readiness-ux.md` |
+| [#304](https://github.com/Dark-modem/quantum-panel/pull/304) | `search-relevance-ux.md` |
+| [#305](https://github.com/Dark-modem/quantum-panel/pull/305) | `detail-drawer-dialog-ux.md` |
+| [#306](https://github.com/Dark-modem/quantum-panel/pull/306) | `wizard-flow-ux.md` |
+| [#307](https://github.com/Dark-modem/quantum-panel/pull/307) | `accessibility-acceptance-scripts.md` |
+| [#308](https://github.com/Dark-modem/quantum-panel/pull/308) | `visual-regression-baseline-ux.md` |
+| [#311](https://github.com/Dark-modem/quantum-panel/pull/311) | `design-debt-register.md` |
+| [#312](https://github.com/Dark-modem/quantum-panel/pull/312) | `frontend-handoff-checklist.md` |
+| [#313](https://github.com/Dark-modem/quantum-panel/pull/313) | `qa-evidence-record-template.md` |
+| [#314](https://github.com/Dark-modem/quantum-panel/pull/314) | `release-readiness-ux-gate.md` |
+| [#318](https://github.com/Dark-modem/quantum-panel/pull/318) | `ux-metrics-dashboard.md` |
+| [#319](https://github.com/Dark-modem/quantum-panel/pull/319) | `design-review-cadence.md` |
+| [#320](https://github.com/Dark-modem/quantum-panel/pull/320) | `design-decision-log.md` |
+| [#321](https://github.com/Dark-modem/quantum-panel/pull/321) | `ux-risk-register.md` |
+| [#322](https://github.com/Dark-modem/quantum-panel/pull/322) | `accessibility-statement-draft.md` |
+| [#323](https://github.com/Dark-modem/quantum-panel/pull/323) | `ux-glossary-fa-en.md` |
+| [#324](https://github.com/Dark-modem/quantum-panel/pull/324) | `content-style-guide.md` |
+| [#325](https://github.com/Dark-modem/quantum-panel/pull/325) | `ux-research-plan.md` |
+| [#326](https://github.com/Dark-modem/quantum-panel/pull/326) | `heuristic-evaluation-plan.md` |
+| [#327](https://github.com/Dark-modem/quantum-panel/pull/327) | `design-qa-triage.md` |
+| [#328](https://github.com/Dark-modem/quantum-panel/pull/328) | `component-deprecation.md` |
+| [#329](https://github.com/Dark-modem/quantum-panel/pull/329) | `design-system-governance.md` |
+| [#330](https://github.com/Dark-modem/quantum-panel/pull/330) | `token-change-process.md` |
+| [#331](https://github.com/Dark-modem/quantum-panel/pull/331) | `icon-contribution-process.md` |
+| [#332](https://github.com/Dark-modem/quantum-panel/pull/332) | `illustration-asset-process.md` |
+| [#333](https://github.com/Dark-modem/quantum-panel/pull/333) | `font-loading-process.md` |
+| [#334](https://github.com/Dark-modem/quantum-panel/pull/334) | `motion-token-process.md` |
+| [#335](https://github.com/Dark-modem/quantum-panel/pull/335) | `elevation-shadow-process.md` |
+| [#337](https://github.com/Dark-modem/quantum-panel/pull/337) | `spacing-layout-process.md` |
+| [#338](https://github.com/Dark-modem/quantum-panel/pull/338) | `radius-border-process.md` |
+| [#339](https://github.com/Dark-modem/quantum-panel/pull/339) | `grid-container-process.md` |
+| [#340](https://github.com/Dark-modem/quantum-panel/pull/340) | `breakpoint-process.md` |
+| [#343](https://github.com/Dark-modem/quantum-panel/pull/343) | `color-palette-process.md` |
+| [#344](https://github.com/Dark-modem/quantum-panel/pull/344) | `typography-scale-process.md` |
+| [#345](https://github.com/Dark-modem/quantum-panel/pull/345) | `accent-preset-process.md` |
+| [#346](https://github.com/Dark-modem/quantum-panel/pull/346) | `theme-variant-process.md` |
+| [#347](https://github.com/Dark-modem/quantum-panel/pull/347) | `focus-ring-process.md` |
+| [#348](https://github.com/Dark-modem/quantum-panel/pull/348) | `cursor-pointer-process.md` |
+| [#349](https://github.com/Dark-modem/quantum-panel/pull/349) | `text-truncation-process.md` |
+| [#350](https://github.com/Dark-modem/quantum-panel/pull/350) | `scrollbar-overflow-process.md` |
+| [#351](https://github.com/Dark-modem/quantum-panel/pull/351) | `selection-highlight-process.md` |
+| [#352](https://github.com/Dark-modem/quantum-panel/pull/352) | `link-affordance-process.md` |
+| [#353](https://github.com/Dark-modem/quantum-panel/pull/353) | `input-control-process.md` |
+| [#354](https://github.com/Dark-modem/quantum-panel/pull/354) | `button-hierarchy-process.md` |
+| [#355](https://github.com/Dark-modem/quantum-panel/pull/355) | `list-row-process.md` |
+| [#356](https://github.com/Dark-modem/quantum-panel/pull/356) | `card-layout-process.md` |
+| [#358](https://github.com/Dark-modem/quantum-panel/pull/358) | `accordion-disclosure-process.md` |
+| [#359](https://github.com/Dark-modem/quantum-panel/pull/359) | `tab-panel-process.md` |
+| [#360](https://github.com/Dark-modem/quantum-panel/pull/360) | `menu-popover-process.md` |
+| [#361](https://github.com/Dark-modem/quantum-panel/pull/361) | `tooltip-process.md` |
+| [#364](https://github.com/Dark-modem/quantum-panel/pull/364) | `progress-meter-process.md` |
+| [#365](https://github.com/Dark-modem/quantum-panel/pull/365) | `badge-chip-process.md` |
+| [#366](https://github.com/Dark-modem/quantum-panel/pull/366) | `slider-range-process.md` |
+| [#367](https://github.com/Dark-modem/quantum-panel/pull/367) | `switch-toggle-process.md` |
+| [#368](https://github.com/Dark-modem/quantum-panel/pull/368) | `combobox-autocomplete-process.md` |
+| [#369](https://github.com/Dark-modem/quantum-panel/pull/369) | `segmented-control-process.md` |
+| [#370](https://github.com/Dark-modem/quantum-panel/pull/370) | `pagination-process.md` |
+| [#371](https://github.com/Dark-modem/quantum-panel/pull/371) | `breadcrumb-process.md` |
+| [#373](https://github.com/Dark-modem/quantum-panel/pull/373) | `skeleton-placeholder-process.md` |
+| [#374](https://github.com/Dark-modem/quantum-panel/pull/374) | `empty-illustration-process.md` |
+| [#376](https://github.com/Dark-modem/quantum-panel/pull/376) | `toast-banner-process.md` |
+| [#377](https://github.com/Dark-modem/quantum-panel/pull/377) | `inline-alert-process.md` |
+| [#378](https://github.com/Dark-modem/quantum-panel/pull/378) | `drawer-sheet-process.md` |
+| [#379](https://github.com/Dark-modem/quantum-panel/pull/379) | `dialog-sheet-process.md` |
+| [#380](https://github.com/Dark-modem/quantum-panel/pull/380) | `table-density-process.md` |
+| [#382](https://github.com/Dark-modem/quantum-panel/pull/382) | `column-chooser-process.md` |
+| [#383](https://github.com/Dark-modem/quantum-panel/pull/383) | `filter-chip-process.md` |
+| [#384](https://github.com/Dark-modem/quantum-panel/pull/384) | `saved-view-process.md` |
+| [#385](https://github.com/Dark-modem/quantum-panel/pull/385) | `tree-view-process.md` |
+| [#386](https://github.com/Dark-modem/quantum-panel/pull/386) | `graph-node-process.md` |
+| [#387](https://github.com/Dark-modem/quantum-panel/pull/387) | `map-legend-process.md` |
+| [#388](https://github.com/Dark-modem/quantum-panel/pull/388) | `chart-axis-process.md` |
+| [#391](https://github.com/Dark-modem/quantum-panel/pull/391) | `sparkline-process.md` |
+| [#392](https://github.com/Dark-modem/quantum-panel/pull/392) | `kpi-tile-process.md` |
+| [#393](https://github.com/Dark-modem/quantum-panel/pull/393) | `heatmap-process.md` |
+| [#394](https://github.com/Dark-modem/quantum-panel/pull/394) | `donut-gauge-process.md` |
+| [#395](https://github.com/Dark-modem/quantum-panel/pull/395) | `status-timeline-process.md` |
+| [#396](https://github.com/Dark-modem/quantum-panel/pull/396) | `activity-feed-process.md` |
+| [#398](https://github.com/Dark-modem/quantum-panel/pull/398) | `code-block-process.md` |
+| [#399](https://github.com/Dark-modem/quantum-panel/pull/399) | `log-viewer-process.md` |
+| [#400](https://github.com/Dark-modem/quantum-panel/pull/400) | `diff-viewer-process.md` |
+| [#401](https://github.com/Dark-modem/quantum-panel/pull/401) | `json-viewer-process.md` |
+| [#402](https://github.com/Dark-modem/quantum-panel/pull/402) | `qr-code-process.md` |
+| [#403](https://github.com/Dark-modem/quantum-panel/pull/403) | `file-upload-process.md` |
+| [#404](https://github.com/Dark-modem/quantum-panel/pull/404) | `date-picker-process.md` |
+| [#405](https://github.com/Dark-modem/quantum-panel/pull/405) | `file-download-process.md` |
+| [#408](https://github.com/Dark-modem/quantum-panel/pull/408) | `time-picker-process.md` |
+| [#409](https://github.com/Dark-modem/quantum-panel/pull/409) | `number-input-process.md` |
+| [#410](https://github.com/Dark-modem/quantum-panel/pull/410) | `textarea-process.md` |
+| [#411](https://github.com/Dark-modem/quantum-panel/pull/411) | `text-input-process.md` |
+| [#412](https://github.com/Dark-modem/quantum-panel/pull/412) | `password-input-process.md` |
+| [#413](https://github.com/Dark-modem/quantum-panel/pull/413) | `otp-input-process.md` |
+| [#414](https://github.com/Dark-modem/quantum-panel/pull/414) | `checkbox-process.md` |
+| [#415](https://github.com/Dark-modem/quantum-panel/pull/415) | `radio-group-process.md` |
+| [#416](https://github.com/Dark-modem/quantum-panel/pull/416) | `select-process.md` |
+| [#417](https://github.com/Dark-modem/quantum-panel/pull/417) | `search-input-process.md` |
+| [#419](https://github.com/Dark-modem/quantum-panel/pull/419) | `range-input-process.md` |
+| [#420](https://github.com/Dark-modem/quantum-panel/pull/420) | `tag-input-process.md` |
+| [#421](https://github.com/Dark-modem/quantum-panel/pull/421) | `color-input-process.md` |
+| [#422](https://github.com/Dark-modem/quantum-panel/pull/422) | `multi-select-process.md` |
+| [#423](https://github.com/Dark-modem/quantum-panel/pull/423) | `stepper-input-process.md` |
+| [#424](https://github.com/Dark-modem/quantum-panel/pull/424) | `listbox-process.md` |
+| [#425](https://github.com/Dark-modem/quantum-panel/pull/425) | `toolbar-process.md` |
+| [#426](https://github.com/Dark-modem/quantum-panel/pull/426) | `menubar-process.md` |
+| [#429](https://github.com/Dark-modem/quantum-panel/pull/429) | `context-menu-process.md` |
+| [#430](https://github.com/Dark-modem/quantum-panel/pull/430) | `tabs-process.md` |
+| [#431](https://github.com/Dark-modem/quantum-panel/pull/431) | `disclosure-process.md` |
+| [#433](https://github.com/Dark-modem/quantum-panel/pull/433) | `grid-process.md` |
+| [#435](https://github.com/Dark-modem/quantum-panel/pull/435) | `feed-process.md` |
+| [#438](https://github.com/Dark-modem/quantum-panel/pull/438) | `carousel-process.md` |
+| [#439](https://github.com/Dark-modem/quantum-panel/pull/439) | `rating-process.md` |
+| [#440](https://github.com/Dark-modem/quantum-panel/pull/440) | `stepper-process.md` |
+| [#442](https://github.com/Dark-modem/quantum-panel/pull/442) | `avatar-process.md` |
+| [#444](https://github.com/Dark-modem/quantum-panel/pull/444) | `spacer-process.md` |
+| [#445](https://github.com/Dark-modem/quantum-panel/pull/445) | `divider-process.md` |
+| [#446](https://github.com/Dark-modem/quantum-panel/pull/446) | `cluster-process.md` |
+| [#447](https://github.com/Dark-modem/quantum-panel/pull/447) | `stack-process.md` |
+| [#448](https://github.com/Dark-modem/quantum-panel/pull/448) | `cover-process.md` |
+| [#449](https://github.com/Dark-modem/quantum-panel/pull/449) | `center-process.md` |
+| [#452](https://github.com/Dark-modem/quantum-panel/pull/452) | `switcher-process.md` |
+| [#453](https://github.com/Dark-modem/quantum-panel/pull/453) | `sidebar-process.md` |
+| [#454](https://github.com/Dark-modem/quantum-panel/pull/454) | `reel-process.md` |
+| [#455](https://github.com/Dark-modem/quantum-panel/pull/455) | `frame-process.md` |
+| [#456](https://github.com/Dark-modem/quantum-panel/pull/456) | `imposter-process.md` |
+| [#457](https://github.com/Dark-modem/quantum-panel/pull/457) | `icon-process.md` |
+| [#458](https://github.com/Dark-modem/quantum-panel/pull/458) | `prose-process.md` |
+| [#459](https://github.com/Dark-modem/quantum-panel/pull/459) | `measure-process.md` |
+| [#462](https://github.com/Dark-modem/quantum-panel/pull/462) | `list-process.md` |
+| [#463](https://github.com/Dark-modem/quantum-panel/pull/463) | `heading-process.md` |
+| [#464](https://github.com/Dark-modem/quantum-panel/pull/464) | `figure-process.md` |
+| [#465](https://github.com/Dark-modem/quantum-panel/pull/465) | `quote-process.md` |
+| [#466](https://github.com/Dark-modem/quantum-panel/pull/466) | `caption-process.md` |
+| [#467](https://github.com/Dark-modem/quantum-panel/pull/467) | `callout-process.md` |
+| [#468](https://github.com/Dark-modem/quantum-panel/pull/468) | `hint-process.md` |
+| [#469](https://github.com/Dark-modem/quantum-panel/pull/469) | `footnote-process.md` |
+| [#470](https://github.com/Dark-modem/quantum-panel/pull/470) | `label-process.md` |
+| [#471](https://github.com/Dark-modem/quantum-panel/pull/471) | `legend-process.md` |
+| [#474](https://github.com/Dark-modem/quantum-panel/pull/474) | `value-process.md` |
+| [#475](https://github.com/Dark-modem/quantum-panel/pull/475) | `unit-process.md` |
+| [#476](https://github.com/Dark-modem/quantum-panel/pull/476) | `delta-process.md` |
+| [#477](https://github.com/Dark-modem/quantum-panel/pull/477) | `timestamp-process.md` |
+| [#478](https://github.com/Dark-modem/quantum-panel/pull/478) | `duration-process.md` |
+| [#479](https://github.com/Dark-modem/quantum-panel/pull/479) | `percent-process.md` |
+| [#480](https://github.com/Dark-modem/quantum-panel/pull/480) | `count-process.md` |
+| [#481](https://github.com/Dark-modem/quantum-panel/pull/481) | `identifier-process.md` |
+| [#482](https://github.com/Dark-modem/quantum-panel/pull/482) | `address-process.md` |
+| [#483](https://github.com/Dark-modem/quantum-panel/pull/483) | `endpoint-process.md` |
+| [#486](https://github.com/Dark-modem/quantum-panel/pull/486) | `version-process.md` |
+| [#487](https://github.com/Dark-modem/quantum-panel/pull/487) | `protocol-process.md` |
+| [#488](https://github.com/Dark-modem/quantum-panel/pull/488) | `mode-process.md` |
+| [#489](https://github.com/Dark-modem/quantum-panel/pull/489) | `transport-process.md` |
+| [#490](https://github.com/Dark-modem/quantum-panel/pull/490) | `strategy-process.md` |
+| [#491](https://github.com/Dark-modem/quantum-panel/pull/491) | `profile-process.md` |
+| [#492](https://github.com/Dark-modem/quantum-panel/pull/492) | `preset-process.md` |
+| [#493](https://github.com/Dark-modem/quantum-panel/pull/493) | `policy-process.md` |
+| [#494](https://github.com/Dark-modem/quantum-panel/pull/494) | `default-process.md` |
+| [#495](https://github.com/Dark-modem/quantum-panel/pull/495) | `rule-process.md` |
+| [#498](https://github.com/Dark-modem/quantum-panel/pull/498) | `threshold-process.md` |
+| [#499](https://github.com/Dark-modem/quantum-panel/pull/499) | `limit-process.md` |
+| [#500](https://github.com/Dark-modem/quantum-panel/pull/500) | `quota-process.md` |
+| [#501](https://github.com/Dark-modem/quantum-panel/pull/501) | `capacity-process.md` |
+| [#502](https://github.com/Dark-modem/quantum-panel/pull/502) | `reset-process.md` |
+| [#503](https://github.com/Dark-modem/quantum-panel/pull/503) | `pool-process.md` |
+| [#504](https://github.com/Dark-modem/quantum-panel/pull/504) | `schedule-process.md` |
+| [#505](https://github.com/Dark-modem/quantum-panel/pull/505) | `queue-process.md` |
+| [#506](https://github.com/Dark-modem/quantum-panel/pull/506) | `retry-process.md` |
+| [#507](https://github.com/Dark-modem/quantum-panel/pull/507) | `backlog-process.md` |
+| [#510](https://github.com/Dark-modem/quantum-panel/pull/510) | `timeout-process.md` |
+| [#511](https://github.com/Dark-modem/quantum-panel/pull/511) | `buffer-process.md` |
+| [#512](https://github.com/Dark-modem/quantum-panel/pull/512) | `latency-process.md` |
+| [#513](https://github.com/Dark-modem/quantum-panel/pull/513) | `throughput-process.md` |
+| [#514](https://github.com/Dark-modem/quantum-panel/pull/514) | `jitter-process.md` |
+| [#515](https://github.com/Dark-modem/quantum-panel/pull/515) | `loss-process.md` |
+| [#516](https://github.com/Dark-modem/quantum-panel/pull/516) | `congestion-process.md` |
+| [#517](https://github.com/Dark-modem/quantum-panel/pull/517) | `failover-process.md` |
+| [#518](https://github.com/Dark-modem/quantum-panel/pull/518) | `redundancy-process.md` |
+| [#519](https://github.com/Dark-modem/quantum-panel/pull/519) | `pacing-process.md` |
+| [#520](https://github.com/Dark-modem/quantum-panel/pull/520) | `standby-process.md` |
+| [#521](https://github.com/Dark-modem/quantum-panel/pull/521) | `draining-process.md` |
+| [#522](https://github.com/Dark-modem/quantum-panel/pull/522) | `health-process.md` |
+| [#523](https://github.com/Dark-modem/quantum-panel/pull/523) | `shaping-process.md` |
+| [#524](https://github.com/Dark-modem/quantum-panel/pull/524) | `probe-process.md` |
+| [#527](https://github.com/Dark-modem/quantum-panel/pull/527) | `watchdog-process.md` |
+| [#528](https://github.com/Dark-modem/quantum-panel/pull/528) | `fairness-process.md` |
+| [#529](https://github.com/Dark-modem/quantum-panel/pull/529) | `measurement-process.md` |
+| [#530](https://github.com/Dark-modem/quantum-panel/pull/530) | `heartbeat-process.md` |
+| [#531](https://github.com/Dark-modem/quantum-panel/pull/531) | `observation-process.md` |
+| [#532](https://github.com/Dark-modem/quantum-panel/pull/532) | `keepalive-process.md` |
+| [#533](https://github.com/Dark-modem/quantum-panel/pull/533) | `session-process.md` |
+| [#534](https://github.com/Dark-modem/quantum-panel/pull/534) | `inference-process.md` |
+| [#535](https://github.com/Dark-modem/quantum-panel/pull/535) | `freshness-process.md` |
+| [#536](https://github.com/Dark-modem/quantum-panel/pull/536) | `connection-process.md` |
+| [#537](https://github.com/Dark-modem/quantum-panel/pull/537) | `expiry-process.md` |
+| [#538](https://github.com/Dark-modem/quantum-panel/pull/538) | `prediction-process.md` |
+| [#539](https://github.com/Dark-modem/quantum-panel/pull/539) | `transfer-process.md` |
+| [#540](https://github.com/Dark-modem/quantum-panel/pull/540) | `estimate-process.md` |
+| [#541](https://github.com/Dark-modem/quantum-panel/pull/541) | `renewal-process.md` |
+| [#542](https://github.com/Dark-modem/quantum-panel/pull/542) | `delivery-process.md` |
+| [#543](https://github.com/Dark-modem/quantum-panel/pull/543) | `approximation-process.md` |
+| [#546](https://github.com/Dark-modem/quantum-panel/pull/546) | `rotation-process.md` |
+| [#547](https://github.com/Dark-modem/quantum-panel/pull/547) | `receipt-process.md` |
+| [#548](https://github.com/Dark-modem/quantum-panel/pull/548) | `rounding-process.md` |
+| [#549](https://github.com/Dark-modem/quantum-panel/pull/549) | `acknowledgement-process.md` |
+| [#550](https://github.com/Dark-modem/quantum-panel/pull/550) | `revocation-process.md` |
+| [#551](https://github.com/Dark-modem/quantum-panel/pull/551) | `precision-process.md` |
+| [#552](https://github.com/Dark-modem/quantum-panel/pull/552) | `consent-process.md` |
+| [#553](https://github.com/Dark-modem/quantum-panel/pull/553) | `invalidation-process.md` |
+| [#554](https://github.com/Dark-modem/quantum-panel/pull/554) | `accuracy-process.md` |
+| [#555](https://github.com/Dark-modem/quantum-panel/pull/555) | `withdrawal-process.md` |
+| [#556](https://github.com/Dark-modem/quantum-panel/pull/556) | `supersession-process.md` |
+| [#557](https://github.com/Dark-modem/quantum-panel/pull/557) | `tolerance-process.md` |
+| [#558](https://github.com/Dark-modem/quantum-panel/pull/558) | `optout-process.md` |
+| [#559](https://github.com/Dark-modem/quantum-panel/pull/559) | `predecessor-process.md` |
+| [#560](https://github.com/Dark-modem/quantum-panel/pull/560) | `hysteresis-process.md` |
+| [#561](https://github.com/Dark-modem/quantum-panel/pull/561) | `participation-process.md` |
+| [#562](https://github.com/Dark-modem/quantum-panel/pull/562) | `successor-process.md` |
+| [#563](https://github.com/Dark-modem/quantum-panel/pull/563) | `deadband-process.md` |
+| [#564](https://github.com/Dark-modem/quantum-panel/pull/564) | `enrolment-process.md` |
+| [#565](https://github.com/Dark-modem/quantum-panel/pull/565) | `candidate-process.md` |
+| [#566](https://github.com/Dark-modem/quantum-panel/pull/566) | `cooldown-process.md` |
+| [#567](https://github.com/Dark-modem/quantum-panel/pull/567) | `membership-process.md` |
+| [#568](https://github.com/Dark-modem/quantum-panel/pull/568) | `eligibility-process.md` |
+| [#569](https://github.com/Dark-modem/quantum-panel/pull/569) | `backoff-process.md` |
+| [#570](https://github.com/Dark-modem/quantum-panel/pull/570) | `roster-process.md` |
 
-Suggested dependency order (for the manager's verdict, not decided here):
-the 18 open docs are independent of each other and are most useful merged
-before the Frontend migrations they queue; delta 4 #269 is the latest
-status snapshot and fix queue 3 #274 preferably after the re-audits. This index (#190) should merge last, or be updated again
-after the re-audits merge, otherwise §1 and §5 go stale immediately.
+### 5.2 Edits to merged specs (2)
+
+| PR | Edits |
+| --- | --- |
+| [#309](https://github.com/Dark-modem/quantum-panel/pull/309) | `agents-design-spec.md` (DD1 drawer verdict) |
+| [#310](https://github.com/Dark-modem/quantum-panel/pull/310) | `open-design-decisions.md` (DD1 amends D5) |
+
+Merged since the previous snapshot of this index: #45 (DevOps Playwright
+UI-smoke CI, manual merge, `dev` `f662e58`; its head branch
+`feat/devops-ci-ui-smoke` already reads 404). No design doc merged since
+the `4c782e9` snapshot, so §4 is unchanged at 44 docs + this index.
 
 ## 6. Superseded and historical chain
 
@@ -239,7 +502,7 @@ after the re-audits merge, otherwise §1 and §5 go stale immediately.
   to the merged status/badge standard by merged #177.
 - [`../design-system-phase0.md`](../design-system-phase0.md) is a proposal
   map; [`component-inventory.md`](component-inventory.md) is the later
-  contract. The phase-0 map's baseline (`ed54b43`) predates `dev` `4c782e9`.
+  contract. The phase-0 map's baseline (`ed54b43`) predates `dev` `f662e58`.
 
 ## 7. Conflicts and overlaps flagged (no new decision)
 
@@ -286,12 +549,23 @@ after the re-audits merge, otherwise §1 and §5 go stale immediately.
     `internal/panel/tokens.css` is what actually ships. If they ever
     diverge, code wins for rendering and the doc must be corrected.
 
+13. **DD1 / D5 amendment.** Manager verdict: D5 is amended to an
+    inline-end detail drawer (dialog only for confirmation/limited form);
+    recording is open in #305/#309/#310, drawer shell and agent-detail
+    connection are Frontend #1, text/acceptance UI/UX, QA verifies. It is
+    a decision, not an implementation claim; merged docs that still say
+    dialog-only are stale on this point until aligned.
+14. **SC9 state copy.** One copy system only: the 62 approved `state.*`
+    keys of #77 are the sole source, `tuNoVitals` only with the #200 text,
+    29 dead keys removed only after proof of no consumption + tests;
+    recorded in open #272, 0/62 wired at last audit.
+
 ## 8. Handover checklist
 
-- [ ] Manager verdict + QA check on the 18 open PRs in §5
-      (#250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267,
-      #268, #269, #270, #271, #272, #273, #274); merge order per §5
-      dependency note, this index last. No PR merges on green CI alone.
+- [ ] Manager verdict + QA check on each open PR in §5 (268), in the
+      recorded manager order for #250–#274 and a fresh verdict/place for
+      every later PR; this index (#190) last, after recount, full green
+      CI and a fresh QA/manager verdict. No PR merges on green CI alone.
 - [ ] After each merge, update §1 counts and move the row from §5 to §4.
 - [ ] Frontend #1: shared shells first (modal, navigation, table, toolbar,
       badge, toast, loading, empty/error), then dashboard/agents pilot.
