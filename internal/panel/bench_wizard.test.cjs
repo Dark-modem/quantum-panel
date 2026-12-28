@@ -45,6 +45,7 @@ const sandbox = {
   window: { __coresAgents: [], __engKeyCfg: true, matchMedia: () => ({ matches: false }) },
   $: id => el(id), el,
   esc,
+  bdi: s => '<bdi dir="ltr">' + esc(s) + '</bdi>',
   tr: (_k, fb) => fb,
   currentLang: 'en',
   BASE: '', at: p => p,
