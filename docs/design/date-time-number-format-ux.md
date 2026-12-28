@@ -76,8 +76,10 @@ Related merged standards: [state copy FA/EN](state-copy-fa-en.md),
    Jalali calendar, EN = Gregorian, always with explicit locale
    (`fa-IR` / `en-US` with calendar extension where needed); bare
    `toLocale*()` with no locale is forbidden.
-2. The stored calendar preference, if kept, applies panel-wide or is
-   removed; no section may silently ignore it. Default follows Q4.
+2. The stored calendar preference does not override Q4 in the
+   current phase: FA Jalali / EN Gregorian with explicit locale is
+   the sole rule, panel-wide; no section may apply the preference
+   instead.
 3. Billing keeps its Jalali month contract
    (`mesh.js:1683-1687`, `meshtabs.js:394-398`) regardless of display
    calendar, and labels it "Jalali month" in both languages.
@@ -187,14 +189,14 @@ No section passes calendar+timezone together today.
 | ID | Item | Owner |
 |---|---|---|
 | DT1 | Single formatter module (date/time/bytes/rate/number/percent/duration); delete the four byte copies and local topology copy | Frontend #1 |
-| DT2 | Explicit locale everywhere; remove bare `toLocale*()`; FA Jalali / EN Gregorian per Q4, calendar preference panel-wide or removed | Frontend #1 |
+| DT2 | Explicit locale everywhere; remove bare `toLocale*()`; FA Jalali / EN Gregorian per Q4, stored calendar preference does not override Q4 | Frontend #1 |
 | DT3 | Named timezone (`Asia/Tehran` until Backend publishes one) + visible label; `<time datetime>` UTC underneath | Frontend #1 / Backend |
 | DT4 | Relative time always paired with absolute (hover/focus/accessible name) | Frontend #2 |
 | DT5 | Byte unit verdict (KiB vs KB) then uniform precision; rate unit inside the value; axis unit sharing in tunnel charts | UI/UX verdict, Frontend #1 |
 | DT6 | Locale digits/grouping/decimal for percent, latency, counts; one digit system per language | Frontend #2 |
 | DT7 | `<bdi dir="ltr">` audit for every Latin technical value and range/pair in FA | Frontend #2 |
 | DT8 | Missing = `—` panel-wide; remove `N/A`, `num0` coercion and `|| 0` value pairs | Frontend #1 |
-| DT9 | Billing Jalali-month label in both languages under either display calendar | Frontend #2 |
+| DT9 | Billing Jalali-month label in both languages under the Q4 display rule | Frontend #2 |
 | DT10 | QA matrix: FA/EN × Jalali/Gregorian × two device timezones, evidence per run; screenshots 0/108 until then | QA |
 
 ## 6. Acceptance
