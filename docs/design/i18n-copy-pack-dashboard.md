@@ -92,9 +92,9 @@ timestamp per source and QA evidence sets the limit (D3/D12).
 Until then the only permitted wording is the existing error copy
 from #77 (`state.dashboard.error.*`) plus the existing
 `dash_last_update` label ("Last update", `app.js:791`) with a real
-timestamp when one is available. Do not add "stale" / «قدیمی»
+timestamp when one is available. Do not add "stale" / «کهنه»
 badges, ages, or limits in Frontend code before that evidence;
-when it lands, the badge word follows #139 (`Stale` / «قدیمی»)
+when it lands, the badge word follows #139 (`Stale` / «کهنه»)
 and this pack is updated in a separate PR.
 
 ## 5. Q3 — tunnels "Disabled" (conditional, Backend evidence first)
@@ -116,13 +116,17 @@ The tunnels card shows `total − up` as "Disabled"
    `dash_trf_total` usage only after proof of no consumption + a test
    (SC9 dead-key condition), keyed Live/Paused (rows 5–6), global
    numeral/date helper (Q4).
-2. Frontend #2: card adoption (Q2/Q5/Q6 labels), `tuNoVitals`
+2. Frontend #1: card implementation (Q2/Q5/Q6 labels; UI/UX owns
+   card text and acceptance, Backend Go #2 owns data/API).
+   Frontend #2: `tuNoVitals`
    entry (row 11; exact text owned by UI/UX per SC9, execution in
    Frontend #2's tunnels section, QA verifies), range accessible
    names, bidi checks per card.
 3. QA: FA RTL + EN LTR pass over the 11 strings, raw-key scan
    (no `tuNoVitals`-style leaks), screenshot matrix from the #71
-   pack. UI/UX sign-off only after real shots exist (today 0/108).
+   pack, taking implementation evidence from Frontend #1 and data
+   evidence from Backend Go #2. UI/UX sign-off only after real
+   shots exist (today 0/108).
 
 ## 7. Acceptance checks
 
