@@ -5,14 +5,18 @@ nothing here is a visual sign-off, a device result, an assistive-technology
 result, or a compliance claim. Evidence is counted only from merged code on
 `dev`; open pull requests are pending and earn no credit.
 
-Baseline read: live `dev` `64253b3` (2026-12-28). `dev` moves fast; re-read
+Baseline read: live `dev` `f662e58` (2026-12-29). `dev` moves fast; re-read
 the head and re-count before any gate run.
 
 Scope: the six sections only — dashboard, agents, topologies, tunnels, cores,
-benchmark. Decisions D1–D12 and dashboard Q1–Q6 stand: no bulk actions (D1),
-no agents sorting (D4), dialog-only agent detail (D5), and no invented
-pending/stale thresholds — Backend owns those semantics and QA supplies the
-evidence (D2/D3/D12, Q1/Q3).
+benchmark. Decisions D1–D12 as amended by DD1, dashboard Q1–Q6, and SC9 stand:
+no bulk actions (D1), no sorting in any of the six sections in the current
+phase (fixed order, no `aria-sort`), agent detail is an inline-end drawer
+(DD1 amending D5; dialogs only for confirmation and bounded forms), one copy
+registry with 69 `state.*` keys plus `tuNoVitals` (SC9, 0/69 wired), and no
+invented pending/stale thresholds — Backend owns those semantics and QA
+supplies the evidence (D2/D3/D12, Q1/Q3). Decisions are not implementation
+claims.
 
 ## 1. Master denominator
 
@@ -23,17 +27,39 @@ credit is reported as a tally, never rounded up to a pass.
 | Gate | Denominator | Latest known tally (merged evidence) | Execution owner | Verdict owner |
 |---|---|---|---|---|
 | G1 Visual criteria | 59 criteria | 7 pass / 41 partial / 11 fail | QA + UI/UX | UI/UX |
-| G2 Screenshot pack | 108 shots (A48 B36 C12 D12) | 0 taken; 94 shootable / 14 blocked | QA, DevOps host | UI/UX |
-| G3 Frontend pilot | 48 items (8 entry + 40 exit) | 0 / 48 | Frontend #1, #2 adoption | UI/UX + QA |
+| G2 Screenshot pack | 109 shots (A48 B36 C12 D12 + E1 agent-detail drawer) | 0 taken; 94 shootable / 15 blocked | QA, DevOps host | UI/UX |
+| G3 Frontend pilot | 49 items (8 entry + 41 exit) once #803 merges; 48 on merged `dev` until then | 0 / 49 conditional (0 / 48 on `dev`) | Frontend #1, #2 adoption | UI/UX + QA |
 | G4 Keyboard and focus | 48 cells (6 sections × 8 checks) | 11 pass / 32 partial / 5 fail | QA | UI/UX |
 | G5 Assistive technology | 48 cells (6 sections × 8 checks) | 0 pass / 43 partial / 5 fail (code audit) | QA | UI/UX |
 | G6 Device, zoom, forced-colors | 24 runs (see §2) | 0 run | QA | UI/UX |
 | G7 RTL and theme | 48 cells (6 sections × 8 checks) | 12 pass / 35 partial / 1 fail | QA | UI/UX |
-| G8 Fix queues | 54 queue-2 items + 28 queue-1 items | queue-2 0 closed; queue-1 2 closed / 14 partial / 12 open | Frontend #1/#2 | QA verifies, UI/UX accepts |
+| G8 Fix queue | 26 items W01–W26 (single working queue, #274) | 0 / 26 closed on merged evidence | Frontend #1/#2 | QA verifies, UI/UX accepts |
 
-Total named evidence items across G1–G3 and G8: 59 + 108 + 48 + 82 = 297.
-G4–G7 are matrix gates counted separately because one run can evidence
-several cells; their denominators must still be reported cell by cell.
+**The former total of 297 is retired** (manager verdict, 2026-12-29). It is
+not a count of unique items and not an official denominator: its queue term
+added queue-1 (28) and queue-2 (54) although queue-2 already carries 26
+queue-1 items, and the gates themselves overlap (criteria, pilot, screenshots
+and queue items measure the same surfaces). Each gate denominator is reported
+separately; **the sum of gate denominators is never called unique items, and
+no new grand total is declared until the manager confirms the recount table
+in §1.1.**
+
+### 1.1 Recount table for manager confirmation
+
+| Gate | Denominator | Source | Overlaps with |
+|---|---|---|---|
+| G1 Visual criteria | 59 (7/41/11) | delta series; delta-4 in open #269 | G2 shots evidence criteria; G3 pilot exit items restate criteria; G8 items close criteria |
+| G2 Screenshot pack | 109 (94 shootable / 15 blocked / 0 taken) | pack + preparation; drawer shot E1 in open #822/#823 | G1 evidence; G3 subset 19 of 109; G7 theme/RTL shots D12 |
+| G3 Frontend pilot | 49 conditional on #803 merge (48 on `dev`) | pilot acceptance; X41 drawer in #803 | G1 criteria; G2 subset; G4/G5 entry gates E3/E4 are the two P0s |
+| G4 Keyboard/focus | 48 cells (11/32/5) | keyboard audit | G3 E3/X2; G5 same traversal surfaces; G8 queue items |
+| G5 Assistive technology | 48 cells (0/43/5 code audit, 0 AT runs) | accessibility standard, scripts #307 | G4 surfaces; G7 language runs; G3 E4/X8 `aria-busy` |
+| G6 Device/zoom/forced-colors | 24 runs (0 run) | responsive standard | G2 viewports; G7 languages/themes |
+| G7 RTL/theme | 48 cells (12/35/1, sole fail `tuNoVitals`) | RTL/theme review | G2 D12; SC9 copy wiring; Q4 calendar/bidi |
+| G8 Fix queue | 26 items W01–W26 from 131 source items | queue-3 in open #274; queue-1/queue-2 superseded, never added | Every gate: W items are the fixes that move G1–G7 tallies |
+
+Reading rule: report each row's tally on its own denominator, name the
+overlaps when presenting evidence, and do not add the denominators into a
+unique-item total.
 
 Two P0s block every gate until fixed and re-measured: `entConfirm` initial
 focus lands on the danger button, so Enter immediately confirms a destructive
@@ -49,26 +75,31 @@ decides each row. Source: [visual-review-delta-3.md](visual-review-delta-3.md).
 A criterion moves only on merged evidence; a merged standard document alone
 does not move it.
 
-### G2 — Screenshot pack (108)
+### G2 — Screenshot pack (109)
 Run the pinned pack exactly as specified: A48 populated, B36 state variants,
-C12 extras, D12 theme/RTL. Source:
+C12 extras, D12 theme/RTL, plus E1, the defined agent-detail drawer shot
+(`agents-agent-detail-drawer-1440-dark-fa.png`), blocked until Frontend #1
+implements the drawer. Source:
 [screenshot-execution-pack.md](screenshot-execution-pack.md) and
 [screenshot-run-preparation.md](screenshot-run-preparation.md).
-The 14 currently blocked shots stay blocked — and are reported as blocked,
+The 15 currently blocked shots stay blocked — and are reported as blocked,
 not skipped silently — until their Frontend #1 blockers merge. Seed data must
 cover cores, benchmark history, and the traffic series; a near-empty
 "populated" shot is labelled `seed=partial` and does not count as populated.
 Clock, timezone, and locale are fixed and recorded in the run report.
 
-### G3 — Frontend pilot (48)
-The 8 entry items must pass before pilot implementation starts; the 40 exit
-items gate section adoption, starting with agents. Source:
+### G3 — Frontend pilot (49 conditional)
+The 8 entry items must pass before pilot implementation starts; the exit
+items gate section adoption, starting with agents. Denominator is 49
+(8 entry + X1–X41) once #803 merges; until then merged `dev` still reads 48
+and 49 is not yet the official `dev` denominator. X41 passes only with the
+real drawer shot, Frontend #1 implementation, and QA verification. Source:
 [frontend-pilot-acceptance.md](frontend-pilot-acceptance.md). The pilot
-screenshot subset is 18 of the 108 in G2 and is not a substitute for G2.
+screenshot subset is 19 of the 109 in G2 and is not a substitute for G2.
 
 ### G4 — Keyboard and focus (48)
 Full keyboard traversal of all six sections: visible focus, logical order,
-roving tabindex where specified, modal trap/Escape/focus-return, skip link,
+roving tabindex where specified, modal and agent-detail-drawer trap/Escape/focus-return to the agent row, skip link,
 search and toolbar operation, graph node operation, and no keyboard trap
 outside a modal. Source: [keyboard-focus-audit.md](keyboard-focus-audit.md).
 Danger-confirm initial focus on Cancel is an explicit test case in every
@@ -101,12 +132,15 @@ at or above 4.5:1 in both themes. Source:
 [six-section-rtl-theme-review.md](six-section-rtl-theme-review.md) and
 [i18n-copy-pack-dashboard.md](i18n-copy-pack-dashboard.md).
 
-### G8 — Fix queues (82)
-Queue-1 denominator 28 and queue-2 denominator 54, each item closed only by
-merged code plus the evidence type named for that item (screenshot, grep
-gate, keyboard run, or QA run). Source:
-[frontend-fix-queue.md](frontend-fix-queue.md) and
-[frontend-fix-queue-2.md](frontend-fix-queue-2.md). Frontend #1 owns the
+### G8 — Fix queue (26)
+One working queue only: W01–W26 in queue-3 (open #274), consolidating 131
+source items. Queue-1 (28) and queue-2 (54) are superseded history and are
+never added to W01–W26 or to each other — queue-2 already carries 26 queue-1
+items, which is exactly the double count that retired the 297 total. Each W
+item closes only by merged code plus the evidence type named for that item
+(screenshot, grep gate, keyboard run, or QA run). Source:
+[frontend-fix-queue-3.md](frontend-fix-queue-3.md) once merged; until then
+queue-2 remains the merged working list and W01–W26 earns no evidence credit. Frontend #1 owns the
 design-system implementation and pilot, Frontend #2 owns section adoption,
 Backend owns pending/stale semantics and thresholds, DevOps owns the Docker
 screenshot host and token handling, QA verifies only and does not implement.
@@ -154,8 +188,10 @@ Every gate run record must state, before any verdict:
 
 ## 6. Current honest state
 
-At baseline `64253b3`: G1 7/41/11 of 59, G2 0/108 taken, G3 0/48, G4
-11/32/5 of 48, G5 code-audit 0/43/5 of 48 with zero AT runs, G6 0/24 runs,
-G7 12/35/1 of 48, G8 queue-2 0/54 closed. No visual sign-off exists. The
+At baseline `f662e58`: G1 7/41/11 of 59, G2 0/109 taken (94 shootable /
+15 blocked), G3 0/48 on `dev` (0/49 conditional on #803), G4 11/32/5 of 48,
+G5 code-audit 0/43/5 of 48 with zero AT runs, G6 0/24 runs, G7 12/35/1 of
+48, G8 W01–W26 0/26 closed (queue-3 still open in #274). No visual sign-off
+exists and no grand total is declared. The
 next evidence that can move any tally is a merged Frontend fix or a real
 screenshot/AT/device run — not another document.
