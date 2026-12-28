@@ -156,16 +156,16 @@ rule in force, parity evidence, unused proof, and screenshot evidence.
 
 | ID | Item | Owner |
 |---|---|---|
-| CD1 | Record manager verdict per candidate in section 3, one by one | Manager, UI/UX |
-| CD2 | Declare call-site denominator per candidate before migration | Frontend #1 |
-| CD3 | Declare call-site denominator for section-owned candidates | Frontend #2 |
-| CD4 | Add no-new-usage rule to each owning merged standard | UI/UX |
-| CD5 | Parity checklist per candidate against the six-section tasks | UI/UX, QA |
-| CD6 | Scripted unused-proof checks, including dynamic references | QA |
-| CD7 | Copy-key proof for the 29 dead keys under SC9, with tests | Frontend #1, QA |
-| CD8 | Drawer parity evidence before agent detail page removal under DD1 | Frontend #1, QA |
-| CD9 | Screenshot evidence for every visible removal, 0/108 today | QA, DevOps |
-| CD10 | Re-measure opening denominators after each merged removal | QA, UI/UX |
+| DEP1 | Record manager verdict per candidate in section 3, one by one | Manager, UI/UX |
+| DEP2 | Declare call-site denominator per candidate before migration | Frontend #1 |
+| DEP3 | Declare call-site denominator for section-owned candidates | Frontend #2 |
+| DEP4 | Add no-new-usage rule to each owning merged standard | UI/UX |
+| DEP5 | Parity checklist per candidate against the six-section tasks | UI/UX, QA |
+| DEP6 | Scripted unused-proof checks, including dynamic references | QA |
+| DEP7 | Copy-key proof for the 29 dead keys under SC9, with tests | Frontend #1, QA |
+| DEP8 | Drawer parity evidence before agent detail page removal under DD1 | Frontend #1, QA |
+| DEP9 | Screenshot evidence for every visible removal, 0/108 today | QA, DevOps |
+| DEP10 | Re-measure opening denominators after each merged removal | QA, UI/UX |
 
 Backend owns any evidence a candidate needs about server semantics (for
 example whether a retired surface is the only caller of an endpoint);
