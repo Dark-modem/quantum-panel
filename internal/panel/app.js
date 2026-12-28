@@ -12122,19 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-toasts{position:fixed;top:14px;inset-inline-start:14px;z-index:400;display:flex;flex-direction:column;gap:8px;pointer-events:none}',
-    '.mtb-toast{position:relative;pointer-events:auto;display:flex;align-items:center;gap:9px;min-width:250px;max-width:330px;background:var(--s1);border:1px solid color-mix(in srgb, var(--ac) 30%, transparent);border-radius:12px;padding:11px 14px 13px;box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease;overflow:hidden}',
-    '.mtb-toast.in{opacity:1;transform:none}',
-    '.mtb-toast.out{opacity:0;transform:translateY(-6px)}',
-    '.mtb-toast-ico{width:26px;height:26px;border-radius:8px;background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok);display:inline-flex;align-items:center;justify-content:center;flex:none}',
-    '.mtb-toast.err{border-color:color-mix(in srgb, var(--er) 45%, transparent)}',
-    '.mtb-toast.err .mtb-toast-ico{background:color-mix(in srgb, var(--er) 14%, transparent);color:var(--er)}',
-    '.mtb-toast-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-toast-tx{flex:1;font-size:12.5px;color:var(--tx);line-height:1.5;word-break:break-word;padding-inline-end:10px}',
-    '.mtb-toast-x{flex:none;width:18px;height:18px;border:0;background:none;color:var(--tx2);cursor:pointer;font-size:14px;line-height:1;padding:0}',
-    '.mtb-toast-x:hover{color:var(--tx)}',
-    '.mtb-toast-bar{position:absolute;bottom:0;inset-inline-start:0;height:3px;width:100%;background:var(--ok);transform-origin:100% 50%;animation:mtbToastBar 3s linear forwards}',
-    '@keyframes mtbToastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}',
     '.mtb-dtl-manage{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}',
     '.mtb-kv-ico{width:34px;height:34px;border-radius:9px;background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;flex:none}',
     '.mtb-kv-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
