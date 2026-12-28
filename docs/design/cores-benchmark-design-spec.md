@@ -11,7 +11,9 @@ benchmark four-state rows, no horizontal scroll), P1 C1–C3/B2–B3
 [`sections-gap-review.md`](./sections-gap-review.md), fix-queue
 items F04/F15/F16/F22 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and state
-copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md) (#77).
+copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md) (#77), and the D1–D12 verdicts in
+[`open-design-decisions.md`](./open-design-decisions.md) (#95;
+D1, D2, D3, D11, D12 applied here).
 Where this spec and an earlier decision conflict, the earlier
 decision wins and this file is corrected. Docs only: no code or
 token change is claimed. UI/UX owns acceptance; Frontend #1 owns
@@ -70,6 +72,11 @@ encode status.
   `—` with the not-run copy when none. A failed health check
   shows the `--er` badge + plain-language cause; raw codes only
   in the expandable detail, never in `title` (C3 rule).
+- Cadence and staleness (D12): health checks run on a fixed
+  cadence and a result past the staleness limit carries a
+  visible stale style (never hidden). Cadence and threshold
+  values come only from Backend evidence — no value is
+  invented here.
 - Order: **ctunnel is always first** — pinned as the first card
   in every filter/search result that includes it, in both
   languages and at every width. Remaining cores follow in stable
@@ -79,7 +86,9 @@ encode status.
   empty state offers installing ctunnel first
   (`state.cores.empty.action`); after ctunnel, each further core
   is an individual Install action on its own card. There is no
-  "install all" bulk action and no wizard that forces installing
+  "install all" bulk action (D1: no bulk actions in phase 2 —
+  no install/update several, no run-all methods) and no wizard
+  that forces installing
   cores the user did not choose; a not-installed core stays a
   normal card, not an error.
 - Acceptance: all-four-states screenshot dark/light passes a
@@ -126,8 +135,11 @@ Shared §2.2 table/rows with header metrics, stacked `data-label`
 §2.1 button variants only. Per state: not-installed → Install
 (primary); installed/stopped → Start + Update when a newer
 version exists; active → Stop + Update when available; every
-card → Manage. Destructive actions (uninstall, if offered)
-confirm in the unified modal with danger styling.
+card → Manage. Uninstall (D11) is offered for non-ctunnel
+cores only, with danger confirmation in the unified modal,
+and only after Backend removal semantics are clear; ctunnel
+is excluded and never shows an uninstall action. Until those
+semantics exist, no uninstall action is shown.
 
 - Install/update loading (P2 C4 / F22): spinner 16px + progress
   text in the active language, the button and sibling card
@@ -214,6 +226,14 @@ states. Partial results on run/poll error stay visible, labeled
   applies a result, never pre-fills or locks a choice, and
   never recommends from unmeasured/pending/error rows. With no
   measured row there is no recommendation and no "best".
+- Freshness (D3): a measured row past the freshness limit
+  keeps its rank and value with a visible stale style plus run
+  timestamp — never suppressed for age alone. The exact age
+  limit comes only from Backend/QA evidence (no invented
+  value) and the run timestamp is required in the payload.
+- Pending (D2): Backend owns the pending transition for core
+  installs and benchmark runs; the UI sets no pending
+  threshold or stuck-warning timer.
 - Acceptance: results screenshot with all four row states;
   unmeasured row shows no rank and no `0`; 375px stacked
   screenshot, no h-scroll FA/EN; grep `min-width:620px` = 0;
@@ -284,19 +304,20 @@ identically in card, table, summary and history.
   reader pass announces state changes; reduced-motion
   screenshot shows static pending indicators.
 
-## 13. Open items (explicit, not decided here)
+## 13. Resolved items (D1–D12, #95)
 
-- Uninstall core: whether offered at all, and its confirmation
-  copy — needs product decision; §5 only fixes styling if it
-  exists.
-- Health-check cadence and staleness threshold for the §2
-  health line.
-- Benchmark result freshness: how old a measured row may be
-  before it stops feeding the recommendation chip.
-- Bulk actions (install/update several cores, run all methods)
-  — not specified; §2 forbids install-all until decided.
-- Pending threshold: when a long install/run escalates from
-  progress text to a stuck warning.
+All former open items are decided; conditions stay explicit:
+
+- Uninstall (D11): non-ctunnel cores only, danger confirmation,
+  only after Backend removal semantics; ctunnel excluded (§5).
+- Health cadence/staleness (D12): fixed cadence + visible stale
+  style; values only from Backend evidence (§2).
+- Benchmark freshness (D3): stale style, never suppression;
+  exact limit only from Backend/QA evidence, run timestamp
+  required (§8).
+- Bulk actions (D1): none in phase 2 (§2).
+- Pending (D2): Backend owns the transition; no UI threshold
+  (§8).
 
 ## 14. Sign-off
 

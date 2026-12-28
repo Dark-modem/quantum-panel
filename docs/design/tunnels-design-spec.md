@@ -11,7 +11,9 @@ gaps U1–U4 in
 items F02/F08/F23 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77). Where this spec and an earlier decision conflict, the
+(#77), and the D1–D12 verdicts in
+[`open-design-decisions.md`](./open-design-decisions.md) (#95;
+D1, D2, D3, D9, D10 applied here). Where this spec and an
 earlier decision wins and this file is corrected. Docs only: no
 code or token change is claimed. UI/UX owns acceptance; Frontend
 #1 owns implementation (F02/F08/F23 owners per #75).
@@ -139,6 +141,12 @@ engine (selectable cards), weight (number, same rules as §4.2).
   and the user can still edit every value before submit. No
   benchmark data = no chip, no placeholder, no fake zero (P0
   decision 4 unmeasured rule).
+- Freshness (D3): an old run is never suppressed for age alone;
+  past the freshness limit the chip carries a visible "stale"
+  style plus the run timestamp/age. The exact age limit comes
+  only from Backend/QA evidence — no value is invented here —
+  and the run timestamp is required in the payload; without it
+  no chip is shown.
 - Changing topology re-scopes path-side options and clears only
   fields that no longer apply; the name is never cleared.
 - Acceptance: with benchmark data present, opening create shows
@@ -173,6 +181,13 @@ engine (selectable cards), weight (number, same rules as §4.2).
 - Row actions are §2.1 icon buttons, 32px fine pointer / ≥44px
   coarse, named in the active language; an overflow menu appears
   only if a fourth action is added (P0 decision 3).
+- Start/stop (D9): only in the row overflow menu, and only if
+  real Backend start/stop semantics exist; otherwise the
+  actions are not shown at all — never a disabled placeholder
+  for a capability that does not exist. When shown they follow
+  the U4 disabled-reason rule below.
+- No bulk actions in phase 2 (D1): no multi-select
+  delete/weight, no selection column or selection bar.
 - Disabled actions stay visible and disabled, never hidden and
   never a silent no-op (P2 U4): reduced-opacity §2.1 style, no
   hover, reason as visible 12px `--dim` hint text in the
@@ -207,7 +222,9 @@ distinct:
   `state.tunnels.error.*` and Retry (`state.shared.retry`); the
   header/filter bar stay usable and a failed list never blanks
   the page. Retry re-fetches without a page reload.
-- Pending (row-level): a connecting tunnel shows the pending
+- Pending (row-level): Backend owns the pending transition; the
+  UI sets no pending threshold or escalation timer (D2). A
+  connecting tunnel shows the pending
   badge with `state.tunnels.pending.*` as its accessible
   description; pending cells are skeleton bars, distinct from
   zero (`0`) and missing (dim `—`) per §2.
@@ -284,19 +301,20 @@ distinct:
   filter and error; coarse-pointer target check ≥44px on row
   actions; focus visible in every screenshot state.
 
-## 9. Open items (explicit, not decided here)
+## 9. Resolved items (D1–D12, #95)
 
-- Start/stop row actions: not in the P0 nine-column action set.
-  If added, they join §4.3 (overflow rule, U4 disabled reason)
-  — decision needed from manager/Backend on API semantics
-  before UI work.
-- Benchmark suggestion freshness threshold: how old a run may be
-  before the §4.1 chip is suppressed is undecided; until then
-  the chip always shows run age and never auto-applies.
-- Bulk actions (multi-select delete/weight): not specified;
-  needs a manager decision on scope before design.
-- Traffic window choice: 7d/30d columns are fixed by P0
-  decision 3; a user-selectable window is out of scope here.
+All former open items are decided; conditions stay explicit:
+
+- Start/stop (D9): overflow menu only, only with real Backend
+  semantics; otherwise not shown (§4.3).
+- Benchmark freshness (D3): stale style, never suppression;
+  exact age limit only from Backend/QA evidence, run timestamp
+  required in the payload (§4.1).
+- Bulk actions (D1): none in phase 2 (§4.3).
+- Traffic windows (D10): fixed 7d/30d columns (P0 decision 3);
+  no user-selectable window.
+- Pending (D2): Backend owns the transition; no UI threshold
+  (§5).
 
 ## 10. Sign-off
 
@@ -305,5 +323,6 @@ empty, filtered-empty, error, loading, create (with and without
 benchmark chip), delete confirm and disabled-reason shots in
 the core set (1440/375px, dark/light, FA/EN), plus the §7
 viewport samples. UI/UX signs off only when F02, F08 and F23
-acceptance lines above pass on the same `dev` build; open items
-in §9 do not block sign-off of the decided scope.
+acceptance lines above pass on the same `dev` build; the §9
+conditions (Backend semantics/evidence) gate only the actions
+they name, not sign-off of the decided scope.
