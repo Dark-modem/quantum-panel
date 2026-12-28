@@ -23,9 +23,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	sectionErrors := []map[string]any{}
 	noteErr := func(section string, err error) {
 		if err != nil {
-			sectionErrors = append(sectionErrors, map[string]any{
-				"section": section, "code": "E-SYS-01", "message": err.Error(),
-			})
+			sectionErrors = append(sectionErrors, overviewSectionError(section, err))
 		}
 	}
 	dcs, err := h.ListDatacenters()
@@ -227,6 +225,24 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 func overviewContractFields(resp map[string]any, totalEntities, sectionErrorCount int) {
 	resp["contract_version"] = 1
 	resp["data_state"] = overviewDataState(totalEntities, sectionErrorCount)
+	if sectionErrorCount > 0 {
+		// Standard partial_error envelope, same shape as benchmark:
+		// top-level error_code/hint from the catalog, per-section
+		// detail stays in errors[].
+		resp["error_code"] = "E-SYS-01"
+		resp["hint"] = errCatalog["E-SYS-01"].Hint
+	}
+}
+
+// overviewSectionError is one failed overview section in the standard
+// error shape: section, catalog code, message, and catalog hint.
+func overviewSectionError(section string, err error) map[string]any {
+	return map[string]any{
+		"section": section,
+		"code":    "E-SYS-01",
+		"message": err.Error(),
+		"hint":    errCatalog["E-SYS-01"].Hint,
+	}
 }
 
 // overviewDataState is the dashboard skeleton state contract: "empty" when
