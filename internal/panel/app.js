@@ -12122,11 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-ring{width:52px;height:52px}',
-    '.mtb-ringwrap{position:relative;display:inline-flex;width:52px;height:52px;flex:none;align-items:center;justify-content:center}',
-    '.mtb-res-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}',
-    '.mtb-ring-track{fill:none;stroke:color-mix(in srgb, var(--tx) 14%, transparent);stroke-width:3.5}',
-    '.mtb-ring-seg{fill:none;stroke-width:5}',
     '.mtb-topo-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}',
     '.mtb-topo-tile{border:1px solid var(--ln);border-radius:12px;background:var(--sunk);padding:12px;display:flex;flex-direction:column;gap:10px}',
     '.mtb-topo-head{display:flex;align-items:center;justify-content:space-between;gap:8px}',
