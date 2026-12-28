@@ -112,3 +112,50 @@ func TestBenchmarkPayloadContractShape(t *testing.T) {
 		}
 	}
 }
+
+// Wire: the cores empty state (healthy feed, no releases) is a complete
+// honest payload, not a stub: contract pair, cores [], the success-only
+// checked_at/staleness fields, and no error envelope fields at all.
+func TestCoresEmptyStateWireShape(t *testing.T) {
+	swapCoresSeams(t, nil, nil, nil)
+	code, out := coresAvailable(t, "")
+	if code != 200 {
+		t.Fatalf("status %d: %v", code, out)
+	}
+	if out["contract_version"] != float64(1) || out["data_state"] != "empty" {
+		t.Fatalf("contract = %v/%v (%v)", out["contract_version"], out["data_state"], out)
+	}
+	if cores, ok := out["cores"].([]any); !ok || len(cores) != 0 {
+		t.Fatalf("cores must be [], got %v", out["cores"])
+	}
+	for _, k := range []string{"error", "error_code", "hint"} {
+		if _, has := out[k]; has {
+			t.Fatalf("%s must stay absent in the empty state: %v", k, out)
+		}
+	}
+	if _, has := out["checked_at"]; !has {
+		t.Fatalf("checked_at missing on healthy empty feed: %v", out)
+	}
+	if age, ok := out["checked_age_seconds"].(float64); !ok || age < 0 {
+		t.Fatalf("checked_age_seconds = %v, want >= 0", out["checked_age_seconds"])
+	}
+	if out["checked_stale"] != false {
+		t.Fatalf("checked_stale = %v, want false for a just-checked feed", out["checked_stale"])
+	}
+	if out["stale_after_seconds"] != float64(600) {
+		t.Fatalf("stale_after_seconds = %v, want 600", out["stale_after_seconds"])
+	}
+	wantKeys := map[string]bool{
+		"contract_version": true, "cores": true, "data_state": true,
+		"checked_at": true, "checked_age_seconds": true,
+		"checked_stale": true, "stale_after_seconds": true,
+	}
+	for k := range out {
+		if !wantKeys[k] {
+			t.Fatalf("unexpected key %q in empty-state payload: %v", k, out)
+		}
+	}
+	if len(out) != len(wantKeys) {
+		t.Fatalf("empty-state payload keys drifted: %v", out)
+	}
+}
