@@ -12122,18 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-topo-foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ln);padding-top:9px}',
-    '.mtb-topo-mem{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--tx2)}',
-    '.mtb-topo-mem b{color:var(--tx);font-size:13.5px;font-weight:700}',
-    '.mtb-topo-mem svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-topo-state{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}',
-    '.mtb-topo-state i{width:9px;height:9px;border-radius:999px;flex:none}',
-    '.mtb-topo-state.on{color:var(--ok)}',
-    '.mtb-topo-state.on i{background:var(--ok)}',
-    '.mtb-topo-state.off{color:var(--mu)}',
-    '.mtb-topo-state.off i{background:var(--mu)}',
-    '.mtb-topo-view{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--ln);border-radius:9px;padding:8px 10px;font-size:12.5px;font-weight:600;color:var(--tx2);text-decoration:none;transition:border-color .2s ease,color .2s ease}',
-    '.mtb-topo-view:hover{border-color:var(--ac);color:var(--ac)}',
     '.mtb-eng-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}',
     '.mtb-lat.ok{color:var(--ok);font-weight:700}',
     '.mtb-lat.warn{color:var(--wr);font-weight:700}',
