@@ -215,11 +215,18 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
 	}
-	resp["contract_version"] = 1
-	resp["data_state"] = overviewDataState(len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
+	overviewContractFields(resp, len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
 	resp["errors"] = sectionErrors
 	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
 	writeJSON(w, resp)
+}
+
+// overviewContractFields stamps the shared payload contract pair on
+// every overview response state (empty, ready and partial_error
+// alike), so a partial failure never drops the contract fields.
+func overviewContractFields(resp map[string]any, totalEntities, sectionErrorCount int) {
+	resp["contract_version"] = 1
+	resp["data_state"] = overviewDataState(totalEntities, sectionErrorCount)
 }
 
 // overviewDataState is the dashboard skeleton state contract: "empty" when
