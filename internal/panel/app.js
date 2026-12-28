@@ -12122,15 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-agfilter{position:relative;z-index:5}',
-    '.mtb-dtl-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}',
-    '.mtb-dtl-id{display:flex;align-items:center;gap:10px}',
-    '.mtb-dtl-acts{display:flex;flex-direction:column;gap:6px}',
-    '.mtb-dtl-btns{display:flex;gap:8px;flex-wrap:wrap}',
-    '.mtb-dtl-meta{font-size:12px;color:color-mix(in srgb, var(--tx2) 78%, var(--bg))}',
-    '.mtb-dtl-idcol{display:flex;flex-direction:column;gap:3px}',
-    '.mtb-copyval{cursor:pointer;transition:color .15s}',
-    '.mtb-copyval:hover{color:var(--ac)}',
     '.mtb-toasts{position:fixed;top:14px;inset-inline-start:14px;z-index:400;display:flex;flex-direction:column;gap:8px;pointer-events:none}',
     '.mtb-toast{position:relative;pointer-events:auto;display:flex;align-items:center;gap:9px;min-width:250px;max-width:330px;background:var(--s1);border:1px solid color-mix(in srgb, var(--ac) 30%, transparent);border-radius:12px;padding:11px 14px 13px;box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease;overflow:hidden}',
     '.mtb-toast.in{opacity:1;transform:none}',
