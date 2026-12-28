@@ -54,6 +54,9 @@ type benchmarkReport struct {
 	BestCarrierName string          `json:"best_carrier_name,omitempty"`
 	AutoPilot       autoPilotStatus `json:"auto_pilot"`
 	Metrics         []carrierMetric `json:"metrics"`
+
+	ReportAgeSeconds  *int64 `json:"report_age_seconds,omitempty"`
+	ReportGeneratedAt string `json:"report_generated_at_rfc3339,omitempty"`
 }
 
 type autoPilotStatus struct {
@@ -778,6 +781,28 @@ func applyBenchmarkCarrier(target string) (string, error) {
 	return detail, nil
 }
 
+// stampBenchmarkReportAge adds the additive report-age fields derived
+// from the report's own execution timestamp: report_age_seconds (whole
+// seconds since the run, clamped at 0 for clock skew) and
+// report_generated_at_rfc3339. No staleness threshold or flag is
+// asserted — clients judge age against their own policy. An
+// unparseable timestamp leaves both fields absent rather than
+// inventing an age; empty/error responses never carry them.
+func stampBenchmarkReportAge(rep *benchmarkReport, now time.Time) {
+	rep.ReportAgeSeconds = nil
+	rep.ReportGeneratedAt = ""
+	generated, err := time.ParseInLocation("2006-01-02 15:04:05", rep.Timestamp, time.Local)
+	if err != nil {
+		return
+	}
+	age := int64(now.Sub(generated) / time.Second)
+	if age < 0 {
+		age = 0
+	}
+	rep.ReportAgeSeconds = &age
+	rep.ReportGeneratedAt = generated.Format(time.RFC3339)
+}
+
 // stampBenchmarkReportContract stamps the shared payload contract on a
 // benchmark report: contract_version 1 always, data_state "ready" when
 // every carrier probe answered, and "partial_error" with the standard
@@ -831,6 +856,7 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 	}
 	out := *rep
 	stampBenchmarkReportContract(&out)
+	stampBenchmarkReportAge(&out, time.Now())
 	if out.Metrics == nil {
 		out.Metrics = []carrierMetric{}
 	}
@@ -908,7 +934,9 @@ func handleBenchmarkRun(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-BENCH-02", "benchmark already running")
 		return
 	}
-	writeJSON(w, rep)
+	out := *rep
+	stampBenchmarkReportAge(&out, time.Now())
+	writeJSON(w, &out)
 }
 
 // POST /api/benchmark/apply
