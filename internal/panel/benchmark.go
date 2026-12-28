@@ -173,6 +173,16 @@ func calculateScore(loss, rtt, jitter float64) int {
 	return int(math.Round(raw))
 }
 
+// benchmarkDurationSec is the report duration in whole
+// milliseconds expressed as seconds, never negative.
+func benchmarkDurationSec(start, now time.Time) float64 {
+	d := float64(now.Sub(start).Milliseconds()) / 1000.0
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
 // benchUnmeasured marks a carrier the benchmark cannot probe for real.
 const benchUnmeasured = "unmeasured"
 
@@ -193,6 +203,19 @@ func determineStatus(score int, loss float64) string {
 }
 
 // probeTCP attempts multiple TCP connections to measure latency and packet loss.
+// benchmarkJitterMs is the mean absolute step between
+// consecutive RTT samples; fewer than two samples means 0.
+func benchmarkJitterMs(rtts []float64) float64 {
+	if len(rtts) < 2 {
+		return 0
+	}
+	var diffSum float64
+	for i := 1; i < len(rtts); i++ {
+		diffSum += math.Abs(rtts[i] - rtts[i-1])
+	}
+	return diffSum / float64(len(rtts)-1)
+}
+
 func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
 	if count <= 0 {
 		count = 3
@@ -237,13 +260,7 @@ func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration
 	}
 	avgRTT = total / float64(len(rtts))
 
-	if len(rtts) > 1 {
-		var diffSum float64
-		for i := 1; i < len(rtts); i++ {
-			diffSum += math.Abs(rtts[i] - rtts[i-1])
-		}
-		jitter = diffSum / float64(len(rtts)-1)
-	}
+	jitter = benchmarkJitterMs(rtts)
 
 	return avgRTT, minRTT, maxRTT, loss, jitter, nil
 }
@@ -303,13 +320,7 @@ func probeTLS(ctx context.Context, addr string, count int, timeout time.Duration
 	}
 	avgRTT = total / float64(len(rtts))
 
-	if len(rtts) > 1 {
-		var diffSum float64
-		for i := 1; i < len(rtts); i++ {
-			diffSum += math.Abs(rtts[i] - rtts[i-1])
-		}
-		jitter = diffSum / float64(len(rtts)-1)
-	}
+	jitter = benchmarkJitterMs(rtts)
 
 	return avgRTT, minRTT, maxRTT, loss, jitter, nil
 }
@@ -397,7 +408,7 @@ func runCarrierBenchmark(customReq ...benchmarkRunRequest) *benchmarkReport {
 	t := newBenchmarkTargets(customReq)
 	candidates := probeCarrierCandidates(t)
 	best, bestName := rankCarrierCandidates(candidates)
-	duration := float64(time.Since(t.start).Milliseconds()) / 1000.0
+	duration := benchmarkDurationSec(t.start, time.Now())
 
 	report := &benchmarkReport{
 		Timestamp:       time.Now().Format("2006-01-02 15:04:05"),
