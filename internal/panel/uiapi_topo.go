@@ -6,6 +6,7 @@ package panel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -38,7 +39,11 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	now := timeNowUnix()
 	verdicts := uiVerdictsFn()
 	lat := uiLatencyMap()
-	members, _ := h.TopologyMembers(topoID)
+	members, err := h.TopologyMembers(topoID)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "topology members"}, err.Error())
+		return
+	}
 	tunnels := mustListTunnels(h.Store, topoID)
 	pcts := h.uiResolvedPercents(topoID, tunnels, verdicts) // once, not per row
 
@@ -54,10 +59,19 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	for _, sid := range members {
 		sv, err := h.GetServer(sid)
 		if err != nil {
-			continue
+			if errors.Is(err, store.ErrNotFound) {
+				continue
+			}
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "get server"}, err.Error())
+			return
 		}
 		agentRef := any(nil)
-		if ag, err := h.AgentByServer(sid); err == nil {
+		ag, aerr := h.AgentByServer(sid)
+		if aerr != nil && !errors.Is(aerr, store.ErrNotFound) {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent by server"}, aerr.Error())
+			return
+		}
+		if aerr == nil {
 			agentRef = map[string]any{"id": ag.ID, "status": uiAgentStatus(ag)}
 		}
 		rows := []map[string]any{}
@@ -109,7 +123,12 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	// the frontend reads one shape everywhere.
 	agCountry := map[int64]string{}
 	agBySrv := map[int64]string{}
-	if ags, aerr := h.ListAgents(); aerr == nil {
+	ags, aerr := h.ListAgents()
+	if aerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list agents"}, aerr.Error())
+		return
+	}
+	{
 		for _, a := range ags {
 			if a.ServerID != 0 {
 				if a.Country != "" {
