@@ -152,11 +152,14 @@ var (
 
 func agentTunnelsFile() string {
 	if v := agentTunnelsPathVal.Load(); v != nil {
-		return v.(string)
+		if p := v.(string); p != "" {
+			return p
+		}
 	}
-	p := filepath.Join(configDir, "agent_tunnels.json")
-	agentTunnelsPathVal.Store(p)
-	return p
+	// Empty means "back to the configDir default". Never cache the
+	// default: caching it would pin the store to a previous test's
+	// temp dir after the seam is reset.
+	return filepath.Join(configDir, "agent_tunnels.json")
 }
 
 // setAgentTunnelsPath is the test seam for redirecting the tunnel store
