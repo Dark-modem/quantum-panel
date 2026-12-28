@@ -38,16 +38,18 @@ func uiTunnelVerdict(t store.Tunnel, verdicts map[string]string) string {
 // against it does). The identical inline maps this replaced — the agent
 // detail's destination flags and the agent topologies side summary — stay
 // one code path; an unlinked agent contributes nothing.
-func (h uiStoreHandle) uiAgentCountries() map[int64]string {
+func (h uiStoreHandle) uiAgentCountries() (map[int64]string, error) {
 	countries := map[int64]string{}
-	if ags, err := h.ListAgents(); err == nil {
-		for _, a := range ags {
-			if a.ServerID != 0 {
-				countries[a.ServerID] = a.Country
-			}
+	ags, err := h.ListAgents()
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range ags {
+		if a.ServerID != 0 {
+			countries[a.ServerID] = a.Country
 		}
 	}
-	return countries
+	return countries, nil
 }
 
 // uiLatencyMap: one locked pass over the runtime for every fresh
@@ -77,21 +79,26 @@ func uiLatencyMap() map[string]float64 {
 // topology detail and the §2.3 agent topologies both render through it,
 // so the two views cannot drift.
 func (h uiStoreHandle) uiTunnelRow(s *store.Store, topo store.Topology, t store.Tunnel,
-	verdicts map[string]string, now int64, pcts map[int64]float64, lat map[string]float64) map[string]any {
+	verdicts map[string]string, now int64, pcts map[int64]float64, lat map[string]float64) (map[string]any, error) {
 	verdict := uiTunnelVerdict(t, verdicts)
-	w, _ := h.WeightFor(topo.ID, t.LocalServerID, t.RemoteServerID, t.ID)
+	w, err := h.WeightFor(topo.ID, t.LocalServerID, t.RemoteServerID, t.ID)
+	if err != nil {
+		return nil, err
+	}
 	usage, _, err := h.RangeUsageDetailed([]int64{t.ID}, now-now%86400, now)
 	if err != nil {
-		usage = store.Usage{}
+		return nil, err
 	}
+	localRef := h.uiServerRef(t.LocalServerID)
+	remoteRef := h.uiServerRef(t.RemoteServerID)
 	var latency any
 	if l, ok := lat[t.TunnelKey]; ok {
 		latency = l
 	}
 	row := map[string]any{
 		"id": t.ID, "tunnel_key": t.TunnelKey, "engine": t.Engine, "enabled": t.Enabled,
-		"local_server":  h.uiServerRef(t.LocalServerID),
-		"remote_server": h.uiServerRef(t.RemoteServerID),
+		"local_server":  localRef,
+		"remote_server": remoteRef,
 		"state":         verdict,
 		"weight":        w,
 		"traffic_today": map[string]any{
@@ -107,7 +114,7 @@ func (h uiStoreHandle) uiTunnelRow(s *store.Store, topo store.Topology, t store.
 	if p := pcts[t.ID]; p > 0 {
 		row["resolved_percent"] = p
 	}
-	return row
+	return row, nil
 }
 
 // ---- §2.19 per-side identity (folded in from topology_identity.go, S2) ----
