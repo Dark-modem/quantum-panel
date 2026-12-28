@@ -652,15 +652,18 @@ func agentTunnelBeginRegistering(tunnelID, nodeRev string) bool {
 	return false
 }
 
-// agentTunnelBestEffortRemove delivers one remove desired without error
-// handling; used by the orphan guard when a record vanished entirely.
+// agentTunnelBestEffortRemove delivers one remove desired; used by the
+// orphan guard when a record vanished entirely. Best-effort for the
+// caller, but a failed delivery is logged, never silently dropped.
 func agentTunnelBestEffortRemove(agentID, instance string) {
 	deliver := agentHubDeliverDesiredFn.get()
 	if deliver == nil {
 		return
 	}
 	d := agentDesired{Revision: agentNewRevision(), Matrix: &agentDesiredMatrix{Instance: instance, Action: "remove"}}
-	_ = deliver(agentID, d)
+	if err := deliver(agentID, d); err != nil {
+		log.Printf("agent tunnel %s: best-effort remove delivery to %s failed: %v", instance, agentID, err)
+	}
 }
 
 // ---- startup reconciliation (audit F3) ----
