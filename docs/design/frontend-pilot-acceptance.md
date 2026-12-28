@@ -6,7 +6,7 @@ by itself. Evidence base: merged `dev` `97f84ab` (verified live
 2026-12-28). Open PRs #176, #177, #184, #188, #190, #193, #196, #198
 and #200 are pending inputs only and earn no credit here.
 
-Real screenshots today: **0/108**. There is no visual sign-off until
+Real screenshots today: **0/109** (94 shootable / 15 blocked). There is no visual sign-off until
 the pilot exit evidence below exists and UI/UX reviews real shots.
 
 ## 1. Pilot scope and ownership
@@ -131,7 +131,7 @@ because no pilot PR or screenshot exists yet.
 
 | ID | Criterion | Owner | Evidence |
 |---|---|---|---|
-| X33 | Pilot screenshot subset taken: agents A+B+C 16 shots from the 108 matrix | QA | screenshot |
+| X33 | Pilot screenshot subset taken: agents A+B+C 16 shots from the 109 matrix | QA | screenshot |
 | X34 | Pilot sampled shots taken: agents D-matrix 2 shots (1024/768 sampling) | QA | screenshot |
 | X35 | FA and EN, light and dark represented inside the 18-shot subset; naming follows the screenshot pack | QA | screenshot |
 | X36 | Blocked shots reported with blocker and owner, never silently skipped | QA | QA |
@@ -139,10 +139,11 @@ because no pilot PR or screenshot exists yet.
 | X38 | Relevant automated tests run and reported honestly; unrun tests are named unrun | Frontend #1 | QA |
 | X39 | Adoption notes for the remaining five sections: what transfers unchanged, what is section-specific | Frontend #2 | QA |
 | X40 | Cleanup: pilot-only branches and fixtures removed or explicitly kept by manager verdict | Frontend #1 | QA |
-| X41 | Agent detail opens in the DD1 inline-end detail drawer (no separate detail page, no dialog-only detail); drawer shell and agent-detail connection by Frontend #1, text/acceptance by UI/UX; passes only with Frontend #1 implementation, QA verification and real drawer screenshots in FA/EN, light/dark | Frontend #1 | screenshot |
+| X41 | Agent detail opens in the DD1 inline-end detail drawer (no separate detail page, no dialog-only detail); drawer shell and agent-detail connection by Frontend #1, text/acceptance by UI/UX; passes only with Frontend #1 implementation, QA verification and the defined real drawer shot `agents-agent-detail-drawer-1440-dark-fa.png` from the 109 matrix | Frontend #1 | screenshot |
 
-Pilot screenshot subset denominator: **18 of the 108 matrix**
-(agents 16 A+B+C plus 2 D samples). The full 108 remain the phase
+Pilot screenshot subset denominator: **19 of the 109 matrix**
+(agents 16 A+B+C plus 2 D samples plus the defined drawer shot).
+The full 109 remain the phase
 sign-off denominator; the pilot subset does not replace it.
 
 ## 5. Order of work
@@ -172,6 +173,6 @@ previous agents surface and shells.
 ## 7. What this pack does not claim
 
 No pilot code exists yet, no checklist item is passed, screenshots are
-0/108, and there is no visual sign-off for agents or any section.
+0/109, and there is no visual sign-off for agents or any section.
 Pending PRs #176–#200 may change queues, wording and reviews once
 merged; this pack is updated after those merges, not before.
