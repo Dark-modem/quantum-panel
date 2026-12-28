@@ -1,8 +1,9 @@
 # Quantum Panel — Design Documents Index and Handover Map
 
 Owner of this index: Quantum UI Lead — UI/UX.
-Baseline: `dev` at `f4f1d18` (updated after the #176, #177, #184, #188,
-#193, #196, #198, #200 and #201 merges; 14 re-audit PRs are open, see §5).
+Baseline: `dev` at `4c782e9` (verified live 2026-12-28 after the #176, #177,
+#184, #188, #193, #196, #198, #200 and #201 merges; 18 open PRs add a new
+design doc, see §5).
 `dev` moves fast; re-count from the live listing before trusting §1. This index is a map, not a new design
 decision. Where documents overlap or disagree, the conflict is flagged in
 §7 for the senior manager / UI/UX to resolve; nothing here silently
@@ -10,16 +11,16 @@ overrides an existing standard.
 
 ## 1. Snapshot and denominator
 
-Counted from the live `docs/design/` listing on `dev` at `f4f1d18`:
+Counted from the live `docs/design/` listing on `dev` at `4c782e9`:
 
 | Bucket | Count | Notes |
 | --- | ---: | --- |
 | Merged files in `docs/design/` | 45 | 44 design docs + this index (`README.md`, merged in #155) |
 | Related merged doc outside the folder | 1 | [`../design-system-phase0.md`](../design-system-phase0.md), Frontend #1 proposal |
-| Open PRs adding a new design doc | 14 | Re-audits #250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267, #268, #270 and visual delta 4 #269 (see §5) |
+| Open PRs adding a new design doc | 18 | Re-audits #250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267, #268, #270, #272, visual delta 4 #269, screenshot seed spec #271, QA master acceptance #273 and fix queue 3 #274 (see §5) |
 | Open PRs editing merged specs | 0 | The status-vocabulary wording pass #177 has merged |
-| Total open related PRs | 14 | All base `dev`, none draft (this index-update PR #190 not counted) |
-| Distinct files in `docs/design/` after all open PRs merge | 59 | 45 merged + 14 open new; plus the 1 related doc outside the folder |
+| Total open related PRs | 18 | All base `dev`, none draft (this index-update PR #190 not counted) |
+| Distinct files in `docs/design/` after all open PRs merge | 63 | 45 merged + 18 open new; plus the 1 related doc outside the folder |
 
 Open documents are linked by PR, never as if the file were already merged.
 After each open PR merges, its row must move from §5 to §4 and the counts
@@ -167,7 +168,7 @@ Related, outside this folder:
 phase-0 map and shared-component proposal (baseline `ed54b43`, proposal
 only). It overlaps the component inventory; see §7.
 
-## 5. Open PRs at snapshot (14, plus this index update #190)
+## 5. Open PRs at snapshot (18, plus this index update #190)
 
 All base `dev`, non-draft, docs-only, one new file each. CI reruns on each
 push and its result is reported on the PR, not frozen here. Mergeable state
@@ -192,6 +193,10 @@ sign-off.
 | [#268](https://github.com/Dark-modem/quantum-panel/pull/268) | `component-contract-reaudit.md` | 0 / 44 / 28 of 72; both P0s stand | Frontend #1 / #2 (CC1–CC10), QA |
 | [#269](https://github.com/Dark-modem/quantum-panel/pull/269) | `visual-review-delta-4.md` | Criteria 7 / 41 / 11 of 59, unchanged from delta 3 | QA, Frontend #1 / #2 |
 | [#270](https://github.com/Dark-modem/quantum-panel/pull/270) | `accessibility-reaudit.md` | 0 / 43 / 5 of 48; A11Y 1 closed / 3 partial / 9 open of 13 | Frontend #1 / #2 (AQ1–AQ10), QA AT checks |
+| [#271](https://github.com/Dark-modem/quantum-panel/pull/271) | `screenshot-seed-fixture-spec.md` | 108 denominator: 94 shootable / 14 blocked / 0 taken | QA / DevOps / Frontend #1 / Backend |
+| [#272](https://github.com/Dark-modem/quantum-panel/pull/272) | `state-copy-reaudit.md` | 1 / 38 / 9 of 48; SC9 manager verdict recorded: one copy system, #77 62 keys sole source | Frontend #1 / #2, UI/UX text + acceptance |
+| [#273](https://github.com/Dark-modem/quantum-panel/pull/273) | `qa-master-acceptance.md` | 8 gates; 297 named items; both P0s block all gates | QA, Frontend #1 / #2, Backend, DevOps |
+| [#274](https://github.com/Dark-modem/quantum-panel/pull/274) | `frontend-fix-queue-3.md` | 131 source items deduped to 26 (W01–W26); queue 2 denominator 54 superseded, not double-counted | Frontend #1 (16) / #2 (5) / shared (4) / QA-UI/UX (1) |
 
 Merged since the previous snapshot of this index: #176 (fix queue 2,
 denominator 54), #177 (status-vocabulary wording in the four section
@@ -203,9 +208,9 @@ edited merged specs) and their task branches were deleted after the merges
 were verified, each deletion confirmed by a 404 read-back.
 
 Suggested dependency order (for the manager's verdict, not decided here):
-the 14 re-audits are independent of each other and are most useful merged
+the 18 open docs are independent of each other and are most useful merged
 before the Frontend migrations they queue; delta 4 #269 is the latest
-status snapshot. This index (#190) should merge last, or be updated again
+status snapshot and fix queue 3 #274 preferably after the re-audits. This index (#190) should merge last, or be updated again
 after the re-audits merge, otherwise §1 and §5 go stale immediately.
 
 ## 6. Superseded and historical chain
@@ -234,7 +239,7 @@ after the re-audits merge, otherwise §1 and §5 go stale immediately.
   to the merged status/badge standard by merged #177.
 - [`../design-system-phase0.md`](../design-system-phase0.md) is a proposal
   map; [`component-inventory.md`](component-inventory.md) is the later
-  contract. The phase-0 map's baseline (`ed54b43`) predates `dev` `f4f1d18`.
+  contract. The phase-0 map's baseline (`ed54b43`) predates `dev` `4c782e9`.
 
 ## 7. Conflicts and overlaps flagged (no new decision)
 
@@ -246,9 +251,11 @@ after the re-audits merge, otherwise §1 and §5 go stale immediately.
    (modal, table, form/validation, search/filter and status/badge now
    merged). Detail-level differences are possible; §3 points to the topic
    standard, manager to confirm precedence — still awaiting verdict.
-3. **State wording overlap.** `state-copy-fa-en.md`, empty/error, loading
-   and feedback/toast standards (all merged) touch state text and
-   presentation. Key ownership still needs one pass; awaiting verdict.
+3. **State wording overlap.** Resolved by manager verdict on SC9
+   (2026-12-28, recorded in open PR #272): only one copy system; the #77
+   `state.*` keys and their exact FA/EN text are the sole source of state
+   wording, with no parallel system, synonym key or new hardcoded text.
+   Implementation (Frontend #1 / #2 by section) is still pending.
 4. **Status naming.** Resolved by events: the status/badge standard merged
    (#139) and the spec wording pass merged (#177), so the four section specs
    on `dev` carry the aligned vocabulary.
@@ -281,10 +288,10 @@ after the re-audits merge, otherwise §1 and §5 go stale immediately.
 
 ## 8. Handover checklist
 
-- [ ] Manager verdict + QA check on the 14 open re-audit PRs in §5
+- [ ] Manager verdict + QA check on the 18 open PRs in §5
       (#250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267,
-      #268, #269, #270); merge order per §5 dependency note, this index
-      last.
+      #268, #269, #270, #271, #272, #273, #274); merge order per §5
+      dependency note, this index last. No PR merges on green CI alone.
 - [ ] After each merge, update §1 counts and move the row from §5 to §4.
 - [ ] Frontend #1: shared shells first (modal, navigation, table, toolbar,
       badge, toast, loading, empty/error), then dashboard/agents pilot.
