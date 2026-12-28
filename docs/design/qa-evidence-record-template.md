@@ -1,7 +1,7 @@
 # QA evidence record template — Quantum UI Lead, UI/UX
 
 Status: template and acceptance contract only. **No QA run is claimed by this
-document.** At publication on merged `dev`, screenshots are **0/108**, the
+document.** At publication on merged `dev`, screenshots are **0/109**, the
 frontend pilot is **0/48**, and there is no visual, accessibility, device, or
 phase sign-off. Open pull requests receive no credit; a denominator below is
 either already merged or explicitly marked as the template's proposed run
@@ -52,7 +52,7 @@ Related merged standards:
 | Gate | Denominator | Current credited state | Owner of execution | Acceptance owner |
 |---|---:|---|---|---|
 | Visual criteria | 59 | 7 pass / 41 partial / 11 fail | QA + UI/UX re-measurement | UI/UX |
-| Screenshot matrix | 108 = A48 + B36 + C12 + D12 | 94 shootable / 14 blocked / **0 taken** | QA, DevOps host | UI/UX + QA |
+| Screenshot matrix | 109 = A48 + B36 + C12 + D12 + E1 agent-detail drawer | 94 shootable / 15 blocked / **0 taken** | QA, DevOps host | UI/UX + QA |
 | Frontend pilot | 48 = 8 entry + 40 exit | **0/48 passed** | Frontend #1/#2 + QA | UI/UX |
 | Keyboard/focus code audit | 48 = 6 sections × 8 checks | 11 pass / 32 partial / 5 fail; execution still required | QA | UI/UX |
 | RTL/theme code review | 48 = 6 sections × 8 checks | 12 pass / 35 partial / 1 fail; visual execution still required | QA | UI/UX |
@@ -67,8 +67,8 @@ and effective SHA are recorded before execution; old runs keep their original
 denominator.
 
 Screenshot readiness is not a pass prediction. The 14 blocked shots remain in
-the 108 denominator. A section screenshot subset never replaces the full
-108-shot phase denominator.
+the 109 denominator. A section screenshot subset never replaces the full
+109-shot phase denominator.
 
 ## 3. Run header — required before execution
 
@@ -155,9 +155,9 @@ Evidence quality rules:
 
 ## 5. Gate-specific completion rules
 
-### 5.1 Screenshots — 108
+### 5.1 Screenshots — 109
 
-Completion requires 108 accounted items: taken and judged, failed, or blocked
+Completion requires 109 accounted items: taken and judged, failed, or blocked
 with owner. Sign-off requires all required shots taken and passed; 94
 shootable is readiness only. The record separates A48, B36, C12, and D12 and
 reports the 14 blocked items by ID and blocker. Baseline promotion is a
@@ -228,7 +228,7 @@ in every section today; no section is sign-off ready.
 | QE2 | Wire the 62 SC9 keys, add `tuNoVitals`, prove dead-key removal | Frontend #1/#2 by section | FA/EN AT + screenshot records |
 | QE3 | Provide canonical seed, frozen clock, and blocked-state data | Backend | Seed manifest + hash |
 | QE4 | Provide pinned screenshot/AT/device execution environment | DevOps + QA | Immutable environment record |
-| QE5 | Execute and judge the 108-shot matrix | QA | 108 item records + manifest |
+| QE5 | Execute and judge the 109-shot matrix | QA | 109 item records + manifest |
 | QE6 | Execute the 48 AT scripts in FA and EN | QA | AT transcripts + verdicts |
 | QE7 | Execute the 24 device/zoom/forced-colors runs | QA | Device records + screenshots |
 | QE8 | Re-measure criteria, keyboard, RTL/theme, and pilot on one SHA | QA + UI/UX | Item-level denominator reports |
