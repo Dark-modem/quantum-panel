@@ -37,7 +37,7 @@ unnamed exception has no effect.
 | Evidence | Denominator | Current result | Gate meaning |
 | --- | ---: | --- | --- |
 | Visual criteria | 59 | 7 pass / 41 partial / 11 fail | Not met |
-| Screenshot pack | 108 | 0 taken; 94 shootable / 14 blocked | Not met |
+| Screenshot pack | 109 | 0 taken; 94 shootable / 15 blocked | Not met |
 | Frontend pilot acceptance | 48 | 0 pass | Not met |
 | Keyboard and focus audit | 48 | 11 pass / 32 partial / 5 fail | Not met |
 | RTL and theme review | 48 | 12 pass / 35 partial / 1 fail | Not met |
@@ -91,7 +91,7 @@ is a recorded decision, not evidence that the drawer has been implemented.
 | RG1 | `entConfirm` danger-focus P0 closed | Frontend #1 | Merged fix plus keyboard evidence that Cancel receives initial focus and Enter cannot execute the danger action |
 | RG2 | `setBtnLoading` shadow P0 closed | Frontend #1 | One definition, contract tests, and observed `aria-busy` behaviour |
 | RG3 | Visual criteria remeasured | UI/UX + QA | All 59 criteria scored on the release candidate; every fail closed or covered by a named non-P0 exception |
-| RG4 | Screenshot pack executed | QA + DevOps | 108/108 images from the pinned runner, canonical seed, frozen clock, manifest, and hashes; blocked shots resolved, not omitted |
+| RG4 | Screenshot pack executed | QA + DevOps | 109/109 images from the pinned runner, canonical seed, frozen clock, manifest, and hashes; blocked shots resolved, not omitted |
 | RG5 | Visual baseline approved | UI/UX + QA | Baseline promotion record; diffs reviewed; no P0 behaviour frozen as expected |
 | RG6 | Pilot acceptance passed | Frontend #1 + QA | 48/48 entry and exit items with the evidence type each item requires |
 | RG7 | SC9 copy wired | Frontend #1/#2 | 62/62 approved keys consumed, `tuNoVitals` present, no parallel or synonymous state copy, dead-key removal proved by tests |
@@ -138,7 +138,7 @@ decision and the drawer is not merged evidence yet.
 The release record must contain, for the exact release-candidate commit:
 
 - the 59-criterion score sheet and the scorer for each criterion;
-- the 108-image manifest with seed, frozen clock, viewport, language, theme,
+- the 109-image manifest with seed, frozen clock, viewport, language, theme,
   state, file hash, and baseline-promotion record;
 - pilot, keyboard, AT, RTL/theme, forced-colors, zoom, and responsive records
   naming tool, version, profile, operator, date, and result;
@@ -176,7 +176,7 @@ be promised in the UI without Backend evidence.
 | RR1 | Close both P0 defects and prove them with keyboard and contract evidence | Frontend #1 |
 | RR2 | Wire SC9 exactly: 62 keys, `tuNoVitals`, proved dead-key removal | Frontend #1/#2 |
 | RR3 | Implement the DD1 inline-end agent drawer | Frontend #1 |
-| RR4 | Resolve seed and blocked shots, then execute 108/108 screenshots | Backend + DevOps + QA |
+| RR4 | Resolve seed and blocked shots, then execute 109/109 screenshots | Backend + DevOps + QA |
 | RR5 | Remeasure the 59 criteria and close or except every fail | UI/UX + QA |
 | RR6 | Execute pilot, keyboard, AT, RTL/theme, forced-colors, zoom, and responsive records | QA |
 | RR7 | Publish Backend timestamp, error, idempotency, retention, and rollback contracts used by the UI | Backend |
@@ -195,5 +195,5 @@ be promised in the UI without Backend evidence.
 - [agents-design-spec.md](./agents-design-spec.md)
 - [open-design-decisions.md](./open-design-decisions.md)
 
-Screenshots remain **0/108**. No section is accepted, no compliance is
+Screenshots remain **0/109**. No section is accepted, no compliance is
 claimed, and no sign-off has been given.
