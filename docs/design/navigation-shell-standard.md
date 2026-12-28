@@ -309,7 +309,7 @@ actions shrink; actions never wrap to a second row.
 | Section | Nav id / route | Panel | Detail level | Breadcrumb | Badge |
 |---|---|---|---|---|---|
 | Dashboard | `dashboard` / `#t=dashboard` | `tab-dashboard` | none | never | none |
-| Agents | `magt` / `#t=magt&ag=<id>` | `tab-magt` | agent detail | Agents › name | none |
+| Agents | `magt` / `#t=magt&ag=<id>` | `tab-magt` | agent-detail drawer (DD1 inline-end drawer over the agents list; no separate detail page) | Agents › name (drawer open; closing returns to Agents) | none |
 | Topologies | `tunnel` / `#t=tunnel&topo=<id>` | `tab-tunnel` | topology detail | Topologies › name | down-count (warn/err) |
 | Tunnels | `mtun` / `#t=mtun&tun=<id>` | `tab-mtun` | tunnel detail | Tunnels › name | none |
 | Cores | `cores` / `#t=cores&core=<id>` | `tab-cores` | core detail | Cores › name | none |
