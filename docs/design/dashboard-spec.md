@@ -13,8 +13,10 @@ decisions D1–D12 in
 merged phase-2 standards it references below. Where this spec and an
 earlier decision conflict, the earlier decision wins and this file is
 corrected. Docs only: no code or token change is claimed. UI/UX owns
-acceptance; Frontend #1 owns the shared shells, Frontend #2 owns
-section adoption (§11).
+acceptance; UI/UX owns dashboard card text and acceptance,
+Frontend #1 owns implementation (shared shells and cards),
+Backend Go #2 owns data/API, and QA takes implementation and
+data evidence from those owners (§11).
 
 Pending inputs, cited as pending and never assumed merged: the
 six-section RTL/theme review (PR #184, dashboard row 2 pass / 6
@@ -163,7 +165,7 @@ unknown-value rendering:
 | CPU | percent ring; cores, 1-min load, GHz (`app.js:12419-12424`) | `—` per field |
 | RAM / Disk | used/total + percent (`app.js:12425-12428`) | `—` |
 | Health | alert verdict + open crit/warn counts + max agent uptime (`app.js:12386-12391`, `12459-12460`) | "Unknown" + "Could not load alerts" |
-| Traffic rate | Iran billable + foreign wire remainder, B/s (`app.js:12394-12409`) | `NA` until 2nd poll / counter reset |
+| Agent traffic rate | Iran billable + foreign wire remainder, B/s (`app.js:12394-12409`) | `NA` until 2nd poll / counter reset |
 | Agents | online/offline counts (`app.js:12436-12444`) | `—` centre when total 0 |
 | Tunnels | up/total (`app.js:12450-12452`) | `0 / 0` |
 | Connections* | online agents by role (*mislabelled, §2) | last value kept, silent catch |
@@ -299,7 +301,7 @@ exists today.
   one global numeral/date helper (PR #184 R14) with bidi tests.
   The dashboard adopts that helper; it does not fork its own.
 - **Q5 — decided, immediate**: traffic card title is rate wording
-  ("Traffic rate" / «نرخ ترافیک») with the per-second unit, and the
+  ("Agent traffic rate" / «نرخ ترافیک ایجنت‌ها», the sole Q5 title) with the per-second unit, and the
   dead `dash_trf_total` key is removed. Cumulative totals return
   only as a separate datum with real Backend data.
 - **Q6 — decided, immediate**: health uptime is labelled agent
@@ -310,16 +312,19 @@ exists today.
 
 1. Frontend #1: token/literal cleanup (G7/G8, R7), skeleton and
    error-banner shells (G2/G3), heading structure with shell (G14).
-2. Frontend #2: card adoption — Q2 rename (online agents by role),
-   Q5 rate title + dead-key removal, Q6 agent-uptime label, keyed
-   Live/range copy (R5), per-widget retry, chart text alternative.
-   Q3 wording only after Backend semantics evidence.
+2. Frontend #1: card implementation — Q2 rename (online agents by
+   role), Q5 sole rate title («نرخ ترافیک ایجنت‌ها») + dead-key
+   removal, Q6 agent-uptime label, keyed Live/range copy (R5),
+   per-widget retry, chart text alternative. UI/UX owns the card
+   text and acceptance; Backend Go #2 owns the data/API behind the
+   cards. Q3 wording only after Backend semantics evidence.
 3. Frontend #1: global numeral/date helper (R14) per Q4 verdict
    with bidi tests; stale style only after Q1 Backend timestamps
    and QA-evidenced limit.
 4. QA: screenshot matrix for dashboard states × 1440/1024/768/375
-   × FA/EN × light/dark from the #71 pack; UI/UX sign-off only
-   after real shots exist (today 0/108).
+   × FA/EN × light/dark from the #71 pack, taking implementation
+   evidence from Frontend #1 and data evidence from Backend Go #2;
+   UI/UX sign-off only after real shots exist (today 0/108).
 
 ## 12. Acceptance checklist (denominator 24)
 
