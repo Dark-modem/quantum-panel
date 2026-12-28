@@ -2867,7 +2867,7 @@
         else { pages = [1, '\u2026', pg - 1, pg, pg + 1, '\u2026', maxPg]; }
         var btns = pages.map(function (p2) {
           if (p2 === '\u2026') return '<span class="mtb-pg-dots">\u2026</span>';
-          return '<button type="button" class="mtb-pg-btn' + (p2 === pg ? ' on' : '') + '" data-agpg="' + p2 + '">' + num0(p2) + '</button>';
+          return '<button type="button" class="mtb-pg-btn' + (p2 === pg ? ' on' : '') + '" data-agpg="' + p2 + '"' + (p2 === pg ? ' aria-current="page"' : '') + '>' + num0(p2) + '</button>';
         }).join('');
         var sizes = [5, 10, 20, 50].map(function (p2) {
           return '<button type="button" class="mtb-cdd-opt' + (p2 === agtPerPage ? ' on' : '') + '" data-psize="' + p2 + '">' + num0(p2) + '</button>';
