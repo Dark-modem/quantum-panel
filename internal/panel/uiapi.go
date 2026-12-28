@@ -351,6 +351,24 @@ func (h uiStoreHandle) uiResolvedPercents(topoID int64, tunnels []store.Tunnel, 
 	return out
 }
 
+// uiTrafficWindowBlock is one cumulative traffic window (dashboard
+// spec Q5: cumulative totals only from real backend data — these are
+// byte totals over the window, never per-second rates). Billable and
+// payload figures come from the Iran side; wire/payload rx/tx cover
+// all sides. The mapping is pinned by contract test.
+func uiTrafficWindowBlock(all, iran store.Usage) map[string]any {
+	return map[string]any{
+		"billable_download_bytes": iran.WireRx, // wire rx received on Iran = billed
+		"upload_bytes":            iran.WireTx,
+		"payload_download_bytes":  iran.PayloadRx,
+		"payload_upload_bytes":    iran.PayloadTx,
+		"wire_rx_bytes":           all.WireRx,
+		"wire_tx_bytes":           all.WireTx,
+		"payload_rx_bytes":        all.PayloadRx,
+		"payload_tx_bytes":        all.PayloadTx,
+	}
+}
+
 // uiTrafficTotals builds the today/7d/30d block for a tunnel set.
 func (h uiStoreHandle) uiTrafficTotals(tunnelIDs []int64, now int64) map[string]any {
 	mk := func(from, to int64) map[string]any {
@@ -358,16 +376,7 @@ func (h uiStoreHandle) uiTrafficTotals(tunnelIDs []int64, now int64) map[string]
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
-		return map[string]any{
-			"billable_download_bytes": iran.WireRx, // wire rx received on Iran = billed
-			"upload_bytes":            iran.WireTx,
-			"payload_download_bytes":  iran.PayloadRx,
-			"payload_upload_bytes":    iran.PayloadTx,
-			"wire_rx_bytes":           all.WireRx,
-			"wire_tx_bytes":           all.WireTx,
-			"payload_rx_bytes":        all.PayloadRx,
-			"payload_tx_bytes":        all.PayloadTx,
-		}
+		return uiTrafficWindowBlock(all, iran)
 	}
 	dayStart := now - now%86400
 	return map[string]any{
