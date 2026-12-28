@@ -1,0 +1,531 @@
+# Signer process — Quantum Panel
+
+Owner: Quantum UI Lead — UI/UX (signer presentation, naming, variants,
+identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change presentation, keyboard and touch behaviour, and visual
+acceptance). Scope: the six sections `dashboard`, `agents`,
+`topologies`, `tunnels`, `cores`, and `benchmark`.
+
+This document governs signer itself: one published, governed account
+of the named signer of the named subject, naming identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change. A signer
+label was not proof of a signer account, a signed label was not proof of a signer, a self-signed label was not proof of trust, a base64 input was not proof who signed or that the value was
+verified, a checksum sentence was not a signer identity, a busy ed25519 label was not proof of a signer or a verification result, a missing signing key warning was not proof
+of which subjects were covered, an error-signature sentence was not a subject signer, a toast was not
+proof of an active-from or an evidence gap, and a copied value was not
+proof the basis was current or complete, and silence, delay, repeated
+attempts, or an unverified override never prove signer is
+undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed,
+or absent by themselves; that judgement is published, never assumed. It changes no surface, implements nothing,
+declares no signer account, and bases no sign-off. Open pull
+requests are pending and receive no credit; only merged `dev` evidence
+counts. Signer is distinct from signature, signing, hash, digest, fingerprint, certificate, issuer, anchor, certification, pinning, trust, verification, attestation, provenance, generation, revision, commit, build, family, channel,
+generic update, upgrade, downgrade, reinstall, repair, rollback,
+restart, reconnect, version, release, snapshot, backup, restore,
+archive, export, download, upload, artifact, repository, registry,
+catalog, inventory, manifest, source, provider, origin, upstream, and
+downstream relationships, relay or hop, chain or sequence, ordering,
+duplicate or retransmission handling, packet loss, goodput,
+throughput, traffic, usage, billable, wire, payload, overhead, ping,
+latency, jitter, probe, diagnostics, benchmark, health, unknown,
+stale, empty, evaluation, acceptance, sign-off, recommendation,
+apply, save, confirm, draft, staged, transaction, revision, history,
+conflict, checksum, expiry,
+counter, seed, random, switch, failover, fix, sync, typography, and dash, zero, or
+badge presentation. A credential value is never signer text: only a
+published credential status, source, and destination may be named, and
+no token, secret, password, or private key is ever rendered or copied
+to prove signer provenance; a public signer identity itself is shown
+only where Backend publishes it as a public identity value.
+
+Related merged standards: [design standard](design-standard.md),
+[accessibility](accessibility-standard.md), [responsive
+layout](responsive-layout-standard.md), [navigation
+shell](navigation-shell-standard.md), [keyboard and focus
+audit](keyboard-focus-audit.md),
+[component inventory](component-inventory.md), [modal and
+dialog](modal-dialog-standard.md), [open design
+decisions](open-design-decisions.md),
+and [state copy FA/EN](state-copy-fa-en.md).
+
+## 1. Ownership
+
+| Decision or artefact | Accountable owner | Executes | Verifies |
+| --- | --- | --- | --- |
+| Signer presentation, naming, acceptance | Quantum UI Lead — UI/UX | Frontend #1 | QA |
+| Shared signer treatment, pilot, drawer shell, agent-detail connection | Frontend #1 | Frontend #1 | QA, UI/UX acceptance |
+| Section adoption, drawer connection in own sections | Frontend #2 | Frontend #2 | QA, UI/UX acceptance |
+| Signer identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change, and signer semantics | Backend | Backend | QA |
+| Release, server, credential and server-token matters | DevOps | DevOps | QA |
+| Signer verification only | QA | QA | Manager |
+| Final verdict and exact merge order | Senior manager | Employer's Muse merges | QA verdict per PR |
+
+No owner declares a signer account on its own say-so, and no owner
+treats another owner's silence as proof signer is undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed. QA only
+verifies and does not own a fix. UI/UX does not implement panel code
+unless a manager task explicitly expands scope. Backend publishes identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change
+rules; UI/UX states how undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed signer states are presented, named, and
+reached. Neither may invent the other's half: presentation never
+states a signer, predecessor signer, signer boundary, or
+comparison rule Backend did not publish, and no surface presents a
+label, KPI, toast, chip, card, or comment as governed signer in a
+way another surface contradicts. A secret beside a signer-bearing
+surface is never signer text, and no credential, token, or private
+key is ever rendered or copied to prove signer. DevOps owns release,
+server, credential, and server-token matters; Backend owns signer
+semantics; neither ownership lets a surface invent the other's
+published facts.
+
+## 2. Signer on merged `dev` today
+
+No governed signer component ships, and whether signer means
+a signed release label, a base64 ed25519 input, a pinned update-key
+sentence, a self-signed certificate label, a missing signing-key
+warning, an error-signature sentence, or a topbar design signature is rebuilt surface
+by surface from competing dialects. Across the seventeen non-vendored
+panel script, markup, and style files checked on merged `dev`,
+`signature` appears 14 times as a word, `signatures` 2, `signed` 33,
+`signing` 2, `signer` zero, `self-signed` 7, and `ed25519` 9;
+`forced-colors` and `aria-keyshortcuts` appear
+zero times. No surface names identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change together beside the subject. A
+private key value is never shown to prove any of it.
+
+The signed release is the first dialect, signer as the unnamed party behind a signed label. It honestly names no signed release for a target in the
+selected channel, a signed channel view, and signed core binaries
+agents install (`app.js:604`, `4811`, `5002`; `i18n-fa.js:2331`,
+`3661`), but no signer identity, key identity or status, signed subjects
+identity, scope, active-from, or exclusions stands beside the label, so
+a label stands in for a signer account.
+
+The manual-upload input is the second dialect, signer as the unnamed party behind a pasted value. It honestly labels a required Signer (base64
+ed25519) field, refuses a manual upload without it, and appends it
+to the upload (`app.js:13878`, `14079`, `14150`, `14158`;
+`mesh.js:1435`, `1447`; `i18n-fa.js:3688`, `3701`), but no signer,
+key identity or status, signed subjects, active-from, or
+verification result stands beside the field, so a value stands in
+for a signer account.
+
+The pinned update key is the third dialect, signer as the unnamed party behind an assurance sentence. It honestly names an artifact signed with the
+pinned update key, a verifying phase, and a comment that the panel
+still verifies the pinned signer and digest before the agent
+hears anything (`meshtabs.js:111`, `126`, `3307`, `3406`;
+`i18n-fa.js:3552`), but no signer identity, key identity or status, signed
+content identity, scope, active-from, or mismatch path is named in
+reader-facing words, so a sentence stands in for a signer
+account.
+
+The artifact busy label is the fourth dialect, signer as the unnamed party behind a phase word. It honestly names sha256 and ed25519 verified before anything is
+stored while an upload runs, and a checksum manifest and signer
+verified before install with a failed check refusing the update
+(`app.js:5297`, `13612`, `14166`; `i18n-fa.js:2430`, `3705`), but no
+subject signer value, signer, key status, result, active-from, or
+evidence gap stands beside the busy text, so a phase stands in for
+a signer account.
+
+The missing signing key is the fifth dialect, signer as the unnamed party behind a configuration warning. It honestly names an engine-artifact signing
+key that is not configured and saving refused until it is set
+(`app.js:13724`; `i18n-fa.js:3696`), but no key identity, covered
+subjects, scope, active-from, expiry, or revocation path was found
+beside the warning in the checked panel files, so a warning stands
+in for a signer account.
+
+The self-signed certificate is the sixth dialect, signer as the unnamed party behind a certificate label. It honestly names HTTPS on the server IP
+(self-signed), a panel authority signing a certificate for the IP
+for 825 days, and an issue confirmation (`app.js:725`, `8052`,
+`8195`; `index.html:3410`; `i18n-fa.js:818-819`, `1566`, `1604`),
+but no signer identity or status, key status, signed subjects, scope, active-from, or revocation path stands beside the
+label, and self-signed is never separated from trusted in words, so
+a label stands in for a signer account.
+
+The shared word is the seventh dialect, signer confused with a signature word for other things. It honestly names no known error signatures in log
+lines and a topbar link-strip design signature
+(`app.js:4672`; `index.html:140`; `design-system.html:42`;
+`enterprise.css:1619`; `i18n-fa.js:1887`), but none of it names a signer of a named subject, and no surface separates error,
+design, certificate, artifact, and update meanings in words, so a
+shared word stands in for a signer account.
+
+## 3. The signer contract
+
+- **Signer must earn its authority.** Signer is presented as
+  effective only at a strength that names a real, Backend-published
+  identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change rules, and a manager verdict records why that variant, rather
+  than a signer label alone, a KPI alone, a toast alone, a comment
+  alone, an empty state, or direct labelling, carries the meaning.
+  Presentation never creates a signer rule, or completion basis, and
+  never derives signer from one label, value, toast, phase, or
+  version shape.
+
+- **No silent signer or change.** A signer label is never dressed
+  as a governed account, a signed subject is never dressed as
+  proof of an active signer, a stale value is never dressed as active, a
+  derived kind is never dressed as a reported one, a shared word is
+  never dressed as shared provenance, a partial subject list is never
+  dressed as the whole denominator, a legacy signer is never dressed
+  as a declared signer, and a stale value is never dressed as
+  current by adjacency. Presenting a fallback basis as an observed
+  check, silence as undeclared, a loading read as current, a neighbour
+  subject's signer as this subject's signer, and a copied list as
+  current are forbidden.
+
+- **One signer, named variants.** Every signer variant is declared
+  as one of: declared account (identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change named); signer identity account (subject,
+  source, signer identity and status, key identity and status, signed subjects, and active-from named,
+  never signer by adjacency); boundary account
+  (signer, channel, basis expiry, signer boundary, and result
+  named, never an upgrade, downgrade, or channel switch by itself);
+  undeclared account (examined subject, candidate signers, and why
+  no signer governs them named); empty account (signer, subject,
+  and why nothing was verified named); legacy account (legacy signer,
+  declared-signer relation, and unrun boundary named, never a
+  declared check); partial account (covered and missing subjects
+  named); fallback account (signer mechanism, predecessor signer, and unrun
+  boundary named, never an observed check); historical account
+  (identity, observed-at, age, subject, signer, predecessor signer, and
+  read-only boundary named); entry or empty state (which account would
+  appear and why none does named); applied consequence (before-account
+  identity, change applied, after-account identity, and rollback
+  named, never the signer account itself); or copied or exported
+  account (language, redaction rule, identity, and completeness
+  named). Each variant states subject, signer kind,
+  predecessor signer, replacement relation, scope and content,
+  source, signer identity and status, key identity and status, signed subjects, channel, active-from, observed-at, missing and
+  excluded subjects, signer status result, exclusions, position, denominator,
+  freshness, and change beside the subject.
+
+- **Undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed are distinct facts.** No signer declared for the subject, a status read in progress, no signer recorded, a signer designated but not yet active, a signer presently active for the named scope, a signer suspended, a signer revoked, a signer past its published expiry, a signer for different signed subjects, no key configured for the signer, a signer account with nothing in it, a question presently unanswerable, a read still in flight, an account prevented by a named blocker, a legacy signer, a subject with no signer mechanism, a value past its published freshness bound, deliberately partial coverage, incomplete coverage, and a designation or verification that failed never share one dash, zero, badge, label, glyph, or sentence. A state that cannot be returned is named unreturned with its owner and next step, never rounded up to active.
+
+- **Identity survives comparison.** One signer account keeps one
+  declared identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change rule wherever it is compared. An active signer beside
+  a suspended signer, a panel signer beside an agent signer, a
+  before-check beside an after-check, and a copied account beside the
+  rendered account name whether they are one account continued,
+  several accounts, or a re-check after new evidence, never an account
+  whose signer kind, predecessor signer, scope, or denominator silently
+  changed.
+
+- **Account, denominator, and exclusions carry the account.** Every
+  signer account names source, signer identity and status, key identity and status, signed subjects, scope, basis,
+  active-from, observed-at,
+  inclusions, exclusions,
+  signer, observed-at, missing and excluded subjects, position,
+  denominator, and what was excluded: subjects not taken, subjects
+  outside the scope, subjects beyond a stated cap, legacy subjects,
+  and subjects the signer never reported. Position declares its
+  denominator and whether it counts from the first shown subject or
+  the first subject overall; a count without its denominator is a
+  basis, and an active value without its signer status result is not an
+  account.
+
+- **Absence is stated, never implied.** An unreported identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change is named in
+  words and never a bare dash, supplied zero, hidden denominator,
+  absent row, swallowed read, or label that quietly absorbed the gap.
+  Subjects expected but missing, signer expected but
+  unsupported, and signed subject expected but none recorded are part of the
+  account, and the retry or re-check path is named without leaving a
+  stale value dressed as the answer.
+
+- **One presentation pattern per variant.** Each variant has one
+  declared pattern with subject, signer kind,
+  predecessor signer, replacement relation, scope and content,
+  source, signer identity and status, key identity and status, signed subjects, channel, active-from, observed-at, state,
+  observed-at, missing and excluded subjects, signer boundary,
+  position, denominator, freshness, and actions completed,
+  and dashboard, agent, topology, tunnel, core, and benchmark surfaces
+  do not each invent a signer dialect. A surface with subject,
+  signer, predecessor signer, denominator, and scope in words is never
+  replaced by a label alone on one surface, a toast alone on a second,
+  and absence on a third without a verdict recording why.
+
+- **Change is a new account.** A re-check, subject change, subject
+  added or removed, signed subject change, signer value change,
+  evidence change, result change, exclusion change, back navigation that
+  reopens a signer, reset, or removal is a separate, named change
+  with before and after identities, what evidence it preserves, what
+  it withdraws, and how rollback or re-issue works. A manual
+  re-check control, where one exists, is named as manual, names its
+  subject, basis, predecessor signer, scope, and denominator before it
+  runs, and never silently spends a confirmation window, starts a
+  change, or replaces the previous account without naming the
+  replacement.
+
+- **Copy follows one system.** Signer state, subject, signer kind,
+  basis, predecessor signer, replacement relation, scope and
+  content, source, signer identity and status, key identity and status, signed subjects, channel, active-from, observed-at,
+  signer status result, observed-at, missing and excluded subjects,
+  denominator, scope, exclusion, empty, loading, failed, stale,
+  blocked, and unsupported text follows SC9 and the approved FA/EN
+  copy system; no parallel synonym, English-only label, or new
+  hardcoded sentence carries signer meaning in one language only,
+  and signer wording is reconciled through that one system.
+  Technical values, signer value and engine names, addresses, URLs, units,
+  and timestamps inside FA sentences are isolated with `<bdi>` so
+  order survives RTL rendering.
+
+- **Keyboard, touch, and direction are part of the account.** Every
+  signer-bearing subject names its subject, signer kind,
+  predecessor signer, replacement relation, scope and content,
+  source, signer identity and status, key identity and status, signed subjects, channel, active-from, observed-at, state,
+  signer boundary, position,
+  denominator, and freshness in words and never by colour, glyph,
+  numeral, label, ring, or bold weight alone, and any action inside or
+  beside a signer-bearing surface is a real control keeping the 32px
+  fine-pointer and 44px touch floors. No signer option, subject,
+  signed subject, signer explanation, re-check path, or rollback
+  path is reachable only by hover or `title`.
+
+- **Size and survival are declared.** A signer-bearing subject wraps
+  with its surface without clipping identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change, or actions at
+  1440/1024/768/375 and 200% zoom, never pushes the page into
+  horizontal scroll, and a truncating surface is a named variant with a
+  keyboard-completed path to the full declaration, never an omitted
+  row alone. In forced-colors, identity and state survive in system
+  colours and words; under reduced-motion, a signer-bearing word
+  still updates in words without moving content, replaying checks, or
+  implying agreement that is not published.
+
+## 4. Proposal gate
+
+Every signer change is one record naming: the change class (add,
+re-variant, re-word, restyle, remove); why a signer label alone, a
+KPI alone, a toast alone, a qualitative basis, an empty state, or
+direct labelling cannot carry the meaning as well; the signer identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change,
+and signer semantics as published by Backend, including what happens
+on partial coverage, excluded subject, missing signer, unsupported
+condition, stale evidence, open-ended exposure, signer change,
+rollback, and re-issue and when the state takes effect; the
+variant and its presentation pattern and undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed rule; the surfaces and
+sections affected; the signer and call-site count counted on merged
+`dev` before the change, script-injected markup included; wording in
+FA and EN; truncation, wrap, and scroll behaviour; direction behaviour
+in FA/RTL and EN/LTR; the executing and accepting owners; the single
+denominator that will move; and the rollback, which is the exact merge
+commit to revert. A record missing any field is returned, not
+accepted. Repurposing signer to fake a declared account, hide an
+excluded subject, overwrite an account silently, spend a confirmation
+window silently, declare agreement without its evidence path, or carry
+state is forbidden. No data, state, rule, or effect is invented here;
+an unreturned account stays unapplied. A proposal without a manager
+verdict changes nothing and receives no credit; a pending pull request
+never moves a tally.
+
+## 5. Signer proof, every change
+
+Proof is per surface, never per signer state in isolation, in FA and
+EN, light and dark.
+
+- Every signer state actually takes effect with its declared variant
+  and semantics: the declared identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change are present at that call site,
+  completed in the rendered layout, not assumed from the control name.
+
+- The state is announced with its subject and state; subject, signer
+  kind, basis, signed subject, signer identity, evidence, signer, key, signed subjects, result, active-from, owner, undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed read in words, and empty,
+  loading, and failed states are named, never an exact numeral, a bare
+  dash, a bare question mark, a supplied zero, a hidden denominator,
+  or a silently swallowed read.
+
+- Boundary cases are proven at the boundary: no account beside a
+  declared signer, an empty signer beside a declared signer,
+  every subject covered, exactly one subject excluded, exactly one
+  predecessor signer unmeasured, zero subjects, exactly one subject, two
+  bases offered for one subject, a legacy signer beside a
+  declared signer, a subject excluded after signer, a value at
+  its denominator bound, one subject beyond a stated cap, a partial
+  scope beside a complete scope, an excluded subject beside a
+  completed account, a stale value beside the previous account,
+  checksum beside a signer, a busy label beside a signer
+  account, FA beside EN, a fallback basis beside an observed run, an
+  unsupported condition beside a supported condition, a copied account
+  beside the rendered account, subjects expected but none covered, a
+  subject added while a check runs, monitoring off beside a covered
+  subject, a manual re-check beside an automatic check, an upgrade
+  beside a signer change, a downgrade beside a signer change, a
+  verified subject beside an unverified subject, a mismatch beside
+  expired evidence, a rejected basis beside missing evidence, a panel
+  signer beside an agent signer, a signed subject beside a
+  verified subject, a checksum beside a signer, an unverified
+  update path beside a verified upgrade, a mesh-unverified state beside
+  a topology-unverified state, a cleanup-unverified line beside an
+  operator-override label, a
+  draft beside an applied change, and across a re-check render the
+  declared state, verdict, and label, a signer basis follows exactly
+  the declared rule, a partial account names every missing subject or
+  condition, confirmation expiry rolls back in words, a failed read
+  names which part of the account still stands, and one signer
+  account keeps one signer wherever it is compared.
+
+- Visual, DOM, tab, and assistive order agree in both plans; the value
+  and its words stay together, and no before/after, inside/outside,
+  Iran/foreign, download/upload, source/destination, or giver/receiver
+  pair is silently reversed.
+
+- At 1440/1024/768/375 and 200% zoom, no identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change, or action control is
+  hidden, clipped, or pushed into page horizontal scroll, and actions
+  keep the 32/44 floors.
+
+- Subject identity and state read from words beside the signer
+  state; removing colour, badge, label, glyph, and bold styling loses
+  no information.
+
+- Focus preserves update and re-render; signer controls are completed
+  by keyboard with effect announced, a destructive removal confirms
+  with focus on Cancel, and a signer change never strands focus or
+  removes its result.
+
+- In forced-colors, no identity or state signal was secretly carried
+  by colour or tint; under reduced-motion, signer-bearing updates
+  still read in words without moving content or replaying checks.
+
+A surface that cannot be returned is recorded as unreturned with its
+owner and next step, never rounded up to a pass. Green CI alone is
+never signer acceptance, and code reading alone never passes an
+effect or wording item.
+
+## 6. Migration and recovery proof
+
+1. **Propose** — the record from section 4, with the signer call
+   sites counted on merged `dev`, script literals and injected markup
+   included.
+
+2. **Verdict** — the senior manager decides; UI/UX states the variant,
+   presentation pattern, and state rule before the verdict, not after.
+
+3. **Implement** — Frontend #1 changes the shared signer treatment
+   and the pilot surface in one pull request per task branch, titled
+   with name and role; Frontend #2 adopts in its own sections. Variant,
+   semantics, effect, and parity change together, never the surface now
+   and parity later.
+
+4. **Verify** — QA re-checks every named surface by keyboard, in
+   forced-colors, across collapse widths and both plans; signer never
+   silently shrinks, and a removed dialect needs scripted proof of no
+   remaining references on the merged tree, including dynamically built
+   references, plus tests.
+
+5. **Accept** — UI/UX accepts the visual and keyboard result; the
+   manager gives the final verdict and exact merge order.
+
+6. **Re-measure** — after the merge wave, affected tallies are
+   re-measured on the same signer accounts; screenshots are
+   re-taken, never carried over from the old behaviour.
+
+## 7. Standing verdicts this process must enforce
+
+- **SC9 — one copy system.** The 62 approved `state.*` keys and exact
+  FA/EN text of #77 are the single baseline for state text. No parallel
+  system, synonymous key, or new hardcoded text may be created.
+  Implementation wires the same 62 keys, adds `tuNoVitals` with the
+  approved #200 text, and removes the 29 dead keys only after proof of
+  no remaining references, with tests. Frontend #1 and Frontend #2
+  execute in their own sections; UI/UX owns text and acceptance; QA
+  verifies. Zero of 62 keys are wired today. Signer state and empty
+  text follow the same rule; no signer or state word is baked into
+  markup in one language only, and existing signer wording is
+  reconciled through that one system, never by a new synonym.
+
+- **DD1 — D5 amended.** Agent detail is an inline-end detail drawer;
+  the separate detail page is removed; dialog is only for confirmation
+  or a limited form. Frontend #1 owns both the drawer shell and the
+  agent-detail connection; UI/UX owns text and acceptance; QA verifies;
+  Frontend #2 owns drawer connection only in its own sections. Signer
+  for a subject inside that drawer follows this process, and closing
+  the drawer returns focus to the invoking action. This is a decision,
+  not an implementation basis.
+
+- **P0 gates.** `entConfirm` initial focus on the danger button
+  (`app.js:260`) and the shadowed `setBtnLoading` (`app.js:117` versus
+  `1542`) with dead `aria-busy` block acceptance in every section until
+  closed with merged evidence. No signer change waives either gate; a
+  destructive action beside a signer-bearing surface still confirms
+  with focus on Cancel, and a busy action still announces busy.
+
+- D1 (no bulk in phase 2), D4 (fixed agent order, no sorting), and D7
+  (wizard-only weight edit) stand. No stale-evidence threshold is
+  invented; D3/D12/Q1 require Backend/QA evidence, so no signer
+  label calls an account current, stale, online, or offline from an
+  invented comparison, no bulk-selection signer pattern is introduced
+  under D1, no agent sorting is introduced under D4, and the wizard-only
+  weight edit keeps its declared steps rather than gaining a parallel
+  path. `aria-keyshortcuts` is not invented for a manual signer
+  control; any shortcut follows its own governed process.
+
+## 8. Denominators — kept separate, never summed
+
+| Denominator | Current merged-evidence tally |
+| --- | --- |
+| Visual criteria, 59 | 7 pass / 41 partial / 11 fail |
+| Screenshots, 108 | 0 taken; 94 shootable / 14 blocked |
+| Frontend pilot, 48 | 0 pass |
+| Keyboard/focus, 48 | 11 pass / 32 partial / 5 fail |
+| RTL/theme, 48 | 12 pass / 35 partial / 1 fail |
+| Accessibility audit, 48 | 0 pass / 43 partial / 5 fail |
+| Fix queue 1, 28 | 2 closed / 14 partial / 12 open |
+| SC9 side keys, 62 | 0 wired |
+
+Unlike denominators are never added, averaged, or turned into one
+signer score. A signer change names the single denominator it
+moves; moving a tally requires merged evidence re-measured on that
+denominator.
+
+## 9. Readiness matrix
+
+Six sections × eight checks = 48. Checks: C1 ownership named, C2 one
+signer with named variants and semantics only, C3 identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change, and identity
+in words, C4 signer state, consequence, and named states stated, C5
+direction and values honest in FA/RTL and EN/LTR, C6 keyboard, touch,
+RTL, and forced-colors, C7 P0 gate closed, C8 screenshot evidence.
+
+| Section | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dashboard | pass | partial | partial | partial | partial | partial | fail | fail |
+| agents | pass | partial | partial | partial | partial | partial | fail | fail |
+| topologies | pass | partial | partial | partial | partial | partial | fail | fail |
+| tunnels | pass | partial | partial | partial | partial | partial | fail | fail |
+| cores | pass | partial | partial | partial | partial | partial | fail | fail |
+| benchmark | pass | partial | partial | partial | partial | partial | fail | fail |
+
+Tally: **6 pass / 30 partial / 12 fail of 48**. Ownership is the only
+pass; signer and semantics, subject and signer identity,
+signer state and named states, direction, and
+keyboard/touch/RTL/forced-colors are partial because one meaning
+carries signed-release-label, base64-input,
+pinned-key-sentence, busy-label, missing-key-warning, self-signed-label, and shared-word dialects with no declared
+identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change, a signer word shared between a label, an input,
+a sentence, a busy label, a warning, and a design word, values carried without their signer or active-from,
+excluded subjects with no place beside the signed subject, and
+signer carried only by labels, inputs,
+sentences, busy text, warnings, and shared words,
+with undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed collapsed into labels, numerals, dashes, absence, or
+swallowed reads and no forced-colors layer, while both P0 gates and
+screenshot evidence fail in every section. Screenshots are **0/108**;
+no section acceptance, compliance, or sign-off is basised.
+
+## 10. Backlog
+
+| ID | Item | Owner |
+| --- | --- | --- |
+| SGR1 | Manager verdict adopting this signer process | Manager, UI/UX |
+| SGR2 | One governed signer, named variants and semantics; retire dialects | Frontend #1, UI/UX |
+| SGR3 | Identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, source, active-from, observed-at, result, inclusions, exclusions, freshness, evidence gap, residual risk, and change declared for every variant, FA and EN | Frontend #1, Backend |
+| SGR4 | Subject identity and signer in words beside the signer-bearing surface, never a bare badge, count, comment, position, pointer, or shared label | Frontend #1, QA |
+| SGR5 | Undeclared, checking, absent, designated, active, suspended, revoked, expired, mismatch, missing-key, empty, unknown, loading, blocked, legacy, unsupported, stale, partial, and failed signer states named | Frontend #2, Backend |
+| SGR6 | Direction parity visual/DOM/tab/assistive, both directions | Frontend #2, UI/UX |
+| SGR7 | One presentation pattern per variant, state, focus preservation | Frontend #1, QA |
+| SGR8 | Signer labels in FA/EN, one copy system | UI/UX, Frontend #2 |
+| SGR9 | Close both P0 gates with merged evidence | Frontend #1, QA |
+| SGR10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
+
+Dependency: none hard; this process is independent and should be
+decided before the next signer, signature, signing, hash, digest, fingerprint, certificate, issuer, anchor, certification, pinning, trust, verification, attestation, provenance, generation, revision, commit, build, family, channel,
+downgrade, upgrade, version, snapshot, archive, repository, registry,
+catalog, inventory, manifest, artifact, source, provider, origin,
+downstream, upstream, relay, hop, chain, sequence, ordering,
+duplicate, retransmission, goodput, benchmark, diagnostics, ping,
+packet-loss, latency, jitter, speed, rate, throughput, traffic, usage,
+billable, wire, payload, overhead, coefficient, ratio, numerator,
+denominator, coverage, gap, sampling, evaluation, trigger, arming,
+disarming, firing, threshold, spike, alert, watchdog, schedule,
+failover, fallback, retry, escalation, on-call, backup-responder,
+agent-state, tunnel-state, alerting, repair, restore,
+rollback, backup, update, credential, engine-purge, resilience,
+reliability, availability, stability, uptime, downtime, agent-status,
+or tunnel-alerting change so variant, identity, subject, signer kind, signer identity and status, key identity and status, signed subjects, scope, basis, active-from, expires-at, observed-at, inclusions, exclusions, freshness, evidence gap, residual risk, and change apply from the start. It
+takes its exact place after a fresh manager verdict; the design-docs
+index update remains last, after a recount.
