@@ -555,16 +555,18 @@ the `4c782e9` snapshot, so §4 is unchanged at 44 docs + this index.
     connection are Frontend #1, text/acceptance UI/UX, QA verifies. It is
     a decision, not an implementation claim; merged docs that still say
     dialog-only are stale on this point until aligned.
-14. **SC9 state copy.** One copy system only: the 62 approved `state.*`
-    keys of #77 are the sole source, `tuNoVitals` only with the #200 text
-    (text owned by UI/UX; Frontend #1/#2 execute in their own sections,
-    QA verifies), 29 dead keys removed only after proof of no
-    consumption + tests; recorded in open #272, 0/62 wired at last audit.
+14. **SC9 state copy.** One copy system only: the approved
+    `state.*` keys are the sole source, `tuNoVitals` only with the
+    #200 text (text owned by UI/UX; Frontend #1/#2 execute in their
+    own sections, QA verifies), 29 dead keys removed only after
+    proof of no consumption + tests; recorded in open #272.
     Disposition 2026-12-29: the 15 badge keys sit in the same single
     copy registry under a separate `badge.*` namespace (never
-    `state.*`, denominator stays 62), and the 7 proposed shared keys
-    are not added in parallel — mapped to existing keys where exact,
-    otherwise pending gaps in #272 for an explicit new denominator.
+    `state.*`), and the 7 shared keys were approved into the same
+    registry the same day, so the explicit denominator is
+    **62 → 69 `state.*` keys, 0/69 wired** at last audit, plus
+    `tuNoVitals`; no hardcoded substitute, no pass until real
+    wiring + QA verification.
 
 ## 8. Handover checklist
 
