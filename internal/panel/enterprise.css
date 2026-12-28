@@ -2895,3 +2895,12 @@ html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}
 .mtb-toast-x:hover{color:var(--tx)}
 .mtb-toast-bar{position:absolute;bottom:0;inset-inline-start:0;height:3px;width:100%;background:var(--ok);transform-origin:100% 50%;animation:mtbToastBar 3s linear forwards}
 @keyframes mtbToastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* Dashboard G8 slice 12: mtb detail-manage/kv-icon rules moved from JS, tokenized. */
+.mtb-dtl-manage{display:flex;gap:var(--sp-2);margin-inline-start:auto;flex-wrap:wrap}
+.mtb-kv-ico{width:32px;height:32px;border-radius:var(--ctl-r);background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mtb-kv-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-oslogo{display:block;width:22px;height:22px}
+.mtb-oslogo svg{width:22px;height:22px;display:block}
+.mtb-kv-tx{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;align-items:flex-start}
+.mtb-mt8{margin-top:var(--sp-2)}
