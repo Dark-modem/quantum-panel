@@ -3399,3 +3399,14 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 .mtr-cross{stroke:var(--tx2);stroke-width:1;stroke-dasharray:3 3;opacity:.55}
 @container dash (max-width:720px){.dkpi{grid-column:span 6}.dsum{grid-column:span 6}}
 @container dash (max-width:420px){.dkpi,.dsum{grid-column:1/-1}}
+
+/* G16/G18 polish: non-interactive KPI cards do not react; legend targets explicit. */
+.dkpi:hover .dkpi-ico,.dkpi:hover .dkpi-chip,.dsum:hover .dkpi-chip{animation:none;box-shadow:none}
+.mc-chip{width:44px;height:44px}
+.dkpi-chip{width:36px;height:36px}
+.chart-legend .lg-item{min-height:32px}
+@media (pointer:coarse){.chart-legend .lg-item{min-height:44px}}
+
+/* G9 remainder: ghost label and danger hover follow design standard. */
+.quantum-btn-ghost{color:var(--tx2)}
+.quantum-btn-danger:hover:where(:not(:disabled,[aria-disabled="true"])){border-color:var(--er-b45)}
