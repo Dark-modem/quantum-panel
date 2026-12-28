@@ -10,8 +10,11 @@ benchmark four-state rows, no horizontal scroll), P1 C1–C3/B2–B3
 (#63), P2 C4/B4 (#66), gaps C1–C4/B1–B4 in
 [`sections-gap-review.md`](./sections-gap-review.md), fix-queue
 items F04/F15/F16/F22 in
-[`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and state
-copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md) (#77), and the D1–D12 verdicts in
+[`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), state
+copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md) (#77),
+status vocabulary in
+[`status-badge-standard.md`](./status-badge-standard.md) (#139,
+§4/§7), and the D1–D12 verdicts in
 [`open-design-decisions.md`](./open-design-decisions.md) (#95;
 D1, D2, D3, D11, D12 applied here).
 Where this spec and an earlier decision conflict, the earlier
@@ -29,7 +32,7 @@ live there, not duplicated here.
 ## 1. Cores — page layout, list and detail
 
 One surface, top to bottom: page header (one `<h1>` 24px, core
-count + active count as sub-caption), filter/search bar (§3),
+count + running count as sub-caption), filter/search bar (§3),
 card grid (§2), then the artifact and checker sub-lists (§4) as
 their own cards. There is no second cores surface: the mesh tab
 card dialect `.mtb-eng-card` is retired onto the shared card
@@ -58,23 +61,34 @@ card dialect `.mtb-eng-card` is retired onto the shared card
 Status is one shared mapping in code (P1 C2 / F15), used by
 card, detail and filter chips alike; text is always present and
 states are distinguishable without color. Gold/purple never
-encode status.
+encode status. Display vocabulary is the status-badge
+standard §4/§7 wording; no other status word is shown in
+this section.
 
 | State | Badge | Meaning |
 |---|---|---|
-| `active` | `--ok` dot + Active/فعال | Installed and running |
-| `installed` | `--ac` dot + Installed/نصب‌شده | Installed, not running |
-| `stopped` | `--wn` dot + Stopped/متوقف | Was running, now stopped |
-| `not-installed` | `--mu` hollow dot + Not installed/نصب‌نشده | No binary present |
+| `running` | `ok` dot + Running/در حال اجرا | Installed and running |
+| `stopped` | `dim` hollow dot + Stopped/متوقف‌شده | Installed, not running (incl. was running, now stopped) |
+| `not-installed` | `dim` hollow dot + Not installed/نصب نشده | No binary present |
+| `unknown` | `dim` hollow dot + Unknown/نامشخص | State not yet read / no verdict yet (≠ not installed) |
+
+Two further badges may follow the state badge, in fixed order
+(status-badge standard §3.1/§6): **Outdated/قدیمی** (`warn`)
+when the installed version is behind the latest, and
+**Stale · {age}/کهنه · {age}** (`dim`, clock icon) for an aged
+health value once the D12 limit exists. Release state
+(Available / In repo / None) is a category fact shown as
+icon + text, never a status colour.
 
 - Health line: one line per card — last check result + relative
   time («۵ دقیقه پیش» / "5 min ago") when a check exists;
   `—` with the not-run copy when none. A failed health check
-  shows the `--er` badge + plain-language cause; raw codes only
+  shows the **Failed/ناموفق** `err` badge + plain-language
+  cause; raw codes only
   in the expandable detail, never in `title` (C3 rule).
 - Cadence and staleness (D12): health checks run on a fixed
-  cadence and a result past the staleness limit carries a
-  visible stale style (never hidden). Cadence and threshold
+  cadence and a result past the staleness limit carries the
+  Stale · {age} `dim` badge (never hidden). Cadence and threshold
   values come only from Backend evidence — no value is
   invented here.
 - Order: **ctunnel is always first** — pinned as the first card
@@ -122,7 +136,8 @@ Shared §2.2 table/rows with header metrics, stacked `data-label`
 - Artifacts: name, core, version, size (tabular `<bdi>`),
   status badge from the §2 mapping. Search per §3 pattern.
 - Checker: not-run = empty pattern + Run CTA, visibly distinct
-  from all-passed = `--ok` badge summary; failed = `--er` badge
+  from all-passed = **Completed/تکمیل‌شده** `ok` badge summary;
+  failed = **Failed/ناموفق** `err` badge
   + plain-language failing check FA/EN, raw codes only in
   expandable detail; load error = `.ent-empty.ent-error` +
   Retry.
@@ -133,8 +148,8 @@ Shared §2.2 table/rows with header metrics, stacked `data-label`
 ## 5. Cores — actions and disabled reason
 
 §2.1 button variants only. Per state: not-installed → Install
-(primary); installed/stopped → Start + Update when a newer
-version exists; active → Stop + Update when available; every
+(primary); stopped → Start + Update when a newer
+version exists; running → Stop + Update when available; every
 card → Manage. Uninstall (D11) is offered for non-ctunnel
 cores only, with danger confirmation in the unified modal,
 and only after Backend removal semantics are clear; ctunnel
@@ -204,14 +219,21 @@ retired. History card is never hidden when empty (B3).
 
 Every results row carries an explicit state; state is data, not
 copy (P0 decision 4 / F04). The four states — `measured`,
-`unmeasured`, `pending`, `error` — render exactly as decided
-there: rank among measured only, best = badge + "Best" label,
+`unmeasured`, `pending`, `error` — display in the status-badge
+standard §4/§7 vocabulary: **Measured** (`ok`),
+**Not measured/اندازه‌گیری نشده** (`dim`, hollow dot),
+**Pending/در انتظار** (`info`), **Error/خطا** (`err`); a run
+itself reads **Running/در حال اجرا** (`info`), then
+**Completed/تکمیل‌شده** (`ok`), **Failed/ناموفق** (`err`), or
+**Stopped/متوقف‌شده** (`dim`). They render exactly as decided
+in P0 decision 4: rank among measured only, best = badge + "Best" label,
 unmeasured/pending/error show no rank and no fake zero (`—` or
 skeleton per state), non-measured rows sort after measured in
 method order, and the caption "Unmeasured methods are not
 ranked" stays under the table. History rows use the same four
-states. Partial results on run/poll error stay visible, labeled
-"Partial/ناقص", with inline error + Retry/re-run (B3).
+states. Partial results on run/poll error stay visible with a
+**Degraded/افت‌کرده** (`warn`) partial-results note — not a
+second status badge — plus inline error + Retry/re-run (B3).
 
 - Columns ≥1024px: Method, Status, Source, Loss, Jitter, RTT,
   Goodput, Rank, Note. 641–1023px: same table, Note wraps,
@@ -227,7 +249,8 @@ states. Partial results on run/poll error stay visible, labeled
   never recommends from unmeasured/pending/error rows. With no
   measured row there is no recommendation and no "best".
 - Freshness (D3): a measured row past the freshness limit
-  keeps its rank and value with a visible stale style plus run
+  keeps its rank and value with the **Stale · {age}/کهنه ·
+  {age}** `dim` badge (clock icon) plus run
   timestamp — never suppressed for age alone. The exact age
   limit comes only from Backend/QA evidence (no invented
   value) and the run timestamp is required in the payload.
@@ -237,7 +260,8 @@ states. Partial results on run/poll error stay visible, labeled
 - Acceptance: results screenshot with all four row states;
   unmeasured row shows no rank and no `0`; 375px stacked
   screenshot, no h-scroll FA/EN; grep `min-width:620px` = 0;
-  failed-run screenshot keeps partial rows labeled partial.
+  failed-run screenshot keeps partial rows with the Degraded
+  partial-results note.
 
 ## 9. Benchmark — states
 

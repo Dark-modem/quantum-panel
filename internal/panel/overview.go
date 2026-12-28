@@ -7,6 +7,8 @@ package panel
 import (
 	"net/http"
 	"time"
+
+	"github.com/Dark-modem/quantum-panel/internal/store"
 )
 
 // uiOverviewServe is handleUIOverview's body (S4 extract, verbatim).
@@ -23,9 +25,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	sectionErrors := []map[string]any{}
 	noteErr := func(section string, err error) {
 		if err != nil {
-			sectionErrors = append(sectionErrors, map[string]any{
-				"section": section, "code": "E-SYS-01", "message": err.Error(),
-			})
+			sectionErrors = append(sectionErrors, overviewSectionError(section, err))
 		}
 	}
 	dcs, err := h.ListDatacenters()
@@ -65,24 +65,10 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	verdicts := uiTunnelVerdicts()
-	tuCounts := map[string]int{"total": len(tunnels), "up": 0, "degraded": 0, "down": 0, "disabled": 0}
+	tuCounts := overviewTunnelCounts(tunnels, verdicts)
 	tunnelIDs := make([]int64, 0, len(tunnels))
 	for _, t := range tunnels {
 		tunnelIDs = append(tunnelIDs, t.ID)
-		if !t.Enabled {
-			tuCounts["disabled"]++
-			continue
-		}
-		switch verdicts[t.TunnelKey] {
-		case "healthy":
-			tuCounts["up"]++
-		case "degraded":
-			tuCounts["degraded"]++
-		case "down":
-			tuCounts["down"]++
-		default:
-			tuCounts["down"]++ // enabled but no report = not up
-		}
 	}
 
 	// Aggregate agent resources (never the panel host — it has no agent).
@@ -227,6 +213,24 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 func overviewContractFields(resp map[string]any, totalEntities, sectionErrorCount int) {
 	resp["contract_version"] = 1
 	resp["data_state"] = overviewDataState(totalEntities, sectionErrorCount)
+	if sectionErrorCount > 0 {
+		// Standard partial_error envelope, same shape as benchmark:
+		// top-level error_code/hint from the catalog, per-section
+		// detail stays in errors[].
+		resp["error_code"] = "E-SYS-01"
+		resp["hint"] = errCatalog["E-SYS-01"].Hint
+	}
+}
+
+// overviewSectionError is one failed overview section in the standard
+// error shape: section, catalog code, message, and catalog hint.
+func overviewSectionError(section string, err error) map[string]any {
+	return map[string]any{
+		"section": section,
+		"code":    "E-SYS-01",
+		"message": err.Error(),
+		"hint":    errCatalog["E-SYS-01"].Hint,
+	}
 }
 
 // overviewDataState is the dashboard skeleton state contract: "empty" when
@@ -253,4 +257,32 @@ func overviewSumOrNil(reportingAgents int, sum float64) any {
 		return nil
 	}
 	return sum
+}
+
+// overviewTunnelCounts splits tunnels into the honest dashboard states
+// (dashboard spec Q3): "disabled" is only Enabled=false, while enabled
+// tunnels follow their health verdict — healthy is "up", degraded and
+// down stay separate, and an enabled tunnel with no report counts as
+// down, never as disabled. total-up therefore equals
+// degraded+down+disabled, so clients must not label that remainder
+// "Disabled".
+func overviewTunnelCounts(tunnels []store.Tunnel, verdicts map[string]string) map[string]int {
+	counts := map[string]int{"total": len(tunnels), "up": 0, "degraded": 0, "down": 0, "disabled": 0}
+	for _, t := range tunnels {
+		if !t.Enabled {
+			counts["disabled"]++
+			continue
+		}
+		switch verdicts[t.TunnelKey] {
+		case "healthy":
+			counts["up"]++
+		case "degraded":
+			counts["degraded"]++
+		case "down":
+			counts["down"]++
+		default:
+			counts["down"]++ // enabled but no report = not up
+		}
+	}
+	return counts
 }

@@ -11,7 +11,9 @@ gaps T1–T4 in [`sections-gap-review.md`](./sections-gap-review.md),
 fix-queue items F03/F14 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77), and D2/D6/D7/D8 verdicts in
+(#77), status vocabulary in
+[`status-badge-standard.md`](./status-badge-standard.md) (#139,
+§4/§7), and D2/D6/D7/D8 verdicts in
 [`open-design-decisions.md`](./open-design-decisions.md) (#95,
 senior-manager verdicts 2026-12-28). Where this spec and an earlier decision conflict, the
 earlier decision wins and this file is corrected. Docs only: no
@@ -37,7 +39,13 @@ confirm (§5). Shell width/padding/gaps follow P1 G5; card
 radius `--r-lg`; section spacing `--sp-4` multiples only.
 
 - List columns, in order: status, name, members, tunnels,
-  health, updated, actions. Numeric columns end-aligned with
+  health, updated, actions. Status display vocabulary is fixed
+  (status-badge standard §4/§7): **Active/فعال** (`ok`),
+  **Degraded/افت‌کرده** (`warn`), **Down/قطع** (`err`),
+  **Unknown/نامشخص** (`dim`, hollow dot), and
+  **No tunnels/بدون تونل** (`dim`) when the topology has none.
+  The same words appear in the detail header badge; raw backend
+  strings are never rendered. Numeric columns end-aligned with
   tabular numerals; name start-aligned in `<bdi>` with ellipsis
   truncation + `title`; minimum font-size 12px everywhere.
 - Row click/tap opens detail; row actions (edit, delete) are
@@ -57,11 +65,11 @@ radius `--r-lg`; section spacing `--sp-4` multiples only.
 
 Shared §2.3 KPI/stat component per P1 T2 — no `.topo-hero` /
 `.mtb-agstatbig` markup, no 10/18px off-grid gaps. Stats:
-members, tunnels, healthy links, degraded/down links; label,
+members, tunnels, active links, degraded/down links; label,
 tabular value, sub-caption; equal heights in a row, gap
 `--sp-4`; card titles `--fs-h4`. Health values carry dot +
-text from the shared status mapping (`--ok`/`--wr`/`--er`),
-never color alone. Non-interactive stats have no hover.
+text in the §1 vocabulary (Active `ok` / Degraded `warn` /
+Down `err` / Unknown `dim`), never color alone. Non-interactive stats have no hover.
 
 - Acceptance: grep `.topo-hero` = 0 and `.mtb-agstatbig` = 0;
   detail screenshots 1440/768/375 show equal-height stats,
@@ -104,10 +112,13 @@ color alone.
 Members card: shared §2.2 table (status, name, role, location,
 last seen) or stacked cards ≤640px with `data-label` on every
 cell (P1 A3 pattern); member names/IPs in `<bdi>`, status dot
-+ text. Members are read-only here — add/remove membership is
++ text in the agents vocabulary (Online/Offline/Unknown/
+Revoked, status-badge standard §7), not the topology words. Members are read-only here — add/remove membership is
 the wizard/edit flow (§5), not inline row editing. Related
 tunnels: read-only sub-list card per #60 decision 3 showing
-count + top rows (name, endpoints, status badge, weight —
+count + top rows (name, endpoints, status badge in the
+tunnels vocabulary Active/Degraded/Down/Checking (§7 of the
+status-badge standard), weight —
 read-only here; weights are edited in the wizard only, never
 inline in detail or on the graph edge, D7(a)) and
 one "View all tunnels" action opening `#tab-mtun` filtered to
@@ -170,15 +181,17 @@ failed graph never blanks the page.
 | empty | List card replaced by empty pattern; CTA is `state.shared.add_agent` per #77 (topologies are built from agents); detail with no tunnels: empty pattern inside tunnels card, header/stats/graph stay | `state.topologies.empty.*`, `state.shared.add_agent` |
 | error | Per-card `.ent-empty.ent-error` with Retry refetching only that card; other cards stay usable; stale content, if any, stays visible and marked stale | `state.topologies.error.*`, `state.shared.retry` |
 | loading | Skeleton rows/stats/graph block at final heights (§3); no layout shift when data lands | `state.topologies.loading.*` (aria-live) |
-| pending | Link-probing state: graph and health stats show pending text + badge while links are measured; nodes/links render, values update in place without height change. Backend owns the pending→degraded/down transition; the UI sets no threshold and only renders API state (D2) | `state.topologies.pending.*` |
+| pending | Link-probing state: graph and health stats show the **Checking…/در حال بررسی…** `info` badge while links are measured; nodes/links render, values update in place without height change. Backend owns the pending→degraded/down transition; the UI sets no threshold and only renders API state (D2) | `state.topologies.pending.*` |
 | disabled | Graph controls visible disabled with visible reason until a node exists; focus skips disabled controls | `state.topologies.disabled.*` |
 
 - Acceptance: empty vs error vs loading screenshots are
   visually distinct at 1440 dark FA; forced graph failure
   shows per-card error + Retry with list/detail intact and
   Retry refetches only the graph; skeleton-to-data swap moves
-  no element by more than 0px; pending screenshot shows text
-  + badge, not a spinner alone; grep `#topologyError` = 0.
+  no element by more than 0px; pending screenshot shows the
+  Checking `info` badge + text, not a spinner alone; unknown
+  topology renders Unknown `dim`; grep
+  `#topologyError` = 0.
 
 ## 7. FA RTL / EN
 

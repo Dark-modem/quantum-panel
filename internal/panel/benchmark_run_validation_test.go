@@ -26,6 +26,8 @@ func TestBenchmarkRunRejectsInvalidInput(t *testing.T) {
 		{"wss port too large", `{"wss_port":65536}`},
 		{"ssh port too large", `{"ssh_port":70000}`},
 		{"negative backhaul port", `{"backhaul_port":-3080}`},
+		{"master is not a target_role", `{"target_role":"master"}`},
+		{"unknown target_role", `{"target_role":"edge"}`},
 	}
 	for _, tc := range cases {
 		rr := httptest.NewRecorder()
@@ -45,6 +47,7 @@ func TestValidateBenchmarkRunRequestAcceptsDefaultsAndValidTarget(t *testing.T) 
 		{},
 		{TargetHost: "127.0.0.1", TargetRole: "iran", FrpPort: 7000, WssPort: 8443, SshPort: 22, BackhaulPort: 3080},
 		{TargetHost: "peer.example.com"},
+		{TargetRole: "foreign"},
 		{TargetHost: "https://peer.example.com:8443/path"},
 		{TargetHost: "::1"},
 		{FrpPort: 1, WssPort: 65535},

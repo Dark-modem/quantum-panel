@@ -9,9 +9,11 @@ P0 decision 3 in [`phase1-p0-decisions.md`](./phase1-p0-decisions.md)
 gaps U1–U4 in
 [`sections-gap-review.md`](./sections-gap-review.md), fix-queue
 items F02/F08/F23 in
-[`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
+[`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75),
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77), and the D1–D12 verdicts in
+(#77), status vocabulary in
+[`status-badge-standard.md`](./status-badge-standard.md) (#139,
+§4/§7), and the D1–D12 verdicts in
 [`open-design-decisions.md`](./open-design-decisions.md) (#95;
 D1, D2, D3, D9, D10 applied here). Where this spec and an
 earlier decision wins and this file is corrected. Docs only: no
@@ -61,20 +63,24 @@ Columns, in order, exactly as P0 decision 3:
 | # | Column | Content | Alignment |
 |---|---|---|---|
 | 1 | Name | Mono key/name, `<bdi dir="ltr">`, row-open action | Start |
-| 2 | Topology | Badge-style link to topology detail | Start |
+| 2 | Topology | Neutral category-chip link to topology detail (not a status badge) | Start |
 | 3 | Path | Local → remote side chips with directional icon (mirrors in RTL) | Start |
-| 4 | Engine | Engine name + logo chip | Start |
+| 4 | Engine | Engine name + logo category chip (`dim`, never status colours) | Start |
 | 5 | Weight | Tabular numeral, share % in title/hint | End (`.num`) |
-| 6 | State | Badge dot + text: healthy / degraded / down / disabled / unknown, shared status mapping | Start |
+| 6 | State | Badge dot + text: Active / Degraded / Down / Stopped / Unknown, status-badge standard §4/§7 | Start |
 | 7 | Traffic 7d ↓/↑ | Tabular numerals with unit | End (`.num`) |
 | 8 | Traffic 30d ↓/↑ | Tabular numerals with unit | End (`.num`) |
 | 9 | Actions | View, Edit weight, Delete (§4) | End |
 
 Header is 12px/500 `--mu` text (§2.2); icon-plus-label headers
 and centered numeric headers do not exist. Badges are ≥12px
-dot + text, never color alone; status hues map to
-`--ok`/`--wr`/`--er`/`--dim` tokens only, no hex literals in
-tunnels CSS/JS. Numeric alignment is logical `text-align:end`;
+dot + text, never color alone. Display vocabulary is fixed:
+**Active/فعال** (`ok`), **Degraded/افت‌کرده** (`warn`),
+**Down/قطع** (`err`), **Stopped/متوقف‌شده** (`dim`, hollow
+dot), **Unknown/نامشخص** (`dim`, hollow dot), and while
+connecting **Checking…/در حال بررسی…** (`info`, §5). No other
+status word is shown in this section. Token
+colours only, no hex literals in tunnels CSS/JS. Numeric alignment is logical `text-align:end`;
 row height, header style and cell padding are §2.2 exact;
 minimum font-size 12px everywhere in the section. Pending,
 zero and missing cells stay distinct: skeleton bar / `0` / dim
@@ -100,7 +106,7 @@ search input, topology filter, state filter, Clear filters.
   topologies"; settable from the topology-detail deep link (§1)
   and shown as a removable chip when active.
 - State filter: multi-select over the five state values
-  (healthy / degraded / down / disabled / unknown) with the
+  (Active / Degraded / Down / Stopped / Unknown) with the
   same dot + text as the table badge; no state selected = all.
 - Filters compose (search AND topology AND state); Clear
   filters resets all three in one action and is visible only
@@ -142,8 +148,9 @@ engine (selectable cards), weight (number, same rules as §4.2).
   benchmark data = no chip, no placeholder, no fake zero (P0
   decision 4 unmeasured rule).
 - Freshness (D3): an old run is never suppressed for age alone;
-  past the freshness limit the chip carries a visible "stale"
-  style plus the run timestamp/age. The exact age limit comes
+  past the freshness limit the chip carries the **Stale ·
+  {age}/کهنه · {age}** `dim` badge (clock icon) plus the run
+  timestamp/age. The exact age limit comes
   only from Backend/QA evidence — no value is invented here —
   and the run timestamp is required in the payload; without it
   no chip is shown.
@@ -224,8 +231,8 @@ distinct:
   the page. Retry re-fetches without a page reload.
 - Pending (row-level): Backend owns the pending transition; the
   UI sets no pending threshold or escalation timer (D2). A
-  connecting tunnel shows the pending
-  badge with `state.tunnels.pending.*` as its accessible
+  connecting tunnel shows the **Checking…/در حال بررسی…**
+  `info` badge with `state.tunnels.pending.*` as its accessible
   description; pending cells are skeleton bars, distinct from
   zero (`0`) and missing (dim `—`) per §2.
 - Disabled: §4.3, copy `state.tunnels.disabled.*` +
@@ -288,7 +295,7 @@ distinct:
   removed.
 - Filter changes and list-state changes announce via a polite
   live region: result count, empty/filtered-empty, error, and
-  pending → healthy transitions; loading sets `aria-busy` on
+  Checking → Active transitions; loading sets `aria-busy` on
   the table card.
 - Modals: focus trap, Escape closes, focus restored to the
   invoker (G15); validation errors are programmatically

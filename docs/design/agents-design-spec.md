@@ -11,7 +11,9 @@ P2 A4 (#66), gaps A1–A4 in
 items F01/F07/F09 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77), and D1/D2/D4/D5 verdicts in
+(#77), status vocabulary in
+[`status-badge-standard.md`](./status-badge-standard.md) (#139,
+§4/§7), and D1/D2/D4/D5 verdicts in
 [`open-design-decisions.md`](./open-design-decisions.md) (#95,
 senior-manager verdicts 2026-12-28). Where this spec and an earlier decision conflict, the
 earlier decision wins and this file is corrected. Docs only: no
@@ -61,9 +63,14 @@ only (D1). Row height, header style and cell
 padding are §2.2 exact; minimum font-size 12px everywhere in the
 section.
 
-- Status: shared badge, dot + text label, never color alone;
-  states online/offline/pending map to `--ok`/`--er`/`--wr`
-  tokens only, no hex literals in agents CSS/JS.
+- Status: the one `.badge` component (status-badge standard
+  §3), dot + text label, never color alone. Display vocabulary
+  is fixed (§4/§7): **Online/آنلاین** (`ok`), **Offline/آفلاین**
+  (`err`), **Pending/در انتظار** (`info`), **Unknown/نامشخص**
+  (`dim`, hollow dot), **Revoked/باطل‌شده** (`err`). No other
+  status word is shown in this section; unknown backend values
+  fall back to Unknown `dim`, never the raw string. Token
+  colours only, no hex literals in agents CSS/JS.
 - Name cell: name in `<bdi>`, ellipsis truncation with `title`
   for the full value; secondary line (IP/host) 12px `--dim`,
   LTR in `<bdi dir="ltr">`.
@@ -145,14 +152,15 @@ every state except first-load loading.
 | filtered-empty | §2.2 pattern inside table card; Clear filters action | §3 above |
 | error | Per-card error in table card, Retry refetches list only; stale rows, if any, stay visible and marked stale | `state.agents.error.*`, `state.shared.retry` |
 | loading | Skeleton rows at final row height, count = page size; no layout shift when data lands | `state.agents.loading.*` (aria-live) |
-| pending | Row-level: newly created agent shows pending badge + provisioning text until first connection; other rows unaffected. Backend owns the pending→error transition; the UI sets no timeout/threshold and only renders API state (D2) | `state.agents.pending.*` |
+| pending | Row-level: newly created agent shows the **Pending/در انتظار** `info` badge + provisioning text until first connection; other rows unaffected. Backend owns the pending→error transition; the UI sets no timeout/threshold and only renders API state (D2) | `state.agents.pending.*` |
 | disabled | Row action visible disabled with visible reason; focus skips it | `state.shared.action_unavailable`, `state.agents.disabled.description` |
 
 - Acceptance: empty vs filtered-empty vs error screenshots are
   visually distinct at 1440 dark FA; skeleton-to-data swap
   moves no element by more than 0px (row height identical);
   error Retry recovers without page reload; pending row shows
-  badge + text, not a spinner alone.
+  the Pending `info` badge + text, not a spinner alone, and
+  Unknown renders `dim` (hollow dot), never `warn`.
 
 ## 6. FA RTL / EN
 
