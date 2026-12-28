@@ -1,24 +1,25 @@
 # Quantum Panel — Design Documents Index and Handover Map
 
 Owner of this index: Quantum UI Lead — UI/UX.
-Baseline: `dev` at `4208e0c` (updated after the #135, #139, #151 and
-#155 merges; #176, #177, #184 and #188 are open, see §5). This index is a map, not a new design
+Baseline: `dev` at `f4f1d18` (updated after the #176, #177, #184, #188,
+#193, #196, #198, #200 and #201 merges; 14 re-audit PRs are open, see §5).
+`dev` moves fast; re-count from the live listing before trusting §1. This index is a map, not a new design
 decision. Where documents overlap or disagree, the conflict is flagged in
 §7 for the senior manager / UI/UX to resolve; nothing here silently
 overrides an existing standard.
 
 ## 1. Snapshot and denominator
 
-Counted from the live `docs/design/` listing on `dev` at `4208e0c`:
+Counted from the live `docs/design/` listing on `dev` at `f4f1d18`:
 
 | Bucket | Count | Notes |
 | --- | ---: | --- |
-| Merged files in `docs/design/` | 37 | 36 design docs + this index (`README.md`, merged in #155) |
+| Merged files in `docs/design/` | 45 | 44 design docs + this index (`README.md`, merged in #155) |
 | Related merged doc outside the folder | 1 | [`../design-system-phase0.md`](../design-system-phase0.md), Frontend #1 proposal |
-| Open PRs adding a new design doc | 3 | #176 (fix queue 2), #184 (RTL/theme review), #188 (dashboard spec) |
-| Open PRs editing merged specs | 1 | #177 (status-vocabulary wording in the four section specs) |
-| Total open related PRs | 4 | #176, #177, #184, #188; all base `dev`, none draft (this index-update PR not counted) |
-| Distinct files in `docs/design/` after all open PRs merge | 40 | 37 merged + 3 open new; plus the 1 related doc outside the folder |
+| Open PRs adding a new design doc | 14 | Re-audits #250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267, #268, #270 and visual delta 4 #269 (see §5) |
+| Open PRs editing merged specs | 0 | The status-vocabulary wording pass #177 has merged |
+| Total open related PRs | 14 | All base `dev`, none draft (this index-update PR #190 not counted) |
+| Distinct files in `docs/design/` after all open PRs merge | 59 | 45 merged + 14 open new; plus the 1 related doc outside the folder |
 
 Open documents are linked by PR, never as if the file were already merged.
 After each open PR merges, its row must move from §5 to §4 and the counts
@@ -51,9 +52,10 @@ New joiner (any role), in order:
    [`open-design-decisions.md`](open-design-decisions.md) (D1–D12).
 4. The topic standard for your task (§3), then the section spec for your
    section (§4).
-5. [`frontend-fix-queue.md`](frontend-fix-queue.md) for known defects, then
-   [`visual-review-delta-2.md`](visual-review-delta-2.md) for their latest
-   merged status.
+5. [`frontend-fix-queue-2.md`](frontend-fix-queue-2.md) for known defects
+   (denominator 54), then
+   [`visual-review-delta-3.md`](visual-review-delta-3.md) for their latest
+   merged status (criteria 7 pass / 41 partial / 11 fail of 59).
 
 By role:
 
@@ -63,10 +65,12 @@ By role:
   empty/error, feedback/toast, status/badge — all merged).
 - **Frontend #2:** your section spec first (topologies / tunnels /
   cores+benchmark), then table, form/validation, responsive, state copy.
-  All four specs carry the D1–D12 alignment (#150 and #151 merged); the
-  status-vocabulary wording pass #177 is still open.
-- **QA:** screenshot execution pack → state copy → accessibility →
-  visual-review delta 2 (latest merged status) → fix queue.
+  All four specs carry the D1–D12 alignment (#150 and #151 merged) and the
+  status-vocabulary wording pass (#177 merged).
+- **QA:** screenshot execution pack → screenshot run preparation
+  (94 shootable / 14 blocked of 108) → state copy → accessibility →
+  keyboard/focus audit → visual-review delta 3 (latest merged status) →
+  fix queue 2 → frontend pilot acceptance.
 - **Backend:** open design decisions (D2, D3, D9, D11, D12 evidence) →
   tunnels spec → cores/benchmark spec → form/validation (error mapping).
 
@@ -87,7 +91,7 @@ By role:
 | Modal / dialog | [`modal-dialog-standard.md`](modal-dialog-standard.md) | P0 decisions, component inventory |
 | Navigation shell | [`navigation-shell-standard.md`](navigation-shell-standard.md) | responsive standard |
 | Feedback / toast | [`feedback-toast-standard.md`](feedback-toast-standard.md) | form/validation, state copy |
-| Status / badge | [`status-badge-standard.md`](status-badge-standard.md) | section specs (wording pass #177 open) |
+| Status / badge | [`status-badge-standard.md`](status-badge-standard.md) | section specs (wording pass #177 merged) |
 | Loading / skeleton | [`loading-skeleton-standard.md`](loading-skeleton-standard.md) | motion standard |
 | Search / filter / toolbar | [`search-filter-toolbar-standard.md`](search-filter-toolbar-standard.md) | table standard, section specs |
 | Empty / error states | [`empty-error-state-standard.md`](empty-error-state-standard.md) + [`state-copy-fa-en.md`](state-copy-fa-en.md) | section specs |
@@ -96,13 +100,13 @@ By role:
 | Topologies | [`topologies-design-spec.md`](topologies-design-spec.md) (D1–D12 aligned, #150 merged) | chart/graph standard |
 | Tunnels | [`tunnels-design-spec.md`](tunnels-design-spec.md) (D1–D12 aligned, #151 merged) | P0 decisions |
 | Cores, benchmark | [`cores-benchmark-design-spec.md`](cores-benchmark-design-spec.md) (D1–D12 aligned, #151 merged) | P0 decisions |
-| Dashboard | gap review + fix queue + visual delta (single spec in open PR #188) | phase-1 acceptance |
+| Dashboard | [`dashboard-spec.md`](dashboard-spec.md) (merged #188, Q1–Q6 verdicts recorded) | gap review, [`i18n-copy-pack-dashboard.md`](i18n-copy-pack-dashboard.md), phase-1 acceptance |
 | Open decisions D1–D12 | [`open-design-decisions.md`](open-design-decisions.md) | alignments #150 and #151 merged |
-| Known defects / queue | [`frontend-fix-queue.md`](frontend-fix-queue.md) + delta 2 (fresh queue 2 in open PR #176) | [`visual-review-delta-2.md`](visual-review-delta-2.md) (latest merged status) |
-| RTL / theme review | six-section review in open PR #184 | responsive, state copy, status/badge |
-| Visual acceptance | [`screenshot-execution-pack.md`](screenshot-execution-pack.md) + `tests/ui_screenshots.py` | visual reviews (historical) |
+| Known defects / queue | [`frontend-fix-queue-2.md`](frontend-fix-queue-2.md) (merged #176, denominator 54) + delta 3 | [`frontend-fix-queue.md`](frontend-fix-queue.md), [`visual-review-delta-3.md`](visual-review-delta-3.md) (latest merged status) |
+| RTL / theme review | [`six-section-rtl-theme-review.md`](six-section-rtl-theme-review.md) (merged #184, 12/35/1 of 48) | responsive, state copy, status/badge |
+| Visual acceptance | [`screenshot-execution-pack.md`](screenshot-execution-pack.md) + [`screenshot-run-preparation.md`](screenshot-run-preparation.md) + `tests/ui_screenshots.py` | visual reviews (historical); real screenshots still 0/108, no sign-off |
 
-## 4. Merged documents on `dev` (36 + this index)
+## 4. Merged documents on `dev` (44 + this index)
 
 Class: **Standard** = normative contract; **Spec** = section contract;
 **Decision** = recorded verdict; **Historical** = evidence at a point in
@@ -116,13 +120,18 @@ time, superseded as noted in §6; **Queue/Copy** = working list or wording.
 | [`component-inventory.md`](component-inventory.md) | Standard (map) | Frontend #1 shells, #2 adoption |
 | [`cores-benchmark-design-spec.md`](cores-benchmark-design-spec.md) | Spec | Frontend #2, Backend semantics (alignment #151 merged) |
 | [`dashboard-gap-review.md`](dashboard-gap-review.md) | Historical | Frontend #1 |
+| [`dashboard-spec.md`](dashboard-spec.md) | Spec | Frontend #1, Backend evidence (merged #188; Q1–Q6 verdicts, acceptance A1–A24 none passed yet) |
 | [`dashboard-visual-review.md`](dashboard-visual-review.md) | Historical | Frontend #1, QA |
 | [`design-standard.md`](design-standard.md) | Standard (phase 0) | Frontend #1 / #2 |
 | [`empty-error-state-standard.md`](empty-error-state-standard.md) | Standard | Frontend #1 state shells, #2 adoption |
 | [`feedback-toast-standard.md`](feedback-toast-standard.md) | Standard | Frontend #1 toast shell, #2 adoption (merged #135) |
 | [`form-validation-standard.md`](form-validation-standard.md) | Standard | Frontend #1 pilot (agents), #2 adoption, Backend error mapping |
 | [`frontend-fix-queue.md`](frontend-fix-queue.md) | Queue | Frontend #1 (19 items), #2 (9 items), QA verification |
+| [`frontend-fix-queue-2.md`](frontend-fix-queue-2.md) | Queue | Frontend #1 (32), #2 (14), shared (8); denominator 54 (merged #176) |
+| [`frontend-pilot-acceptance.md`](frontend-pilot-acceptance.md) | Queue (acceptance) | Frontend #1 pilot, #2 adoption, QA verification; 0/48 pass at publication (merged #201) |
+| [`i18n-copy-pack-dashboard.md`](i18n-copy-pack-dashboard.md) | Copy | Frontend #1 dashboard labels FA/EN (merged #200) |
 | [`iconography-standard.md`](iconography-standard.md) | Standard | Frontend #1 sprite, #2 usage |
+| [`keyboard-focus-audit.md`](keyboard-focus-audit.md) | Historical (audit) | Frontend #1 (P0 `entConfirm` danger focus), #2 adoption, QA keyboard/AT (merged #198; 11/32/5 of 48) |
 | [`loading-skeleton-standard.md`](loading-skeleton-standard.md) | Standard | Frontend #1 primitives, #2 adoption |
 | [`modal-dialog-standard.md`](modal-dialog-standard.md) | Standard | Frontend #1 shell/danger-confirm, #2 adoption |
 | [`motion-standard.md`](motion-standard.md) | Standard | Frontend #1 primitives, #2 adoption |
@@ -134,9 +143,11 @@ time, superseded as noted in §6; **Queue/Copy** = working list or wording.
 | [`phase1-p2-decisions.md`](phase1-p2-decisions.md) | Decision | Frontend #1 / #2 by section |
 | [`responsive-layout-standard.md`](responsive-layout-standard.md) | Standard | Frontend #1 shell, #2 sections, QA device checks |
 | [`screenshot-execution-pack.md`](screenshot-execution-pack.md) | Queue (plan) | QA execution, Frontend fixes |
+| [`screenshot-run-preparation.md`](screenshot-run-preparation.md) | Queue (plan) | QA / DevOps Docker host, Frontend #1 blockers; 94 shootable / 14 blocked, taken 0/108 (merged #193) |
 | [`search-filter-toolbar-standard.md`](search-filter-toolbar-standard.md) | Standard | Frontend #1 toolbar shell, #2 adoption |
 | [`sections-gap-review.md`](sections-gap-review.md) | Historical | Frontend #1 agents, #2 other sections |
 | [`sections-visual-review.md`](sections-visual-review.md) | Historical | Frontend #1 / #2, QA |
+| [`six-section-rtl-theme-review.md`](six-section-rtl-theme-review.md) | Historical (review) | Frontend #1 / #2 by item R1–R18 (merged #184; 12 pass / 35 partial / 1 fail of 48) |
 | [`state-copy-fa-en.md`](state-copy-fa-en.md) | Copy | Frontend #1 / #2 i18n, QA FA/EN check |
 | [`status-badge-standard.md`](status-badge-standard.md) | Standard | Frontend #1 badge shell, #2 adoption (merged #139) |
 | [`table-standard.md`](table-standard.md) | Standard | Frontend #1 shell + agents pilot, #2 adoption |
@@ -144,10 +155,11 @@ time, superseded as noted in §6; **Queue/Copy** = working list or wording.
 | [`tunnels-design-spec.md`](tunnels-design-spec.md) | Spec | Frontend #2, Backend start/stop/freshness (alignment #151 merged) |
 | [`typography-spacing-standard.md`](typography-spacing-standard.md) | Standard | Frontend #1 tokens, #2 adoption |
 | [`ui-audit.md`](ui-audit.md) | Historical (phase 0) | — evidence only |
-| [`visual-review-delta-2.md`](visual-review-delta-2.md) | Historical (latest status) | QA, Frontend #1 / #2 |
+| [`visual-review-delta-2.md`](visual-review-delta-2.md) | Historical (status, superseded by delta 3) | QA, Frontend #1 / #2 |
+| [`visual-review-delta-3.md`](visual-review-delta-3.md) | Historical (latest merged status) | QA, Frontend #1 / #2 (merged #196; criteria 7/41/11 of 59, queue 2 closed / 14 partial / 12 open of 28) |
 | [`visual-review-delta.md`](visual-review-delta.md) | Historical (status, superseded by delta 2) | QA, Frontend #1 / #2 |
 
-This index itself, `README.md`, merged in #155, is the 37th file in the
+This index itself, `README.md`, merged in #155, is the 45th file in the
 folder and is not a design standard.
 
 Related, outside this folder:
@@ -155,31 +167,46 @@ Related, outside this folder:
 phase-0 map and shared-component proposal (baseline `ed54b43`, proposal
 only). It overlaps the component inventory; see §7.
 
-## 5. Open PRs at snapshot (4)
+## 5. Open PRs at snapshot (14, plus this index update #190)
 
-All base `dev` at `4208e0c`, non-draft, docs-only. CI reruns on each push
-and its result is reported on the PR, not frozen here. Mergeable state is
-a snapshot, not a merge verdict; QA and the senior manager own that call.
+All base `dev`, non-draft, docs-only, one new file each. CI reruns on each
+push and its result is reported on the PR, not frozen here. Mergeable state
+is a snapshot, not a merge verdict; QA and the senior manager own that call.
+Tallies are code-read evidence on merged `dev` only; open PRs earn no credit
+in each other's counts. Real screenshots remain 0/108 and there is no visual
+sign-off.
 
-| PR | Adds / edits | Execution owner after merge |
-| --- | --- | --- |
-| [#176](https://github.com/Dark-modem/quantum-panel/pull/176) | `frontend-fix-queue-2.md` (new, 55 items) | Frontend #1 / #2 by item, QA verification |
-| [#177](https://github.com/Dark-modem/quantum-panel/pull/177) | status-vocabulary wording in the four section specs | Frontend #1 / #2 i18n wording |
-| [#184](https://github.com/Dark-modem/quantum-panel/pull/184) | `six-section-rtl-theme-review.md` (new, R1–R18) | Frontend #1 / #2 by item |
-| [#188](https://github.com/Dark-modem/quantum-panel/pull/188) | `dashboard-spec.md` (new, pending) | Frontend #1, Backend evidence for open questions |
+| PR | Adds | Headline tally | Execution owner after merge |
+| --- | --- | --- | --- |
+| [#250](https://github.com/Dark-modem/quantum-panel/pull/250) | `responsive-reaudit.md` | 10 pass / 34 partial / 4 fail of 48 | Frontend #1 / #2 (RQ1–RQ10), QA device checks |
+| [#251](https://github.com/Dark-modem/quantum-panel/pull/251) | `form-validation-reaudit.md` | 0 / 25 / 23 of 48; FV 0 closed / 2 partial / 7 open of 9 | Frontend #1 / #2, Backend error mapping (FQ1–FQ12) |
+| [#255](https://github.com/Dark-modem/quantum-panel/pull/255) | `table-reaudit.md` | 10 / 30 / 8 of 48 | Frontend #1 / #2 (TQ1–TQ8), QA |
+| [#256](https://github.com/Dark-modem/quantum-panel/pull/256) | `chart-graph-reaudit.md` | 8 / 21 / 11 of 40 | Frontend #1 / #2 (CG1–CG8), QA |
+| [#259](https://github.com/Dark-modem/quantum-panel/pull/259) | `navigation-reaudit.md` | 20 / 22 / 6 of 48; NAV 0 closed / 1 partial / 12 open of 13 | Frontend #1 / #2 (NQ1–NQ8), QA |
+| [#260](https://github.com/Dark-modem/quantum-panel/pull/260) | `modal-dialog-reaudit.md` | 7 / 25 / 8 of 40; P0 `entConfirm` danger focus stands | Frontend #1 / #2 (MQ1–MQ9), QA |
+| [#262](https://github.com/Dark-modem/quantum-panel/pull/262) | `loading-feedback-reaudit.md` | 1 / 29 / 18 of 48; P0 `setBtnLoading` shadow stands | Frontend #1 / #2, Backend (LF1–LF10), QA |
+| [#263](https://github.com/Dark-modem/quantum-panel/pull/263) | `iconography-typography-reaudit.md` | 0 / 45 / 3 of 48 | Frontend #1 / #2 (ITQ1–ITQ10), QA |
+| [#264](https://github.com/Dark-modem/quantum-panel/pull/264) | `status-badge-reaudit.md` | 2 / 39 / 7 of 48 | Frontend #1 / #2, Backend/QA (SB1–SB9) |
+| [#266](https://github.com/Dark-modem/quantum-panel/pull/266) | `search-filter-reaudit.md` | 9 / 30 / 9 of 48; D1/D4 hold | Frontend #1 / #2 (SQ1–SQ10), QA |
+| [#267](https://github.com/Dark-modem/quantum-panel/pull/267) | `motion-reaudit.md` | 0 / 45 / 3 of 48 | Frontend #1 / #2, QA |
+| [#268](https://github.com/Dark-modem/quantum-panel/pull/268) | `component-contract-reaudit.md` | 0 / 44 / 28 of 72; both P0s stand | Frontend #1 / #2 (CC1–CC10), QA |
+| [#269](https://github.com/Dark-modem/quantum-panel/pull/269) | `visual-review-delta-4.md` | Criteria 7 / 41 / 11 of 59, unchanged from delta 3 | QA, Frontend #1 / #2 |
+| [#270](https://github.com/Dark-modem/quantum-panel/pull/270) | `accessibility-reaudit.md` | 0 / 43 / 5 of 48; A11Y 1 closed / 3 partial / 9 open of 13 | Frontend #1 / #2 (AQ1–AQ10), QA AT checks |
 
-Merged since the previous snapshot of this index: #135 (feedback/toast),
-#139 (status/badge), #151 (tunnels + cores/benchmark D1–D12 alignment) and
-#155 (this index); their rows now live in §4 and their task branches were
-deleted after the merges were verified. The dashboard spec #188 is
-pending, not merged; dashboard truth on `dev` is still the gap review,
-fix queue and visual delta until it merges.
+Merged since the previous snapshot of this index: #176 (fix queue 2,
+denominator 54), #177 (status-vocabulary wording in the four section
+specs), #184 (RTL/theme review), #188 (dashboard spec with Q1–Q6
+verdicts), #193 (screenshot run preparation), #196 (visual delta 3),
+#198 (keyboard/focus audit), #200 (dashboard FA/EN copy pack) and #201
+(frontend pilot acceptance). Their rows now live in §4 (except #177, which
+edited merged specs) and their task branches were deleted after the merges
+were verified, each deletion confirmed by a 404 read-back.
 
 Suggested dependency order (for the manager's verdict, not decided here):
-#177 after #139 (already merged, so no blocker); #176 and #184 before the
-Frontend fix waves they queue; #188 independent of the other three. This
-index should be updated again after each of them merges, otherwise §5
-goes stale immediately.
+the 14 re-audits are independent of each other and are most useful merged
+before the Frontend migrations they queue; delta 4 #269 is the latest
+status snapshot. This index (#190) should merge last, or be updated again
+after the re-audits merge, otherwise §1 and §5 go stale immediately.
 
 ## 6. Superseded and historical chain
 
@@ -191,9 +218,11 @@ goes stale immediately.
 - **Visual reviews** ([`dashboard-visual-review.md`](dashboard-visual-review.md),
   [`sections-visual-review.md`](sections-visual-review.md), code-read only,
   zero screenshots) → [`visual-review-delta.md`](visual-review-delta.md) →
-  [`visual-review-delta-2.md`](visual-review-delta-2.md) (merged, #152).
-  Only the latest delta describes current status; none of them is visual
-  sign-off.
+  [`visual-review-delta-2.md`](visual-review-delta-2.md) (merged, #152) →
+  [`visual-review-delta-3.md`](visual-review-delta-3.md) (merged, #196;
+  criteria 7/41/11 of 59). Delta 4 is open PR #269 and reports no criterion
+  movement. Only the latest delta describes current status; none of them is
+  visual sign-off.
 - [`design-standard.md`](design-standard.md) (phase 0) is refined topic by
   topic by the phase-2 standards in §3; where they differ in detail, the
   topic standard is the one to implement from, and the difference is
@@ -201,11 +230,11 @@ goes stale immediately.
 - Section-spec "open items" that D1–D12 decided are superseded by
   [`open-design-decisions.md`](open-design-decisions.md) plus the alignment
   PRs: agents/topologies aligned by merged #150, tunnels and
-  cores/benchmark by merged #151. Status wording in the specs is being
-  aligned to the merged status/badge standard by open PR #177.
+  cores/benchmark by merged #151. Status wording in the specs was aligned
+  to the merged status/badge standard by merged #177.
 - [`../design-system-phase0.md`](../design-system-phase0.md) is a proposal
   map; [`component-inventory.md`](component-inventory.md) is the later
-  contract. The phase-0 map's baseline (`ed54b43`) predates `dev` `4208e0c`.
+  contract. The phase-0 map's baseline (`ed54b43`) predates `dev` `f4f1d18`.
 
 ## 7. Conflicts and overlaps flagged (no new decision)
 
@@ -220,8 +249,9 @@ goes stale immediately.
 3. **State wording overlap.** `state-copy-fa-en.md`, empty/error, loading
    and feedback/toast standards (all merged) touch state text and
    presentation. Key ownership still needs one pass; awaiting verdict.
-4. **Status naming.** The status/badge standard merged (#139); the spec
-   wording pass is open PR #177. Resolved by events only once #177 merges.
+4. **Status naming.** Resolved by events: the status/badge standard merged
+   (#139) and the spec wording pass merged (#177), so the four section specs
+   on `dev` carry the aligned vocabulary.
 5. **Search/filter vs table and specs.** The toolbar standard (merged,
    #148) overlaps the table standard's pager/filter rules and each spec's
    filter section.
@@ -230,16 +260,18 @@ goes stale immediately.
    the 640/1024 switches agree.
 7. **Loading vs motion.** Skeleton/pulse timing appears in both the motion
    standard and the loading standard (both merged).
-8. **Fix-queue counts are stale.** The merged queue predates the phase-2
-   standards; read it through delta 2. The fresh queue 2 (55 items) is
-   open PR #176, not yet the merged queue.
-9. **Screenshot pack vs reality.** The pack plans 108 shots and
-   `tests/ui_screenshots.py` implements the capture, but zero real
-   screenshots have been taken (no Docker host run yet). No visual sign-off
-   exists; QA owns the first real run.
-10. **Dashboard has no single spec on `dev`.** The dashboard spec is open
-    PR #188 (pending); until it merges, dashboard truth is split across
-    the gap review, fix queue, visual delta, and phase-1 acceptance.
+8. **Fix-queue counts.** Resolved by events: fix queue 2 merged (#176,
+   denominator 54 = 26 carried unresolved + 28 new Q01–Q28) and delta 3
+   merged (#196) is the latest merged status. The original queue remains
+   historical evidence.
+9. **Screenshot pack vs reality.** The pack plans 108 shots,
+   `tests/ui_screenshots.py` implements the capture, and run preparation
+   merged (#193: 94 shootable / 14 blocked), but zero real screenshots have
+   been taken (no Docker host run yet). No visual sign-off exists; QA /
+   DevOps own the first real run.
+10. **Dashboard spec.** Resolved by events: the dashboard spec merged
+    (#188) with Q1–Q6 verdicts recorded; the gap review and visual reviews
+    remain historical evidence. Acceptance A1–A24 has no passed item yet.
 11. **Phase-0 map location.** `docs/design-system-phase0.md` sits outside
     `docs/design/`; moving it would break existing links, so it is indexed
     here instead. Manager to decide if it should move.
@@ -249,9 +281,10 @@ goes stale immediately.
 
 ## 8. Handover checklist
 
-- [ ] Manager verdict + QA check on the 4 open PRs in §5 (#176, #177,
-      #184, #188); merge order per
-      §5 dependency note.
+- [ ] Manager verdict + QA check on the 14 open re-audit PRs in §5
+      (#250, #251, #255, #256, #259, #260, #262, #263, #264, #266, #267,
+      #268, #269, #270); merge order per §5 dependency note, this index
+      last.
 - [ ] After each merge, update §1 counts and move the row from §5 to §4.
 - [ ] Frontend #1: shared shells first (modal, navigation, table, toolbar,
       badge, toast, loading, empty/error), then dashboard/agents pilot.
