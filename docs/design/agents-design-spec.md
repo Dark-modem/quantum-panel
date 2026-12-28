@@ -172,7 +172,9 @@ column order, filter order, pager direction and modal footer
 mirror in RTL; icons that imply direction mirror, status dots
 and logos do not. Agent names, IPs, hostnames, versions and
 enrollment values render LTR in `<bdi>` with tabular numerals.
-Dates use the active locale; relative "last seen" text is
+Dates follow Q4 explicitly: FA Jalali, EN Gregorian, always with
+explicit locale; a stored calendar preference does not override
+Q4 in the current phase. Relative "last seen" text is
 localized, the absolute value is in `title`. No string is
 hard-coded in markup — every label resolves through the #77 /
 existing i18n keys, one name per concept per language.
