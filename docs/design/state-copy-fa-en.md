@@ -2,7 +2,7 @@
 
 Exact user-facing copy for the empty / error / loading / pending / disabled states of the six panel sections, in Persian and English, with a proposed i18n key per string. This is the copy source for the state widgets required by the phase-1 acceptance criteria (PR #32, `phase1-acceptance.md` §2–§4) and the frontend fix queue (PR #75); it changes no code and claims no implementation.
 
-Tone follows the current UI: short titles ("No … yet", "Could not load …"), one-sentence descriptions, verb-first actions; Persian mirrors the existing dictionary (`Retry` = «تلاش دوباره», `Loading…` = «در حال بارگذاری…»). Error states always offer the shared Retry action; loading/pending states have no action. Identical strings are defined once under Shared keys and referenced, never duplicated.
+Tone follows the current UI: short titles ("No … yet", "Could not load …"), one-sentence descriptions, verb-first actions; Persian mirrors the existing dictionary (`Retry` = «تلاش دوباره», `Loading…` = «در حال بارگذاری…»). Error states always offer the shared Retry action; loading/pending states have no action. Identical strings are defined once under Shared keys and referenced, never duplicated. SC9 (manager verdicts 2026-12-28 and 2026-12-29, recorded in #272): this registry is the single copy system; the 7 shared keys below the original three were approved into this same registry on 2026-12-29, so the denominator is **69 `state.*` keys** (62 + 7), 0/69 wired at last audit, plus `tuNoVitals` with the #200 text. No parallel system, no synonym key, no hardcoded substitute; no pass until real wiring + QA verification.
 
 ## Shared keys
 
@@ -11,6 +11,13 @@ Tone follows the current UI: short titles ("No … yet", "Could not load …"), 
 | `state.shared.retry` | تلاش دوباره | Retry | every error state |
 | `state.shared.add_agent` | افزودن ایجنت | Add agent | dashboard/agents/topologies empty |
 | `state.shared.action_unavailable` | این اقدام در دسترس نیست | Action unavailable | agents/tunnels disabled title |
+| `state.shared.no_results.title` | نتیجه‌ای پیدا نشد | No results found | filtered-empty (search/filter) in any section |
+| `state.shared.no_results.description` | جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید. | Try a different search or clear the filters to see more. | filtered-empty description |
+| `state.shared.clear_filters` | پاک‌کردن فیلترها | Clear filters | clear search + filters action |
+| `state.shared.offline.title` | اتصال برقرار نیست | You're offline | panel unreachable |
+| `state.shared.offline.description` | پنل در دسترس نیست — اتصال را بررسی کنید و دوباره تلاش کنید. | The panel is unreachable — check your connection and retry. | panel unreachable description |
+| `state.shared.partial.title` | بخشی از داده‌ها بارگیری نشد | Some data could not be loaded | partial load |
+| `state.shared.partial.description` | موارد نمایش‌داده‌شده ممکن است کامل یا به‌روز نباشند. | What's shown may be incomplete or out of date. | partial load description |
 
 ## Copy by section
 
