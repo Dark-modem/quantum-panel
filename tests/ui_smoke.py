@@ -215,18 +215,17 @@ def main():
 
         # -- 5. fa/RTL toggle + phone layout ---------------------------------
         page.click('#sideNav button[data-tab="mtun"]')
-        lang = page.query_selector("#lang, .lang-toggle")
-        if lang is None:
+        if page.query_selector("#langToggleTop") is None:
             console_errors.append("language toggle not found")
         else:
-            lang.click()
+            page.click("#langToggleTop")
             time.sleep(0.6)
             rtl = page.evaluate("() => document.documentElement.dir")
             if rtl != "rtl":
                 console_errors.append(f"fa toggle: dir={rtl}, want rtl")
             page.screenshot(path="/shots/09-mesh-fa-rtl.png")
             shots.append("09-mesh-fa-rtl.png")
-            lang.click()  # back to en
+            page.click("#langToggleTop")  # back to en; re-query after rerender
 
         phone = ctx.new_page()
         phone.set_viewport_size({"width": 390, "height": 844})
