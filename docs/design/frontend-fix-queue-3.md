@@ -52,7 +52,7 @@ both used MQ. Here they are MD and MO so every ID is unique.
 | Consolidated queue-3 items W01–W26 | **26** |
 | Queue-2 items (54) | superseded, not added |
 | Closed at publication | 0 of 26 |
-| Screenshots taken | 0 of 108 |
+| Screenshots taken | 0 of 109 |
 
 Every source ID appears in exactly one W-item's mapping column
 (script-verified). Queue 2's 54 items are **not** added on top:
@@ -67,7 +67,7 @@ pending); this queue does not re-score them.
 Waves are dependency order, not calendar promises. Within a wave,
 Frontend #1 shell work lands before Frontend #2 adoption. Each
 fix PR attaches its grep/DOM evidence and the screenshot subset
-for touched surfaces; the full 108-shot set and visual sign-off
+for touched surfaces; the full 109-shot set and visual sign-off
 close wave 3. No item closes on an open PR, a partial dialect
 removal, or an unrun test.
 
@@ -127,11 +127,11 @@ counted again here.
 | ID | Item | Owner | Source IDs |
 |---|---|---|---|
 | W24 | Accessibility sweep: skip link and heading outline, focus-visible stronger than colour-only, 32px target floor incl. checkbox/radio hit area, label association for remaining inputs, `forced-colors` block and contrast-exception recompute | Frontend #1, #2, UI/UX acceptance | AQ3, AQ4, AQ5, AQ7, AQ10 |
-| W26 | Proof: source-contract tests pinning live paths (toast shell, retry wiring, no-raw-text grep, missing-key gate), full 108-shot screenshot run on the seeded fixture, re-measurement of the 59 criteria, UI/UX visual sign-off | QA verify, Frontend #1/#2, UI/UX sign-off | LF10 |
+| W26 | Proof: source-contract tests pinning live paths (toast shell, retry wiring, no-raw-text grep, missing-key gate), full 109-shot screenshot run on the seeded fixture, re-measurement of the 59 criteria, UI/UX visual sign-off | QA verify, Frontend #1/#2, UI/UX sign-off | LF10 |
 
 W26 also carries queue 2's F28 (screenshot sign-off set); it is
-the same work, counted once. Screenshots stand at **0 of 108**
-(94 shootable, 14 blocked) and there is no visual sign-off until
+the same work, counted once. Screenshots stand at **0 of 109**
+(94 shootable, 15 blocked) and there is no visual sign-off until
 W26 evidence exists.
 
 ## Ownership summary
