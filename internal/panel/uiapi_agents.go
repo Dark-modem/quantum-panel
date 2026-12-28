@@ -236,7 +236,7 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 				if terr != nil {
 					continue
 				}
-				pcts := h.uiResolvedPercents(tp.ID, tunnels, verdicts)
+				pcts, _ := h.uiResolvedPercents(tp.ID, tunnels, verdicts)
 				lat := uiLatencyMap()
 				now := timeNowUnix()
 				for _, tn := range tunnels {
@@ -417,7 +417,7 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 		if withTunnels {
 			tunnels, _ := h.ListTunnels(topoID)
 			rows := []map[string]any{}
-			pcts := h.uiResolvedPercents(topoID, tunnels, verdicts)
+			pcts, _ := h.uiResolvedPercents(topoID, tunnels, verdicts)
 			for _, t := range tunnels {
 				if t.LocalServerID != ag.ServerID && t.RemoteServerID != ag.ServerID {
 					continue
