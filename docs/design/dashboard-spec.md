@@ -336,7 +336,7 @@ banner + last values labelled stale, no raw backend text; A11
 partial failure degrades one card only; A12 poll never blanks
 values, Live/Paused honest.
 Language/theme (6): A13 FA RTL + EN LTR, `<bdi>` values, logical
-properties; A14 Live/range copy keyed, dead key retired; A15 one
+properties; A14 Live/range copy keyed, dead key retired only after proof of no consumption + a test (SC9); A15 one
 numeral/date policy per Q4 verdict; A16 token-only colour, grep clean;
 A17 text pairs ≥4.5:1 both themes incl. tooltip; A18 theme switch
 keeps range/legend state.
