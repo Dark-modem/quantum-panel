@@ -378,15 +378,21 @@ card), the label does not truncate.
 
 ### 9.3 Copy keys
 
-Reuse #77 state keys where they exist. New keys this standard requires,
-added FA+EN together by the first adopting PR: `state.healthy`,
-`state.degraded`, `state.down`, `state.checking`, `state.pending`,
-`state.running`, `state.completed`, `state.stopped`, `state.unknown`,
-`state.unmeasured`, `state.not_installed`, `state.outdated`,
-`state.stale_age` ("Stale · {age}" / "کهنه · {age}"), `state.revoked`,
-`state.no_tunnels`. Existing section keys (`st_online` etc.,
+Reuse #77 state keys where they exist. Per the SC9 disposition
+(manager verdict, 2026-12-29; recorded in #272), badge label keys live
+in the same single copy registry as the #77 keys — one registry, no
+parallel system — but under a separate `badge.*` namespace, never in
+the `state.*` namespace, so the 62-key #77 denominator is unchanged.
+The 15 badge keys this standard requires, added FA+EN together by the
+first adopting PR with UI/UX owning the exact text: `badge.healthy`,
+`badge.degraded`, `badge.down`, `badge.checking`, `badge.pending`,
+`badge.running`, `badge.completed`, `badge.stopped`, `badge.unknown`,
+`badge.unmeasured`, `badge.not_installed`, `badge.outdated`,
+`badge.stale_age` ("Stale · {age}" / "کهنه · {age}"), `badge.revoked`,
+`badge.no_tunnels`. Existing section keys (`st_online` etc.,
 `meshtabs.js:212`) migrate onto these names during adoption; no key is
-renamed in a PR that does not also update both locales.
+renamed in a PR that does not also update both locales, and no badge
+key may be added under `state.*`.
 
 ## 10. Dependencies and open items (explicit)
 
