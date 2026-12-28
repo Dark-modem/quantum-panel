@@ -2814,3 +2814,19 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-cdd-opt img{width:20px;height:14px;object-fit:cover;display:block;flex:none;margin:0 !important;border-radius:2px}
 .mtb-cdd-opt .mtb-globe-slot{display:inline-flex;width:20px;height:14px;align-items:center;justify-content:center;flex:none}
 .mtb-cdd-opt .mtb-globe-slot svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Dashboard G8 slice 6: mtb kv/rowlist rules moved from JS, tokenized. */
+.mtb-kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--sp-2)}
+.mtb-kv-tile{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);border:1px solid var(--ln);border-radius:var(--ctl-r);background:var(--sunk);padding:var(--sp-3) var(--sp-4)}
+.mtb-kv-k2{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-kv-v2{font-size:var(--fs-body);font-weight:600;color:color-mix(in srgb, var(--tx2) 80%, var(--bg));display:flex;align-items:center}
+.mtb-rowlist{display:flex;flex-direction:column}
+.mtb-topo-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-1);border-bottom:1px solid color-mix(in srgb, var(--ln) 55%, transparent)}
+.mtb-topo-row:last-child{border-bottom:0}
+.mtb-topo-row > b{font-size:var(--fs-body);color:var(--tx)}
+.mtb-topo-role{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-topo-peers{margin-inline-start:auto;font-size:var(--fs-small);color:var(--tx2)}
+.mtb-eng-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-1);border-bottom:1px solid color-mix(in srgb, var(--ln) 55%, transparent)}
+.mtb-eng-row:last-child{border-bottom:0}
+.mtb-eng-row > b{font-size:var(--fs-body);color:var(--tx)}
+.mtb-eng-ver{margin:0;font-size:var(--fs-small);color:var(--tx2)}
