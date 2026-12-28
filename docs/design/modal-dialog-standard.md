@@ -12,8 +12,10 @@ and validation standard (PR #118), motion (PR #113),
 responsive layout (PR #109), iconography (PR #97),
 typography and spacing (PR #102), state copy (PR #77), the
 section specs (PR #83 agents, #84 topologies, #89 tunnels,
-#93 cores/benchmark), and decided open item D5
-(agent detail is dialog-only) in
+#93 cores/benchmark), and open item D5 as amended by
+the DD1 verdict (2026-12-28, senior manager: agent detail
+opens in an inline-end detail drawer; no separate detail
+page; dialog only for confirmation and limited forms) in
 [`open-design-decisions.md`](./open-design-decisions.md)
 (PR #95). Links to unmerged PRs resolve when they merge, in
 the senior manager's order. Audit evidence is a scripted
@@ -398,25 +400,31 @@ body scroll (header and footer stay visible):
   no-empty-topology-on-cancel guarantee is preserved
   exactly as implemented today.
 
-## 5. Detail dialog (D5) and six-section mapping
+## 5. Agent-detail drawer (D5 as amended by DD1) and six-section mapping
 
-D5 decided agent detail is **dialog-only**: no detail page
-in phase 2. The detail dialog is therefore a first-class
-surface, not a tooltip: base or xwide width by content,
+DD1 (2026-12-28, senior manager) formally amended D5:
+agent detail opens in an **inline-end detail drawer**;
+there is no separate agent detail page, and dialog is
+only for confirmation and limited forms. DD1 is a
+decision, not an implementation claim. The drawer is
+therefore a first-class surface, not a tooltip:
 read-only fields in the PR #118 field grammar (label +
 value, units per PR #102), status with the PR #77 state
 copy, actions in the footer (Edit secondary, Delete
 danger separated to the inline start, Close primary),
 backdrop/Escape dismiss freely (read-only, §3.4), and
 focus returns to the invoking row (§3.3). Editing from
-detail opens the edit form dialog in place of detail
-(one-dialog rule, §3.6) and returns to a refreshed detail
-on save.
+detail opens the edit form dialog over the drawer
+(one-dialog rule, §3.6) and returns to a refreshed
+drawer on save. Drawer shell and agent-detail
+connection are Frontend #1; Frontend #2 connects the
+drawer only inside its own sections; UI/UX owns text
+and acceptance; QA verifies.
 
 | Section | Dialogs under this standard |
 |---|---|
 | dashboard | confirm (tier 1–2) for destructive card actions; rename/limit forms (520px); update review (xwide, Cancel focused) |
-| agents | add wizard 640px 3 steps + result; edit form; delete tier 2–3 typed confirm; detail dialog-only (D5); update dialogs on the shared shell |
+| agents | add wizard 640px 3 steps + result; edit form; delete tier 2–3 typed confirm; inline-end detail drawer (D5 as amended by DD1); update dialogs on the shared shell |
 | topologies | create/edit wizard 640px; member/weight dialogs (520px, wizard-only weight edit per D7); delete tier 3 with dependency list |
 | tunnels | create/edit form (520px); delete confirm naming the tunnel; detail summary dialog; no private `tuModal` shell |
 | cores | picker (xwide); install/uninstall confirm (uninstall non-ctunnel only, tier 2, per D11); artifact/checker detail |
@@ -461,8 +469,10 @@ Frontend #2 adopts inside section flows, UI/UX accepts):
 2. Danger confirm (Frontend #1): `alertdialog`, Cancel
    focus, identity/consequence/tier API; migrate the 46
    `entConfirm` call sites onto it mechanically.
-3. Agents proving case (Frontend #2): add wizard, edit,
-   update, delete, and D5 detail onto `.ent-modal`;
+3. Agents proving case: add wizard, edit, update and
+   delete onto `.ent-modal` (Frontend #2 adoption);
+   drawer shell and agent-detail connection onto the
+   DD1 inline-end detail drawer (Frontend #1);
    delete `.mtb-modal` CSS injection
    (`meshtabs.js:525-529`) when the last user leaves.
 4. Tunnels and topologies (Frontend #2): retire `tuModal`
