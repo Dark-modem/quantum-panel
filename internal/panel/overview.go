@@ -47,17 +47,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	for _, s := range servers {
 		svCounts[s.Role]++
 	}
-	agCounts := map[string]int{"online": 0, "offline": 0}
-	// The counts map was initialized but never filled (phase-11 UI probe:
-	// the dashboard answered online:0/offline:0 while 3 agents were
-	// connected) — classify with the same verdict the agents list uses.
-	for _, a := range agents {
-		if uiAgentOnline(a) {
-			agCounts["online"]++
-		} else {
-			agCounts["offline"]++
-		}
-	}
+	agCounts := overviewAgentCounts(agents)
 	tpCounts := map[string]int{"total": len(topos), "enabled": 0}
 	for _, t := range topos {
 		if t.Enabled {
@@ -266,6 +256,20 @@ func overviewSumOrNil(reportingAgents int, sum float64) any {
 // down, never as disabled. total-up therefore equals
 // degraded+down+disabled, so clients must not label that remainder
 // "Disabled".
+// overviewAgentCounts splits agents online/offline with the same
+// verdict the agents list uses.
+func overviewAgentCounts(agents []store.Agent) map[string]int {
+	counts := map[string]int{"online": 0, "offline": 0}
+	for _, a := range agents {
+		if uiAgentOnline(a) {
+			counts["online"]++
+		} else {
+			counts["offline"]++
+		}
+	}
+	return counts
+}
+
 func overviewTunnelCounts(tunnels []store.Tunnel, verdicts map[string]string) map[string]int {
 	counts := map[string]int{"total": len(tunnels), "up": 0, "degraded": 0, "down": 0, "disabled": 0}
 	for _, t := range tunnels {
