@@ -15,7 +15,7 @@ func TestUITrafficWindowBlockCumulativeMapping(t *testing.T) {
 	iran := store.Usage{WireRx: 600, WireTx: 900, PayloadRx: 500, PayloadTx: 700}
 	got := uiTrafficWindowBlock(all, iran)
 
-	want := map[string]int64{
+	want := map[string]uint64{
 		"billable_download_bytes": 600,
 		"upload_bytes":            900,
 		"payload_download_bytes":  500,
@@ -38,7 +38,7 @@ func TestUITrafficWindowBlockCumulativeMapping(t *testing.T) {
 func TestUITrafficWindowBlockZeroIsHonest(t *testing.T) {
 	got := uiTrafficWindowBlock(store.Usage{}, store.Usage{})
 	for k, v := range got {
-		if v != int64(0) {
+		if v != uint64(0) {
 			t.Errorf("%s = %v, want 0 for an empty window", k, v)
 		}
 	}
