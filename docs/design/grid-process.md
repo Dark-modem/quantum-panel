@@ -357,16 +357,16 @@ compliance, or sign-off is claimed.
 
 | ID | Item | Owner |
 | --- | --- | --- |
-| GRD1 | Manager verdict adopting this grid process | Manager, UI/UX |
-| GRD2 | One grid family; converge table lookalikes on native tables | Frontend #1, UI/UX |
-| GRD3 | Header association and declared counts per surface | Frontend #1, Backend |
-| GRD4 | One-tab-stop focus model with complete cell travel | Frontend #1, QA |
-| GRD5 | Active/selection model declared; count denominator truthful | Frontend #2, Backend |
-| GRD6 | Eligibility reasons and named cell states in words | Frontend #2, QA |
-| GRD7 | Refresh/sort/filter preservation by stable identity | Frontend #1, QA |
-| GRD8 | Grid copy in FA and EN under one copy system | UI/UX, Frontend #2 |
-| GRD9 | Close both P0 gates with merged evidence | Frontend #1, QA |
-| GRD10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
+| GRW1 | Manager verdict adopting this grid process | Manager, UI/UX |
+| GRW2 | One grid family; converge table lookalikes on native tables | Frontend #1, UI/UX |
+| GRW3 | Header association and declared counts per surface | Frontend #1, Backend |
+| GRW4 | One-tab-stop focus model with complete cell travel | Frontend #1, QA |
+| GRW5 | Active/selection model declared; count denominator truthful | Frontend #2, Backend |
+| GRW6 | Eligibility reasons and named cell states in words | Frontend #2, QA |
+| GRW7 | Refresh/sort/filter preservation by stable identity | Frontend #1, QA |
+| GRW8 | Grid copy in FA and EN under one copy system | UI/UX, Frontend #2 |
+| GRW9 | Close both P0 gates with merged evidence | Frontend #1, QA |
+| GRW10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
 
 Dependency: none hard; this process is independent and should
 be decided before the next table, cell-selection, or
