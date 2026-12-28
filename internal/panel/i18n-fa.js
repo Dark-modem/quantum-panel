@@ -3632,6 +3632,7 @@ window.FA_TEXT = {
  "degraded": "کاهش‌کیفیت",
  "down": "قطع",
  "Active connections": "اتصالات فعال",
+ "Online agents": "ایجنت‌های آنلاین",
  "Server resources": "وضعیت منابع و سرور",
  "Up": "آپتایم",
  "Activity log": "گزارش فعالیت‌ها",
