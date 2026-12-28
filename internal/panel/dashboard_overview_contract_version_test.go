@@ -13,10 +13,10 @@ import (
 // payload generation from which fields happen to be present.
 func TestDashboardOverviewContractVersionAllStates(t *testing.T) {
 	for _, tc := range []struct {
-		name       string
-		linkCount  int
-		bagher     bool
-		wantState  string
+		name      string
+		linkCount int
+		bagher    bool
+		wantState string
 	}{
 		{"dashboard empty", 0, false, "empty"},
 		{"dashboard ready via bagher", 0, true, "ready"},
