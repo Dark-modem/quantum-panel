@@ -378,11 +378,11 @@ func (h uiStoreHandle) uiTrafficTotals(tunnelIDs []int64, now int64) map[string]
 		}
 		return uiTrafficWindowBlock(all, iran)
 	}
-	dayStart := now - now%86400
+	todayFrom, weekFrom, monthFrom := overviewTrafficWindows(now)
 	return map[string]any{
-		"today": mk(dayStart, now),
-		"7d":    mk(now-7*86400, now),
-		"30d":   mk(now-30*86400, now),
+		"today": mk(todayFrom, now),
+		"7d":    mk(weekFrom, now),
+		"30d":   mk(monthFrom, now),
 	}
 }
 
