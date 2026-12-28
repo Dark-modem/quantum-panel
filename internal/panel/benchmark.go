@@ -843,6 +843,14 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 // port outside 1-65535. Zero ports and an empty host mean "use the
 // configured defaults" and stay valid.
 func validateBenchmarkRunRequest(req benchmarkRunRequest) error {
+	// target_role is the target's side of the link: exactly "iran" or
+	// "foreign" (manager-confirmed contract). "master" is the separate
+	// peer role and is not a valid target_role. Empty keeps defaults.
+	switch req.TargetRole {
+	case "", "iran", "foreign":
+	default:
+		return fmt.Errorf("invalid target_role: must be iran or foreign")
+	}
 	if strings.TrimSpace(req.TargetHost) != "" {
 		clean := strings.TrimSpace(req.TargetHost)
 		clean = strings.TrimPrefix(clean, "http://")
