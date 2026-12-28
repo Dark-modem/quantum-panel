@@ -1,12 +1,12 @@
 # Signing process — Quantum Panel
 
 Owner: Quantum UI Lead — UI/UX (signing presentation, naming, variants,
-identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change presentation, keyboard and touch behaviour, and visual
+identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change presentation, keyboard and touch behaviour, and visual
 acceptance). Scope: the six sections `dashboard`, `agents`,
 `topologies`, `tunnels`, `cores`, and `benchmark`.
 
 This document governs signing itself: one published, governed account
-of the named signing of the named subject, naming identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change. A signing
+of the named signing of the named subject, naming identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change. A signing
 label was not proof of a signing account, a longer signature
 was not proof of a trusted signer, a verification boundary was not
 proof of which subject it covered, a checksum was not a signature,
@@ -17,9 +17,13 @@ key was current or unrevoked, a base64 input was not proof the value was
 verified, a busy ed25519 label was not proof of a verification result,
 a missing signing key warning was not proof of which subjects were
 covered, a toast was not proof of a signed-at or an evidence gap, and
-a copied value was not proof the basis was current or complete, and silence, delay, repeated
+a copied value was not proof the basis was current or complete, a
+signed label was not proof of a signer, a base64 input was not proof
+who signed, a checksum sentence was not a signer identity, a busy
+label was not proof of a signer, an error-signature sentence was not
+a subject signer, and a toast was not proof of an active-from, and silence, delay, repeated
 attempts, or an unverified override never prove signing is
-undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed, or
+undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed, or
 absent by themselves; that judgement is published, never assumed. It changes no surface, implements nothing,
 declares no signing account, and claims no sign-off. Open pull
 requests are pending and receive no credit; only merged `dev` evidence
@@ -39,8 +43,8 @@ counter, seed, random, switch, failover, fix, sync, typography, and dash, zero, 
 badge presentation. A credential value is never signing text: only a
 published credential status, source, and destination may be named, and
 no token, secret, password, or private key is ever rendered or copied
-to prove signing provenance; a signature value itself is shown
-only where Backend publishes it as a public identity value.
+to prove signing provenance; a signature value itself and a public signer identity
+are shown only where Backend publishes them as public identity values.
 
 Related merged standards: [design standard](design-standard.md),
 [accessibility](accessibility-standard.md), [responsive
@@ -59,16 +63,16 @@ and [state copy FA/EN](state-copy-fa-en.md).
 | Signing presentation, naming, acceptance | Quantum UI Lead — UI/UX | Frontend #1 | QA |
 | Shared signing treatment, pilot, drawer shell, agent-detail connection | Frontend #1 | Frontend #1 | QA, UI/UX acceptance |
 | Section adoption, drawer connection in own sections | Frontend #2 | Frontend #2 | QA, UI/UX acceptance |
-| Signing identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, and signing semantics | Backend | Backend | QA |
+| Signing identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, and signing semantics | Backend | Backend | QA |
 | Release, server, credential and server-token matters | DevOps | DevOps | QA |
 | Verification only | QA | QA | Manager |
 | Final verdict and exact merge order | Senior manager | Employer's Muse merges | QA verdict per PR |
 
 No owner declares a signing account on its own say-so, and no owner
-treats another owner's silence as proof signing is undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed. QA only
+treats another owner's silence as proof signing is undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed. QA only
 verifies and does not own a fix. UI/UX does not implement panel code
-unless a manager task explicitly expands scope. Backend publishes identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change
-rules; UI/UX states how undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed signing states are presented, named, and
+unless a manager task explicitly expands scope. Backend publishes identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change
+rules; UI/UX states how undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed signing states are presented, named, and
 reached. Neither may invent the other's half: presentation never
 states a signing, predecessor signature, verification boundary, or
 expiry rule Backend did not publish, and no surface presents a
@@ -96,7 +100,7 @@ non-vendored panel script, markup, and style files checked on merged
 `certificate` 89, امضا 19, `catalog` 70, `manifest` 26,
 `artifact` 66, and `forced-colors` and `aria-keyshortcuts` zero
 times; `signatures` appears 2 times, `signer` zero, and
-`self-signed` 7. No surface names identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change together beside the subject. A key value is never
+`self-signed` 7. No surface names identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change together beside the subject. A key value is never
 shown to prove any of it.
 
 The signed catalog and release are the first dialect, signing as a
@@ -202,12 +206,16 @@ separately: scope, basis, signer identity and status, the absent,
 presented, invalid, mismatch, and stale states, and the busy-label,
 missing-key-warning, and shared-word dialects above govern here, in
 this one signing account, never in a parallel signature account.
+The signer facts formerly drafted separately likewise govern here:
+signer kind, signed subjects, active-from, expires-at, and the
+designated, active, and suspended states, never in a parallel signer
+account.
 
 ## 3. The signing contract
 
 - **Signing must earn its authority.** Signing is presented as
   effective only at a strength that names a real, Backend-published
-  identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change rules, and a manager verdict records why that variant, rather
+  identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change rules, and a manager verdict records why that variant, rather
   than a signing label alone, a KPI alone, a toast alone, a comment
   alone, an empty state, or direct labelling, carries the meaning.
   Presentation never creates a signing rule, or completion claim, and
@@ -216,7 +224,8 @@ this one signing account, never in a parallel signature account.
 
 - **No silent signing or change.** A signing label is never dressed
   as a governed account, a signed subject is never dressed as
-  verified, a selected candidate is never dressed as trusted, a
+  verified or as proof of an active signer, a stale value is never
+  dressed as active, a selected candidate is never dressed as trusted, a
   derived kind is never dressed as a reported one, a shared word is
   never dressed as shared provenance, a partial subject list is never
   dressed as the whole denominator, a legacy signing is never dressed
@@ -228,9 +237,12 @@ this one signing account, never in a parallel signature account.
   current are forbidden.
 
 - **One signing, named variants.** Every signing variant is declared
-  as one of: declared account (identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change named); signer account (subject,
+  as one of: declared account (identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change named); signer account (subject,
   signer, key identity and status, algorithm, and signed-at named,
-  never trust by adjacency); signature value account (subject,
+  never trust by adjacency); signer identity account (subject, source, signer kind,
+signer identity and status, key identity and status, signed subjects,
+active-from, and expires-at named, never signer by adjacency);
+signature value account (subject,
 source, signer identity and status, key identity and status, signed
 content identity, scope, basis, and signed-at named, never signature
 by adjacency); boundary account (signature, channel, basis expiry,
@@ -257,17 +269,19 @@ channel switch by itself); verification account
   excluded subjects, verification result, exclusions, position, denominator,
   freshness, and change beside the subject.
 
-- **Undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed are distinct facts.** No signing declared, a check in progress, a subject with no signature, signing in progress, a signature present but not yet verified, a signature verified for this subject, a signature refused by its verifier, a key past expiry, a revoked key, an untrusted signer, a required signature missing, a signing with nothing signed, a question presently
+- **Undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed are distinct facts.** No signing declared, a check in progress, a subject with no signature, signing in progress, a signature present but not yet verified, a signature verified for this subject, a signature refused by its verifier, a key past expiry, a revoked key, an untrusted signer, a required signature missing, a signing with nothing signed, a question presently
   unanswerable, a read still in flight, an account prevented by a
   named blocker, a legacy signing, a subject with no signing
-  mechanism, a signing chosen in a select, no signature value recorded (absent), a signature value presented without a verification result (presented), a signature that failed verification (invalid), a signature past its published expiry (expired), a signature revoked by its signer or authority (revoked), a signature for different signed content (mismatch), no key configured to verify with (missing-key), a value past its published freshness bound (stale), deliberately partial
+  mechanism, a signing chosen in a select, no signature value recorded (absent), a signer designated but not
+yet active (designated), a signer presently active for the named scope
+(active), a signer suspended (suspended), a signature value presented without a verification result (presented), a signature that failed verification (invalid), a signature past its published expiry (expired), a signature revoked by its signer or authority (revoked), a signature for different signed content (mismatch), no key configured to verify with (missing-key), a value past its published freshness bound (stale), deliberately partial
   coverage, incomplete coverage, and a check that failed never share
   one dash, zero, badge, label, glyph, or sentence. A state that
   cannot be returned is named unreturned with its owner and next step,
   never rounded up to signed or verified.
 
 - **Identity survives comparison.** One signing account keeps one
-  declared identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change rule wherever it is compared. A signed subject beside
+  declared identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change rule wherever it is compared. An active signer beside a suspended signer, a signed subject beside
   a verified subject, a panel signing beside an agent signing, a
   before-check beside an after-check, and a copied account beside the
   rendered account name whether they are one account continued,
@@ -288,11 +302,12 @@ channel switch by itself); verification account
   claim, and a signed value without its verification result is not an
   account.
 
-- **Absence is stated, never implied.** An unreported identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change is named in
+- **Absence is stated, never implied.** An unreported identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change is named in
   words and never a bare dash, supplied zero, hidden denominator,
   absent row, swallowed read, or label that quietly absorbed the gap.
   Subjects expected but missing, verification expected but
-  unsupported, and signer expected but none recorded are part of the
+  unsupported, and signer expected but none recorded, and signed subject expected
+  but none recorded are part of the
   account, and the retry or re-check path is named without leaving a
   stale value dressed as the answer.
 
@@ -309,7 +324,8 @@ channel switch by itself); verification account
   and absence on a third without a verdict recording why.
 
 - **Change is a new account.** A re-check, subject change, subject
-  added or removed, signer change, key-status change,
+  added or removed, signer change, signer-status change, signed subject change,
+  key-status change,
   algorithm change, signature value change, evidence change,
   result change, verification-result change, exclusion change, back navigation that
   reopens a signing, reset, or removal is a separate, named change
@@ -347,7 +363,7 @@ channel switch by itself); verification account
   path is reachable only by hover or `title`.
 
 - **Size and survival are declared.** A signing-bearing subject wraps
-  with its surface without clipping identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, or actions at
+  with its surface without clipping identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, or actions at
   1440/1024/768/375 and 200% zoom, never pushes the page into
   horizontal scroll, and a truncating surface is a named variant with a
   keyboard-completed path to the full declaration, never an omitted
@@ -361,12 +377,12 @@ channel switch by itself); verification account
 Every signing change is one record naming: the change class (add,
 re-variant, re-word, restyle, remove); why a signing label alone, a
 KPI alone, a toast alone, a qualitative claim, an empty state, or
-direct labelling cannot carry the meaning as well; the signing identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change,
+direct labelling cannot carry the meaning as well; the signing identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change,
 and signing semantics as published by Backend, including what happens
 on partial coverage, excluded subject, missing signing, unsupported
 condition, stale evidence, open-ended exposure, signing change,
 rollback, and re-verification and when the state takes effect; the
-variant and its presentation pattern and undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed rule; the surfaces and
+variant and its presentation pattern and undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed rule; the surfaces and
 sections affected; the signing and call-site count counted on merged
 `dev` before the change, script-injected markup included; wording in
 FA and EN; truncation, wrap, and scroll behaviour; direction behaviour
@@ -387,12 +403,12 @@ Proof is per surface, never per signing state in isolation, in FA and
 EN, light and dark.
 
 - Every signing state actually takes effect with its declared variant
-  and semantics: the declared identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change are present at that call site,
+  and semantics: the declared identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change are present at that call site,
   completed in the rendered layout, not assumed from the control name.
 
 - The state is announced with its subject and state; subject, signing
   kind, signer, key identity and status, algorithm, signed content,
-  signer, signed-at, owner, verifier, undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed read in words, and empty,
+  signer, signed-at, owner, verifier, undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed read in words, and empty,
   loading, and failed states are named, never an exact numeral, a bare
   dash, a bare question mark, a supplied zero, a hidden denominator,
   or a silently swallowed read.
@@ -431,7 +447,7 @@ EN, light and dark.
   Iran/foreign, download/upload, source/destination, or giver/receiver
   pair is silently reversed.
 
-- At 1440/1024/768/375 and 200% zoom, no identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, or action control is
+- At 1440/1024/768/375 and 200% zoom, no identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, or action control is
   hidden, clipped, or pushed into page horizontal scroll, and actions
   keep the 32/44 floors.
 
@@ -542,7 +558,7 @@ denominator.
 ## 9. Readiness matrix
 
 Six sections × eight checks = 48. Checks: C1 ownership named, C2 one
-signing with named variants and semantics only, C3 identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, and identity
+signing with named variants and semantics only, C3 identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, and identity
 in words, C4 signing state, consequence, and named states stated, C5
 direction and values honest in FA/RTL and EN/LTR, C6 keyboard, touch,
 RTL, and forced-colors, C7 P0 gate closed, C8 screenshot evidence.
@@ -565,12 +581,12 @@ pasted-signature-field, pinned-agent-key,
 self-signed-certificate, checksum-or-error-signature,
 absence, artifact-busy-label, missing-signing-key-warning, and
 shared-word dialects with no declared
-identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, a signing word shared between a catalog, a store, a field, a
+identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change, a signing word shared between a catalog, a store, a field, a
 phase, a certificate, a checksum, and an absence, values carried
 without their verification result, excluded subjects with no place beside
 the signing subject, and signing carried only by catalogs, stores, fields, phases,
 certificates, checksums, and absences,
-with undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed collapsed into labels, numerals, dashes, absence, or
+with undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed collapsed into labels, numerals, dashes, absence, or
 swallowed reads and no forced-colors layer, while both P0 gates and
 screenshot evidence fail in every section. Screenshots are **0/108**;
 no section acceptance, compliance, or sign-off is claimed.
@@ -583,7 +599,7 @@ no section acceptance, compliance, or sign-off is claimed.
 | SIG2 | One governed signing, named variants and semantics; retire dialects | Frontend #1, UI/UX |
 | SIG3 | Identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change declared for every variant, FA and EN | Frontend #1, Backend |
 | SIG4 | Subject identity and signing in words beside the signing-bearing form, never a bare badge, count, comment, position, pointer, or shared label | Frontend #1, QA |
-| SIG5 | Undeclared, checking, absent, unsigned, signing, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed signing states named | Frontend #2, Backend |
+| SIG5 | Undeclared, checking, absent, unsigned, signing, designated, active, suspended, presented, signed, verified, invalid, rejected, expired, expired-key, revoked, revoked-key, mismatch, missing-key, missing-signature, untrusted, empty, unknown, loading, blocked, legacy, unsupported, selected, stale, partial, and failed signing states named | Frontend #2, Backend |
 | SIG6 | Direction parity visual/DOM/tab/assistive, both directions | Frontend #2, UI/UX |
 | SIG7 | One presentation pattern per variant, state, focus preservation | Frontend #1, QA |
 | SIG8 | Signing labels in FA/EN, one copy system | UI/UX, Frontend #2 |
@@ -604,6 +620,6 @@ failover, fallback, retry, escalation, on-call, backup-responder,
 agent-state, tunnel-state, certificate, alerting, repair, restore,
 rollback, backup, update, credential, engine-purge, resilience,
 reliability, availability, stability, uptime, downtime, agent-status,
-or tunnel-alerting change so variant, identity, subject, signing kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signature presence, scope, basis, signed-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change apply from the start. It
+or tunnel-alerting change so variant, identity, subject, signing kind, signer kind, signer identity and status, key identity and status, algorithm, signed content identity and digest, signed subjects, signature presence, scope, basis, signed-at, active-from, expires-at, verifier, verification result, inclusions, exclusions, observed-at, freshness, evidence gap, residual risk, and change apply from the start. It
 takes its exact place after a fresh manager verdict; the design-docs
 index update remains last, after a recount.
