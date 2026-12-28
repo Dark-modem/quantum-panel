@@ -257,7 +257,7 @@ function entConfirm(title, body, confirmYes) {
     $('entModalYes').textContent = confirmYes || 'Confirm';
     const release = trapModal(ov, () => done(false));
     ov.hidden = false;
-    $('entModalYes').focus();
+    $('entModalNo').focus();
     const done = v => {
       ov.hidden = true;
       release();
