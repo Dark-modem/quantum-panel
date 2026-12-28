@@ -1,0 +1,141 @@
+# Design token re-audit — Quantum UI Lead, UI/UX
+
+Evidence read from merged `dev` `4c782e9` only. Open PRs are pending and
+received no credit. Screenshots taken: **0/108**; no visual sign-off.
+
+## Method
+
+Scripted counts over `tokens.css`, `base.css`, `enterprise.css`,
+`quantum-mesh.css`, `index.html`, `app.js`, `meshtabs.js`, `topology.js`
+and `main.go`, plus WCAG relative-luminance contrast computed from the
+token values themselves. No browser, device or assistive-technology run
+is claimed.
+
+## Inventory
+
+- `tokens.css` (484 lines) holds 180 token definitions, 136 unique names
+  (`internal/panel/tokens.css:28` dark `:root`, `:239` light theme,
+  `:459` enterprise density block). It is embedded and served
+  (`internal/panel/main.go:32`, `:792`) and loaded first, before
+  `base.css` and `enterprise.css` (`internal/panel/index.html:14-16`).
+- Token consumption is real and broad: 4,052 `var(--…)` uses outside
+  `tokens.css` (enterprise.css 2,789; index.html 775; quantum-mesh.css
+  198; meshtabs.js 160; base.css 94; app.js 30; topology.js 6), covering
+  133 unique names.
+- The file's own contract is explicit: "No hex values outside this file:
+  tint with color-mix" (`internal/panel/tokens.css:10`), one color one
+  meaning (`:4-9`).
+
+## Sky-blue brand (hue 202)
+
+- Dark `--ac: hsl(202 90% 65%)`, fill `hsl(202 88% 38%)`
+  (`tokens.css:125-128`, `:155`); light `--ac`/`--ac-fill`
+  `hsl(202 88% 33%)` (`tokens.css:156-160`); `--ac-on: #ffffff`
+  (`tokens.css:129`).
+- Computed contrast: white on dark fill **4.82:1**, white on light fill
+  **6.03:1**, dark accent on `#09090b` **8.78:1** equivalent step,
+  light accent on white **6.03:1**. All text pairs pass 4.5:1.
+- Leakage of the brand as literals: `#38bdf8` (the pre-token sky) still
+  ships in the brand mark (`index.html:1502`, `:1576`), terminal theme
+  (`app.js:5664`), cores mark (`app.js:12745`) and as `var(--ac, #38bdf8)`
+  fallbacks in tunnels (`meshtabs.js:629-661`); `#55bbf6` gradient stop
+  at `index.html:1456`. These do not follow theme or accent preset.
+
+## Contrast (computed, token on `--bg`)
+
+| Pair | Dark | Light |
+|---|---|---|
+| `--tx` | 18.10 | 15.83 |
+| `--tx2` | 15.68 | 13.30 |
+| `--dim` | 6.13 | 5.40 |
+| `--ok` | 8.73 | 6.37 |
+| `--wr` | 10.37 | 6.12 |
+| `--er` | 7.19 | 5.78 |
+| `--orange` | 9.26 | **4.49** |
+| `--sc` | 5.03 | 4.81 |
+| white on `--ok-fill`/`--er-fill`/`--wr-fill`/`--sc-fill` | 5.48 / 6.47 / 4.92 / 5.70 | same fills |
+
+Only light `--orange` on light `--bg` falls below 4.5:1, by 0.01.
+Accent presets (`enterprise.css:253-264`) all pass as dark text and as
+light fills with white labels, except light orange accent as text on
+`#f2f2f2` at **4.29:1**. Preset definitions live in `enterprise.css`,
+not `tokens.css`, so the token file is not the single source for them.
+
+## Hex and literal leakage
+
+Hex literals outside `tokens.css`: base.css 1, enterprise.css 26
+(18× `#fff`), quantum-mesh.css 3, index.html 17, app.js 11,
+meshtabs.js 61, topology.js 98 — **217 total**. Most topology.js hexes
+are national-flag artwork (`topology.js:343-348`) and are legitimate
+non-token content; excluding them, UI hex leakage is still ~119.
+`rgb()/hsl()` literals outside `tokens.css`: 140 (app.js 55,
+index.html 36, meshtabs.js 27, enterprise.css 15, quantum-mesh.css 6,
+topology.js 1). Canvas/terminal themes hardcode surfaces
+(`app.js:4465`, `:5664`) and cannot follow light theme.
+
+## Undefined and unused tokens
+
+- Used but defined nowhere (fallback-dependent): `--mono`
+  (`enterprise.css:2602`, real token is `--font-mono`), `--sh-pop`
+  (`enterprise.css:2805`), `--warn` (`meshtabs.js:577`, `:1491`, real
+  token is `--wr`). All three silently take fallbacks forever.
+- 47 `var(--token, #hex)` fallbacks in meshtabs.js (e.g.
+  `meshtabs.js:529-569`) freeze a dark palette into agents/tunnels even
+  though the tokens are always defined.
+- 21 tokens defined in `tokens.css` are never used elsewhere, including
+  the whole glass set (`--glass*`, `tokens.css:170-176` area),
+  `--ac-subtle`, `--faint`, `--gold-2`, `--neon-blue`, `--tnum`,
+  `--ent-chart-grid`, `--ent-row-h`, `--er-b25`, `--orange-soft` and
+  type tokens `--fw-body/--fw-caption/--fw-small/--lh-small`.
+- No `--sh-*` shadow, `--z-*` stacking or `--ease-*` easing token family
+  exists; `--dur-*` has 8 definitions but easing is `--spring` plus
+  literals. Literal `font-size` (395), `border-radius` (380) and
+  `box-shadow` (50) declarations without `var(--…)` remain across the
+  five style-bearing files.
+- `prefers-reduced-transparency` and `prefers-contrast: more` adjust
+  only glass (`tokens.css:178-186`); `forced-colors` appears **0**
+  times in panel CSS/JS.
+
+## Matrix — 16 checks: 5 pass / 7 partial / 4 fail
+
+| # | Check | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Single token file, embedded, loaded first | pass | `main.go:32,792`; `index.html:14-16` |
+| 2 | Sky-blue hue 202, text/fill split | pass | `tokens.css:125-160` |
+| 3 | Dark text/signal contrast ≥4.5:1 | pass | table above, min 5.03 |
+| 4 | Light text/signal contrast ≥4.5:1 | partial | `--orange` 4.49 |
+| 5 | Accent presets contrast | partial | light orange text 4.29; presets in `enterprise.css:253-264` |
+| 6 | Hex-free stylesheets | partial | 30 hex in 3 CSS files outside tokens |
+| 7 | Hex-free HTML/JS UI | fail | 187 hex; brand `#38bdf8` literals |
+| 8 | Token consumption breadth | pass | 4,052 uses, 133 names |
+| 9 | No undefined token references | fail | `--mono`, `--sh-pop`, `--warn` |
+| 10 | No dead tokens | partial | 21 unused definitions |
+| 11 | Type/spacing token-only | partial | 395 literal font-size declarations |
+| 12 | Radius/shadow/motion token families | partial | no `--sh-*`/`--z-*`/`--ease-*` |
+| 13 | Tint via color-mix | pass | 39 in tokens.css, 446 total CSS |
+| 14 | Preference media (transparency/contrast) | partial | glass only, `tokens.css:178-186` |
+| 15 | Forced-colors support | fail | 0 occurrences |
+| 16 | No frozen fallback palettes | fail | 47 hex fallbacks in meshtabs.js |
+
+## Fix queue
+
+| ID | Fix | Owner |
+|---|---|---|
+| TK1 | Rename `--mono`→`--font-mono`, `--warn`→`--wr`; define or drop `--sh-pop` | Frontend #1 |
+| TK2 | Delete all 47 meshtabs.js hex fallbacks; tokens are always defined | Frontend #2 |
+| TK3 | Replace `#38bdf8`/`#55bbf6` brand literals with `currentColor`/token-driven SVG and canvas theme read from CSS variables | Frontend #1 |
+| TK4 | Darken light `--orange` and light orange preset text step to ≥4.5:1 on `--bg` | Frontend #1 |
+| TK5 | Move accent presets into `tokens.css`; enterprise.css keeps no token definitions | Frontend #1 |
+| TK6 | Remove or adopt the 21 unused tokens; glass set decision recorded | Frontend #1 |
+| TK7 | Add `--sh-*`, `--z-*`, `--ease-*` families and migrate literal shadow/radius/easing | Frontend #1 |
+| TK8 | Sweep remaining CSS hex (`#fff` → `--ac-on`/surface token) with grep gate: hex allowed only in tokens.css and flag artwork | Frontend #2 |
+| TK9 | `forced-colors` token mapping (Canvas/CanvasText/Highlight) | Frontend #1 |
+| TK10 | QA: contrast script in CI for every text pair both themes + presets; screenshot pack 108 before sign-off | QA |
+
+## QA plan
+
+Recompute the contrast table from live tokens (script, both themes, all
+presets); grep gates for hex outside `tokens.css` (flag artwork
+allowlisted), undefined `var(--…)` names, and hex fallbacks; then the
+108-screenshot pack in FA-RTL/EN-LTR × light/dark. Until then:
+screenshots **0/108**, no visual sign-off.
