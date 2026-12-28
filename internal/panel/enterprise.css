@@ -2939,3 +2939,17 @@ html[dir="ltr"] .mtb-topo-chev svg{transform:scaleX(-1)}
 .mtb-topo-ord.o1{background:color-mix(in srgb, var(--dash-fo) 14%, transparent);color:var(--dash-fo)}
 .mtb-topo-ord.o2{background:color-mix(in srgb, var(--dash-disk) 14%, transparent);color:var(--dash-disk)}
 .mtb-topo-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 var(--sp-2);margin-inline-start:var(--sp-2);border-radius:999px;background:color-mix(in srgb, var(--ac) 16%, transparent);color:var(--ac);font-size:var(--fs-small);font-weight:700;vertical-align:middle}
+
+/* Dashboard G8 slice 16: mtb topology-diagram rules moved from JS, tokenized. */
+.mtb-topo-diagram{display:flex;align-items:center;padding:var(--sp-1) 0}
+.mtb-topo-node{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);border:1px solid color-mix(in srgb, var(--ac) 38%, transparent);border-radius:var(--ctl-r);background:color-mix(in srgb, var(--ac) 7%, transparent);padding:var(--sp-3) var(--sp-2)}
+.mtb-topo-node b{font-size:var(--fs-small);color:var(--tx)}
+.mtb-topo-nflag{display:inline-flex}
+.mtb-topo-nflag .topo-flag-svg{width:27px;height:19px}
+.mtb-topo-srv{font-size:var(--fs-small);color:var(--tx2)}
+.mtb-topo-wire{flex:.9;display:flex;align-items:center;min-width:44px}
+.mtb-topo-wire>i{flex:1;height:2px;background:var(--ac);opacity:.5;border-radius:1px}
+.mtb-topo-chain{position:relative;width:36px;height:36px;flex:none;border-radius:999px;display:grid;place-items:center;background:var(--ac-fill);color:var(--ac-on);box-shadow:0 0 0 4px color-mix(in srgb, var(--ac) 16%, transparent)}
+.mtb-topo-chain>svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-topo-okb{position:absolute;inset-inline-end:-3px;bottom:-3px;width:16px;height:16px;border-radius:999px;display:grid;place-items:center;background:var(--ok);color:var(--s1);box-shadow:0 0 0 2px var(--sunk)}
+.mtb-topo-okb svg{width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
