@@ -23,10 +23,10 @@ one a user gets depends on the section, not on the content:
   tunnel detail does the same (`renderTuDetailBody`, `meshtabs.js:1612`).
   Both set a breadcrumb name (`window.mtbAgtDetail` / `mtbTunDetail`,
   consumed at `app.js:336-346`) and both offer a Back-to-list button.
-  This directly contradicts decision **D5(a): dialog-only agent detail**.
-  The shipped agent detail is a page, not a dialog, so D5 is currently
-  unimplemented rather than satisfied; this spec does not silently
-  re-decide it (see DD1).
+  This contradicts D5 as amended by the DD1 verdict below: agent detail
+  is an inline-end drawer, not a page and not dialog-only. The shipped
+  page drill-in is therefore unimplemented against the amended verdict,
+  not satisfied by it.
 - **Card show/hide drill-in** for legacy tunnels: `openTunnelDetail`
   (`app.js:2198`) toggles which cards are visible and smooth-scrolls to
   the detail bar (`app.js:2241`). The list is hidden, not preserved, and
@@ -94,8 +94,8 @@ weight, never by section habit:
 
 1. **Dialog** (`.ent-modal`, the sole modal system) for a bounded detail:
    one entity, read-mostly, fits the 520/640/760 widths from the modal
-   standard without internal navigation. This is the D5 presentation for
-   agent detail.
+   standard without internal navigation. Dialog remains for bounded
+   forms and confirmations; it is no longer the agent-detail surface.
 2. **Drawer** for a working detail: long, multi-block, compared against
    the list behind it, or containing its own toolbar/tabs. The drawer is
    a modal dialog anchored to the inline-end edge
@@ -109,12 +109,16 @@ weight, never by section habit:
    deep-link, Back returns to the preserved list.
 
 No section may invent a fourth presentation. Moving an existing surface
-between presentations is a manager verdict, not a Frontend preference;
-in particular **D5(a) stands until the manager changes it**: agent
-detail is dialog-only, so either the shipped page drill-in is converted
-to the dialog/drawer presentation, or D5 is formally re-decided with the
-page behaviour specified to the standard in §4. Shipping both silently
-is the one forbidden outcome.
+between presentations is a manager verdict, not a Frontend preference.
+
+**DD1 verdict (2026-12-28, senior manager): option B approved. D5 is
+formally amended from dialog-only to an inline-end detail drawer for
+agent detail.** The shipped page drill-in must be converted to that
+drawer; a separate agent detail page and dialog-only agent detail are
+both superseded. Ownership is exact: **Frontend #1 owns both the drawer
+shell and the agent-detail connection; UI/UX owns text and acceptance;
+QA verifies; Frontend #2 owns drawer connection only in its own
+sections.**
 
 ## 3. Anatomy (dialog and drawer share it)
 
@@ -239,8 +243,8 @@ no surface pins header/footer and contains scroll together.
 
 | ID | Item | Owner |
 |---|---|---|
-| DD1 | Manager verdict: convert agent detail to dialog/drawer per D5(a), or formally re-decide D5 with §4 page behaviour; record the verdict, ship only one | Manager / UI/UX |
-| DD2 | Build the drawer presentation on `.ent-modal` tokens + `trapModal`; retire `.mtb-modal` detail overlays into it | Frontend #1 |
+| DD1 | **Resolved 2026-12-28:** option B; D5 amended to inline-end agent detail drawer. Convert shipped page drill-in to the drawer; no detail page, no dialog-only agent detail | Frontend #1 (drawer shell + agent connection); UI/UX text/acceptance; QA verify; Frontend #2 own sections only |
+| DD2 | Build the drawer shell on `.ent-modal` tokens + `trapModal`, connect agent detail to it, and retire `.mtb-modal` detail overlays into it; Frontend #2 connects only its own sections | Frontend #1; Frontend #2 own sections only |
 | DD3 | Fix P0 `entConfirm` danger focus (`app.js:260`): Cancel receives focus; gate for all detail danger actions | Frontend #1 |
 | DD4 | Fix P0 `setBtnLoading` shadowing so detail action busy/`aria-busy` state is real | Frontend #1 |
 | DD5 | Focus contract §4 on every detail: open to heading, trap, Escape layering, return to opening row control, announced fallback | Frontend #1/#2 |
