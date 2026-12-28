@@ -170,11 +170,19 @@ func setAgentTunnelsPath(p string) { agentTunnelsPathVal.Store(p) }
 func loadAgentTunnels() agentTunnelStore {
 	var s agentTunnelStore
 	data, err := os.ReadFile(agentTunnelsFile())
-	if err != nil || len(data) == 0 {
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("agent_tunnels.json read failed: %v — starting empty", err)
+		}
+		return agentTunnelStore{Version: 1}
+	}
+	if len(data) == 0 {
 		return agentTunnelStore{Version: 1}
 	}
 	if err := json.Unmarshal(data, &s); err != nil || s.Version != 1 {
-		_ = os.Rename(agentTunnelsFile(), agentTunnelsFile()+".bad")
+		if rerr := os.Rename(agentTunnelsFile(), agentTunnelsFile()+".bad"); rerr != nil {
+			log.Printf("agent_tunnels.json: keeping unreadable file as .bad failed: %v", rerr)
+		}
 		log.Printf("agent_tunnels.json unreadable — starting empty (old file kept as .bad)")
 		return agentTunnelStore{Version: 1}
 	}
@@ -185,15 +193,18 @@ func saveAgentTunnels(s agentTunnelStore) error {
 	s.Version = 1
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
+		log.Printf("agent_tunnels.json save failed: %v", err)
 		return err
 	}
 	p := agentTunnelsFile()
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, data, 0600); err != nil {
+		log.Printf("agent_tunnels.json save failed: %v", err)
 		return err
 	}
 	if err := os.Rename(tmp, p); err != nil {
 		_ = os.Remove(tmp)
+		log.Printf("agent_tunnels.json save failed: %v", err)
 		return err
 	}
 	return nil
