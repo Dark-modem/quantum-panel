@@ -103,14 +103,14 @@ const ST_ICO_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function stateEmpty(o) {
   return '<div class="ent-empty' + (o.compact ? ' ent-empty-sm' : '') + '" role="status"><span class="ent-empty-ic" aria-hidden="true">' + (o.icon || ST_ICO_EMPTY) + '</span>'
     + '<b>' + esc(o.title) + '</b>' + (o.msg ? '<span>' + esc(o.msg) + '</span>' : '')
-    + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || tr('state_retry', 'Retry')) + '</button>' : '')
+    + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
 function stateError(msg, actionKey, compact) {
   return '<div class="ent-empty ent-error' + (compact ? ' ent-empty-sm' : '') + '" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>'
     + '<b>' + esc(tr('state_error_title', 'Could not load data')) + '</b>'
     + (msg ? '<span class="ent-err-text">' + esc(String(msg).split('\n')[0].slice(0, 200)) + '</span>' : '')
-    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
+    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
 // Shared button loading + form error wiring (gap review G9/G11).
@@ -1580,7 +1580,7 @@ function armRemovePeer(peerId, name) {
   const btns = document.querySelectorAll(`[data-peer-remove="${peerId}"]`);
   btns.forEach(b => { b.classList.add('armed'); b.innerHTML = 'Confirm 5s <span class="peer-count" data-peer-n="' + peerId + '">5</span>'; });
   box.classList.remove('hidden');
-  box.innerHTML = `<div class="peer-confirm-in">Remove <b>${esc(name)} (#${peerId})</b>? GRE + frps go away; other tunnels keep running. <button class="quantum-btn quantum-btn-ghost u-btn-28" onclick="disarmRemovePeer(${peerId})">Undo</button></div>`;
+  box.innerHTML = `<div class="peer-confirm-in">Remove <b>${esc(name)} (#${peerId})</b>? GRE + frps go away; other tunnels keep running. <button class="quantum-btn quantum-btn-ghost u-btn-30" onclick="disarmRemovePeer(${peerId})">Undo</button></div>`;
   clearTimeout(peerRemoveTimers[peerId]); clearInterval(peerRemoveTimers[peerId + '_n']);
   let n = 5;
   peerRemoveTimers[peerId + '_n'] = setInterval(() => {
@@ -7786,8 +7786,8 @@ async function loadWatchdog() {
               <span class="wd-backup-info">${formatBytes(b.size)} · ${esc(b.time)}</span>
             </div>
             <div class="wd-backup-acts">
-              <button class="quantum-btn quantum-btn-secondary u-btn-xs" data-dl="${esc(b.name)}">Download</button>
-              <button class="quantum-btn quantum-btn-danger u-btn-xs" data-rst="${esc(b.name)}">Restore</button>
+              <button class="quantum-btn quantum-btn-secondary u-btn-30" data-dl="${esc(b.name)}">Download</button>
+              <button class="quantum-btn quantum-btn-danger u-btn-30" data-rst="${esc(b.name)}">Restore</button>
             </div>
           `;
           bList.appendChild(item);
@@ -8491,8 +8491,8 @@ function renderRevPath(entries) {
     const fix = d.suggested_fix ? '<div class="qs-hint">Fix: ' + esc(d.suggested_fix) + '</div>' : '';
     const btn = (d.verdict && d.verdict !== 'HEALTHY' && d.verdict !== 'UNKNOWN')
       ? '<div class="u-flex u-gap-8 u-mt-8 u-wrap">'
-        + '<button class="quantum-btn quantum-btn-secondary u-btn-xs" onclick="revFix(' + e.peer_id + ',false)">Show plan</button>'
-        + '<button class="quantum-btn quantum-btn-primary u-btn-xs" onclick="revFix(' + e.peer_id + ',true)">Apply fix</button>'
+        + '<button class="quantum-btn quantum-btn-secondary u-btn-30" onclick="revFix(' + e.peer_id + ',false)">Show plan</button>'
+        + '<button class="quantum-btn quantum-btn-primary u-btn-30" onclick="revFix(' + e.peer_id + ',true)">Apply fix</button>'
         + '</div><div class="qs-hint" id="revSteps' + e.peer_id + '"></div>'
       : '';
     return '<div class="det-card u-col-full"><div class="det-head"><span>' + esc(e.name || ('peer-' + e.peer_id)) + '</span>'
@@ -11112,8 +11112,8 @@ function clPoolCard(p, links) {
       ${cfgCol === 'weight' ? `<td><input class="quantum-input cl-num" type="number" min="1" max="100" value="${m.weight || 1}" aria-label="${esc(tr('', 'Weight'))}" onchange="clMemberSet(${P},${R},${L},'weight',this.value)"></td>` : ''}
       ${cfgCol === 'priority' ? `<td><input class="quantum-input cl-num" type="number" min="0" max="1000" value="${m.priority || 0}" aria-label="${esc(tr('', 'Priority'))}" onchange="clMemberSet(${P},${R},${L},'priority',this.value)"></td>` : ''}
       <td class="cl-acts">
-        <button class="quantum-btn quantum-btn-secondary u-btn-xs" onclick="clMemberAct(${P},${R},${L},'${m.drain ? 'resume' : 'drain'}')">${esc(tr('', m.drain ? 'Resume' : 'Drain'))}</button>
-        <button class="quantum-btn quantum-btn-ghost u-btn-xs" onclick="clMemberAct(${P},${R},${L},'remove')">${esc(tr('', 'Remove'))}</button>
+        <button class="quantum-btn quantum-btn-secondary u-btn-30" onclick="clMemberAct(${P},${R},${L},'${m.drain ? 'resume' : 'drain'}')">${esc(tr('', m.drain ? 'Resume' : 'Drain'))}</button>
+        <button class="quantum-btn quantum-btn-ghost u-btn-30" onclick="clMemberAct(${P},${R},${L},'remove')">${esc(tr('', 'Remove'))}</button>
       </td></tr>`;
   }).join('');
   const inPool = new Set((p.members || []).map(m => m.link));
@@ -11131,10 +11131,10 @@ function clPoolCard(p, links) {
         <span class="badge ${st[0]}">${esc(tr('', st[1]))}</span>
       </div>
       <div class="u-flex u-gap-8 u-wrap u-ai-c">${modeSel}
-        ${p.mode === 'failover' && p.no_failback ? `<button class="quantum-btn quantum-btn-secondary u-btn-xs" onclick="clPoolFailback(${P},${R})">${esc(tr('', 'Fail Back Now'))}</button>` : ''}
-        <button class="quantum-btn quantum-btn-secondary u-btn-xs" onclick="clPoolOpen(${P},${R})">${esc(tr('', 'Edit'))}</button>
-        <button class="quantum-btn quantum-btn-secondary u-btn-xs" onclick="clPoolPatch(${P},${R},{disabled:${!p.disabled}})">${esc(tr('', p.disabled ? 'Enable' : 'Disable'))}</button>
-        <button class="quantum-btn quantum-btn-ghost u-btn-xs" onclick="clPoolDelete(${P},${R})">${esc(tr('', 'Delete'))}</button>
+        ${p.mode === 'failover' && p.no_failback ? `<button class="quantum-btn quantum-btn-secondary u-btn-30" onclick="clPoolFailback(${P},${R})">${esc(tr('', 'Fail Back Now'))}</button>` : ''}
+        <button class="quantum-btn quantum-btn-secondary u-btn-30" onclick="clPoolOpen(${P},${R})">${esc(tr('', 'Edit'))}</button>
+        <button class="quantum-btn quantum-btn-secondary u-btn-30" onclick="clPoolPatch(${P},${R},{disabled:${!p.disabled}})">${esc(tr('', p.disabled ? 'Enable' : 'Disable'))}</button>
+        <button class="quantum-btn quantum-btn-ghost u-btn-30" onclick="clPoolDelete(${P},${R})">${esc(tr('', 'Delete'))}</button>
       </div>
     </div>
     <div class="ent-help u-m-0">${esc(tr('', CL_MODE[p.mode] || ''))}${p.check ? ' ' + esc(tr('', 'Service check every')) + ' ' + (p.check_every || 3) + ' s.' : ''}${p.mode === 'failover' && p.no_failback ? ' ' + esc(tr('', 'Failback is manual.')) : ''}</div>
@@ -11360,7 +11360,7 @@ function clRenderHubs(hubs, d) {
     return `<tr><td><b>${esc(h.name || h.id)}</b><div class="u-hint-12 u-mono">${esc(h.id)}${h.version ? ' · ' + esc(h.version) : ''}</div>${clHubVerBadge(h)}</td>
       <td class="mono">${esc(h.public_ip || '—')}</td><td class="cl-wrap">${status}${h.last_seen ? `<div class="u-hint-12">${esc(tr('', 'last seen'))} ${esc(h.last_seen)}</div>` : ''}</td>
       <td class="num">${clMs(h.up ? h.latency_ms : -1)}</td><td>${pools}</td>
-      <td><button class="quantum-btn quantum-btn-ghost u-btn-xs" onclick="clHubRemove(${jsArg(h.id)},${jsArg(h.name || h.id)})">${esc(tr('', 'Unlink'))}</button></td></tr>`;
+      <td><button class="quantum-btn quantum-btn-ghost u-btn-30" onclick="clHubRemove(${jsArg(h.id)},${jsArg(h.name || h.id)})">${esc(tr('', 'Unlink'))}</button></td></tr>`;
   }).join('');
   box.innerHTML = `<div class="ent-tbl-wrap"><table class="ent-tbl"><thead><tr><th>${esc(tr('', 'Hub'))}</th><th>${esc(tr('', 'Public IP'))}</th><th>${esc(tr('', 'Status'))}</th><th class="num">${esc(tr('', 'Latency'))}</th><th>${esc(tr('', 'Pools There'))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -11490,7 +11490,7 @@ function clRenderJoined(joined) {
   $('clJoined').innerHTML = joined.map(h => {
     const st = !h.active ? clSt('err', 'Stopped') : h.session ? clSt('on', 'Connected') : clSt('warn', 'Running, not connected');
     const act = h.first ? `<span class="u-hint-12">${esc(tr('', 'set up in Setup'))}</span>`
-      : `<button class="quantum-btn quantum-btn-ghost u-btn-xs" onclick="clLeaveHub(${h.id},${jsArg(h.name)})">${esc(tr('', 'Leave'))}</button>`;
+      : `<button class="quantum-btn quantum-btn-ghost u-btn-30" onclick="clLeaveHub(${h.id},${jsArg(h.name)})">${esc(tr('', 'Leave'))}</button>`;
     return `<tr><td><b>${esc(h.first ? tr('', 'First hub') : h.name)}</b></td><td class="mono">${esc(h.iran_pub || '—')}</td>
       <td>${st}</td><td class="mono">${esc(h.svc || '')}</td><td>${act}</td></tr>`;
   }).join('');
@@ -12503,7 +12503,7 @@ window.loadClusterStatus = loadClusterStatus;
       var dt = new Date(p.t * 1000);
       var lx = Math.min(Math.max(x(i), pad.l + 6), Wc - pad.r - 26);
       g += '<text class="mtr-axis" x="' + Math.round(lx) + '" y="' + (Hc - 10) + '" text-anchor="middle">' +
-        ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + '</text>';
+        (mtrRange === '24h' ? ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) : dt.toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric' })) + '</text>';
     });
     g += '<line id="mtrCross" class="mtr-cross" x1="0" y1="' + pad.t + '" x2="0" y2="' + (Hc - pad.b) + '" visibility="hidden"/>';
     vis.forEach(function (s) {
@@ -12533,7 +12533,7 @@ window.loadClusterStatus = loadClusterStatus;
           d2.setAttribute('visibility', 'visible');
         }
       });
-      tip.innerHTML = '<div class="tt">' + esc(fmtHM(p.t)) + '</div>' + vis.map(function (s) {
+      tip.innerHTML = '<div class="tt">' + esc(mtrRange === '24h' ? fmtHM(p.t) : new Date(p.t * 1000).toLocaleString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</div>' + vis.map(function (s) {
         return '<div class="tr2"><span><span class="ev-dot" style="display:inline-block;margin:0 4px;background:' + s.color + '"></span>' + esc(serLabel(s.key)) + '</span><b>' + esc(fmtGB(Math.max(0, p[s.key]))) + '</b></div>';
       }).join('');
       tip.hidden = false;
@@ -12652,7 +12652,7 @@ window.loadClusterStatus = loadClusterStatus;
       // clamp like renderMtr: the first label must not sit on the y-axis numbers
       var lx = Math.min(Math.max(pad.l + bw * i + bw / 2, pad.l + 16), Wc - pad.r - 16);
       g += '<text class="mtr-axis" x="' + Math.round(lx) + '" y="' + (Hc - 4) + '" text-anchor="middle">' +
-        ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + '</text>';
+        (mtrRange === '24h' ? ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) : dt.toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric' })) + '</text>';
     }
     host.innerHTML = '<svg viewBox="0 0 ' + Wc + ' ' + Hc + '" preserveAspectRatio="none" width="' + Wc + '" height="' + Hc + '">' + g + '</svg>';
   }
@@ -12878,7 +12878,7 @@ function coresStateError() {
   return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>' +
     '<b>' + esc(tr('', 'Could not load engines')) + '</b>' +
     (coresError ? '<span class="ent-err-text">' + esc(String(coresError).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="cores">' + esc(tr('state_retry', 'Retry')) + '</button></div>';
+    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="cores">' + esc(tr('state_retry', 'Retry')) + '</button></div>';
 }
 function coresUnknownNote() {
   return '<div class="ent-empty ent-error ent-empty-sm" role="alert"><b>' + esc(tr('', 'Could not load the installation status of some agents')) + '</b></div>';
