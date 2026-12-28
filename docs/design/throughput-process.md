@@ -409,16 +409,16 @@ or sign-off is claimed.
 
 | ID | Item | Owner |
 | --- | --- | --- |
-| THR1 | Manager verdict adopting this throughput process | Manager, UI/UX |
-| THR2 | One throughput family, named variants and semantics; retire dialects | Frontend #1, UI/UX |
-| THR3 | Subject, direction, unit basis, sample window, measurement method, cap, eligibility, and expiry declared for every variant, FA and EN | Frontend #1, Backend |
-| THR4 | Subject identity, direction, unit, window, and consequence in words, never a bare number or undeclared unit | Frontend #1, QA |
-| THR5 | Unmeasured, loading, and failed throughput states named | Frontend #2, Backend |
-| THR6 | Direction parity visual/DOM/tab/assistive, both directions | Frontend #2, UI/UX |
-| THR7 | One control pattern per variant, state, focus survival | Frontend #1, QA |
-| THR8 | Throughput state labels in FA/EN, one copy system | UI/UX, Frontend #2 |
-| THR9 | Close both P0 gates with merged evidence | Frontend #1, QA |
-| THR10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
+| TPT1 | Manager verdict adopting this throughput process | Manager, UI/UX |
+| TPT2 | One throughput family, named variants and semantics; retire dialects | Frontend #1, UI/UX |
+| TPT3 | Subject, direction, unit basis, sample window, measurement method, cap, eligibility, and expiry declared for every variant, FA and EN | Frontend #1, Backend |
+| TPT4 | Subject identity, direction, unit, window, and consequence in words, never a bare number or undeclared unit | Frontend #1, QA |
+| TPT5 | Unmeasured, loading, and failed throughput states named | Frontend #2, Backend |
+| TPT6 | Direction parity visual/DOM/tab/assistive, both directions | Frontend #2, UI/UX |
+| TPT7 | One control pattern per variant, state, focus survival | Frontend #1, QA |
+| TPT8 | Throughput state labels in FA/EN, one copy system | UI/UX, Frontend #2 |
+| TPT9 | Close both P0 gates with merged evidence | Frontend #1, QA |
+| TPT10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
 
 Dependency: none hard; this process is independent and should
 be decided before the next live, interval, measured, cap, or
