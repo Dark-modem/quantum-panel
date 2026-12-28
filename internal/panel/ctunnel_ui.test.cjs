@@ -47,6 +47,7 @@ const sandbox = {
   window: { __coresAgents: [], __engKeyCfg: true },
   $: id => el(id), el,
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+  bdi: s => '<bdi dir="ltr">' + String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) + '</bdi>',
   tr: (_k, fb) => fb,
   currentLang: 'en',
   BASE: '', at: p => p,
