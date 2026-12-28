@@ -545,7 +545,12 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "local_tracker_recovered", "agent": agentID, "engine": engine, "remote_state": "unknown", "pushed": false})
 		return
 	}
-	if !knownEngineName(h.Store, agentID, engine) {
+	known, kerr := knownEngineName(h.Store, agentID, engine)
+	if kerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "known engine", "agent": agentID, "engine": engine}, kerr.Error())
+		return
+	}
+	if !known {
 		uiErrWrite(w, r, "E-ENGINE-UNKNOWN", map[string]any{"engine": engine, "agent": agentID}, "")
 		return
 	}
@@ -800,25 +805,28 @@ func uiPushAgent(w http.ResponseWriter, r *http.Request, st *store.Store, agentI
 // engine the agent itself reported, so enable must accept the same set
 // the list shows — a shorter hand list here rejected ctunnel with
 // E-ENGINE-UNKNOWN after the grid had offered it.
-func knownEngineName(s *store.Store, agentID, engine string) bool {
+func knownEngineName(s *store.Store, agentID, engine string) (bool, error) {
 	for _, known := range uiKnownEngines {
 		if known == engine {
-			return true
+			return true, nil
 		}
 	}
 	h := uiStoreHandle{s}
 	for _, entry := range h.uiCatalogEntries(agentID) {
 		if entry.ID == engine {
-			return true
+			return true, nil
 		}
 	}
-	rows, _ := s.AgentEngines(agentID)
+	rows, err := s.AgentEngines(agentID)
+	if err != nil {
+		return false, err
+	}
 	for _, row := range rows {
 		if row.Engine == engine {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // handleUIAgentPublicIP sets/clears the manual public-IP override.
