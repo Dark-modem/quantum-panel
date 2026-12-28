@@ -241,7 +241,12 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 		from, bucket = now-86400, 3600
 	}
 	points := []map[string]any{}
-	if series, err := h.UsageSeriesDetailed(t.ID, from, now, bucket); err == nil {
+	series, serr := h.UsageSeriesDetailed(t.ID, from, now, bucket)
+	if serr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "usage series"}, serr.Error())
+		return
+	}
+	{
 		for _, p := range series {
 			points = append(points, map[string]any{
 				"t":             p.T,
@@ -252,7 +257,11 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Events + recent errors.
-	events, _ := h.TunnelEvents(t.ID, 50)
+	events, eerr := h.TunnelEvents(t.ID, 50)
+	if eerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel events"}, eerr.Error())
+		return
+	}
 	eventRows := []map[string]any{}
 	errRows := []map[string]any{}
 	for _, ev := range events {
@@ -286,7 +295,11 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 		}
 		return ref
 	}
-	tw, _ := h.WeightFor(topo.ID, t.LocalServerID, t.RemoteServerID, t.ID)
+	tw, werr := h.WeightFor(topo.ID, t.LocalServerID, t.RemoteServerID, t.ID)
+	if werr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel weight"}, werr.Error())
+		return
+	}
 	resolved := any(nil)
 	if p := h.uiResolvedPercents(topo.ID, mustListTunnels(h.Store, topo.ID), verdicts)[t.ID]; p > 0 {
 		resolved = p
