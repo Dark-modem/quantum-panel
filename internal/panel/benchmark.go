@@ -913,7 +913,12 @@ func validateBenchmarkRunRequest(req benchmarkRunRequest) error {
 func handleBenchmarkRun(w http.ResponseWriter, r *http.Request) {
 	var req benchmarkRunRequest
 	if r.Body != nil && r.ContentLength > 0 {
-		dec := json.NewDecoder(r.Body)
+		// Same strict discipline as the pair decoder: unknown fields
+		// (e.g. a mistyped target_host) are rejected instead of being
+		// silently ignored while the probe runs with defaults, and the
+		// body is bounded.
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+		dec.DisallowUnknownFields()
 		if err := dec.Decode(&req); err != nil {
 			writeAPIError(w, r, "E-IN-06", "invalid json")
 			return
