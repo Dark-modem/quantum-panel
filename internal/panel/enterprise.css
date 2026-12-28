@@ -469,10 +469,6 @@ html[data-rs="0"] .right-sidebar { display:none; }
 
 /* ---- tables: tools, sort, density, phone stacking ---- */
 .ent-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0 8px; }
-/* Shared filter bar (design-standard §6.4): search + dropdowns/chips in one
-   row across topologies/tunnels/cores; section classes keep only their
-   local padding/margins. */
-.ent-filter-bar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-3); }
 .ent-tools .quantum-input { flex:1 1 220px; max-width:360px; min-height:40px; }
 .ent-tbl th[data-sort] { cursor:pointer; user-select:none; position:sticky; }
 .ent-tbl th[data-sort]::after { content:"\2195"; margin-inline-start:6px; opacity:.35; font-size:12px; }
@@ -2841,3 +2837,18 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-pg-btn.on{color:var(--ac);border-color:var(--ac);background:color-mix(in srgb, var(--ac) 10%, transparent)}
 .mtb-pg-btn:disabled{opacity:var(--ctl-disabled-opacity,.45);cursor:not-allowed}
 .mtb-pg-info{font-size:var(--fs-small);color:var(--tx2);margin-inline-start:auto}
+
+/* Dashboard G8 slice 8: mtb toolbar/search/filter rules moved from JS, tokenized. */
+.mtb-tcbar{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap}
+.mtb-search{position:relative;display:flex;align-items:center;flex:1;min-width:180px;max-width:340px}
+.mtb-search svg{position:absolute;inset-inline-start:var(--sp-3);width:16px;height:16px;fill:none;stroke:var(--tx2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.mtb-search .quantum-input{width:100%;padding-inline-start:var(--sp-8,32px)}
+.mtb-agcount{margin-inline-start:var(--sp-1);flex:none}
+.mtb-filters{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-inline-start:auto;align-items:center}
+.mtb-fcdd{min-width:0}
+.mtb-fcdd .mtb-cdd-btn{min-height:var(--ctl-icon,32px);padding:var(--sp-1) var(--sp-3);gap:var(--sp-2);font-size:var(--fs-small)}
+.mtb-fcdd .mtb-cdd-btn.on{color:var(--ac);border-color:var(--ac-b30)}
+.mtb-fcdd .mtb-cdd-pop{inset-inline-end:0;inset-inline-start:auto;min-width:150px;max-height:200px}
+.mtb-fclear{width:28px;height:28px;border-radius:var(--r-sm);border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);cursor:pointer;font-size:var(--fs-body);padding:0;flex:none}
+.mtb-fclear:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}
+.mtb-fico{display:inline-flex;color:var(--tx2);flex:none}
