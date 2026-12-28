@@ -470,9 +470,9 @@ direction, and keyboard/touch/RTL/forced-colors are
 partial because one meaning carries exponential,
 bounded-re-read, fixed-interval, and manual-only
 dialects with no declared failure, jitter rule, or next
-attempt, a poller jitter-waiting by a private sixty-second
-cap with no jitter, a catalog re-read budget spent in
-silence, a fixed three-second poll through endless
+attempt, a poller waiting by a private sixty-second
+cap with no spread, a catalog re-read at one exact mark
+for every client, a fixed three-second poll through endless
 failure, and a manual Retry that may duplicate a
 scheduled attempt, with
 unknown, loading, and failed collapsed into dashes,
@@ -497,8 +497,9 @@ no section acceptance, compliance, or sign-off is claimed.
 | JTB10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
 
 Dependency: none hard; this process is independent and
-should be decided before the next exponential, linear,
-bounded-re-read, fixed-interval, or manual-only change
-so variant, subject, failure, base, and jitter rule apply from the start. It takes its exact place
+should be decided before the next full-jitter,
+equal-jitter, decorrelated, proportional, or no-jitter
+change so variant, subject, failure, base delay, and
+range apply from the start. It takes its exact place
 after a fresh manager verdict; the design-docs index
 update remains last, after a recount.
