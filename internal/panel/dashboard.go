@@ -57,12 +57,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if bagherStatus == nil {
 		bagherStatus = map[string]any{}
 	}
-	bagherActive := false
-	if bAct, ok := bagherStatus["is_active"].(bool); ok && bAct {
-		bagherActive = true
-	} else if bConn, ok := bagherStatus["connected"].(bool); ok && bConn {
-		bagherActive = true
-	}
+	bagherActive := dashboardBagherActive(bagherStatus)
 
 	// Rollup uses the same per-tunnel verdict as the fleet graph (fleetHealth):
 	// a live FRP session is healthy even when the GRE inner address has no ping.
@@ -1164,4 +1159,13 @@ func trafficHistory(rng string) []trafficPoint {
 	}
 	out = append(out, in[len(in)-1])
 	return out
+}
+
+// dashboardBagherActive: active when is_active or connected is true.
+func dashboardBagherActive(status map[string]any) bool {
+	if bAct, ok := status["is_active"].(bool); ok && bAct {
+		return true
+	}
+	bConn, ok := status["connected"].(bool)
+	return ok && bConn
 }
