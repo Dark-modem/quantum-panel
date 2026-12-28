@@ -6,7 +6,7 @@ Lead — UI/UX. Inputs: [screenshot-execution-pack.md](./screenshot-execution-pa
 the runner), both re-read on `dev` `4208e0c`, plus the current panel
 code (`internal/panel/index.html`, `app.js`, `meshtabs.js`).
 
-**Real screenshots taken: 0/108. No visual sign-off is claimed.**
+**Real screenshots taken: 0/109. No visual sign-off is claimed.**
 This document prepares the run; it does not execute it. Execution
 needs a Docker host (owner: DevOps/QA, §5) — this workspace has no
 Docker, no Go and no Playwright, and nothing was installed or pulled
@@ -14,12 +14,17 @@ for this audit.
 
 ## 1. Denominator and readiness
 
-Defined matrix (pack §1, unchanged): **108 = A48 + B36 + C12 + D12**.
+Defined matrix (pack §1): **109 = A48 + B36 + C12 + D12 + E1**
+(E = the defined agents agent-detail drawer shot
+`agents-agent-detail-drawer-1440-dark-fa.png`, blocked until
+Frontend #1 implements the DD1 drawer; X41 passes only with that
+real shot, Frontend #1 implementation and QA verification).
 
 - A core: populated × {1440, 375} × {dark, light} × {fa-RTL, en} = 48
 - B states: {empty, error, loading} × {1440-dark-fa, 375-light-en} = 36
 - C extras: 2 section-specific states × 6 sections = 12
 - D sampled: populated × {1024, 768} × dark × fa = 12 (release only)
+- E drawer: agents agent-detail drawer × 1440-dark-fa = 1 (blocked)
 
 Readiness as encoded in the runner today (`BLOCKED` map,
 `tests/ui_screenshots.py:84-97`; verified by `--dry-run`):
@@ -30,19 +35,20 @@ Readiness as encoded in the runner today (`BLOCKED` map,
 | B | 36 | 4 | 32 | 0 |
 | C | 12 | 10 | 2 | 0 |
 | D | 12 | 0 | 12 | 0 |
-| **Total** | **108** | **14** | **94** | **0** |
+| E | 1 | 1 | 0 | 0 |
+| **Total** | **109** | **15** | **94** | **0** |
 
-Per section (18 defined each = A8 + B6 + C2 + D2):
+Per section (18 defined each = A8 + B6 + C2 + D2; agents 19 with E):
 
 | Section | Blocked | Shootable | Blocked shots (blocker) |
 |---|---|---|---|
 | dashboard | 4 | 14 | error ×2 (G3), chart-empty, chart-error (G4) |
-| agents | 2 | 16 | wizard, delete-confirm (A1) |
+| agents | 3 | 16 | wizard, delete-confirm (A1), agent-detail-drawer (DD1 not implemented) |
 | topologies | 3 | 15 | error ×2 (T4), graph-selected (T1) |
 | tunnels | 1 | 17 | disabled-reason (U4) |
 | cores | 2 | 16 | installing, checker-fail (C4 verification) |
 | benchmark | 2 | 16 | results, summary (B1) |
-| **Total** | **14** | **94** | |
+| **Total** | **15** | **94** | |
 
 "Shootable" means only that the script will attempt the shot and
 report taken/failed honestly. It is **not** a pass prediction: the
@@ -52,6 +58,11 @@ the RTL/theme review at 12/35/1 of 48 section-checks (PR #184,
 pending). Blocked entries must stay in the report with blocker and
 owner until the fixing PR lands; silently dropping them fails
 acceptance (pack §4).
+
+P0 evidence (danger-button initial focus, `setBtnLoading` shadow /
+dead `aria-busy`) is keyboard, grep and screen-reader evidence,
+not a screenshot; the undefined dashboard button-loading row is
+removed and no such shot exists in the matrix.
 
 ## 2. Script audit vs current panel code (dev 4208e0c)
 
@@ -130,7 +141,10 @@ Gaps and risks to fix or accept explicitly before sign-off:
 
 Local checks actually run for this audit (no panel, no browser):
 `py_compile` ok; `--self-test` ok (A48/B36/C12/D12, 108 unique
-names, blocked=14); `--dry-run` lists 108 with 14 blocked;
+names, blocked=14); `--dry-run` lists 108 with 14 blocked — the
+runner still encodes the old 108 and must add the blocked drawer
+shot (109 defined, 15 blocked) before the first run counts
+against the official denominator;
 `--help` ok. Playwright import happens only inside `run()`
 (`ui_screenshots.py:261`), so these checks need no installation.
 
@@ -183,8 +197,8 @@ docker run --rm --network host \
   python /work/ui_screenshots.py --include-d
 ```
 
-Default without `--include-d` is A+B+C = 96 defined (82 shootable
-today); `--include-d` gives the full 108 (94 shootable). Exit code
+Default without `--include-d` is A+B+C+E = 97 defined (82 shootable
+today); `--include-d` gives the full 109 (94 shootable, 15 blocked). Exit code
 is non-zero if any attempted shot failed; blocked shots are listed,
 not failures of the run. Output: PNGs named
 `<section>-<state>-<width>-<theme>-<lang>.png` plus
@@ -200,8 +214,8 @@ data dir for a second baseline; start fresh so empty stays empty.
 
 | # | Blocker | Owner | Next step |
 |---|---|---|---|
-| 1 | No Docker host + pinned Playwright run yet; 0/108 taken | DevOps/QA | Provision host, run §4 on recorded dev SHA, return report + shots |
-| 2 | 14 blocked shots (G3/G4/A1/T1/T4/U4/C4/B1) | Frontend #1 | Land fixes per fix queue (PR #176, pending); unblock in script in same PR |
+| 1 | No Docker host + pinned Playwright run yet; 0/109 taken | DevOps/QA | Provision host, run §4 on recorded dev SHA, return report + shots |
+| 2 | 15 blocked shots (G3/G4/A1/T1/T4/U4/C4/B1/DD1 drawer) | Frontend #1 | Land fixes per fix queue (PR #176, pending); unblock in script in same PR |
 | 3 | Seed thinner than pack §2; cores/benchmark unseeded | UI/UX + Backend/QA | Confirm fixture endpoints, extend `seed()`; or manager accepts thinner baseline on record |
 | 4 | C-extra actions missing for 10 extras | UI/UX | Add real `EXTRA_ACTIONS` as each blocker lands |
 | 5 | Fixed clock absent; diff criterion 7 partially manual | UI/UX/QA | Decide clock freeze vs masked regions before release D run |
@@ -216,7 +230,8 @@ with reason; text ≥12px, targets ≥44px at 375; intentional diff
 only). Script machine-checks criteria 1/4/6; QA/UI-UX check
 2/3/5/7 on the images.
 
-Section sign-off = its A+B+C 16 shots pass (pack §1), judged
+Section sign-off = its A+B+C 16 shots pass (agents 17 with the
+drawer shot; pack §1), judged
 against: the 59 visual criteria (#82/#152, currently 7/41/11),
 dashboard acceptance A1–A24 (PR #188, pending, none passed yet),
 and the RTL/theme findings R1–R18 (PR #184, pending). No section
