@@ -89,20 +89,20 @@ threshold, C8 superseded wording aligned.
 Tally: 18 pass / 12 partial / 18 fail of 48. Screenshots 0/108; no
 section acceptance, compliance or sign-off is claimed.
 
-## 7. Queue DL1–DL10
+## 7. Queue DEC1–DEC10
 
 | ID | Item | Owner |
 |---|---|---|
-| DL1 | Close both P0s before any acceptance | Frontend #1 |
-| DL2 | Wire the 62 SC9 keys and `tuNoVitals` | Frontend #1/#2 own sections |
-| DL3 | Prove and remove 29 dead keys with tests | Frontend #1/#2, QA |
-| DL4 | Build drawer shell and agent-detail connection (DD1) | Frontend #1 |
-| DL5 | Drawer connection in own sections | Frontend #2 |
-| DL6 | Backend evidence for D2/D3/D9/D11/D12 semantics | Backend |
-| DL7 | Large-fixture cap proof for D6 | QA, Frontend #1 |
-| DL8 | Align superseded D5 wording in every affected doc | UI/UX |
-| DL9 | Screenshot evidence 108 with seed and frozen clock | QA, DevOps |
-| DL10 | Manager verdict and exact merge place for this log | Manager |
+| DEC1 | Close both P0s before any acceptance | Frontend #1 |
+| DEC2 | Wire the 62 SC9 keys and `tuNoVitals` | Frontend #1/#2 own sections |
+| DEC3 | Prove and remove 29 dead keys with tests | Frontend #1/#2, QA |
+| DEC4 | Build drawer shell and agent-detail connection (DD1) | Frontend #1 |
+| DEC5 | Drawer connection in own sections | Frontend #2 |
+| DEC6 | Backend evidence for D2/D3/D9/D11/D12 semantics | Backend |
+| DEC7 | Large-fixture cap proof for D6 | QA, Frontend #1 |
+| DEC8 | Align superseded D5 wording in every affected doc | UI/UX |
+| DEC9 | Screenshot evidence 108 with seed and frozen clock | QA, DevOps |
+| DEC10 | Manager verdict and exact merge place for this log | Manager |
 
 Dependency: none hard; independent. Preferably merged before further
 decision records so IDs and supersession follow this template. The
