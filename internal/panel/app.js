@@ -12122,18 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-topo-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}',
-    '.mtb-topo-tile{border:1px solid var(--ln);border-radius:12px;background:var(--sunk);padding:12px;display:flex;flex-direction:column;gap:10px}',
-    '.mtb-topo-head{display:flex;align-items:center;justify-content:space-between;gap:8px}',
-    '.mtb-topo-name{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--tx);min-width:0}',
-    '.mtb-topo-chev{display:inline-flex;color:var(--ac);flex:none}',
-    '.mtb-topo-chev svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
-    'html[dir="ltr"] .mtb-topo-chev svg{transform:scaleX(-1)}',
-    '.mtb-topo-ord{font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;flex:none;white-space:nowrap}',
-    '.mtb-topo-ord.o0{background:color-mix(in srgb, var(--ac) 14%, transparent);color:var(--ac)}',
-    '.mtb-topo-ord.o1{background:color-mix(in srgb, var(--dash-fo) 14%, transparent);color:var(--dash-fo)}',
-    '.mtb-topo-ord.o2{background:color-mix(in srgb, var(--dash-disk) 14%, transparent);color:var(--dash-disk)}',
-    '.mtb-topo-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-inline-start:8px;border-radius:999px;background:color-mix(in srgb, var(--ac) 16%, transparent);color:var(--ac);font-size:12.5px;font-weight:700;vertical-align:middle}',
     '.mtb-topo-diagram{display:flex;align-items:center;padding:4px 0}',
     '.mtb-topo-node{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid color-mix(in srgb, var(--ac) 38%, transparent);border-radius:10px;background:color-mix(in srgb, var(--ac) 7%, transparent);padding:10px 8px}',
     '.mtb-topo-node b{font-size:13px;color:var(--tx)}',
