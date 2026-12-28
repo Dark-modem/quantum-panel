@@ -1,0 +1,1801 @@
+{
+  "contract_version": 1,
+  "title": "Panel cores API contract",
+  "status_reference": "panel PR #40 canonical enums",
+  "core_status": [
+    "available",
+    "installing",
+    "installed",
+    "running",
+    "error",
+    "unavailable"
+  ],
+  "tunnel_status": [
+    "unknown",
+    "provisioning",
+    "up",
+    "degraded",
+    "failover",
+    "down",
+    "recovering",
+    "disabled"
+  ],
+  "benchmark_status": [
+    "queued",
+    "running",
+    "completed",
+    "partial",
+    "failed",
+    "not_executed"
+  ],
+  "failure_cause": [
+    "link_down",
+    "peer_unreachable",
+    "process_died",
+    "panel_unreachable",
+    "agent_unreachable",
+    "auth_failed",
+    "config_invalid",
+    "method_unsupported",
+    "packet_loss_breach",
+    "jitter_breach",
+    "rtt_breach",
+    "resource_exhausted",
+    "timeout",
+    "unknown"
+  ],
+  "payload_rules": [
+    "observed_at RFC3339 UTC + source on every payload",
+    "null is not zero",
+    "metrics only in up/degraded/failover",
+    "no IP addresses; datacenter/country labels only",
+    "no secrets/tokens/keys; key_configured boolean only",
+    "benchmark recommends only; apply needs approval_id"
+  ],
+  "core_count": 14,
+  "total_methods": 178,
+  "cores": [
+    {
+      "core": "ctunnel",
+      "version": "2.0.0",
+      "license": "AGPL-3.0",
+      "method_count": 49,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "6to4",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 60
+        },
+        {
+          "method_id": 2,
+          "method": "6to4-gre",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 64
+        },
+        {
+          "method_id": 3,
+          "method": "sit",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 20
+        },
+        {
+          "method_id": 4,
+          "method": "ipip",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 20
+        },
+        {
+          "method_id": 5,
+          "method": "gre",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 24
+        },
+        {
+          "method_id": 6,
+          "method": "ip6gre",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 44
+        },
+        {
+          "method_id": 7,
+          "method": "ipip6",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 40
+        },
+        {
+          "method_id": 8,
+          "method": "ip6ip6",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 40
+        },
+        {
+          "method_id": 9,
+          "method": "wireguard",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": false,
+          "overhead": 60
+        },
+        {
+          "method_id": 10,
+          "method": "xfrm-ipsec",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 62
+        },
+        {
+          "method_id": 11,
+          "method": "fou-gre",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": false,
+          "overhead": 32
+        },
+        {
+          "method_id": 12,
+          "method": "gue-ipip",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": false,
+          "overhead": 32
+        },
+        {
+          "method_id": 13,
+          "method": "ecmp-lanes",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 28
+        },
+        {
+          "method_id": 14,
+          "method": "eoip",
+          "layer": "L2",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 42
+        },
+        {
+          "method_id": 15,
+          "method": "gretap",
+          "layer": "L2",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 38
+        },
+        {
+          "method_id": 16,
+          "method": "ip6gretap",
+          "layer": "L2",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 58
+        },
+        {
+          "method_id": 17,
+          "method": "vxlan",
+          "layer": "L2",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": false,
+          "overhead": 50
+        },
+        {
+          "method_id": 18,
+          "method": "geneve",
+          "layer": "L2",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": false,
+          "overhead": 50
+        },
+        {
+          "method_id": 19,
+          "method": "l2tpv3",
+          "layer": "L2",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 50
+        },
+        {
+          "method_id": 20,
+          "method": "etherip",
+          "layer": "L2",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 36
+        },
+        {
+          "method_id": 21,
+          "method": "dtls-1.3",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 66
+        },
+        {
+          "method_id": 22,
+          "method": "quic-v1",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 64
+        },
+        {
+          "method_id": 23,
+          "method": "srtp-direct",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 65
+        },
+        {
+          "method_id": 24,
+          "method": "wg-stealth",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 61
+        },
+        {
+          "method_id": 25,
+          "method": "rudp-fec",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 65
+        },
+        {
+          "method_id": 26,
+          "method": "dnscrypt-udp",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 65
+        },
+        {
+          "method_id": 27,
+          "method": "ntp-direct",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 61
+        },
+        {
+          "method_id": 28,
+          "method": "openvpn-dco",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 61
+        },
+        {
+          "method_id": 29,
+          "method": "tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 30,
+          "method": "tcpmux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 31,
+          "method": "pck",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 32,
+          "method": "ws",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 33,
+          "method": "wsmux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 34,
+          "method": "wss",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 35,
+          "method": "wssmux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 36,
+          "method": "stun-turn",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 57
+        },
+        {
+          "method_id": 37,
+          "method": "faketcp",
+          "layer": "L3",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 82
+        },
+        {
+          "method_id": 38,
+          "method": "icmp",
+          "layer": "L3",
+          "transport": "icmp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 53
+        },
+        {
+          "method_id": 39,
+          "method": "gtp-u",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 61
+        },
+        {
+          "method_id": 40,
+          "method": "esp-udp",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 61
+        },
+        {
+          "method_id": 41,
+          "method": "bareudp",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": false,
+          "overhead": 28
+        },
+        {
+          "method_id": 42,
+          "method": "udp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 43,
+          "method": "udpmux",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 44,
+          "method": "xgre",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 28
+        },
+        {
+          "method_id": 45,
+          "method": "xgre-ip",
+          "layer": "L3",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": false,
+          "overhead": 48
+        },
+        {
+          "method_id": 46,
+          "method": "game-udp",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 48
+        },
+        {
+          "method_id": 47,
+          "method": "game-fec",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 56
+        },
+        {
+          "method_id": 48,
+          "method": "game-dup",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 52
+        },
+        {
+          "method_id": 49,
+          "method": "game-kcp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 0
+        }
+      ],
+      "can_enable": true,
+      "block_reason": null
+    },
+    {
+      "core": "frp",
+      "version": "0.61.1",
+      "license": "Apache-2.0",
+      "method_count": 16,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "proxy-tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "proxy-udp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "proxy-http",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "proxy-https",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 5,
+          "method": "proxy-tcpmux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 6,
+          "method": "proxy-stcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 7,
+          "method": "proxy-xtcp",
+          "layer": "L4",
+          "transport": "udp+p2p",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 8,
+          "method": "proxy-sudp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 9,
+          "method": "visitor-stcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 10,
+          "method": "visitor-xtcp",
+          "layer": "L4",
+          "transport": "udp+p2p",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 11,
+          "method": "visitor-sudp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 12,
+          "method": "transport-tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 13,
+          "method": "transport-kcp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 14,
+          "method": "transport-quic",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 15,
+          "method": "transport-websocket",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 16,
+          "method": "transport-wss",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "backhaul",
+      "version": "0.7.2",
+      "license": "AGPL-3.0",
+      "method_count": 8,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "tcpmux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "ws",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "wss",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 5,
+          "method": "wsmux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 6,
+          "method": "wssmux",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 7,
+          "method": "udp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 8,
+          "method": "udp-over-tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "rathole",
+      "version": "0.5.0",
+      "license": "Apache-2.0",
+      "method_count": 6,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "tcp-service",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "udp-service",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "noise",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "tcp-carrier",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 5,
+          "method": "tls-carrier",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 6,
+          "method": "websocket-carrier",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "chisel",
+      "version": "1.10.1",
+      "license": "MIT",
+      "method_count": 1,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "reverse-tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "wstunnel",
+      "version": "10.1.9",
+      "license": "BSD-3-Clause",
+      "method_count": 2,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "reverse-tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "reverse-udp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "gost",
+      "version": "3.3.3",
+      "license": "MIT",
+      "method_count": 37,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "relay+tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "relay+tls",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "relay+mtls",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "relay+ws",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 5,
+          "method": "relay+mws",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 6,
+          "method": "relay+dtls",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 7,
+          "method": "relay+quic",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 8,
+          "method": "relay+http3",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 9,
+          "method": "relay+h3",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 10,
+          "method": "relay+wt",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 11,
+          "method": "relay+grpc",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 12,
+          "method": "relay+http2",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 13,
+          "method": "relay+h2",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 14,
+          "method": "relay+kcp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 15,
+          "method": "relay+icmp",
+          "layer": "L4",
+          "transport": "icmp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 16,
+          "method": "relay+ftcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 17,
+          "method": "relay+ssh",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 18,
+          "method": "relay+sshd",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 19,
+          "method": "relay+obfs-http",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 20,
+          "method": "relay+obfs-tls",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 21,
+          "method": "relay+pht",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 22,
+          "method": "relay+utls",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 23,
+          "method": "rtcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 24,
+          "method": "rudp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 25,
+          "method": "ss",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 26,
+          "method": "socks5",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 27,
+          "method": "socks4",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 28,
+          "method": "http-proxy",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 29,
+          "method": "forward-local",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 30,
+          "method": "forward-remote",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 31,
+          "method": "tun",
+          "layer": "L3",
+          "transport": "any",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 32,
+          "method": "tap",
+          "layer": "L2",
+          "transport": "any",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 33,
+          "method": "redirect-tcp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 34,
+          "method": "redirect-udp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 35,
+          "method": "sni",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 36,
+          "method": "dns",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 37,
+          "method": "masque",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "xray",
+      "version": "26.11.9",
+      "license": "MPL-2.0",
+      "method_count": 17,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "vless+tcp+reality",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "vless+xhttp+reality",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "vless+grpc+reality",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "vless+tcp+tls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 5,
+          "method": "vless+ws+tls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 6,
+          "method": "vless+httpupgrade",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 7,
+          "method": "vless+mkcp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 8,
+          "method": "vless+xhttp+tls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 9,
+          "method": "vmess+ws+tls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 10,
+          "method": "vmess+tcp+reality",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 11,
+          "method": "trojan+tcp+tls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 12,
+          "method": "shadowsocks",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 13,
+          "method": "socks/http-in",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 14,
+          "method": "wireguard-inout",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 15,
+          "method": "hysteria-inout",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 16,
+          "method": "masque-inout",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 17,
+          "method": "tun-in",
+          "layer": "L3",
+          "transport": "any",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "sing-box",
+      "version": "1.14.4",
+      "license": "GPL-3.0",
+      "method_count": 16,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "vless",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 58
+        },
+        {
+          "method_id": 2,
+          "method": "vmess",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 64
+        },
+        {
+          "method_id": 3,
+          "method": "trojan",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 58
+        },
+        {
+          "method_id": 4,
+          "method": "shadowsocks",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 60
+        },
+        {
+          "method_id": 5,
+          "method": "hysteria2",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 72
+        },
+        {
+          "method_id": 6,
+          "method": "hysteria",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 72
+        },
+        {
+          "method_id": 7,
+          "method": "tuic",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 70
+        },
+        {
+          "method_id": 8,
+          "method": "anytls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 58
+        },
+        {
+          "method_id": 9,
+          "method": "shadowtls",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 62
+        },
+        {
+          "method_id": 10,
+          "method": "ssh",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 58
+        },
+        {
+          "method_id": 11,
+          "method": "snell",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 58
+        },
+        {
+          "method_id": 12,
+          "method": "socks-http",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 13,
+          "method": "wireguard",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 60
+        },
+        {
+          "method_id": 14,
+          "method": "openvpn",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 74
+        },
+        {
+          "method_id": 15,
+          "method": "tun",
+          "layer": "L3",
+          "transport": "any",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 0
+        },
+        {
+          "method_id": 16,
+          "method": "tailscale",
+          "layer": "L3",
+          "transport": "udp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 60
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "hysteria",
+      "version": "2.14.0",
+      "license": "MIT",
+      "method_count": 2,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "hysteria2",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": 72
+        },
+        {
+          "method_id": 2,
+          "method": "salamander",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": 80
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "naive",
+      "version": "154.0.8037.49-5",
+      "license": "BSD-3-Clause",
+      "method_count": 1,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "naive-http2",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "waterwall",
+      "version": "1.6.0",
+      "license": "MPL-2.0",
+      "method_count": 18,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "quic",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "kcp",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "enet",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "reality",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 5,
+          "method": "trojan",
+          "layer": "L4",
+          "transport": "tcp+tls",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 6,
+          "method": "vless",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 7,
+          "method": "vmess",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 8,
+          "method": "wireguard",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 9,
+          "method": "rtmp",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 10,
+          "method": "gns",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 11,
+          "method": "bgp4",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 12,
+          "method": "http",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 13,
+          "method": "socks5",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 14,
+          "method": "fake-tcp",
+          "layer": "L4",
+          "transport": "raw-ip",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 15,
+          "method": "obfuscator",
+          "layer": "L4",
+          "transport": "udp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 16,
+          "method": "connection-fisher",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 17,
+          "method": "connection-stripe",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 18,
+          "method": "mux",
+          "layer": "L4",
+          "transport": "tcp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "easytier",
+      "version": "2.7.1",
+      "license": "LGPL-3.0",
+      "method_count": 1,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "easytier-mesh",
+          "layer": "L3",
+          "transport": "tcp|udp|wg|ws|wss|quic|faketcp|ring",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    },
+    {
+      "core": "udp2raw",
+      "version": "20230206.0",
+      "license": "MIT",
+      "method_count": 4,
+      "methods": [
+        {
+          "method_id": 1,
+          "method": "faketcp",
+          "layer": "L4",
+          "transport": "raw-ip",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 2,
+          "method": "easyfaketcp",
+          "layer": "L4",
+          "transport": "raw-ip",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 3,
+          "method": "udp-raw",
+          "layer": "L4",
+          "transport": "raw-ip",
+          "needs_port": true,
+          "userspace": true,
+          "overhead": null
+        },
+        {
+          "method_id": 4,
+          "method": "icmp",
+          "layer": "L4",
+          "transport": "icmp",
+          "needs_port": false,
+          "userspace": true,
+          "overhead": null
+        }
+      ],
+      "can_enable": false,
+      "block_reason": "roadmap turn + lab verification pending"
+    }
+  ]
+}
