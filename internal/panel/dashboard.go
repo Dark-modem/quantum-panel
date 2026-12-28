@@ -596,13 +596,37 @@ func trafficResultLocked() map[string]any {
 
 // ---- uptime: system + panel + frp service ----
 
-func uptimeInfo(frpSince string) map[string]any {
-	out := map[string]any{"system": nil, "panel": nil, "frp_since": nil}
-	if data, err := os.ReadFile("/proc/uptime"); err == nil {
-		if secs, err := strconv.ParseFloat(strings.Fields(string(data))[0], 64); err == nil {
-			out["system"] = int64(secs)
-		}
+// parseProcUptime parses the first field of /proc/uptime (seconds
+// since boot). Anything unparseable is unknown, never a fake zero.
+func parseProcUptime(data []byte) (int64, bool) {
+	fields := strings.Fields(string(data))
+	if len(fields) == 0 {
+		return 0, false
 	}
+	secs, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil || secs < 0 {
+		return 0, false
+	}
+	return int64(secs), true
+}
+
+// hostUptimeSeconds is the panel host's real uptime for the overview
+// host block (dashboard spec Q6: host and agent uptime shown
+// separately, each from its own datum). Null when /proc/uptime is
+// unavailable — never substituted with agent uptime.
+func hostUptimeSeconds() any {
+	data, err := os.ReadFile("/proc/uptime")
+	if err != nil {
+		return nil
+	}
+	if secs, ok := parseProcUptime(data); ok {
+		return secs
+	}
+	return nil
+}
+
+func uptimeInfo(frpSince string) map[string]any {
+	out := map[string]any{"system": hostUptimeSeconds(), "panel": nil, "frp_since": nil}
 	out["panel"] = int64(time.Since(panelStartedAt).Seconds())
 	if frpSince != "" {
 		out["frp_since"] = frpSince
@@ -726,6 +750,7 @@ func hostStats() map[string]any {
 		"load":     loadAvg(),
 		"cores":    runtime.NumCPU(),
 		"freq_ghz": cpuFreqGHz(),
+		"uptime_s": hostUptimeSeconds(),
 	}
 	if v, ok := mem["used"].(uint64); ok {
 		out["mem_used_mb"] = int64(v) / 1048576
