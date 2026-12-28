@@ -118,8 +118,11 @@ func uiAgentOnline(ag store.Agent) bool {
 // (BACKEND-45: the engines-catalog passthrough — the UI builds the wizard
 // fields against the agent's OWN schema; nil for engines the agent did
 // not publish a schema for).
-func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas map[string]json.RawMessage) []map[string]any {
-	rows, _ := h.AgentEngines(ag.ID)
+func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas map[string]json.RawMessage) ([]map[string]any, error) {
+	rows, err := h.AgentEngines(ag.ID)
+	if err != nil {
+		return nil, err
+	}
 	byEngine := map[string]store.AgentEngine{}
 	for _, row := range rows {
 		byEngine[row.Engine] = row
@@ -128,7 +131,11 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 	out := []map[string]any{}
 	// install jobs: the progress the store keeps, so a reload shows the same
 	// percentage instead of dropping straight back to «not installed»
-	jobs, _ := h.EngineInstallJobs(ag.ID)
+	jobs, err := h.EngineInstallJobs(ag.ID)
+	if err != nil {
+		return nil, err
+	}
+	var desiredErr error
 	add := func(engine string) {
 		if engine == "" || seen[engine] {
 			return
@@ -139,6 +146,8 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 		if _, has := byEngine[engine]; !has {
 			if d, err := h.AgentEngineDesired(ag.ID, engine); err == nil {
 				desired = d
+			} else if desiredErr == nil {
+				desiredErr = err
 			}
 		}
 		health := any(nil)
@@ -203,8 +212,11 @@ func (h uiStoreHandle) uiEngineList(ag store.Agent, v2Catalog []string, schemas 
 	for _, eng := range uiKnownEngines {
 		add(eng)
 	}
+	if desiredErr != nil {
+		return nil, desiredErr
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i]["engine"].(string) < out[j]["engine"].(string) })
-	return out
+	return out, nil
 }
 
 // uiCatalogOf returns the agent's reported engine catalog ids.
