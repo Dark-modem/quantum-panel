@@ -148,15 +148,15 @@ Pending copy exists (`setBtnLoading` shadowed, `app.js:117` vs
 
 | ID | Fix | Owner |
 |---|---|---|
-| SC1 | Add `tuNoVitals` pair from #200 §6; add a missing-key test so `L()` fallback can never ship raw | Frontend #1 |
-| SC2 | Wire #77 `state.*` copy (shared keys once) in all six sections; delete ad-hoc duplicates | Frontend #1 |
-| SC3 | Remove or define the 29 dead `data-i18n` + 1 dead aria keys; CI grep gate | Frontend #1 |
+| SC1 | Add `tuNoVitals` with the approved #200 §6 text; add a missing-key test so `L()` fallback can never ship raw | Frontend #1 (own sections) |
+| SC2 | Wire all 62 #77 `state.*` keys with their exact FA/EN text (shared keys once) in all six sections; delete ad-hoc duplicates | Frontend #1 + #2 (own sections) |
+| SC3 | Remove the 29 dead `data-i18n` + 1 dead aria keys only after proof of no use, with a test; CI grep gate | Frontend #1 + #2 (own sections) |
 | SC4 | Apply #200 Q2/Q5/Q6 dashboard labels + keyed Live/Paused + range accessible names | Frontend #2 |
 | SC5 | FA phrases for `x038` and `carrier_switch_confirm` (template-aware), or key them properly | Frontend #2 |
 | SC6 | Stop raw backend text in error copy (`feedback.*`/`state.*` mapping, #154) | Frontend #1 + Backend |
 | SC7 | Prune 72 unreferenced `TXT` keys or document dynamic use; same for missing `tr()` keys | Frontend #2 |
 | SC8 | Global numeral/date/unit helper + `<bdi>` audit (Q4/R14), FA Jalali / EN Gregorian explicit locale | Frontend #1 |
-| SC9 | One copy system decision: keyed dictionary everywhere, phrase pass as fallback only, recorded by manager | Manager verdict |
+| SC9 | **Decided 2026-12-28 (manager verdict, §7): one copy system only** — the #77 `state.*` keys with their exact FA/EN text are the single source for state copy; no parallel system, no synonym key, no new hardcoded state text | Frontend #1 + #2 (own sections); UI/UX owns text + acceptance |
 
 ## 6. QA plan (real execution, not claimed here)
 
@@ -166,8 +166,34 @@ for dead/missing keys in CI; raw-key scan of rendered DOM in both
 languages; numeral/date/bidi cases from #200 §4 on device. Until
 then: screenshots **0/108**, no sign-off.
 
-## 7. Dependency / order
+## 7. Manager verdict on SC9 (2026-12-28)
+
+Recorded verbatim in substance from the senior manager's verdict of
+2026-12-28: **there is only one copy system.** The approved #77
+`state.*` keys and that document's exact FA/EN text are the single
+source for state copy. No parallel system, no synonym key and no
+new hardcoded state text may be created.
+
+Implementation must therefore:
+
+1. wire the same 62 #77 keys into the code (SC2);
+2. add `tuNoVitals` with the approved #200 text (SC1);
+3. remove the 29 dead keys only after proof of no use, with a test
+   (SC3).
+
+The verdict is recorded in the SC1–SC9 queue above and returned to
+the owners: execution belongs to Frontend #1 for their sections and
+Frontend #2 for their sections; UI/UX (Quantum UI Lead — UI/UX)
+remains owner of the text and of acceptance. Quality first, speed
+second; all 10 team rules stand. This verdict is a decision, not
+implementation: until the wiring ships and is re-measured, the
+tallies in §2–§4 stand unchanged and screenshots remain **0/108**
+with no sign-off.
+
+## 8. Dependency / order
 
 No hard dependency. Independent; preferably before Frontend state-
-widget migration so SC1–SC4 are in scope from the start. SC9 needs
-a manager verdict before Frontend picks a single system.
+widget migration so SC1–SC4 are in scope from the start. SC9 is
+decided (§7), so Frontend builds against the single #77 system
+from the start; no further verdict is needed for copy-system
+choice.
