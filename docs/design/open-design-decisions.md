@@ -305,24 +305,22 @@ status mapping (C2) stands either way.
 
 | ID | Verdict | Date | Decided by | Specs updated |
 |---|---|---|---|---|
-| D1 | (a) no bulk actions in phase 2 | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D2 | (c) Backend owns pending transition, no UI threshold | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D3 | (c) stale style, limit from Backend/QA evidence | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D4 | (a) fixed order, no sorting | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D1 | (a) no bulk actions in phase 2 | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D2 | (c) Backend owns pending transition, no UI threshold | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D3 | (c) stale style, limit from Backend/QA evidence | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D4 | (a) fixed order, no sorting | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
 | D5 | amended by DD1 (option B): inline-end detail drawer, no separate page; dialog only for confirmation/bounded forms | 2026-12-28 | senior manager | #305 detail drawer UX, #309 agents spec; this PR aligns this log |
-| D6 | (a) force-directed, cap via large-topology fixture | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D7 | (a) wizard-only weight editing | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D8 | (a) no topology templates | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D9 | (b) start/stop in overflow only if Backend semantics exist | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D10 | (a) fixed 7d/30d windows | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D11 | (b) uninstall non-ctunnel cores only, danger confirmation | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D12 | (b) fixed cadence + stale style, values from Backend evidence | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D6 | (a) force-directed, cap via large-topology fixture | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D7 | (a) wizard-only weight editing | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D8 | (a) no topology templates | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D9 | (b) start/stop in overflow only if Backend semantics exist | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D10 | (a) fixed 7d/30d windows | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D11 | (b) uninstall non-ctunnel cores only, danger confirmation | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D12 | (b) fixed cadence + stale style, values from Backend evidence | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
 
-The owning spec sections (#83, #84, #89, #93) still carry
-their "until decided" wording because those PRs are unmerged;
-they are updated when they merge or in a follow-up PR, so
-this list and the specs never disagree once landed. Until
-then, the verdicts above govern and the recommendations are
+The owning section specs record these verdicts on merged
+`dev` (#150 agents/topologies, #151 tunnels/cores-benchmark);
+the verdicts above govern and the recommendations are
 superseded by them. D5 was later amended by DD1 (option B,
 inline-end drawer) as recorded in §D5 and the log above;
 the evidence conditions in D3, D9, D11, and D12 stand.
