@@ -10,22 +10,23 @@ re-audit the panel and it claims no new progress.
 
 | Source | Count |
 |---|---|
-| Carried unresolved from #75, re-measured in visual-review-delta-2 (#152, merged): 13 partial + 14 open | 27 |
+| Carried unresolved from #75, re-measured in visual-review-delta-3 (#196, pending): 14 partial + 12 open | 26 |
 | New phase-2 standard gaps enumerated below (Q01–Q28), deduplicated against F01–F28 | 28 |
-| **Queue 2 denominator** | **55** |
+| **Queue 2 denominator** | **54** |
 
-Closed and excluded: F05 only (1 of 28). Criteria behind the
-carried items stand at 7 pass / 41 partial / 11 fail of 59 (#152);
-this document does not re-score them.
+Closed and excluded: F05 and F17 (2 of 28). Criteria behind the
+carried items stand at 7 pass / 41 partial / 11 fail of 59,
+unchanged in delta-3 (#196, pending); this document does not
+re-score them.
 
 Base: `dev` verified live at `4208e0c` (merge of #155) when this
-queue was written; #152 is merged. Panel code merged after the
-#152 measurement (for example #164 tunnels empty-state
-announcements and #169 dashboard G16–G18/G9) is **not** credited
-here: no carried item is closed or upgraded on merge titles
-alone. A delta-3 re-measurement against fresh code is required
-before any F-item changes state. That is deliberate — no invented
-progress.
+queue was written, updated with delta-3 evidence from #196
+(pending, base `97f84ab`): the original 28-item queue now stands
+at 2 closed / 14 partial / 12 open. F17 closed (range-aware chart
+axis labels) and F24 moved open to partial (legend targets at the
+32/44px floor, range segment still 30px). Only merged panel code
+was credited in delta-3; no open PR is counted here. That is
+deliberate — no invented progress.
 
 Dedupe rule: a Q-item exists only where a phase-2 standard
 requires work that no F-item already names. Where a standard
@@ -40,11 +41,11 @@ search/filter/toolbar #148, empty/error #154. Section specs
 bound the work; no new decision, threshold, or capability is
 introduced here.
 
-## Carried items (27): F01–F28 minus closed F05
+## Carried items (26): F01–F28 minus closed F05 and F17
 
-State and wording are #152's; owner is #75's. Wave is queue 2's.
+State is delta-3's (#196, pending); owner is #75's. Wave is queue 2's.
 
-| ID | Item | State (#152) | Owner | Wave |
+| ID | Item | State (delta-3) | Owner | Wave |
 |---|---|---|---|---|
 | F01 | Single modal system + inline validation | open | Frontend #1 | 1 |
 | F02 | Tunnels single list surface, legacy removed | open | Frontend #2 | 2 |
@@ -61,21 +62,22 @@ State and wording are #152's; owner is #75's. Wave is queue 2's.
 | F14 | Topologies hero/wizard/error shared patterns | partial | Frontend #2 | 4 |
 | F15 | Cores shared shell/badge/rows | partial | Frontend #2 | 4 |
 | F16 | Benchmark wizard on the one wizard pattern | open | Frontend #2 | 4 |
-| F17 | Chart axis labels per range + tooltip date | open | Frontend #1 | 4 |
 | F18 | Range filter shared pattern + name chain | partial | Frontend #1 | 4 |
 | F19 | Shared table alignment contract | partial | Frontend #1 | 3 |
 | F20 | Shell literals + heading structure | partial | Frontend #1 | 3 |
 | F21 | RTL/bidi/ellipsis audit, five sections remain | partial | Frontend #2 | 4 |
 | F22 | Cores grid breakpoints + install guard | open | Frontend #2 | 4 |
 | F23 | Tunnels disabled actions with reason | open | Frontend #2 | 5 |
-| F24 | Modal/KPI/touch polish (32px floor) | open | Frontend #1 | 5 |
+| F24 | Modal/KPI/touch polish (32px floor) | partial | Frontend #1 | 5 |
 | F25 | Badge colour discipline (`--gold`/`--sc`) | open | Frontend #1 | 5 |
 | F26 | Keyboard pass: trap/Esc/listbox verified | partial | Frontend #1 | 5 |
 | F27 | Reduced motion/transparency/contrast | partial | Frontend #1 | 5 |
 | F28 | Screenshot sign-off set, first real run | open | Frontend #1 | 6 |
 
-Carried accounting: 13 partial (F06, F10–F15, F18–F21, F26, F27)
-+ 14 open (F01–F04, F07–F09, F16, F17, F22–F25, F28) = 27.
+Carried accounting: 14 partial (F06, F10–F15, F18–F21, F24, F26,
+F27) + 12 open (F01–F04, F07–F09, F16, F22, F23, F25, F28) = 26.
+Owners across the full queue: Frontend #1 32, Frontend #2 14,
+shared Frontend #1 + #2 8; 32 + 14 + 8 = 54.
 
 ## New phase-2 gaps (28): Q01–Q28
 
@@ -130,10 +132,10 @@ unless the senior manager batches otherwise.
 | 1 — foundations/shells | F01, F07, F08, F10, F11; Q01, Q03, Q05, Q07, Q08, Q09, Q10, Q11, Q13, Q16, Q17, Q19, Q21, Q22, Q24, Q26, Q28 | 22 |
 | 2 — P0 sections + adoption | F02, F03, F04, F06; Q02, Q04, Q06, Q14, Q15, Q18, Q20, Q23, Q25, Q27 | 14 |
 | 3 — tables/KPI/states/shell | F09, F12, F13, F19, F20; Q12 | 6 |
-| 4 — section completion | F14, F15, F16, F17, F18, F21, F22 | 7 |
+| 4 — section completion | F14, F15, F16, F18, F21, F22 | 6 |
 | 5 — polish/keyboard | F23, F24, F25, F26, F27 | 5 |
 | 6 — sign-off | F28 | 1 |
-| **Total** | | **55** |
+| **Total** | | **54** |
 
 Order notes: Q16 (danger-focus) and F10/Q22 (pending helper)
 are the cheapest safety fixes and go first inside wave 1.
@@ -160,7 +162,7 @@ before numbers or controls ship.
   languages; no raw backend text rendered.
 - Keyboard and focus behaviour verified by QA for interactive
   items (F26 scope); no WCAG claim until #106 §10 tests run.
-- An item closes only in a delta re-measurement (delta-3 onward)
+- An item closes only in a delta re-measurement (delta-4 onward)
   or by QA + UI/UX acceptance recorded against its ID; merge
   alone does not close it.
 
@@ -168,5 +170,5 @@ before numbers or controls ship.
 
 Real screenshots (0/108), keyboard/AT passes, 375px RTL
 rendering, touch-target measurement, and badge-discipline
-populated shots remain outstanding exactly as #152 recorded.
+populated shots remain outstanding exactly as delta-3 recorded.
 This queue adds no test evidence; it only orders the work.
