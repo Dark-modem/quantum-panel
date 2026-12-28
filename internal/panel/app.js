@@ -114,11 +114,6 @@ function stateError(msg, actionKey, compact) {
     + '</div>';
 }
 // Shared button loading + form error wiring (gap review G9/G11).
-function setBtnLoading(btn, on) {
-  if (!btn) return;
-  if (on) { btn.dataset.w = btn.offsetWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
-  else { btn.removeAttribute('aria-busy'); btn.disabled = false; btn.style.minWidth = ''; }
-}
 function setFieldError(input, msg) {
   if (!input) return;
   const id = (input.id || 'field') + '-error';
@@ -257,7 +252,7 @@ function entConfirm(title, body, confirmYes) {
     $('entModalYes').textContent = confirmYes || 'Confirm';
     const release = trapModal(ov, () => done(false));
     ov.hidden = false;
-    $('entModalYes').focus();
+    $('entModalNo').focus();
     const done = v => {
       ov.hidden = true;
       release();
@@ -1544,10 +1539,12 @@ function setBtnLoading(btn, isLoading, loadingText) {
   if (isLoading) {
     if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
     btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
     btn.classList.add('is-loading');
     btn.innerHTML = '<span class="ent-spinner"></span> ' + (loadingText || 'Working…');
   } else {
     btn.disabled = false;
+    btn.removeAttribute('aria-busy');
     btn.classList.remove('is-loading');
     if (btn.dataset.origHtml) {
       btn.innerHTML = btn.dataset.origHtml;
@@ -7978,12 +7975,7 @@ if ($('wdSaveRestartSchedBtn')) {
 
 if ($('wdRestartTunnelNowBtn')) {
   $('wdRestartTunnelNowBtn').onclick = async () => {
-    const ok = await entConfirm({
-      title: 'Restart Tunnel Services?',
-      body: 'This will perform a graceful soft-restart of GRE interface and FRP/Backhaul relay services. The web panel will stay online.',
-      yesText: 'Restart Tunnel',
-      noText: 'Cancel'
-    });
+    const ok = await entConfirm('Restart Tunnel Services?', 'This will perform a graceful soft-restart of GRE interface and FRP/Backhaul relay services. The web panel will stay online.', 'Restart Tunnel');
     if (!ok) return;
     setBtnLoading($('wdRestartTunnelNowBtn'), true, 'Restarting…');
     try {
