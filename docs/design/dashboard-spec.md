@@ -39,7 +39,7 @@ no search/filter toolbar (nothing to filter), no modal or form on
 this section (modal/form standards apply only if a future action is
 added by manager verdict), and no new metric, threshold, or cadence
 invented by UI/UX — every number below is either already rendered by
-code on `dev` or marked Backend-owned (§10).
+code on `dev` or marked Backend-owned (§10 decision log).
 
 ## 2. Current evidence (audit on `dev` `4208e0c`)
 
@@ -131,7 +131,8 @@ one exception and must look like a link, not a card-wide target.
 - **Donut summary** (6–7): legend pills with counts plus donut with
   centre `online / total` (agents) or `up / total` (tunnels).
   Tunnels "Disabled" today is `total − up` (`app.js:12452`), which
-  silently folds every non-up state into one word; §10 Q3.
+  silently folds every non-up state into one word; §10 Q3 verdict:
+  Backend evidence first, no definitive word until then.
 - **Split + mini chart** (8): two side counts plus sampled bar
   history (≤360 samples kept client-side, `app.js:12668`).
 - **Chart card** (9): title/subtitle, Live/Paused badge, range
@@ -176,8 +177,10 @@ grid today (the legacy `dashChecked` is in deprecated markup,
 `index.html:1849`). Per D3(c)/D12(b) — stale **style**, never
 suppression, exact limit from Backend/QA evidence, timestamp
 required — the dashboard must show when its data was last
-successfully fetched once Backend confirms which timestamp is
-authoritative (§10 Q1); UI/UX sets no staleness threshold.
+successfully fetched from the Backend last-success timestamp per
+source (§10 Q1 verdict), with the stale limit set only from QA
+evidence; UI/UX sets no staleness threshold and none is invented
+until that evidence exists.
 
 ## 6. States
 
@@ -209,7 +212,8 @@ are inline.
   alerts failure degrades only health to Unknown
   (`app.js:12386-12388`); overview failure keeps last values
   (`app.js:12461`); connection sampling failure is silent today
-  (`app.js:12669`) and must at minimum mark the card stale (§10 Q1).
+  (`app.js:12669`) and must at minimum mark the card stale (§10 Q1
+  verdict: per-source last-success timestamp, QA-evidenced limit).
 - **Refreshing/pending**: polls never blank current values
   (`state.dashboard.pending.*`); the Live badge shows Paused when
   the tab is hidden (`app.js:8921-8923`). No spinner replaces data.
@@ -227,9 +231,11 @@ pass (`index.html:1651-1655`, R5), retire the dead `dash_trf_total`
 key, and route times through one numeral/date helper with explicit
 locale (R14) — today `toLocaleTimeString` is locale-less in the
 legacy path (`app.js:3537`) while chart axis dates pass the
-document language (`app.js:12506`). Numeral policy itself is an
-open decision (§10 Q4); until decided, do not mix digit sets
-within one card. FA labels are longer: no `nowrap` value may clip
+document language (`app.js:12506`). Numeral/date policy is decided
+(§10 Q4 verdict): FA text with Latin technical values inside
+`<bdi>`, FA dates Jalali and EN dates Gregorian, explicit locale
+through the one global helper (R14) with bidi tests; do not mix
+digit sets within one card. FA labels are longer: no `nowrap` value may clip
 at 375px (PR #184 C8 partial).
 
 ## 8. Light / dark and tokens
@@ -269,37 +275,48 @@ animation (`enterprise.css:508`, motion standard #113). Real
 screen-reader, keyboard, and 200%-zoom testing is QA-owned; none
 is claimed here.
 
-## 10. Open questions (explicit, not decided here)
+## 10. Decision log — manager verdicts Q1–Q6 (2026-12-28)
 
-- **Q1 (Backend)**: authoritative last-success timestamp per data
-  source, and the staleness limit for the D3/D12 stale style.
-  Until answered: banner labelling only, no invented threshold.
-- **Q2 (manager)**: card 8 — rename to what it counts (online
-  agents by role) or supply real per-side connection data?
-  UI/UX recommendation: rename now, real data later; no decision
-  taken here.
-- **Q3 (Backend/manager)**: tunnels card — is `total − up`
-  honestly "Disabled", or are degraded/down states folded in?
-  Wording follows the #139 vocabulary once Backend states the
-  semantics; PR #177 (pending) aligns the other specs.
-- **Q4 (manager)**: numeral/date/unit policy for FA (Latin vs
-  Persian digits) — PR #184 R14; dashboard adopts the global
-  helper once decided.
-- **Q5 (manager)**: traffic card title — "rate" wording in FA/EN
-  to replace the dead `dash_trf_total`, and whether cumulative
-  totals return as a separate datum (Backend evidence first).
-- **Q6 (Backend)**: health "Uptime" scope — label it agent uptime
-  or provide host uptime; UI/UX will not relabel without the
-  datum's owner confirming.
+Decided by the senior manager; recorded here exactly. A verdict is
+not implementation: nothing below claims code, data, or a threshold
+exists today.
+
+- **Q1 — decided (Backend/QA evidence)**: Backend provides a
+  last-success timestamp per data source; the staleness limit for
+  the D3/D12 stale style is set only from QA evidence. Until then:
+  banner labelling only, no invented threshold.
+- **Q2 — decided, staged**: card 8 is renamed now to what it counts
+  — online agents by role. Real per-side connection data comes
+  later, only with a Backend definition of "active connection".
+- **Q3 — decided, evidence first**: Backend states the semantics of
+  `total − up` on the tunnels card. If the remainder is only
+  disabled, the word stays; if degraded/down are folded in, the
+  label changes to the #139 vocabulary or the statuses are split
+  in full. No definitive word is claimed until that evidence
+  exists; PR #177 (pending) aligns the other specs.
+- **Q4 — decided**: FA text with Latin technical values inside
+  `<bdi>`; FA dates Jalali, EN dates Gregorian, explicit locale;
+  one global numeral/date helper (PR #184 R14) with bidi tests.
+  The dashboard adopts that helper; it does not fork its own.
+- **Q5 — decided, immediate**: traffic card title is rate wording
+  ("Traffic rate" / «نرخ ترافیک») with the per-second unit, and the
+  dead `dash_trf_total` key is removed. Cumulative totals return
+  only as a separate datum with real Backend data.
+- **Q6 — decided, immediate**: health uptime is labelled agent
+  uptime («آپتایم ایجنت»). Showing agent and host uptime separately
+  happens only with real host-uptime data from Backend.
 
 ## 11. Migration order and owners
 
 1. Frontend #1: token/literal cleanup (G7/G8, R7), skeleton and
    error-banner shells (G2/G3), heading structure with shell (G14).
-2. Frontend #2: card adoption — labels Q2/Q5/Q6 once decided, keyed
+2. Frontend #2: card adoption — Q2 rename (online agents by role),
+   Q5 rate title + dead-key removal, Q6 agent-uptime label, keyed
    Live/range copy (R5), per-widget retry, chart text alternative.
-3. Frontend #1: numeral/date helper (R14) after Q4; stale style
-   after Q1 evidence.
+   Q3 wording only after Backend semantics evidence.
+3. Frontend #1: global numeral/date helper (R14) per Q4 verdict
+   with bidi tests; stale style only after Q1 Backend timestamps
+   and QA-evidenced limit.
 4. QA: screenshot matrix for dashboard states × 1440/1024/768/375
    × FA/EN × light/dark from the #71 pack; UI/UX sign-off only
    after real shots exist (today 0/108).
@@ -312,7 +329,7 @@ QA); this spec itself passes none of them.
 Layout/data (6): A1 9 cards, DOM order, no reorder; A2 no invented
 metric/threshold/cadence; A3 missing ≠ 0, rate needs 2 samples;
 A4 denominator shown with counts; A5 card 8 label matches datum
-(Q2); A6 uptime scope labelled (Q6).
+(Q2 verdict); A6 agent-uptime label (Q6 verdict).
 States (6): A7 first-load skeleton, no bare `—`; A8 not-set-up
 empty with Setup action; A9 chart empty ≠ chart error; A10 error
 banner + last values labelled stale, no raw backend text; A11
@@ -320,7 +337,7 @@ partial failure degrades one card only; A12 poll never blanks
 values, Live/Paused honest.
 Language/theme (6): A13 FA RTL + EN LTR, `<bdi>` values, logical
 properties; A14 Live/range copy keyed, dead key retired; A15 one
-numeral policy per card (Q4); A16 token-only colour, grep clean;
+numeral/date policy per Q4 verdict; A16 token-only colour, grep clean;
 A17 text pairs ≥4.5:1 both themes incl. tooltip; A18 theme switch
 keeps range/legend state.
 Responsive/a11y (6): A19 1440/1024/768/375 no h-scroll, no hidden
@@ -331,8 +348,9 @@ honoured, focus visible.
 
 ## 13. Sign-off
 
-UI/UX sign-off requires: A1–A24 evidenced, Q1–Q6 answered or
-explicitly deferred by the manager, and real dashboard screenshots
+UI/UX sign-off requires: A1–A24 evidenced, the Q1–Q6 verdicts
+(§10) implemented with their Backend/QA evidence conditions met,
+and real dashboard screenshots
 in the #71 matrix (FA/EN × light/dark). Until then this section is
 **specified, not signed off** — the same status the other five
 sections carry.
