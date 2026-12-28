@@ -38,6 +38,8 @@ type carrierMetric struct {
 }
 
 type benchmarkReport struct {
+	ContractVersion int             `json:"contract_version,omitempty"`
+	DataState       string          `json:"data_state,omitempty"`
 	Timestamp       string          `json:"timestamp"`
 	DurationSec     float64         `json:"duration_sec"`
 	TargetHost      string          `json:"target_host,omitempty"`
@@ -759,13 +761,26 @@ func applyBenchmarkCarrier(target string) (string, error) {
 	return detail, nil
 }
 
-// GET /api/benchmark
+// GET /api/benchmark is a side-effect-free read: it returns the saved
+// report, or an explicit empty state when no benchmark has run yet. It
+// never runs probes; POST /api/benchmark/run is the only way to measure.
 func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 	rep := loadSavedBenchmarkReport()
 	if rep == nil {
-		rep = runCarrierBenchmark()
+		writeJSON(w, benchmarkReport{
+			ContractVersion: 1,
+			DataState:       "empty",
+			Metrics:         []carrierMetric{},
+		})
+		return
 	}
-	writeJSON(w, rep)
+	out := *rep
+	out.ContractVersion = 1
+	out.DataState = "ready"
+	if out.Metrics == nil {
+		out.Metrics = []carrierMetric{}
+	}
+	writeJSON(w, out)
 }
 
 // POST /api/benchmark/run
