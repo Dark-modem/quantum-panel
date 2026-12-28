@@ -192,7 +192,7 @@ def main():
         shots.append("02-mesh-desktop.png")
 
         tab_expect = {
-            "magt": ("Agents", "ایجنت‌ها"),
+            "magt": ("No agents connected yet", "هنوز ایجنتی وصل نشده", "Add agent", "افزودن ایجنت"),
             "mtun": "drak-hz",
             "malert": "Alerts",
             "mbill": "Billing",
