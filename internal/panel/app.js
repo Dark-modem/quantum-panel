@@ -12122,19 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-tcbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
-    '.mtb-search{position:relative;display:flex;align-items:center;flex:1;min-width:180px;max-width:340px}',
-    '.mtb-search svg{position:absolute;inset-inline-start:10px;width:15px;height:15px;fill:none;stroke:var(--tx2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}',
-    '.mtb-search .quantum-input{width:100%;padding-inline-start:32px}',
-    '.mtb-agcount{margin-inline-start:4px;flex:none}',
-    '.mtb-filters{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto;align-items:center}',
-    '.mtb-fcdd{min-width:0}',
-    '.mtb-fcdd .mtb-cdd-btn{min-height:32px;padding:4px 10px;gap:6px;font-size:12.5px}',
-    '.mtb-fcdd .mtb-cdd-btn.on{color:var(--ac);border-color:var(--ac-b30)}',
-    '.mtb-fcdd .mtb-cdd-pop{inset-inline-end:0;inset-inline-start:auto;min-width:150px;max-height:200px}',
-    '.mtb-fclear{width:28px;height:28px;border-radius:8px;border:1px solid var(--ln);background:var(--sunk);color:var(--tx2);cursor:pointer;font-size:13px;padding:0;flex:none}',
-    '.mtb-fclear:hover{color:var(--er);border-color:color-mix(in srgb, var(--er) 40%, transparent)}',
-    '.mtb-fico{display:inline-flex;color:var(--tx2);flex:none}',
     '.mtb-bc{display:inline-flex;align-items:center;gap:8px}',
     '.mtb-bc-link{color:var(--ac);text-decoration:none;font-weight:600;cursor:pointer}',
     '.mtb-bc-link:hover{text-decoration:none;background:color-mix(in srgb, var(--ac) 13%, transparent);border-radius:7px}',
