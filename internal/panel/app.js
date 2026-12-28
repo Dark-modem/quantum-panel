@@ -11069,7 +11069,7 @@ function renderClusterUI(d) {
 function clRenderPools(pools, links) {
   const box = $('clPools');
   if (!pools.length) {
-    box.innerHTML = `<div class="ent-empty">${esc(tr('', 'No pools yet. Add a foreign server in Setup, press New Pool on its port (for example 443), then add more foreign servers in Setup with the same port: they join the pool by themselves.'))}</div>`;
+    box.innerHTML = `<div class="ent-empty" role="status">${esc(tr('', 'No pools yet. Add a foreign server in Setup, press New Pool on its port (for example 443), then add more foreign servers in Setup with the same port: they join the pool by themselves.'))}</div>`;
     return;
   }
   box.innerHTML = pools.map(p => clPoolCard(p, links)).join('');
@@ -11140,7 +11140,7 @@ function clPoolCard(p, links) {
     <div class="ent-help u-m-0">${esc(tr('', CL_MODE[p.mode] || ''))}${p.check ? ' ' + esc(tr('', 'Service check every')) + ' ' + (p.check_every || 3) + ' s.' : ''}${p.mode === 'failover' && p.no_failback ? ' ' + esc(tr('', 'Failback is manual.')) : ''}</div>
     <div class="cl-bar" role="img" aria-label="${esc(tr('', 'Where new connections go'))}">${bar}</div>
     ${rows ? `<div class="ent-tbl-wrap"><table class="ent-tbl"><thead><tr><th>${esc(tr('', 'Foreign Server'))}</th><th>${esc(tr('', 'Health'))}</th><th class="num">${esc(tr('', 'Connections'))}</th><th class="num">${esc(tr('', 'Latency'))}</th><th class="num">${esc(tr('', 'Share'))}</th>${cfgCol ? `<th>${esc(tr('', cfgCol === 'weight' ? 'Weight' : 'Priority'))}</th>` : ''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<div class="ent-empty">${esc(tr('', 'No foreign server in this pool yet.'))}</div>`}
+      : `<div class="ent-empty" role="status">${esc(tr('', 'No foreign server in this pool yet.'))}</div>`}
     ${addSel}
   </div>`;
 }
@@ -11229,7 +11229,7 @@ function clPoolOpen(port, proto) {
   $('clPoolFailback').value = p && p.no_failback ? 'manual' : 'auto';
   const byLink = new Map((p ? p.members : []).map(m => [m.link, m]));
   $('clPoolMembers').innerHTML = links.length ? links.map((l, i) => clPoolMemberRow(l, byLink.get(l.id) || { link: l.id, weight: 1, priority: i }, byLink.has(l.id))).join('')
-    : `<div class="ent-empty">${esc(tr('', 'No tunnels on this server yet: add the foreign servers in Setup first.'))}</div>`;
+    : `<div class="ent-empty" role="status">${esc(tr('', 'No tunnels on this server yet: add the foreign servers in Setup first.'))}</div>`;
   clPoolModeHelp();
   modalShow($('clPoolModal'), clPoolClose);
   setTimeout(() => $('clPoolPort').focus(), 30);
@@ -11338,7 +11338,7 @@ function clRenderLinks(links) {
       : `<span class="u-mono">${esc((l.ports || []).join(', ') || '—')}</span>`;
     return `<tr><td><b>${esc(l.name)}</b><div class="u-hint-12">${esc(l.id === 0 ? tr('', 'main tunnel') : tr('', 'peer') + ' ' + l.id)} · ${esc(l.engine)}</div></td>
       <td class="mono">${esc(l.remote || '—')}</td><td class="cl-wrap">${health}</td><td class="num">${clMs(l.latency_ms)}</td><td>${ports}</td></tr>`;
-  }).join('') : `<tr><td colspan="5"><div class="ent-empty">${esc(tr('', 'No tunnels on this server yet. Pools are made of the tunnels to your foreign servers (Setup).'))}</div></td></tr>`;
+  }).join('') : `<tr><td colspan="5"><div class="ent-empty" role="status">${esc(tr('', 'No tunnels on this server yet. Pools are made of the tunnels to your foreign servers (Setup).'))}</div></td></tr>`;
 }
 
 // ---- Iran hubs ----
@@ -11347,7 +11347,7 @@ function clRenderHubs(hubs, d) {
   $('clHubForward').checked = !!d.hub_forward;
   const box = $('clHubs');
   if (!hubs.length) {
-    box.innerHTML = `<div class="ent-empty">${esc(tr('', 'No other Iran hub is linked. Show Join Code here and paste it on the other Iran server.'))}</div>`;
+    box.innerHTML = `<div class="ent-empty" role="status">${esc(tr('', 'No other Iran hub is linked. Show Join Code here and paste it on the other Iran server.'))}</div>`;
     return;
   }
   const rows = hubs.map(h => {
@@ -11793,7 +11793,7 @@ function clInsLive(key, d) {
       return `<button type="button" class="cl-row-btn" onclick="clSelect(${jsArg('member:' + a + ':' + m.link)})">
         <span><b>${esc(s.name || 'link ' + m.link)}</b>${tags}<br>${h}</span>
         <span class="u-mono u-ta-r">${s.share ? Math.round(s.share * 100) + '%' : '—'}<br><span class="u-hint-12">${s.conns != null && s.conns >= 0 ? s.conns + ' ' + esc(tr('', 'conn')) : ''}</span></span></button>`;
-    }).join('') || `<div class="ent-empty">${esc(tr('', 'No foreign server in this pool yet.'))}</div>`;
+    }).join('') || `<div class="ent-empty" role="status">${esc(tr('', 'No foreign server in this pool yet.'))}</div>`;
     return `<div class="u-flex u-gap-8 u-ai-c u-wrap"><span class="badge ${st[0]}">${esc(tr('', st[1]))}</span><span class="u-hint-12">${esc(tr('', 'Click a server to change its settings in this pool.'))}</span></div>
       <div class="cl-ins-list">${rows}</div>`;
   }
@@ -11917,7 +11917,7 @@ function clInsForm(key, d) {
         <span class="ent-label">${esc(tr('', 'Pools'))}</span>
         ${pools.map(p => { const s = (p.member_status || []).find(x => x.link === l.id) || {};
           return `<button type="button" class="cl-row-btn" onclick="clSelect(${jsArg('member:' + clPoolKey(p) + ':' + l.id)})"><span><b>${p.port}</b> ${esc(CL_PROTO[p.proto] || p.proto)} · ${esc(tr('', CL_MODE_NAME[p.mode] || p.mode))}</span><span class="u-mono">${s.share ? Math.round(s.share * 100) + '%' : '—'}</span></button>`; }).join('')
-          || `<div class="ent-empty">${esc(tr('', 'Not in any pool: it listens on its own public ports.'))}</div>`}
+          || `<div class="ent-empty" role="status">${esc(tr('', 'Not in any pool: it listens on its own public ports.'))}</div>`}
         ${others.length ? `<select class="quantum-input" aria-label="${esc(tr('', 'Add to a pool'))}" onchange="clInsAddToPool(${l.id},this.value)">
           <option value="">${esc(tr('', 'Add to a pool…'))}</option>${others.map(p => `<option value="${esc(clPoolKey(p))}">${p.port} ${esc(CL_PROTO[p.proto] || p.proto)}${p.name ? ' · ' + esc(p.name) : ''}</option>`).join('')}</select>` : ''}
         <div class="ent-help u-m-0">${esc(tr('', 'The tunnel itself (ports, transport, token) is edited in the Tunnel tab.'))}</div>
@@ -12087,7 +12087,7 @@ async function clInsDnsSave(test) {
 
 function clRenderEvents(evs) {
   $('clEvents').innerHTML = evs.length ? evs.map(e => `<li class="cl-ev ${esc(e.level)}"><i></i><time class="u-mono">${esc(e.at)}</time><span>${esc(e.text)}</span></li>`).join('')
-    : `<li class="ent-empty">${esc(tr('', 'No events yet. Failovers, servers going down and up, and changes show up here.'))}</li>`;
+    : `<li class="ent-empty" role="status">${esc(tr('', 'No events yet. Failovers, servers going down and up, and changes show up here.'))}</li>`;
 }
 
 window.loadClusterStatus = loadClusterStatus;
@@ -13061,7 +13061,7 @@ function coresPickerOpen(engine) {
       '<b>' + esc(a.name) + '</b><span class="cores-pick-role">' + esc(role) + '</span>' +
       '<span class="cores-pick-state ' + kind + '">' + esc(state) + '</span>' +
       '<span class="cores-pick-trail">' + trail + '</span></label>';
-  }).join('') || '<div class="ent-empty"><b>' + esc(tr('', 'No agents enrolled yet')) + '</b></div>';
+  }).join('') || '<div class="ent-empty" role="status"><b>' + esc(tr('', 'No agents enrolled yet')) + '</b></div>';
   let ov = document.getElementById('coresPickModal');
   if (!ov) {
     ov = document.createElement('div');
