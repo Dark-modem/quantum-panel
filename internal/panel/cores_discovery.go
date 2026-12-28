@@ -220,6 +220,25 @@ func coresReleaseCheckedAt() time.Time {
 	return coresRelAt
 }
 
+// coresFeedStaleAfter is the documented staleness threshold for the
+// cores feed: it matches the 10-minute success cache TTL in
+// fetchCoresReleasesCached, so data older than this is past the cache
+// contract and the next request would refetch. Exposed on the wire as
+// stale_after_seconds so clients need not hard-code it.
+const coresFeedStaleAfter = 10 * time.Minute
+
+// coresCheckedStaleness derives the additive staleness fields from a
+// successful checked_at: age in whole seconds (clamped at 0 for clock
+// skew) and whether that age exceeds coresFeedStaleAfter. Pure, so the
+// contract is testable without waiting out the cache TTL.
+func coresCheckedStaleness(checkedAt, now time.Time) (ageSeconds int64, stale bool) {
+	age := now.Sub(checkedAt)
+	if age < 0 {
+		age = 0
+	}
+	return int64(age / time.Second), age > coresFeedStaleAfter
+}
+
 // coreAssetView is the wire shape of one discovered release asset
 // (§2.22): the tar.gz artifacts only. os/arch parse out of the name and
 // are null when the name does not carry them (honest unknown — the UI
@@ -399,7 +418,15 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 		resp["error_code"] = "E-UPDATE-01"
 		resp["hint"] = errCatalog["E-UPDATE-01"].Hint
 	} else if t := coresReleaseCheckedAt(); !t.IsZero() {
+		// checked_at stays success-only; the staleness fields ride with
+		// it (additive) so the UI can show data age honestly instead of
+		// computing it from a bare timestamp. On failure none of the
+		// four fields appear — a failed fetch must not date the data.
 		resp["checked_at"] = t.Unix()
+		ageSeconds, stale := coresCheckedStaleness(t, time.Now())
+		resp["checked_age_seconds"] = ageSeconds
+		resp["checked_stale"] = stale
+		resp["stale_after_seconds"] = int64(coresFeedStaleAfter / time.Second)
 	}
 	writeJSON(w, resp)
 }
