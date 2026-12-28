@@ -336,7 +336,7 @@ func TestUIRowsTunnelRowByteCompare(t *testing.T) {
 	now := timeNowUnix()
 	verdicts := uiVerdictsFn()
 	for _, tun := range tunnels {
-		newRow := h.uiTunnelRow(s, topo, tun, verdicts, now, pcts, lat)
+		newRow, _ := h.uiTunnelRow(s, topo, tun, verdicts, now, pcts, lat)
 		oldRow := s2OldTunnelRow(h, s, topo, tun, verdicts, now, pcts, lat)
 		s2CompareJSON(t, "tunnel row "+tun.TunnelKey, oldRow, newRow)
 	}
@@ -504,7 +504,7 @@ func TestUIRowsHelpersByteCompare(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := uiStoreHandle{s}
-	got := h.uiAgentCountries()
+	got, _ := h.uiAgentCountries()
 	want := map[int64]string{}
 	ags, err := s.ListAgents()
 	if err != nil {
