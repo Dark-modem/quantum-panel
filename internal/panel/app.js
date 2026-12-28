@@ -3,6 +3,7 @@ const at = p => BASE + p;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const escapeHtml = esc;
+const bdi = s => '<bdi dir="ltr">' + esc(s) + '</bdi>';
 // IP literals, the same rules as the panel's ipFamily: no brackets, zone or prefix.
 const isIPv4 = ip => /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(o => +o <= 255);
 const isIPv6 = ip => {
