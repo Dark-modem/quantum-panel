@@ -48,7 +48,7 @@ Values render inside `<bdi>` per Q4 (§3).
 | # | Key | FA (exact) | EN (exact) | Replaces / notes |
 |---|---|---|---|---|
 | 1 | `dash.online_agents_by_role` | ایجنت‌های آنلاین بر اساس نقش | Online agents by role | Q2: replaces `dash_conns` "Active connections" (`index.html:1640`, `app.js:800`). Side labels `side_iran`/`side_foreign` stay. Real per-side connection data returns only with a Backend definition of "active connection". |
-| 2 | `dash.traffic_rate` | نرخ ترافیک ایجنت‌ها | Agent traffic rate | Q5: replaces dead `dash_trf_total` "Total agent traffic" (`index.html:1607`); delete that key, do not add it to the dictionary. |
+| 2 | `dash.traffic_rate` | نرخ ترافیک ایجنت‌ها | Agent traffic rate | Q5: replaces dead `dash_trf_total` "Total agent traffic" (`index.html:1607`); delete that key only after proof of no consumption + a test (SC9), and do not add it to the dictionary. |
 | 3 | `dash.traffic_rate_unit` | بر ثانیه | per second | Q5: unit suffix next to each rate value, e.g. `<bdi>12.4 Mb/s</bdi>`; cumulative totals only with real Backend data. |
 | 4 | `dash.agent_uptime` | آپتایم ایجنت | Agent uptime | Q6: replaces `dash_uptime` "Uptime" (`index.html:1604`, `app.js:793`). Host uptime shown separately only with real host data. |
 | 5 | `rs_live` *(reuse)* | زنده | Live | Keyed Live badge (`index.html:1651`); key exists (`app.js:1117`). Stop the `tr('', 'Live')` phrase pass (`app.js:3311`, `app.js:8923`). |
@@ -113,10 +113,13 @@ The tunnels card shows `total − up` as "Disabled"
 ## 6. Owners and order
 
 1. Frontend #1: dictionary entries for rows 1–4 and 7–10, delete
-   `dash_trf_total` usage, keyed Live/Paused (rows 5–6), global
+   `dash_trf_total` usage only after proof of no consumption + a test
+   (SC9 dead-key condition), keyed Live/Paused (rows 5–6), global
    numeral/date helper (Q4).
 2. Frontend #2: card adoption (Q2/Q5/Q6 labels), `tuNoVitals`
-   entry (row 11), range accessible names, bidi checks per card.
+   entry (row 11; exact text owned by UI/UX per SC9, execution in
+   Frontend #2's tunnels section, QA verifies), range accessible
+   names, bidi checks per card.
 3. QA: FA RTL + EN LTR pass over the 11 strings, raw-key scan
    (no `tuNoVitals`-style leaks), screenshot matrix from the #71
    pack. UI/UX sign-off only after real shots exist (today 0/108).
@@ -125,7 +128,8 @@ The tunnels card shows `total − up` as "Disabled"
 
 - [ ] All 11 strings render exactly as tabled in FA and EN;
       no raw key text anywhere on dashboard or tunnel detail.
-- [ ] `dash_trf_total` and dead `active` gone from markup;
+- [ ] `dash_trf_total` and dead `active` gone from markup, each
+      removed only after proof of no consumption + a test (SC9);
       dashboard dead keys 2/17 → 0/17 (denominator §1).
 - [ ] Live/Paused and range names come from keys, not phrase pass.
 - [ ] Q4 examples match §3; one digit set per card; `<bdi>` on
