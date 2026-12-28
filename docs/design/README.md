@@ -34,7 +34,7 @@ design PR below read MERGEABLE against `dev` (clean or unstable/CI-pending
 is a CI state, not a merge verdict). No rebase is needed for file
 conflict; whether a doc's evidence must be refreshed for the UI-smoke job
 is a QA/manager verdict per PR, never green CI alone. Real screenshots
-remain 0/108 (94 shootable / 14 blocked) and there is no visual sign-off;
+remain 0/109 (94 shootable / 15 blocked) and there is no visual sign-off;
 the merged UI smoke is not the screenshot pack.
 
 Execution-owner shorthand used below:
@@ -79,7 +79,7 @@ By role:
   All four specs carry the D1–D12 alignment (#150 and #151 merged) and the
   status-vocabulary wording pass (#177 merged).
 - **QA:** screenshot execution pack → screenshot run preparation
-  (94 shootable / 14 blocked of 108) → state copy → accessibility →
+  (94 shootable / 15 blocked of 109) → state copy → accessibility →
   keyboard/focus audit → visual-review delta 3 (latest merged status) →
   fix queue 2 → frontend pilot acceptance.
 - **Backend:** open design decisions (D2, D3, D9, D11, D12 evidence) →
@@ -115,7 +115,7 @@ By role:
 | Open decisions D1–D12 | [`open-design-decisions.md`](open-design-decisions.md) | alignments #150 and #151 merged |
 | Known defects / queue | [`frontend-fix-queue-2.md`](frontend-fix-queue-2.md) (merged #176, denominator 54) + delta 3 | [`frontend-fix-queue.md`](frontend-fix-queue.md), [`visual-review-delta-3.md`](visual-review-delta-3.md) (latest merged status) |
 | RTL / theme review | [`six-section-rtl-theme-review.md`](six-section-rtl-theme-review.md) (merged #184, 12/35/1 of 48) | responsive, state copy, status/badge |
-| Visual acceptance | [`screenshot-execution-pack.md`](screenshot-execution-pack.md) + [`screenshot-run-preparation.md`](screenshot-run-preparation.md) + `tests/ui_screenshots.py` | visual reviews (historical); real screenshots still 0/108, no sign-off |
+| Visual acceptance | [`screenshot-execution-pack.md`](screenshot-execution-pack.md) + [`screenshot-run-preparation.md`](screenshot-run-preparation.md) + `tests/ui_screenshots.py` | visual reviews (historical); real screenshots still 0/109, no sign-off |
 
 ## 4. Merged documents on `dev` (44 + this index)
 
@@ -154,7 +154,7 @@ time, superseded as noted in §6; **Queue/Copy** = working list or wording.
 | [`phase1-p2-decisions.md`](phase1-p2-decisions.md) | Decision | Frontend #1 / #2 by section |
 | [`responsive-layout-standard.md`](responsive-layout-standard.md) | Standard | Frontend #1 shell, #2 sections, QA device checks |
 | [`screenshot-execution-pack.md`](screenshot-execution-pack.md) | Queue (plan) | QA execution, Frontend fixes |
-| [`screenshot-run-preparation.md`](screenshot-run-preparation.md) | Queue (plan) | QA / DevOps Docker host, Frontend #1 blockers; 94 shootable / 14 blocked, taken 0/108 (merged #193) |
+| [`screenshot-run-preparation.md`](screenshot-run-preparation.md) | Queue (plan) | QA / DevOps Docker host, Frontend #1 blockers; 94 shootable / 15 blocked, taken 0/109 (merged #193) |
 | [`search-filter-toolbar-standard.md`](search-filter-toolbar-standard.md) | Standard | Frontend #1 toolbar shell, #2 adoption |
 | [`sections-gap-review.md`](sections-gap-review.md) | Historical | Frontend #1 agents, #2 other sections |
 | [`sections-visual-review.md`](sections-visual-review.md) | Historical | Frontend #1 / #2, QA |
@@ -534,9 +534,9 @@ the `4c782e9` snapshot, so §4 is unchanged at 44 docs + this index.
    denominator 54 = 26 carried unresolved + 28 new Q01–Q28) and delta 3
    merged (#196) is the latest merged status. The original queue remains
    historical evidence.
-9. **Screenshot pack vs reality.** The pack plans 108 shots,
+9. **Screenshot pack vs reality.** The pack plans 109 shots (incl. the defined agent-detail drawer shot, blocked until Frontend #1 implements DD1),
    `tests/ui_screenshots.py` implements the capture, and run preparation
-   merged (#193: 94 shootable / 14 blocked), but zero real screenshots have
+   merged (#193: 94 shootable / 15 blocked of 109), but zero real screenshots have
    been taken (no Docker host run yet). No visual sign-off exists; QA /
    DevOps own the first real run.
 10. **Dashboard spec.** Resolved by events: the dashboard spec merged
