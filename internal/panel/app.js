@@ -12122,12 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-      '.mtb-agintro-row #mtbNewAgent{grid-column:1/-1}' +
-      '.mtb-agintro-row .mtb-agstatbig{display:contents}' +
-      '.mtb-agintro-row .mtb-agres{min-width:0}' +
-      '.mtb-agintro-row .mtb-agres .mtb-agtx{flex-direction:column;align-items:flex-start;gap:1px}' +
-      '.mtb-agintro-row .mtb-agres .mtb-agtx b{font-size:16px}' +
-      '.mtb-agintro-row .mtb-agstat-i{min-width:0}}',
     '.mtb-wiz{display:flex;align-items:center;gap:10px;margin:14px 0 18px}',
     '.mtb-wstep{display:flex;align-items:center;gap:9px;min-width:0;justify-content:center;padding:9px 16px;border-radius:999px;border:1px solid var(--ln);background:color-mix(in srgb, var(--tx) 5%, transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .25s, border-color .25s, box-shadow .25s}',
     '.mtb-wstep-dot{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:13px;font-weight:700;color:var(--tx2);background:color-mix(in srgb, var(--tx) 8%, transparent);border:1px solid var(--ln);transition:background .25s, color .25s, border-color .25s, box-shadow .25s}',
