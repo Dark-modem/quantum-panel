@@ -55,10 +55,14 @@ work still cited as pending).
 - Topologies: D6/D7/D8/D2 (`topologies-design-spec.md:80,122,146,184,269-280`),
   #77 verbatim (`:173`), Frontend #2 (`:21`).
 - Tunnels: D1/D2/D3/D9/D10 (`tunnels-design-spec.md:16-18,150,191-196,232`),
-  #77 keys (`:217`), Frontend #1 (`:20-21`). Sortable Name/Weight/
-  Traffic (`:89-90`) is **not** a D4 conflict: D4 is agents-scoped
-  (`open-design-decisions.md:110-112`); do not copy tunnels sorting
-  into agents, and do not remove it citing D4.
+  #77 keys (`:217`), Frontend #1 (`:20-21`). Sorting disposition
+  (manager verdict, 2026-12-29): no column sorting in any of
+  the six sections in the current phase; the tunnels
+  Name/Weight/Traffic sorting requirement (`:89-90` on merged
+  `dev`) is removed in favour of fixed order, table/toolbar
+  standards carry no exception, and `i-sort` is not used.
+  Frontend does not implement sorting; a future review needs
+  real-need evidence and a fresh verdict.
 - Cores + benchmark share one spec: ctunnel always first, no bulk
   (`cores-benchmark-design-spec.md:94-104`), D11/D12 (`:89-90,153-155`),
   benchmark four states, no fake zero/rank
@@ -82,7 +86,7 @@ work still cited as pending).
 | SA2 | Add SC9 verdict line to all six specs; no new copy system | UI/UX, then Frontend #1/#2 wire keys |
 | SA3 | Q3 tunnels wording only after Backend semantics evidence | Backend, then UI/UX |
 | SA4 | Benchmark stacked execution vs 620px shipped table | Frontend #1 |
-| SA5 | Keep D4 agents-only; tunnels sorting stays, agents sorting stays forbidden | Frontend #1/#2, QA verify |
+| SA5 | No sorting in any of the six sections in the current phase (manager verdict 2026-12-29); land tunnels-spec fixed-order fix, `i-sort` unused | UI/UX text, Frontend #1/#2, QA verify |
 | SA6 | Land DD1 alignment (#309 agents spec, #310 decisions) so merged docs stop recording dialog-only agent detail; no detail page returns | UI/UX text, Frontend #1 drawer, QA verify |
 
 ## 4. Acceptance
