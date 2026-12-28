@@ -116,9 +116,11 @@ Contract:
   and row actions follow the section specs; this contract
   fixes the shell only.
 - Header cells carry `scope="col"` (the #106 gap: 7 `scope=`
-  against 145 `<th>`); sortable columns, where a spec allows
-  them, use the existing `data-sort` + `aria-sort` pattern and
-  are keyboard-operable.
+  against 145 `<th>`); no column sorting in any of the six
+  sections in the current phase (manager sorting verdict,
+  2026-12-29) — no spec may allow `data-sort`/`aria-sort`
+  sorting, and Frontend does not implement it; a future review
+  needs real-need evidence and a fresh verdict.
 - At or below 640px every section table uses `ent-stack` with
   `data-label` on every cell; no horizontal page scroll and
   no table `min-width` (removing the 620px benchmark rule).
@@ -133,7 +135,7 @@ Contract:
   every table stacks at 375px with labelled cells; no
   `min-width` on any table.
 
-Migration: Frontend #1 (shell, stack, sort), Frontend #2
+Migration: Frontend #1 (shell, stack), Frontend #2
 (section tables). Order: first shared shell, with the modal.
 
 ## 4. Card
