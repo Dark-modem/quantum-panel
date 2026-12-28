@@ -2904,3 +2904,17 @@ html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}
 .mtb-oslogo svg{width:22px;height:22px;display:block}
 .mtb-kv-tx{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;align-items:flex-start}
 .mtb-mt8{margin-top:var(--sp-2)}
+
+/* Dashboard G8 slice 13: mtb resource-tile rules moved from JS, tokenized. */
+.mtb-res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-2)}
+.mtb-res-tile{display:flex;align-items:center;gap:var(--sp-3);border:1px solid var(--ln);border-radius:var(--ctl-r);background:var(--sunk);padding:var(--sp-3)}
+.mtb-res-ico{width:44px;height:44px;border-radius:var(--r-md);display:inline-flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac)}
+.mtb-res-ico.tone-violet{background:color-mix(in srgb, var(--dash-fo) 14%, transparent);color:var(--dash-fo)}
+.mtb-res-ico.tone-ok{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}
+.mtb-res-ico.tone-info{background:color-mix(in srgb, var(--dash-ram) 14%, transparent);color:var(--dash-ram)}
+.mtb-res-tile .mtb-res-ico svg{width:22px;height:22px;stroke-width:1.9}
+.mtb-res-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-res-tx{display:flex;flex-direction:column;gap:var(--sp-1);flex:1;min-width:0}
+.mtb-res-tx b{font-size:var(--fs-small);color:var(--tx)}
+.mtb-res-tx i{font-style:normal;font-size:var(--fs-h3);font-weight:700;color:var(--tx)}
+.mtb-res-tx > span{font-size:var(--fs-small);color:var(--tx2)}
