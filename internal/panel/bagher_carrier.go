@@ -294,7 +294,11 @@ func bagherCarrierSession(ctx context.Context, t bagherCarrierTarget, knownHosts
 	if err != nil {
 		return fmt.Errorf("remote listen on 127.0.0.1:%d: %w", t.FRPPort, err)
 	}
-	defer ln.Close()
+	// No defer ln.Close(): closing the remote listener while a
+	// keepalive SendRequest is in flight can spin in the ssh mux
+	// on the closed globalResponses channel. Teardown below closes
+	// the client only after the keepalive goroutine has ended,
+	// which also ends the listener.
 	go bagherNudgeNoDelay(client)
 
 	since := time.Now().Unix()
@@ -305,27 +309,37 @@ func bagherCarrierSession(ctx context.Context, t bagherCarrierTarget, knownHosts
 	writeBagherCarrierStatus(t.ID, bagherCarrierStatus{Connected: true, RTTMs: rtt, Since: since})
 	log.Printf("bagher-carrier: link %d up, rtt %.1f ms", t.ID, rtt)
 
-	done := make(chan error, 2)
+	serveDone := make(chan error, 1)
+	keepDone := make(chan error, 1)
 	local := t.Local
 	if local == "" {
 		local = net.JoinHostPort("127.0.0.1", strconv.Itoa(t.FRPPort))
 	}
 	sctx, stop := context.WithCancel(ctx)
-	go func() { done <- bagherServe(ln, local) }()
-	go func() { done <- bagherKeepalive(sctx, client, t, since) }()
-	left := 2
+	go func() { serveDone <- bagherServe(ln, local) }()
+	go func() { keepDone <- bagherKeepalive(sctx, client, t, since) }()
+	serveEnded, keepEnded := false, false
 	select {
 	case <-ctx.Done():
 		err = ctx.Err()
-	case err = <-done:
-		left--
+	case err = <-serveDone:
+		serveEnded = true
+	case err = <-keepDone:
+		keepEnded = true
 	}
-	// End both before returning, so no status write follows this session's.
+	// End both before returning, so no status write follows this
+	// session's. Order matters: stop and wait for the keepalive
+	// first, so no SendRequest is in flight when the client (and
+	// with it the remote listener) closes; closing the listener
+	// first can spin SendRequest on the closed globalResponses
+	// channel. Then close the client and wait for serve.
 	stop()
-	_ = ln.Close()
+	if !keepEnded {
+		<-keepDone
+	}
 	_ = client.Close()
-	for ; left > 0; left-- {
-		<-done
+	if !serveEnded {
+		<-serveDone
 	}
 	return err
 }
