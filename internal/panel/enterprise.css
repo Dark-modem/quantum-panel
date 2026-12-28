@@ -2953,3 +2953,17 @@ html[dir="ltr"] .mtb-topo-chev svg{transform:scaleX(-1)}
 .mtb-topo-chain>svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .mtb-topo-okb{position:absolute;inset-inline-end:-3px;bottom:-3px;width:16px;height:16px;border-radius:999px;display:grid;place-items:center;background:var(--ok);color:var(--s1);box-shadow:0 0 0 2px var(--sunk)}
 .mtb-topo-okb svg{width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+/* Dashboard G8 slice 17: mtb topology-foot rules moved from JS, tokenized. */
+.mtb-topo-foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ln);padding-top:var(--sp-3)}
+.mtb-topo-mem{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-small);color:var(--tx2)}
+.mtb-topo-mem b{color:var(--tx);font-size:var(--fs-body);font-weight:700}
+.mtb-topo-mem svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mtb-topo-state{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-small);font-weight:600}
+.mtb-topo-state i{width:9px;height:9px;border-radius:999px;flex:none}
+.mtb-topo-state.on{color:var(--ok)}
+.mtb-topo-state.on i{background:var(--ok)}
+.mtb-topo-state.off{color:var(--mu)}
+.mtb-topo-state.off i{background:var(--mu)}
+.mtb-topo-view{display:flex;align-items:center;justify-content:center;gap:var(--sp-2);border:1px solid var(--ln);border-radius:var(--ctl-r);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-small);font-weight:600;color:var(--tx2);text-decoration:none;transition:border-color .2s ease,color .2s ease}
+.mtb-topo-view:hover{border-color:var(--ac);color:var(--ac)}
