@@ -339,28 +339,29 @@ error description alone with no detail line. Raw `e.message`, HTTP
 status text, and error codes never render in the state block (#77 rule);
 codes belong in logs/details surfaces.
 
-### 5.3 Shared no-result / offline / partial copy (SC9 disposition)
+### 5.3 Shared no-result / offline / partial copy (SC9, approved)
 
-Per the SC9 disposition (manager verdict, 2026-12-29; recorded in
-#272), no shared key is added in parallel to the 62 #77 keys and no
-synonym title is retained: section surfaces use the existing #77
-`state.<section>.empty.*` / `state.<section>.error.*` keys verbatim,
-and pre-existing specific titles (`tunnelsPartial`, `agNoMatch`,
-`tuNoMatch`, cores unknown-agents note) are retired onto the #77 keys
-during migration, not kept as parallel wording. Numbers/identifiers
-inside copy use `<bdi>` (#77 rule).
+Per SC9 (manager verdicts 2026-12-28 and 2026-12-29; recorded in
+#272), there is one copy system only. The 7 shared keys below were
+approved into the same single registry on 2026-12-29 after the
+non-synonym proof in #272, so the denominator is **69 `state.*`
+keys** (62 #77 + 7 shared), 0/69 wired at last audit, plus
+`tuNoVitals` (#200 text). No synonym title is retained: pre-existing
+specific titles (`tunnelsPartial`, `agNoMatch`, `tuNoMatch`, cores
+unknown-agents note) retire onto these keys during migration, not
+kept as parallel wording. Numbers/identifiers inside copy use
+`<bdi>` (#77 rule). No hardcoded substitute ships; no pass until
+real wiring + QA verification.
 
-The seven shared strings this section previously proposed
-(no-results title/description, clear-filters action, offline
-title/description, partial title/description) have no exact
-equivalent among the 62 #77 keys — section empty titles say "No X
-yet", not "no results for this filter", and no #77 key names the
-clear-filters action, panel-unreachable offline, or partial load.
-They are therefore **pending gaps, not keys**: their exact FA/EN text
-and the non-synonym proof are recorded in #272 for the manager to set
-an explicit new denominator. Until that verdict, no `state.shared.*`
-key beyond `retry` / `add_agent` / `action_unavailable` may be
-created, and no hardcoded substitute may ship.
+| Key | فارسی | English |
+|---|---|---|
+| `state.shared.no_results.title` | نتیجه‌ای پیدا نشد | No results found |
+| `state.shared.no_results.description` | جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید. | Try a different search or clear the filters to see more. |
+| `state.shared.clear_filters` | پاک‌کردن فیلترها | Clear filters |
+| `state.shared.offline.title` | اتصال برقرار نیست | You're offline |
+| `state.shared.offline.description` | پنل در دسترس نیست — اتصال را بررسی کنید و دوباره تلاش کنید. | The panel is unreachable — check your connection and retry. |
+| `state.shared.partial.title` | بخشی از داده‌ها بارگیری نشد | Some data could not be loaded |
+| `state.shared.partial.description` | موارد نمایش‌داده‌شده ممکن است کامل یا به‌روز نباشند. | What's shown may be incomplete or out of date. |
 
 ## 6. Six-section mapping
 
