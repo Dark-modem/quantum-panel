@@ -298,10 +298,19 @@ func TestAgentTunnelRegisterRelay(t *testing.T) {
 	lab := newAgentTunnelLab(t)
 	lab.addAgent("hub1", "iran", "iran", "185.1.1.1", []string{agentCapMatrix})
 	lab.addAgent("node1", "foreign", "foreign", "5.6.7.8", []string{agentCapMatrix})
+	// Seed under agentTunnelsMu: relay and provisioning goroutines
+	// read/write the store under the same lock, and an unlocked seed
+	// races them (the flake: relay saw an empty store and refused
+	// with "unknown pairing token").
+	agentTunnelsMu.Lock()
 	s := loadAgentTunnels()
 	s.Tunnels = append(s.Tunnels, agentTunnel{ID: "at_z", Instance: "matrix", HubAgentID: "hub1", NodeAgentID: "node1",
 		Token: strings.Repeat("k", 32), State: agentTunnelStateRegistering})
-	_ = saveAgentTunnels(s)
+	if err := saveAgentTunnels(s); err != nil {
+		agentTunnelsMu.Unlock()
+		t.Fatalf("seed tunnel store: %v", err)
+	}
+	agentTunnelsMu.Unlock()
 
 	res := agentTunnelRegisterRelay(agentRegisterMsg{Token: strings.Repeat("k", 32), Name: "nodeabcd12", HostFile: "hostfile", Revision: "rev"}, "node1")
 	if !res.OK {
