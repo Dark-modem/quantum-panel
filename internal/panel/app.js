@@ -12122,18 +12122,6 @@ window.loadClusterStatus = loadClusterStatus;
   // keeps no host-metric history, so the cards say so via their titles.
   var dashCss = document.createElement('style');
   dashCss.textContent = [
-    '.mtb-res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}',
-    '.mtb-res-tile{display:flex;align-items:center;gap:10px;border:1px solid var(--ln);border-radius:10px;background:var(--sunk);padding:10px 12px}',
-    '.mtb-res-ico{width:42px;height:42px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb, var(--ac) 12%, transparent);color:var(--ac)}',
-    '.mtb-res-ico.tone-violet{background:color-mix(in srgb, var(--dash-fo) 14%, transparent);color:var(--dash-fo)}',
-    '.mtb-res-ico.tone-ok{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok)}',
-    '.mtb-res-ico.tone-info{background:color-mix(in srgb, var(--dash-ram) 14%, transparent);color:var(--dash-ram)}',
-    '.mtb-res-tile .mtb-res-ico svg{width:24px;height:24px;stroke-width:2}',
-    '.mtb-res-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.mtb-res-tx{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}',
-    '.mtb-res-tx b{font-size:13px;color:var(--tx)}',
-    '.mtb-res-tx i{font-style:normal;font-size:19px;font-weight:700;color:var(--tx)}',
-    '.mtb-res-tx > span{font-size:12px;color:var(--tx2)}',
     '.mtb-ring{width:52px;height:52px}',
     '.mtb-ringwrap{position:relative;display:inline-flex;width:52px;height:52px;flex:none;align-items:center;justify-content:center}',
     '.mtb-res-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}',
