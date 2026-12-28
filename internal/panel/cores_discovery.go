@@ -236,25 +236,29 @@ type coreAssetView struct {
 // populated when the core is discoverable but its latest release lists no
 // usable artifacts (normally empty). BACKEND-43 addendum fields (all
 // additive, ALWAYS present): methods is the core MANIFEST.json methods[]
-// VERBATIM (null when the manifest does not publish one or is
-// unreachable); installed_version is the newest version any enrolled
+// with every id normalized to a JSON string (null when the manifest does
+// not publish one or is unreachable); installed_version is the newest version any enrolled
 // agent reported installed ("" = none reported); outdated compares that
 // against latest_version (null when either side is unknown — the §2.20
-// honest-unknown rule). license/upstream (ui/ux-1 addendum, ALWAYS
+// honest-unknown rule). agents (phase 1) is the per-agent matrix behind
+// that fleet aggregate: every enrolled agent with its own reported
+// version/outdated (null = that agent reported nothing — never guessed),
+// always an array. license/upstream (ui/ux-1 addendum, ALWAYS
 // present) are the manifest's own informational lines VERBATIM
 // ("" = not published / manifest unreachable — never guessed).
 type coreRow struct {
-	Core             string          `json:"core"`
-	LatestTag        string          `json:"latest_tag"`
-	LatestVersion    string          `json:"latest_version"`
-	PublishedAt      string          `json:"published_at,omitempty"`
-	Assets           []coreAssetView `json:"assets"`
-	Error            string          `json:"error,omitempty"`
-	Methods          json.RawMessage `json:"methods"`
-	InstalledVersion string          `json:"installed_version"`
-	Outdated         *bool           `json:"outdated"`
-	License          string          `json:"license"`
-	Upstream         string          `json:"upstream"`
+	Core             string             `json:"core"`
+	LatestTag        string             `json:"latest_tag"`
+	LatestVersion    string             `json:"latest_version"`
+	PublishedAt      string             `json:"published_at,omitempty"`
+	Assets           []coreAssetView    `json:"assets"`
+	Error            string             `json:"error,omitempty"`
+	Methods          json.RawMessage    `json:"methods"`
+	InstalledVersion string             `json:"installed_version"`
+	Outdated         *bool              `json:"outdated"`
+	Agents           []coreAgentVersion `json:"agents"`
+	License          string             `json:"license"`
+	Upstream         string             `json:"upstream"`
 }
 
 // parseCoreAssetOSArch extracts the os/arch segments from
@@ -377,6 +381,10 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 		if s != nil {
 			rows[i].InstalledVersion, rows[i].Outdated =
 				coreRowInstalledOutdated(s, rows[i].Core, rows[i].LatestVersion)
+			rows[i].Agents = coreRowAgentVersions(s, rows[i].Core, rows[i].LatestVersion)
+		}
+		if rows[i].Agents == nil {
+			rows[i].Agents = []coreAgentVersion{}
 		}
 	}
 	if rows == nil {

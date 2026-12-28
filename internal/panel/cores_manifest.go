@@ -528,6 +528,64 @@ func coreRowInstalledOutdated(s *store.Store, core, latestVersion string) (strin
 	return installed, &outdated
 }
 
+// coreAgentVersion is one cell of the per-agent cores matrix (phase 1):
+// the version ONE enrolled agent reported for a core. Version/Outdated
+// are null when that agent reported nothing (or latest is unknown) —
+// the §2.20 honest-unknown rule, per agent instead of fleet-aggregated.
+type coreAgentVersion struct {
+	AgentID  string  `json:"agent_id"`
+	Version  *string `json:"version"`
+	Outdated *bool   `json:"outdated"`
+}
+
+// coreRowAgentVersions answers the per-agent matrix for one core row:
+// every enrolled agent, sorted by agent id, with the version it reported
+// (engine_status heartbeat row first, hello catalog fallback — the same
+// source preference as coresInstalledVersions, and the same core/engine
+// alias spellings). An agent that reported no installed version for the
+// core gets null/null, never another agent's version.
+func coreRowAgentVersions(s *store.Store, core, latestVersion string) []coreAgentVersion {
+	ags, err := s.ListAgents()
+	if err != nil {
+		return []coreAgentVersion{}
+	}
+	engine := coresEngineOfCore(core)
+	out := make([]coreAgentVersion, 0, len(ags))
+	for _, a := range ags {
+		version := ""
+		if rows, err := s.AgentEngines(a.ID); err == nil {
+			for _, r := range rows {
+				if (r.Engine == core || r.Engine == engine) && r.Installed && r.Version != "" {
+					if version == "" || coresVersionCompare(r.Version, version) > 0 {
+						version = r.Version
+					}
+				}
+			}
+		}
+		if version == "" {
+			for _, e := range agentHelloCatalogVersions(s, a.ID) {
+				if (e.Engine == core || e.Engine == engine) && e.Version != "" {
+					if version == "" || coresVersionCompare(e.Version, version) > 0 {
+						version = e.Version
+					}
+				}
+			}
+		}
+		cell := coreAgentVersion{AgentID: a.ID}
+		if version != "" {
+			v := version
+			cell.Version = &v
+			if latestVersion != "" {
+				outdated := coresVersionCompare(version, latestVersion) < 0
+				cell.Outdated = &outdated
+			}
+		}
+		out = append(out, cell)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AgentID < out[j].AgentID })
+	return out
+}
+
 // wireCoresManifestJoin connects the manifest cache to the method-probe
 // board's seams (called once at route-registration time — the seams'
 // zero defaults keep an unwired build honest).
