@@ -783,11 +783,61 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-// POST /api/benchmark/run
+// validateBenchmarkRunRequest rejects a custom target the probes cannot
+// honestly use: a target_host that is not an IP or host name (after the
+// same scheme/port/path stripping newBenchmarkTargets applies), and any
+// port outside 1-65535. Zero ports and an empty host mean "use the
+// configured defaults" and stay valid.
+func validateBenchmarkRunRequest(req benchmarkRunRequest) error {
+	if strings.TrimSpace(req.TargetHost) != "" {
+		clean := strings.TrimSpace(req.TargetHost)
+		clean = strings.TrimPrefix(clean, "http://")
+		clean = strings.TrimPrefix(clean, "https://")
+		if host, _, err := net.SplitHostPort(clean); err == nil {
+			clean = host
+		}
+		if idx := strings.Index(clean, "/"); idx != -1 {
+			clean = clean[:idx]
+		}
+		if !validBagherHost(clean) {
+			return fmt.Errorf("invalid target_host: an IPv4, an IPv6 or a host name")
+		}
+	}
+	for _, p := range []struct {
+		name string
+		port int
+	}{
+		{"frp_port", req.FrpPort},
+		{"wss_port", req.WssPort},
+		{"ssh_port", req.SshPort},
+		{"backhaul_port", req.BackhaulPort},
+	} {
+		if p.port < 0 || p.port > 65535 {
+			return fmt.Errorf("invalid %s: must be between 1 and 65535", p.name)
+		}
+	}
+	return nil
+}
+
+// POST /api/benchmark/run. An empty body runs with the configured
+// defaults; a non-empty body must be one valid JSON object with a valid
+// custom target — malformed input is rejected, never silently ignored.
 func handleBenchmarkRun(w http.ResponseWriter, r *http.Request) {
 	var req benchmarkRunRequest
 	if r.Body != nil && r.ContentLength > 0 {
-		_ = json.NewDecoder(r.Body).Decode(&req)
+		dec := json.NewDecoder(r.Body)
+		if err := dec.Decode(&req); err != nil {
+			writeAPIError(w, r, "E-IN-06", "invalid json")
+			return
+		}
+		if dec.More() {
+			writeAPIError(w, r, "E-IN-06", "invalid json: trailing data")
+			return
+		}
+	}
+	if err := validateBenchmarkRunRequest(req); err != nil {
+		writeAPIError(w, r, "E-IN-06", err.Error())
+		return
 	}
 	rep := runCarrierBenchmark(req)
 	writeJSON(w, rep)
