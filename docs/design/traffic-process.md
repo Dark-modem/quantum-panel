@@ -647,16 +647,16 @@ no section acceptance, compliance, or sign-off is claimed.
 
 | ID | Item | Owner |
 | --- | --- | --- |
-| TRF1 | Manager verdict adopting this traffic process | Manager, UI/UX |
-| TRF2 | One traffic family, named variants and semantics; retire dialects | Frontend #1, UI/UX |
-| TRF3 | Identity, subject, flow quantity, counted basis, direction, side, window, inclusions, attribution basis, source, rounding, quality, freshness, evidence gaps, residual risk, and change declared for every variant, FA and EN | Frontend #1, Backend |
-| TRF4 | Subject identity and traffic in words beside the traffic-bearing form, never a bare column, meter, or shared label | Frontend #1, QA |
-| TRF5 | Measured, declared, unrecorded, anomalous, missing, unknown, loading, and failed traffic states named | Frontend #2, Backend |
-| TRF6 | Direction parity visual/DOM/tab/assistive, both directions | Frontend #2, UI/UX |
-| TRF7 | One presentation pattern per variant, state, focus preservation | Frontend #1, QA |
-| TRF8 | Traffic labels in FA/EN, one copy system | UI/UX, Frontend #2 |
-| TRF9 | Close both P0 gates with merged evidence | Frontend #1, QA |
-| TRF10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
+| TFC1 | Manager verdict adopting this traffic process | Manager, UI/UX |
+| TFC2 | One traffic family, named variants and semantics; retire dialects | Frontend #1, UI/UX |
+| TFC3 | Identity, subject, flow quantity, counted basis, direction, side, window, inclusions, attribution basis, source, rounding, quality, freshness, evidence gaps, residual risk, and change declared for every variant, FA and EN | Frontend #1, Backend |
+| TFC4 | Subject identity and traffic in words beside the traffic-bearing form, never a bare column, meter, or shared label | Frontend #1, QA |
+| TFC5 | Measured, declared, unrecorded, anomalous, missing, unknown, loading, and failed traffic states named | Frontend #2, Backend |
+| TFC6 | Direction parity visual/DOM/tab/assistive, both directions | Frontend #2, UI/UX |
+| TFC7 | One presentation pattern per variant, state, focus preservation | Frontend #1, QA |
+| TFC8 | Traffic labels in FA/EN, one copy system | UI/UX, Frontend #2 |
+| TFC9 | Close both P0 gates with merged evidence | Frontend #1, QA |
+| TFC10 | Produce the 108 screenshots before any sign-off | QA, DevOps, UI/UX |
 
 Dependency: none hard; this process is independent and should
 be decided before the next traffic, usage, billable, wire, payload, overhead,
