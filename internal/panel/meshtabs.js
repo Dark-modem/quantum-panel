@@ -2826,7 +2826,7 @@
       '</div>' +
       '<div class="mtb-filters">' +
       agtFilterCdd('role', ags) + agtFilterCdd('status', ags) + agtFilterCdd('arch', ags) + agtFilterCdd('topo', ags) +
-      (anyF ? '<button type="button" class="mtb-fclear" data-cdd-clear title="' + esc(L('agAllF')) + '">\u00d7</button>' : '') +
+      (anyF ? '<button type="button" class="mtb-fclear" data-cdd-clear aria-label="' + esc(L('agAllF')) + '" title="' + esc(L('agAllF')) + '">\u00d7</button>' : '') +
       '</div></div>';
     var trs = pageAgs.map(function (a) {
       var dc = dcDisp(a.datacenter || (a.server && a.server.datacenter) || '', a.server && a.server.datacenter_en);
@@ -2834,18 +2834,18 @@
       var row = '<tr>' +
         '<td><button type="button" class="ent-row-action mtb-aglink" data-agd="' + esc(a.id) + '"><span class="mtb-ag-ic" aria-hidden="true">' + ICO_AGT + '</span>' + esc(a.name || a.id) + '</button>' +
         (dc ? '<br><span class="mtb-muted mtb-ag-dc"><span class="mtb-dc-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>' + esc(L(a.linked === false ? 'agEnrollDC' : 'agDc')) + ': ' + esc(dc) + '</span>' : '') + '<br><span class="mtb-muted">' + esc(L('agLinkedServer')) + ': ' + esc(linkLabel) + '</span></td>' +
-        '<td>' + stateBadge(a.status) + '</td>' +
-        '<td class="mtb-muted">' + (a.last_seen ? esc(ago(a.last_seen)) : '—') + '</td>' +
-        '<td>' + agentRoleCell(a) + '</td>' +
+        '<td data-label="' + esc(L('stateCol')) + '">' + stateBadge(a.status) + '</td>' +
+        '<td class="mtb-muted" data-label="' + esc(L('agLastConn')) + '">' + (a.last_seen ? esc(ago(a.last_seen)) : '—') + '</td>' +
+        '<td data-label="' + esc(L('agRoleH')) + '">' + agentRoleCell(a) + '</td>' +
         '<td>' + (a.version ? '<span class="mtb-ver"><bdi dir="ltr">' + esc(/^[0-9]/.test(a.version) ? 'v' + a.version : a.version) + '</bdi></span>' : '—') + '</td>' +
-        '<td class="mono">' + esc(a.arch || '—') + '</td>' +
-        '<td>' + agtTopoCell(a) + '</td>' +
+        '<td class="mono" data-label="' + esc(L('archCol')) + '">' + esc(a.arch || '—') + '</td>' +
+        '<td data-label="' + esc(L('agToposH')) + '">' + agtTopoCell(a) + '</td>' +
         '<td><div class="mtb-acts-row' + (agtActsOpen === a.id ? ' open' : '') + (agtActsOpen === a.id && agtActsUp ? ' mtb-acts-up' : '') + '">' +
         '<div class="mtb-acts-pop">' +
-        '<button type="button" class="mtb-act mtb-act-view" data-agview="' + esc(a.id) + '" title="' + esc(L('agActView')) + '">' + MTB_ICO.eye + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-edit" data-agedit="' + esc(a.id) + '" title="' + esc(L('agActEdit')) + '">' + MTB_ICO.pen + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-upd" data-agupd="' + esc(a.id) + '" title="' + esc(L('agActUpd')) + '">' + MTB_ICO.upArrow + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-ref" data-agrefresh="' + esc(a.id) + '" title="' + esc(L('agRefresh')) + '">' + MTB_ICO.upd + '</button>' +
+        '<button type="button" class="mtb-act mtb-act-view" data-agview="' + esc(a.id) + '" title="' + esc(L('agActView')) + '" aria-label="' + esc(L('agActView')) + '">' + MTB_ICO.eye + '</button>' +
+        '<button type="button" class="mtb-act mtb-act-edit" data-agedit="' + esc(a.id) + '" title="' + esc(L('agActEdit')) + '" aria-label="' + esc(L('agActEdit')) + '">' + MTB_ICO.pen + '</button>' +
+        '<button type="button" class="mtb-act mtb-act-upd" data-agupd="' + esc(a.id) + '" title="' + esc(L('agActUpd')) + '" aria-label="' + esc(L('agActUpd')) + '">' + MTB_ICO.upArrow + '</button>' +
+        '<button type="button" class="mtb-act mtb-act-ref" data-agrefresh="' + esc(a.id) + '" title="' + esc(L('agRefresh')) + '" aria-label="' + esc(L('agRefresh')) + '">' + MTB_ICO.upd + '</button>' +
         '<button type="button" class="mtb-act mtb-act-del" disabled data-agdel="' + esc(a.id) + '" title="' + esc(L('agNoRemoval')) + '" aria-label="' + esc(L('agNoRemoval')) + '">' + MTB_ICO.trash + '</button>' +
         '</div>' +
         '<button type="button" class="mtb-act mtb-acts-kebab" data-actskebab title="' + esc(L('agActMore')) + '" aria-label="' + esc(L('agActMore')) + '"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>' +
@@ -2867,7 +2867,7 @@
         else { pages = [1, '\u2026', pg - 1, pg, pg + 1, '\u2026', maxPg]; }
         var btns = pages.map(function (p2) {
           if (p2 === '\u2026') return '<span class="mtb-pg-dots">\u2026</span>';
-          return '<button type="button" class="mtb-pg-btn' + (p2 === pg ? ' on' : '') + '" data-agpg="' + p2 + '">' + num0(p2) + '</button>';
+          return '<button type="button" class="mtb-pg-btn' + (p2 === pg ? ' on' : '') + '" data-agpg="' + p2 + '"' + (p2 === pg ? ' aria-current="page"' : '') + '>' + num0(p2) + '</button>';
         }).join('');
         var sizes = [5, 10, 20, 50].map(function (p2) {
           return '<button type="button" class="mtb-cdd-opt' + (p2 === agtPerPage ? ' on' : '') + '" data-psize="' + p2 + '">' + num0(p2) + '</button>';
@@ -3031,7 +3031,7 @@
         '<button type="button" class="quantum-btn quantum-btn-primary" data-agupd="' + esc(id) + '">' + MTB_ICO.upgrade + ' ' + esc(L('agUpdBtn')) + '</button>' +
         '<button type="button" class="quantum-btn quantum-btn-secondary" data-agrefresh="' + esc(id) + '">' + MTB_ICO.upd + ' ' + esc(L('agRefresh')) + '</button>' +
         '<button type="button" class="quantum-btn quantum-btn-secondary" data-agedit="' + esc(id) + '">' + MTB_ICO.pen + ' ' + esc(L('agActEdit')) + '</button>' +
-        '<button type="button" class="quantum-btn quantum-btn-secondary" disabled data-agdel="' + esc(id) + '" title="' + esc(L('agNoRemoval')) + '">' + MTB_ICO.trash + ' ' + esc(L('agNoRemoval')) + '</button>' +
+        '<button type="button" class="quantum-btn quantum-btn-secondary" disabled data-agdel="' + esc(id) + '" title="' + esc(L('agNoRemoval')) + '" aria-label="' + esc(L('agNoRemoval')) + '">' + MTB_ICO.trash + ' ' + esc(L('agNoRemoval')) + '</button>' +
         '<button type="button" class="quantum-btn mtb-backbtn" data-agback>' + esc(L('agBackList')) + ' <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>' +
         '</div></div></div>';
 
