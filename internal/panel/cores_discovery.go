@@ -409,7 +409,7 @@ func handleCoresAvailable(w http.ResponseWriter, r *http.Request) {
 	if rows == nil {
 		rows = []coreRow{}
 	}
-	resp := map[string]any{"cores": rows, "data_state": coresDataState(len(rows), err)}
+	resp := map[string]any{"contract_version": 1, "cores": rows, "data_state": coresDataState(len(rows), err)}
 	if err != nil {
 		// Partial-error 200 keeps the legacy "error" string and adds the
 		// standard error envelope fields (error_code/hint) so clients see
