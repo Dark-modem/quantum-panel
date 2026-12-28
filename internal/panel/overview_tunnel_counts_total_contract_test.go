@@ -3,7 +3,7 @@ package panel
 import (
 	"testing"
 
-	"quantum-panel/internal/store"
+	"github.com/Dark-modem/quantum-panel/internal/store"
 )
 
 // Tunnel counts total contract: total equals the split sum and
