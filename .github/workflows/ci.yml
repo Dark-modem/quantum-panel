@@ -80,3 +80,34 @@ jobs:
         run: bash tests/install_wrapper_test.sh
       - name: Release workflow scripts (no network)
         run: bash tests/release_scripts_test.sh
+
+  # Playwright UI smoke in a throwaway container (tests/ui_smoke_ci.sh
+  # driving tests/ui_smoke.py). Separate job so it runs in parallel with
+  # build-vet-test; a missing Docker daemon fails the job, never skips.
+  ui-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GOPRIVATE: "github.com/Dark-modem/*"
+    steps:
+      - uses: actions/checkout@v4
+      # Same private-module fetch as build-vet-test (see MERGE-DONE.md §4).
+      - name: Configure private module fetch
+        run: git config --global url."https://x-access-token:${{ secrets.CI_GIT_TOKEN }}@github.com/".insteadOf "https://github.com/"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: UI smoke (Playwright container)
+        env:
+          UI_SHOTS_DIR: ${{ runner.temp }}/ui-shots
+        run: bash tests/ui_smoke_ci.sh
+      - name: Upload UI screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-smoke-screenshots
+          path: ${{ runner.temp }}/ui-shots
+          if-no-files-found: ignore
+          retention-days: 7
