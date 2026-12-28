@@ -6,6 +6,7 @@ package panel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -455,7 +456,11 @@ func handleUITopologyPorts(w http.ResponseWriter, r *http.Request) {
 	for _, sid := range members {
 		sv, err := h.GetServer(sid)
 		if err != nil {
-			continue // stale member row (server deleted): skip, don't fail the view
+			if errors.Is(err, store.ErrNotFound) {
+				continue // stale member row (server deleted): skip, don't fail the view
+			}
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "get server", "server": sid}, err.Error())
+			return
 		}
 		allocs, err := h.ListPortAllocations(sid)
 		if err != nil {
