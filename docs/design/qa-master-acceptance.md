@@ -122,6 +122,19 @@ all seven checks pass on merged Frontend #1 implementation, QA
 verification and the real defined agent detail drawer screenshot
 evidence (0/109, no sign-off).
 
+ND5 governing history rule (manager verdict 2026-12-29): opening the
+agent detail drawer from the agents list uses `pushState`; browser Back
+closes it and Forward reopens it. Closing from the UI uses
+`history.back()` when the app created that history entry; when the user
+arrived by direct deep-link, UI close uses `replaceState` to return to
+the agents list so Back does not take them out of the panel. Internal
+agent detail drawer changes (tab, section, filter) use `replaceState`
+and never create duplicate history entries. Frontend #1 implements; QA
+verifies with Back, Forward and direct deep-link evidence. This is a
+decision, not an implementation claim: ND5 stays partial, no pass,
+until merged implementation and QA evidence (screenshots 0/109, no
+sign-off).
+
 ### G5 — Assistive technology (48)
 Screen-reader runs in both languages: NVDA and JAWS on Windows, VoiceOver on
 macOS/iOS, FA and EN. Checks: names/roles/structure, table headers, form
