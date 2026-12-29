@@ -9,8 +9,8 @@ benchmark) against the merged table standard
 panel code (`index.html`, `app.js`, `meshtabs.js`,
 `topology.js`, `enterprise.css`, `base.css`,
 `quantum-mesh.css`); open PRs were checked and given no
-credit. Real screenshots remain **0/108** and no visual
-sign-off is claimed.
+credit. Real screenshots remain **0/109** (94 shootable / 15 blocked /
+0 taken) and no visual sign-off is claimed.
 
 ## 1. Headline counts (unchanged since #120)
 
@@ -31,9 +31,16 @@ sign-off is claimed.
   `quantum-mesh.css`, shell at `quantum-mesh.css:373`).
 - `aria-current` appears once panel-wide and it is the
   topology wizard step (`topology.js:1979`), never a
-  pager. `aria-busy` appears 10 times, never on a table
+  pager. `aria-busy` appears 7 times, never on a table
   or its wrapper (dashboard grid and buttons,
-  `app.js:119`, `app.js:2468`).
+  `app.js:119`, `app.js:2468`). Evidence-count drift is
+  recounted on one base: on live `dev` `f662e58`
+  (`index.html` + `app.js` + `meshtabs.js` +
+  `topology.js`) there are exactly 130 `<th>` template
+  occurrences and 7 `aria-busy` occurrences; older
+  counts of 145 `<th>` and 10 `aria-busy` in merged docs
+  are superseded by this recount, and no item closes on
+  a count that was not recounted on one base.
 - `ent-stack` is used once, by the diagnostics errors
   table (`app.js:4686`, CSS `enterprise.css:482-487`);
   tunnels still stack via `data-l` (8 cells,
@@ -68,6 +75,62 @@ contradicting #120.
 | Benchmark | pass | fail | partial | partial | pass | pass | fail | partial |
 
 **Tally: 10 pass / 30 partial / 8 fail of 48.**
+
+### 2.1 Agent-detail drawer table submatrix — denominator 7
+
+Manager verdict (2026-12-29): the drawer table surface is
+scored in a **separate submatrix with only the truly
+applicable table criteria**. The main denominator stays
+**48**, the drawer denominator is **7**, and **the two are
+never summed** (no 55 is declared). Scope is the one real
+data table inside agent detail — the tunnels relations
+table (`meshtabs.js:3221-3257`, 8 columns) that moves into
+the inline-end drawer under DD1. Summary-fact tiles,
+topology tiles and engine cards are not data tables (no
+row/column header semantics), so they are not scored here;
+they are scored in the drawer component, responsive and
+form submatrices where those criteria apply. No pass is
+given without the merged Frontend #1 drawer implementation,
+QA verification and the real defined drawer shot
+(screenshots 0/109); the drawer does not exist in merged
+`dev` and open #305/#815/#826 get no evidence credit.
+
+| Check | Drawer table | Evidence on merged `dev` |
+|---|---|---|
+| C1 shell + labelled wrapper | partial | `ent-tbl` shell inside `ent-tbl-wrap` (`meshtabs.js:3253`), but this wrapper has no `role="region"`, label or `tabindex`, unlike the agents list wrapper (`meshtabs.js:2860`) |
+| C2 headers | partial | Localised, non-empty headers (`meshtabs.js:3254-3256`); no `scope="col"` and the tunnel identity cell is a `<td>`, not `th scope="row"` |
+| C3 density + 32px targets | partial | Shared padding-token density only; the row action is `u-btn-xs` (4px/10px padding, `base.css:154`) with no 32px floor, as in every main-matrix section |
+| C4 numerals/units/alignment | partial | Units are present (weight %, today bytes, latency ms, dash for no measurement, `meshtabs.js:3245-3247`), but numeric cells carry no `.num` end-aligned tabular class and no `<bdi>` isolation |
+| C5 row actions, no bulk, no sorting | partial | One named row action (`data-agopentun`, `meshtabs.js:3248`), no selection column (D1) and no sortable header — sorting is banned in all six sections in the current phase, fixed order, `i-sort` unused; drawer action behaviour and focus return are unimplemented |
+| C7 stacked ≤640px, no hidden data | fail | No `ent-stack` or `data-l` form: an 8-column `nowrap` table (`enterprise.css:30-34`) inside a 560px drawer, full-width at ≤640px, can only wrapper-scroll |
+| C8 states + `aria-busy` | partial | Filter chips and an empty/filtered `colspan` row exist (`meshtabs.js:3215`, `meshtabs.js:3257`), but the header stays visible, no `aria-busy` is set on the wrapper, and state text is not on the SC9 single registry |
+
+**Drawer tally: 0 pass / 6 partial / 1 fail of 7.**
+
+Excluded criterion, with reason: **C6 pager is not
+applicable** and is not scored to fill the matrix. The
+drawer table is a single-entity relations list with filter
+chips; neither the shipped detail nor the drawer contract
+(#305) defines pagination for it, and the one-pager
+contract governs section lists. If Backend evidence later
+shows the per-agent tunnel count is unbounded, C6 returns
+only with a fresh manager verdict and an explicit new
+denominator.
+
+**The Agents row of the main matrix may not pass until
+all seven drawer checks pass** with real evidence, so the
+drawer table surface is never left unmeasured behind a
+section pass. Staleness absorbed here, without duplicate
+output: the tunnels spec sorting requirement and stale
+sortable pattern/icon label are fixed in open #813–#816
+(no evidence credit until merge); SC9 state copy is the
+single registry of 69 `state.*` keys with `badge.*` and
+`form.*` as separate namespaces in the same registry,
+implementation 0/69, recorded in open #272/#817/#808/
+#809/#810; screenshots are 0/109 (94/15/0) in open
+#822/#823. Drawer table fixes ride the existing queue
+items TQ1/TQ2/TQ5/TQ7/TQ8; no new queue denominator is
+created.
 
 ## 3. Per-section evidence
 
@@ -182,8 +245,8 @@ visually per section.
   the widest tables (tunnels 9, cores catalogue 11
   columns) on real devices.
 - Screenshot evidence per section at 1440 and 375, FA
-  and EN, populated and empty, from the 108-shot matrix
-  before any sign-off; today 0/108.
+  and EN, populated and empty, from the 109-shot matrix
+  before any sign-off; today 0/109.
 
 ## 6. Verdict
 
