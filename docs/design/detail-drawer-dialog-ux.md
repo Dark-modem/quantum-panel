@@ -266,9 +266,8 @@ sections; UI/UX owns the text and acceptance.
   clickable row alone is not an entry point, and icon-only entries carry
   a real accessible name, not `title`.
 - Detail state is deep-linkable (`&ag=`/`&tun=`/`&topo=`/`&core=` grammar
-  already ships) and Back/Forward move between list and detail; opening
-  detail pushes history, in-detail tab/filter changes replace it.
-  Secrets never enter the URL.
+  already ships). Secrets never enter the URL.
+- ND5 governing history rule (manager verdict 2026-12-29): opening the agent detail drawer from the agents list uses `pushState`; browser Back closes it and Forward reopens it. Closing from the UI uses `history.back()` when the app created that history entry; when the user arrived by direct deep-link, UI close uses `replaceState` to return to the agents list so Back does not take them out of the panel. Internal agent detail drawer changes (tab, section, filter) use `replaceState` and never create duplicate history entries. Frontend #1 implements; QA verifies with Back, Forward and direct deep-link evidence. This is a decision, not an implementation claim: ND5 stays partial, no pass, until merged implementation and QA evidence (screenshots 0/109, no sign-off).
 - At ≤640px the agent detail drawer becomes full-width and the dialog becomes a
   bottom-anchored sheet with the same pinned header/footer; no data is
   hidden to fit, targets stay ≥44px on coarse pointers, and safe-area
@@ -310,10 +309,11 @@ sections; UI/UX owns the text and acceptance.
   reasons recorded there. The Agents row may not pass until all
   seven checks pass with merged Frontend #1 implementation, QA
   verification and the real defined agent detail drawer screenshot
-  (0/109, no sign-off). ND5 records a live contradiction: this
-  section states Back/Forward push history while the navigation
-  standard §8.4 states detail open/close uses `replaceState`; no
-  pass is possible until one rule governs.
+  (0/109, no sign-off). ND5 is governed by the ND5 history rule
+  above, recorded identically in #259, #804, #305 and #273; the
+  earlier push-vs-`replaceState` contradiction is superseded by
+  that verdict. ND5 stays partial, no pass, until merged Frontend #1
+  implementation and QA Back/Forward/direct deep-link evidence.
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
@@ -349,7 +349,7 @@ no surface pins header/footer and contains scroll together.
 | DD6 | Scroll contract: pinned header/footer, body-only scroll, `overscroll-behavior: contain`, body lock, list scroll/filter/page preservation | Frontend #1/#2 |
 | DD7 | One action registry per entity type across row/kebab/detail, disabled-with-reason everywhere | Frontend #2 |
 | DD8 | Five states per detail on the SC9 single copy system (69 approved keys, `tuNoVitals` #200 text, dead keys only after proof + tests) | Frontend #1/#2, UI/UX text |
-| DD9 | Deep-link/Back parity and not-found state for every detail; no silent redirect | Frontend #2 |
+| DD9 | Deep-link/Back parity and not-found state for every detail; no silent redirect; agent detail drawer ND5 history rule (open `pushState`, Back closes, Forward reopens, UI close `history.back()`/`replaceState` after direct deep-link, internal changes `replaceState`) with QA Back/Forward/deep-link evidence | Frontend #1 agent detail drawer; Frontend #2 own sections |
 | DD10 | Acceptance: keyboard-only round trip per section, 375/768/1024/1440, RTL + both themes + forced-colors, screenshots into the 109 pack | QA / UI/UX |
 
 Both P0s (DD3, DD4) gate acceptance. Screenshots remain **0/109**; no
