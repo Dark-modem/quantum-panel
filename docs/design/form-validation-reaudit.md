@@ -9,7 +9,7 @@ form-adjacent #172 (agents a11y), #179 (validation error
 codes) and #207 (entConfirm focus). Only merged code on
 `dev` is scored. This document changes no code, claims no
 compliance, no device/screen-reader/keyboard test, and no
-visual sign-off: real screenshots remain **0/108**.
+visual sign-off: real screenshots remain **0/109**.
 
 Method: scripted scan of `index.html`, `app.js`,
 `meshtabs.js`, `topology.js`, `enterprise.css` and
@@ -162,9 +162,9 @@ pending is handler-guarded (`app.js:10163`,
 
 | # | Item | Owner | Gate |
 |---|---|---|---|
-| FQ1 | Delete shadowed `setBtnLoading`; one definition keeps spinner + `aria-busy` + disable (FV-7) | Frontend #1 | grep: one definition |
+| FQ1 | Delete shadowed `setBtnLoading`; one definition keeps spinner + `aria-busy` + disable (FV-7, P0) | Frontend #1 | merged fix + QA evidence; grep: one definition |
 | FQ2 | Extend `setFieldError` for hint+error describedby; clearing must not drop hint (FV-2) | Frontend #1 | unit/DOM check |
-| FQ3 | Add #118 §5 `form.*` keys to both dictionaries (FV-8) | Frontend #1 | key parity FA/EN |
+| FQ3 | Wire #118 §5 `form.*` keys (separate namespace, same single registry; §6) in both dictionaries (FV-8) | Frontend #1 + #2 (own sections) | key parity FA/EN; 16/16 wired |
 | FQ4 | Error summary + banner components, focus rules §4.2 (FV-6) | Frontend #1 | keyboard QA |
 | FQ5 | Agents add/edit pilot: real form, labels, required, inline+summary+pending | Frontend #1+#2 | pilot pack shots |
 | FQ6 | Tunnels `tu-pfield`: `required` + text marker, migrate to one field (FV-4) | Frontend #2 | grep + FA/EN shot |
@@ -195,9 +195,40 @@ credited here.
   backend text in either language.
 - Language switch with errors showing: errors re-render
   from keys, values and focus preserved; RTL/LTR invalid
-  form screenshots from the 108-shot matrix.
+  form screenshots from the 109-shot matrix.
 - Password-manager/autofill behaviour after real
   `<form>` conversion, especially secret/token fields.
 
 Until these run on the panel, no conformance claim is
-made. Screenshots 0/108; no visual sign-off.
+made. Screenshots 0/109; no visual sign-off.
+
+## 6. Manager verdict — `form.*` registry and drawer form (2026-12-29)
+
+`form.*` stays, like `badge.*`, a **separate namespace in the same
+single copy registry** (SC9). Its denominator is **16 keys**,
+independent of and **never counted inside** the 69 `state.*` keys;
+implementation is **0/16 wired** today. No parallel or synonym copy
+may be created. UI/UX (Quantum UI Lead — UI/UX) owns the exact text
+and acceptance; Frontend #1 and Frontend #2 wire their own sections;
+QA verifies. This is a decision, not an implementation claim.
+
+Drawer form acceptance is scored in a **separate submatrix,
+denominator 8, never summed with the main 48**:
+
+| ID | Drawer form item | Score on merged evidence |
+|---|---|---|
+| DF1 | Every drawer field has an associated label; no placeholder-only naming | fail — drawer not implemented |
+| DF2 | Required/optional stated in text and AT (`form.required.marker` / `form.optional.marker`) | fail — 0/16 keys wired |
+| DF3 | Inline errors wired (`aria-invalid`, hint+error `aria-describedby`) | fail — helper has no call sites |
+| DF4 | Error summary + focus to first error, values preserved | fail — no summary component |
+| DF5 | Server errors mapped to `form.*` keys, no raw backend text | fail — raw text still rendered |
+| DF6 | Pending state real: one `setBtnLoading`, spinner + `aria-busy` + disable, double-submit impossible | fail — P0 shadowing live |
+| DF7 | Hint/format/range stated before failure from registry copy | fail — drawer surface absent |
+| DF8 | Real `<form>`/Enter submit; bounded edit/confirm dialog over the drawer returns focus and values to the drawer | fail — drawer not implemented |
+
+**Drawer form tally: 0 pass / 0 partial / 8 fail of 8.** No pass
+without merged Frontend #1 drawer implementation, QA verification
+and real evidence (screenshots 0/109). The Agents row of the main
+48 matrix may not be reported pass until **all eight DF items pass**
+with real evidence. The P0 `setBtnLoading` closes only with the
+merged fix plus QA evidence, never on text or green CI alone.
