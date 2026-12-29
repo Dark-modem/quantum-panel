@@ -8,6 +8,20 @@ adoption. It builds on the merged phase-2 standards: iconography,
 typography/spacing, accessibility, component contract, responsive layout,
 motion, and modal/dialog.
 
+Naming (manager verdict 2026-12-29): the mobile navigation surface is
+always the **nav drawer** and the DD1 agent surface is always the
+**agent detail drawer**, in this document and in every design
+document. The bare word for either surface is not used where it could
+be ambiguous. Every nav drawer rule below (§5, NAV-3/4/5) governs the
+nav drawer only and is never agent detail drawer coverage; the agent
+detail drawer navigation surface is scored separately in the
+navigation re-audit (#259 §3.1), denominator **7**, tally **0 pass /
+5 partial / 2 fail of 7**, never summed with the navigation 48 or
+the NAV-1…NAV-13 denominator 13. The Agents row may not pass until
+all seven checks pass with merged Frontend #1 implementation, QA
+verification and the real defined agent detail drawer screenshot
+(0/109, no sign-off).
+
 Evidence base: `dev` at `e98ca31`. All `file:line` citations are against
 `internal/panel/` at that commit. No device, browser, or assistive-technology
 test was run for this document; §10 lists what still needs real testing. No
@@ -53,8 +67,8 @@ compliance claim is made.
   and tooltip restored per item (`app.js:9388`–`9391`), toggle exposes
   `aria-pressed` and a translated label that flips collapse/expand
   (`index.html:1509`, `app.js:9383`–`9387`).
-- Mobile drawer: sidebar hidden and hamburger shown at ≤760px
-  (`index.html:619`–`622`), drawer is `min(84vw,300px)` from inline-start
+- Nav drawer: sidebar hidden and hamburger shown at ≤760px
+  (`index.html:619`–`622`), nav drawer is `min(84vw,300px)` from inline-start
   with correct RTL transform (`index.html:629`–`634`), focus moves to the
   selected item on open and returns to the opener on close
   (`app.js:526`–`537`), Escape and overlay click close
@@ -75,27 +89,27 @@ compliance claim is made.
   `index.html:1512`–`1526`; agents/tunnels/alerts/billing are injected by
   `meshtabs.js:3904`–`3958`, with a second switcher, a `goTab` wrapper
   (`meshtabs.js:884`–`895`), and capture/bubble click delegation
-  (`meshtabs.js:4243`–`4268`). Every shell behaviour (active state, drawer
+  (`meshtabs.js:4243`–`4268`). Every shell behaviour (active state, nav drawer
   clone, collapse labels, palette) must be implemented twice and kept in
   sync by hand.
 - **NAV-2 — Order is runtime surgery.** Final order depends on
   `insertAdjacentElement` chains in `meshtabs.js:3930`–`3958` and
-  `meshtabs.js:4300`–`4315`, duplicated for sidebar and drawer. A renamed
+  `meshtabs.js:4300`–`4315`, duplicated for sidebar and nav drawer. A renamed
   `data-tab` silently reorders or drops a section; nothing fails loudly.
-- **NAV-3 — Drawer is a clone, not a component.** `drawerSync` copies
+- **NAV-3 — Nav drawer is a clone, not a component.** `drawerSync` copies
   `sideNav.innerHTML` (`app.js:483`–`503`) and strips only two known
   duplicate ids (`termNav`, `updBadge`). Any future id inside a nav item
   duplicates silently. Both navs carry the same tablist label
   (`index.html:1511`, `1577`), so landmark/tablist lists show two identical
   "Main navigation" entries with no way to tell which is visible.
-- **NAV-4 — Drawer semantics incomplete.** The drawer is an unlabelled-role
+- **NAV-4 — Nav drawer semantics incomplete.** The nav drawer is an unlabelled-role
   `<aside aria-label="Menu">` (`index.html:1575`): no `role="dialog"`, no
   `aria-modal`, no focus trap, no `inert` on the page behind it. The
   hamburger (`index.html:1534`) has no `aria-expanded`/`aria-controls`.
   Focus return and Escape exist (§1.1); containment does not. This is the
   same class of gap as the modal standard's trap-wiring findings.
-- **NAV-5 — Collapse leaks into the drawer.** `html[data-sb="1"]` also
-  collapses the mobile drawer to a 68px rail and hides its close button
+- **NAV-5 — Collapse leaks into the nav drawer.** `html[data-sb="1"]` also
+  collapses the nav drawer to a 68px rail and hides its close button
   (`enterprise.css:450`–`461`). A desktop preference thus degrades the
   phone menu to icon-only with no visible close affordance (Escape/overlay
   still work, but neither is discoverable on touch).
@@ -115,7 +129,7 @@ compliance claim is made.
   (no infinite decorative motion, no overshoot). RTL hover is a different
   transform again (`index.html:1041`–`1043`) instead of a mirrored token.
 - **NAV-8 — Grouping CSS exists, grouping does not.** `.nav-sec` section
-  headers are styled for sidebar and drawer (`index.html:414`–`416`,
+  headers are styled for sidebar and nav drawer (`index.html:414`–`416`,
   `645`–`646`) but no element uses the class: 19 items (15 static + 4
   injected) render as one flat list, with plan/badges mixed in. The six
   product sections are first only by the NAV-2 surgery.
@@ -136,10 +150,10 @@ compliance claim is made.
   palette, and a Refresh button whose label is hard-coded English
   (`index.html:1533`–`1572`). At 375px the actions compete with the title;
   only the title ellipsizes. The hamburger glyph is the text character
-  `☰` (`index.html:1534`) and drawer close is `×` (`index.html:1576`) —
+  `☰` (`index.html:1534`) and nav drawer close is `×` (`index.html:1576`) —
   text glyphs, against the iconography standard.
 - **NAV-12 — Small targets in the shell.** Collapse toggle is 30×30px
-  (`index.html:83`), drawer close 32×32px (`index.html:637`); both under
+  (`index.html:83`), nav drawer close 32×32px (`index.html:637`); both under
   the 40px the nav items themselves meet. The right activity rail uses
   physical `border-left` patched for RTL (`index.html:976`–`1039`) instead
   of logical properties, and its segment control is 26px tall
@@ -157,7 +171,7 @@ One shell, three regions, no per-section variants:
 
 | Region | Element | Contract |
 |---|---|---|
-| Sidebar | `<aside class="sidebar">` | Brand block, primary nav (§3), footer (logout). Sticky, full height, width `--ent-w-sidebar` (232px) expanded / 68px collapsed. Hidden ≤640px (drawer takes over, §5). |
+| Sidebar | `<aside class="sidebar">` | Brand block, primary nav (§3), footer (logout). Sticky, full height, width `--ent-w-sidebar` (232px) expanded / 68px collapsed. Hidden ≤640px (nav drawer takes over, §5). |
 | Topbar | `<header class="topbar">` | Menu button (≤640px only), breadcrumb-or-title (§6), role/status line, actions (§7). Sticky. One `h1` per view, owned by the shell. |
 | Content | `<main class="page">` | Exactly one visible `tabpanel` per section. Page never scrolls horizontally (responsive standard). |
 | Activity rail | `.right-sidebar` | Optional fourth region, ≥1024px only; hiding it must never hide navigation or the only copy of any status. Logical border properties only. |
@@ -172,11 +186,11 @@ Rules:
    px in shell CSS except the collapsed-rail width, which becomes a token
    (`--ent-w-sidebar-collapsed: 68px`) when touched.
 3. Switch points are the responsive contract's: **640px** (sidebar →
-   drawer) and **1024px** (activity rail appears; between 641–1024px the
+   nav drawer) and **1024px** (activity rail appears; between 641–1024px the
    sidebar defaults to the collapsed rail, user-expandable). The 760px and
    1200px shell breakpoints are retired (closes NAV-6).
-4. Z-order is fixed: content < topbar (20) < sidebar (50) < drawer overlay
-   (60) < drawer (61) < modal (per modal standard) < toast. No section
+4. Z-order is fixed: content < topbar (20) < sidebar (50) < nav drawer overlay
+   (60) < nav drawer (61) < modal (per modal standard) < toast. No section
    raises itself above the shell.
 
 ## 3. Primary navigation contract
@@ -208,14 +222,14 @@ Rules:
    name carries it. Error/warn colours pair with the word, not colour-only.
 5. **Motion**: state changes use `--dur-fast`; no hover icon animation, no
    infinite glow, no per-section icon choreography (motion standard).
-   Reduced-motion removes the drawer slide and any remaining transition
+   Reduced-motion removes the nav drawer slide and any remaining transition
    per that standard's substitution rule.
 6. **Semantics**: keep the tab pattern (it is correct for in-page section
    switching): one `tablist`, vertical, translated label; each tab has a
    stable `id` (`nav-<tab>`), `aria-controls="tab-<tab>"`; each panel has
    `aria-labelledby="nav-<tab>"` (closes NAV-10). Exactly one tab is
    `aria-selected="true"` and `tabindex="0"` at all times, in sidebar and
-   drawer alike — they are two renderings of one list, driven by one state
+   nav drawer alike — they are two renderings of one list, driven by one state
    function, never cloned markup (closes NAV-3).
 
 ## 4. Sidebar collapse contract
@@ -229,8 +243,8 @@ Rules:
    corner position; group headers hide; brand reduces to the mark.
    Active bar and focus ring remain visible.
 3. The preference persists (`quantum_sb`) and applies before first paint
-   (no expanded→collapsed flash). It never applies to the mobile drawer
-   (closes NAV-5): the drawer always shows full labels and its close
+   (no expanded→collapsed flash). It never applies to the nav drawer
+   (closes NAV-5): the nav drawer always shows full labels and its close
    button.
 4. Between 641–1024px the rail is the default; a user expansion there is
    honoured for the session but does not overwrite the stored desktop
@@ -240,7 +254,7 @@ Rules:
 
 1. Sidebar hidden; hamburger in the topbar, 40×40px, real icon (not `☰`),
    `aria-expanded`, `aria-controls="drawer"`, translated label.
-2. Drawer: `role="dialog"`, `aria-modal="true"`, labelled by its brand/
+2. Nav drawer: `role="dialog"`, `aria-modal="true"`, labelled by its brand/
    title; width `min(84vw, 300px)` from inline-start; overlay dims and
    closes on click. Page behind is `inert` while open; focus is trapped
    inside (same trap utility as the modal standard — one implementation).
@@ -248,8 +262,8 @@ Rules:
 3. Open: focus moves to the selected item. Close (item pick, close button,
    overlay, Escape): focus returns to the hamburger. Close button is
    40×40px, real icon, always visible.
-4. Drawer content is the §3 list rendered in full-label mode plus the
-   footer actions; selecting a section closes the drawer and lands on that
+4. Nav drawer content is the §3 list rendered in full-label mode plus the
+   footer actions; selecting a section closes the nav drawer and lands on that
    section's list view (current behaviour, kept).
 5. No bottom tab bar. One navigation pattern at every width; the six
    sections are reachable in ≤2 taps (menu → item).
@@ -278,7 +292,7 @@ Fixed order at inline-end: command palette, notifications, language,
 theme, refresh. Rules: every action is icon + accessible name (refresh
 becomes icon + label ≥1024px, icon-only with name below; label translated,
 closes NAV-11); targets ≥40px; notifications badge follows §3.4. At
-≤640px, language and theme move into the drawer footer so the topbar keeps
+≤640px, language and theme move into the nav drawer footer so the topbar keeps
 menu, title, palette, notifications. The role/status line truncates before
 actions shrink; actions never wrap to a second row.
 
@@ -309,14 +323,14 @@ actions shrink; actions never wrap to a second row.
 | Section | Nav id / route | Panel | Detail level | Breadcrumb | Badge |
 |---|---|---|---|---|---|
 | Dashboard | `dashboard` / `#t=dashboard` | `tab-dashboard` | none | never | none |
-| Agents | `magt` / `#t=magt&ag=<id>` | `tab-magt` | agent-detail drawer (DD1 inline-end drawer over the agents list; no separate detail page) | Agents › name (drawer open; closing returns to Agents) | none |
+| Agents | `magt` / `#t=magt&ag=<id>` | `tab-magt` | agent detail drawer (DD1 inline-end agent detail drawer over the agents list; no separate detail page) | Agents › name (agent detail drawer open; closing returns to Agents) | none |
 | Topologies | `tunnel` / `#t=tunnel&topo=<id>` | `tab-tunnel` | topology detail | Topologies › name | down-count (warn/err) |
 | Tunnels | `mtun` / `#t=mtun&tun=<id>` | `tab-mtun` | tunnel detail | Tunnels › name | none |
 | Cores | `cores` / `#t=cores&core=<id>` | `tab-cores` | core detail | Cores › name | none |
 | Benchmark | `benchmark` / `#t=benchmark` | `tab-benchmark` | none | never | none |
 
 All six: first group in the nav (§3.1), identical item anatomy, active
-state, collapse behaviour, drawer behaviour, and keyboard model. No
+state, collapse behaviour, nav drawer behaviour, and keyboard model. No
 section adds its own shell chrome; section-level tabs/filters live inside
 the panel per the component contract.
 
@@ -326,18 +340,18 @@ Owner: Frontend #1 (shell), Frontend #2 (section adoption). Order is
 dependency order; each stage is its own PR, behaviour-preserving unless
 stated.
 
-1. **Single nav source** (Frontend #1): render sidebar + drawer from one
+1. **Single nav source** (Frontend #1): render sidebar + nav drawer from one
    declared item list (id, icon, i18n key, group, badge slot); delete
    injection, re-ordering, cloning, and the `goTab` wrapper (NAV-1/2/3).
    Pilot: shell only, all sections keep working via existing ids.
 2. **Semantics** (Frontend #1): tab ids + panel `aria-labelledby`
-   (NAV-10), drawer dialog/trap/inert + hamburger `aria-expanded`
+   (NAV-10), nav drawer dialog/trap/inert + hamburger `aria-expanded`
    (NAV-4), breadcrumb element + `aria-current` (NAV-9).
-3. **Collapse/drawer separation** (Frontend #1): drawer ignores
+3. **Collapse/nav drawer separation** (Frontend #1): nav drawer ignores
    `data-sb`, close button always visible, 40px shell targets
    (NAV-5/12).
 4. **Breakpoints** (Frontend #1): 760→640, 1200→1024, rail default
-   641–1024 (NAV-6); topbar action overflow into drawer footer (§7).
+   641–1024 (NAV-6); topbar action overflow into nav drawer footer (§7).
 5. **Visual alignment** (Frontend #1): 18px/1.9 icons, retire hover
    choreography and text glyphs, group headers on (NAV-7/8/11).
 6. **Routing feedback** (Frontend #2): unknown-route and stale-detail
@@ -348,13 +362,13 @@ stated.
 
 ## 11. Real-test needs (explicit, not yet done)
 
-- Keyboard-only pass: tablist arrows/Home/End in FA and EN, drawer trap
+- Keyboard-only pass: tablist arrows/Home/End in FA and EN, nav drawer trap
   and focus return, collapse toggle — real browser, both directions.
 - Screen-reader pass (NVDA/JAWS + VoiceOver): tablist announcement,
-  drawer dialog, breadcrumb, badge names, collapsed-rail names. QA owns;
+  nav drawer dialog, breadcrumb, badge names, collapsed-rail names. QA owns;
   no AT claim is made here.
 - Viewport evidence at 1440/1024/768/375 (responsive standard) for
-  expanded, rail, and drawer states, FA RTL and EN LTR, via the merged
+  expanded, rail, and nav drawer states, FA RTL and EN LTR, via the merged
   screenshot script once a Docker host runs it.
 - Deep-link matrix: every §9 route + aliases + unknown route, refresh and
   post-login restore.
