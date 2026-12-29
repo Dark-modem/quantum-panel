@@ -279,23 +279,19 @@ sections; UI/UX owns the text and acceptance.
   merged Frontend #1 implementation and real screenshot evidence,
   screenshots 0/109). The Agents row of the main matrix may not be
   reported pass until **all eight drawer checks pass**.
-- Table scoring (manager verdict 2026-12-29): the tunnels
-  relations table inside agent detail is scored in a
-  **separate drawer table submatrix with only the truly
-  applicable criteria** in the table re-audit (#255 §2.1).
-  The main table denominator stays **48**, the drawer
-  denominator is **7** (C1–C5, C7, C8), and **the two are
-  never summed**. C6 pager is excluded with reason: a
-  single-entity relations list with filter chips has no
-  pagination contract in the shipped detail or this
-  specification, and an inapplicable criterion is not
-  scored to fill the matrix. Current drawer tally on
-  merged evidence is **0 pass / 6 partial / 1 fail of 7**
-  (C7 stacked form fails; no pass without merged
-  Frontend #1 implementation, QA verification and the
-  real drawer screenshot, screenshots 0/109). The Agents
-  table row may not pass until **all seven drawer checks
-  pass** with real evidence.
+- Chart/sparkline scoring (manager verdict 2026-12-29): any chart
+  or sparkline in the agent-detail drawer is scored in the
+  separate submatrix in the chart/graph re-audit (#256 §2.7),
+  denominator **7**, tally **0 pass / 5 partial / 2 fail of 7**,
+  never summed with the chart/graph 40 or with any 48 in this
+  document. Only truly applicable criteria are scored; C4
+  tooltip/inspection and the axis part of C3 are excluded with
+  reasons recorded there, and no data, range, cap or Backend
+  behaviour is invented — the submatrix applies only to a
+  Backend-published series. The related chart surface may not
+  pass until all seven drawer checks pass with merged
+  implementation, QA verification and the real defined drawer
+  screenshot (0/109, no sign-off).
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
