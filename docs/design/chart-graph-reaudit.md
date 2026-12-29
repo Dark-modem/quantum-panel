@@ -3,7 +3,7 @@
 Author: Quantum UI Lead — UI/UX. Evidence base: live `dev`
 `a0cb7af` (2026-12-28), merged code only. Open PRs were checked and
 given no credit. Standard: [`chart-graph-standard.md`](./chart-graph-standard.md)
-(#115). Real screenshots: **0/108**; no visual sign-off, device,
+(#115). Real screenshots: **0/109**; no visual sign-off, device,
 screen-reader, or compliance claim is made here.
 
 ## 1. Matrix (denominator 40)
@@ -102,6 +102,52 @@ Scripted scan: `app.js` hex 11, `rgba(` 48, `mousemove` 5,
 code does not consistently consume them. No chart surface has a
 keyboard data path except topology nodes/cables.
 
+### 2.7 Agent-detail drawer chart/sparkline — separate submatrix
+
+Manager verdict (2026-12-29): any chart or sparkline inside the
+DD1 agent-detail drawer is scored in a **separate submatrix**,
+only on criteria that truly apply to that surface. This section
+invents no data, series, range, cap, cadence, threshold or
+Backend behaviour: the submatrix applies only if and when the
+drawer shows a chart/sparkline from a Backend-published series;
+until Backend publishes one, no such surface is added and nothing
+here is scored pass. The drawer does not exist in merged `dev`
+(dialog-only D5 text still ships; DD1 fixes are open in
+#802–#805/#309/#310 and get no evidence credit), so no criterion
+below passes on merged evidence.
+
+**Denominator: 7. Tally: 0 pass / 5 partial / 2 fail of 7.**
+This denominator is reported separately and is **never summed
+with the main 40**; no combined total is announced.
+
+| Check | Score | Merged evidence / gap |
+|---|---|---|
+| C1 token colour | partial | KPI/fleet sparklines already take token colours (§2.4), but there is no drawer surface and chart hex/`rgba(` literals remain (§2.6) |
+| C2 non-colour encoding | partial | Dash, loss marks and adjacent counts exist on shipped sparklines (§2.4); no drawer encoding is implemented or verified |
+| C3 labels/numerals/unit | partial | 12px tabular-numeral contract exists (#115 §3); the sole Q5 rate title «نرخ ترافیک ایجنت‌ها» / "Agent traffic rate" with per-second unit is recorded only in open #812, while merged `dev` still carries the contradictory dashboard title, so it gets no credit here |
+| C5 empty/pending/error/stale states | fail | Empty sparkline blanks its host (§2.4); drawer states, stale labelling and single-point handling are absent, and no stale limit is invented without Backend/QA evidence |
+| C6 text alternative | partial | Some fleet sparklines are `aria-hidden` beside text counts, but empty `title=""` hosts remain (§2.4) and no drawer label/summary exists |
+| C7 keyboard/touch | fail | No chart surface has a keyboard/touch data path except topology nodes/cables (§2.6), and drawer focus order/trap is unimplemented |
+| C8 RTL/responsive | partial | The shipped sparkline row passes C8 in the main matrix, but drawer inline-end mirroring and full-width ≤640px behaviour are unimplemented and unshot |
+
+Excluded criterion, with reason: **C4 tooltip/inspection is not
+scored** because a drawer sparkline is decorative beside its
+text value (#115 §6) — the value, unit and state must exist as
+text, and a hover tooltip would duplicate that text while adding
+a mouse-only path. The axis part of C3 is likewise excluded:
+a sparkline has no axes. If a full axis chart with inspection
+is ever introduced in the drawer, C4 and full C3 become
+applicable and this denominator must be explicitly revised
+before any pass is reported; they are not silently folded in.
+
+Gate: the related main-matrix surface (Sparklines/donuts/gauges,
+and any Agents fleet-sparkline claim) may not be reported pass
+until **all seven drawer checks pass** with real evidence —
+merged Frontend #1 drawer implementation, QA verification, and
+the defined drawer screenshot
+`agents-agent-detail-drawer-1440-dark-fa.png` in the 109 pack
+(screenshots 0/109, no sign-off).
+
 ## 3. Fix queue
 
 | ID | Fix | Owner |
@@ -122,4 +168,4 @@ NVDA/VoiceOver FA+EN chart label and announcements, forced-colors
 dash/state, 200% zoom axis reflow, rendered series contrast both
 themes, and the #71 screenshot subset per state/section. Until
 QA runs these and screenshots exist, status is source-measured
-only: **0/108 screenshots, no sign-off**.
+only: **0/109 screenshots, no sign-off**.
