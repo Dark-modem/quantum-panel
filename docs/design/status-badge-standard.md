@@ -224,9 +224,11 @@ the confusion this removes.
 ## 4. Status vocabulary (the only words)
 
 Domain states map onto these display states. FA labels are the contract;
-EN is the source string. Copy keys follow the #77 state-copy pattern
-(`state.*`); new keys are listed in §9.3 and must be added to both locales
-in the same PR that first uses them.
+EN is the source string. Copy keys follow the SC9 single-registry rule: state copy uses the
+69 `state.*` keys, badge labels use the separate `badge.*`
+namespace in the same registry (§9.3); new keys must be added to
+both locales in the same PR that first uses them, with no parallel
+or synonym copy system.
 
 | Display state | EN | FA | Variant | Used for |
 |---|---|---|---|---|
@@ -382,7 +384,9 @@ Reuse #77 state keys where they exist. Per the SC9 disposition
 (manager verdict, 2026-12-29; recorded in #272), badge label keys live
 in the same single copy registry as the #77 keys — one registry, no
 parallel system — but under a separate `badge.*` namespace, never in
-the `state.*` namespace, so the 62-key #77 denominator is unchanged.
+the `state.*` namespace, so the `state.*` denominator stays 69
+(62 original #77 keys plus the 7 approved shared keys, recorded in
+#817) and badge keys are never counted inside it.
 The 15 badge keys this standard requires, added FA+EN together by the
 first adopting PR with UI/UX owning the exact text: `badge.healthy`,
 `badge.degraded`, `badge.down`, `badge.checking`, `badge.pending`,
@@ -412,7 +416,7 @@ key may be added under `state.*`.
 
 ## 11. Real-test needs (not done here)
 
-- Screenshot pack (108-shot plan, #71/#74) once Frontend adoption lands:
+- Screenshot pack (109-shot plan, 0/109 taken, #71/#74) once Frontend adoption lands:
   every §4 state × dark/light × FA/EN at 1440/375, greyscale pass to prove
   principle 1.
 - Screen-reader pass (QA): badge text read in context, live-region
