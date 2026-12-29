@@ -170,6 +170,23 @@ evidence (0/109). Evidence counts are recounted on one base
 before any item closes (on `dev` `f662e58`: 130 `<th>`,
 7 `aria-busy`).
 
+Loading/feedback denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (1/29/18 in open #262),
+acceptance denominator **20** (0 closed / 12 partial / 8 open), and
+agent detail drawer loading/feedback submatrix **8** with all truly
+applicable checks L1–L3, F1–F3 and E1–E2 (**0 pass / 4 partial /
+4 fail of 8**, #262 §2.1); **8 is never summed with 48 or 20** and
+no combined total is announced. Skeleton, stale («کهنه» only) and
+error behaviour follow the existing standards; text comes only from
+the SC9 single copy registry, any `feedback.*` keys are a separate
+namespace in that registry and never counted inside the 69
+`state.*` keys, and no parallel or synonym text, display timing,
+stale limit or Backend behaviour is invented. Agents may not pass
+until all eight checks pass with merged Frontend #1 implementation,
+QA verification and the real defined agent detail drawer screenshot
+(0/109, no sign-off). The `setBtnLoading` P0 closes only with the
+merged fix plus QA evidence.
+
 ### G6 — Device, zoom, forced-colors (24 runs)
 Denominator: 4 viewports (1440, 1024, 768, 375) × 3 conditions (default,
 200% zoom, forced-colors) × 2 languages (FA-RTL, EN-LTR) = 24 runs, each run
