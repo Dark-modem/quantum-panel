@@ -1,7 +1,9 @@
 # Design token re-audit — Quantum UI Lead, UI/UX
 
-Evidence read from merged `dev` `4c782e9` only. Open PRs are pending and
-received no credit. Screenshots taken: **0/108**; no visual sign-off.
+Evidence read from merged `dev` `4c782e9`, with the layer/shadow/motion
+literals below rechecked on live `dev` `f662e58` (2026-12-29). Open PRs
+are pending and received no credit. Screenshots taken: **0/109**
+(94 shootable / 15 blocked / 0 taken); no visual sign-off.
 
 ## Method
 
@@ -96,7 +98,83 @@ topology.js 1). Canvas/terminal themes hardcode surfaces
   only glass (`tokens.css:178-186`); `forced-colors` appears **0**
   times in panel CSS/JS.
 
+## Semantic layer, shadow, motion and drawer-overlay contract
+
+Manager verdict (2026-12-29): semantic `--z-*`, `--sh-*` and motion
+families plus a drawer-overlay token are defined; no new arbitrary
+literal may be introduced in implementation. UI/UX owns the standard
+and values below, Frontend #1 implements them in `tokens.css`, QA owns
+the evidence. Every value is mapped from an existing literal; the one
+new numeric value is `--z-drawer`, justified by layering alone. This
+is a contract, not an implementation claim: on live `dev` `f662e58`
+`--z-*` and `--sh-*` occur 0 times in `tokens.css`, and the only
+overlay token is `--ent-modal-bg: rgba(0,0,0,.55)` (`tokens.css:473`).
+
+### Stacking (`--z-*`, global fixed surfaces only)
+
+| Token | Value | Mapped from (existing literal) |
+|---|---|---|
+| `--z-sticky` | 20 | topbar `index.html:130` |
+| `--z-sidebar` | 50 | sidebar `index.html:73` |
+| `--z-nav-scrim` | 60 | mobile nav overlay `.drawer-ov` `index.html:626` |
+| `--z-nav-drawer` | 61 | mobile nav drawer `index.html:629` |
+| `--z-popover` | 80 | fixed topology menu `enterprise.css:1333` |
+| `--z-drawer` | **110 (new)** | real gap: above nav drawer (61) and popover (80), below dialog (120) so an edit/confirm dialog opens over the detail drawer, below toast (130) |
+| `--z-dialog` | 120 | `.ent-modal-ov` `enterprise.css:59`; command palette (125, `enterprise.css:367`) shares this layer and never stacks with a dialog; `.mtb-modal-ov` (200, `meshtabs.js:525`) and dead `.modal-scrim` (90, `quantum-mesh.css:197`) retire into it |
+| `--z-toast` | 130 | `#entToasts` `enterprise.css:112`; toast literals 99 (`index.html:616`), 100 (`quantum-mesh.css:181`) and 400 (`enterprise.css:2885`) retire into it |
+| `--z-terminal` | 140 | fullscreen terminal `enterprise.css:218`; QA must prove a confirm dialog is never required above it, otherwise this anchor is revisited by verdict, not by a local literal |
+
+Component-local stacking (sticky table head 1, badge 2, chart layers
+5, in-card menus 8/10/30/40) is not a global layer and must not use
+`--z-*` tokens; it stays inside its component's stacking context.
+The detail drawer is one fixed overlay container at `--z-drawer`
+with the panel anchored inline-end inside it, so no second
+panel z-index literal exists.
+
+### Shadow (`--sh-*`, elevation only)
+
+| Token | Value | Mapped from |
+|---|---|---|
+| `--sh-sm` | `var(--lift-sm)` | existing theme pair `tokens.css:228` / `:261` |
+| `--sh-md` | `var(--lift)` | existing theme pair `tokens.css:227` / `:260` |
+| `--sh-pop` | `0 12px 40px rgba(0,0,0,.5)` | the existing fallback at `enterprise.css:2805`, defined at last; the fallback is then deleted (check 9) |
+| `--sh-dialog` | `var(--lift)` | `.ent-modal` already uses it (`enterprise.css:66`); palette `0 24px 70px` (`enterprise.css:374`), `.mtb-modal` `0 18px 60px` (`meshtabs.js:529`) and dead `.modal` `0 16px 60px` (`quantum-mesh.css:202`) retire into it |
+| `--sh-drawer` | `var(--lift)` | mobile nav drawer already uses it (`index.html:630`); direction-neutral, so RTL mirroring needs no second shadow |
+
+Focus/status rings (`0 0 0 3px color-mix(…)`) are state, not
+elevation, and stay component rules; they are not `--sh-*` tokens.
+
+### Motion and drawer overlay
+
+The six-token motion contract of the motion standard stands
+unchanged: `--dur-fast: .15s` and `--dur: .25s` exist
+(`tokens.css:87-88`), `--spring: cubic-bezier(.32,.72,0,1)` exists
+(`tokens.css:120`); `--dur-meter: .6s`, `--ease-out:
+cubic-bezier(.16,1,.3,1)` and `--ease-pulse: ease-in-out` are new
+names for existing literals only. No other duration or curve may be
+introduced for the drawer.
+
+| Token | Value | Mapped from |
+|---|---|---|
+| `--overlay-bg` | `rgba(0,0,0,.55)` | `--ent-modal-bg` (`tokens.css:473`), renamed semantic; the old name becomes an alias during migration, then is deleted |
+| `--overlay-drawer-bg` | `var(--overlay-bg)` | same scrim as dialog: the list behind the drawer must recede exactly as behind a dialog, and an edit dialog over the drawer needs the second separation; `.mtb-modal-ov` `.45` (`meshtabs.js:525`), `.scrim` `.45` (`quantum-mesh.css:83`) and nav `color-mix(var(--bg) 55%)` (`index.html:626`) do not set the detail-drawer value |
+| `--overlay-blur` | `blur(6px)` | `.ent-modal-ov` `enterprise.css:61`; `.mtb-modal-ov` blur(9px) saturate(120%) retires with that system |
+
+Drawer motion: panel enter `transform var(--dur) var(--spring)`
+(the mobile nav drawer pattern, `index.html:631`, with the
+inline-end mirror), overlay enter `opacity var(--dur) var(--ease-out)`,
+exit `var(--dur-fast) var(--ease-out)` for both; under
+`prefers-reduced-motion` both are instant with no information loss.
+Under `prefers-reduced-transparency` the overlay blur is removed and
+under `forced-colors` the panel keeps a `CanvasText` border; QA
+proves both, neither is claimed here.
+
+
 ## Matrix — 16 checks: 5 pass / 7 partial / 4 fail
+
+Denominator unchanged at 16: the drawer-overlay contract is recorded
+under check 12, not added as a seventeenth check, so nothing is
+double-counted and the tally does not move silently.
 
 | # | Check | Verdict | Evidence |
 |---|---|---|---|
@@ -111,7 +189,7 @@ topology.js 1). Canvas/terminal themes hardcode surfaces
 | 9 | No undefined token references | fail | `--mono`, `--sh-pop`, `--warn` |
 | 10 | No dead tokens | partial | 21 unused definitions |
 | 11 | Type/spacing token-only | partial | 395 literal font-size declarations |
-| 12 | Radius/shadow/motion token families | partial | no `--sh-*`/`--z-*`/`--ease-*` |
+| 12 | Radius/shadow/motion token families | partial | contract above recorded 2026-12-29; `--sh-*`/`--z-*`/`--ease-out` still 0 in `tokens.css` on `f662e58`, so no pass |
 | 13 | Tint via color-mix | pass | 39 in tokens.css, 446 total CSS |
 | 14 | Preference media (transparency/contrast) | partial | glass only, `tokens.css:178-186` |
 | 15 | Forced-colors support | fail | 0 occurrences |
@@ -121,21 +199,21 @@ topology.js 1). Canvas/terminal themes hardcode surfaces
 
 | ID | Fix | Owner |
 |---|---|---|
-| TK1 | Rename `--mono`→`--font-mono`, `--warn`→`--wr`; define or drop `--sh-pop` | Frontend #1 |
+| TK1 | Rename `--mono`→`--font-mono`, `--warn`→`--wr`; define `--sh-pop` at its existing fallback value and delete the fallback | Frontend #1 |
 | TK2 | Delete all 47 meshtabs.js hex fallbacks; tokens are always defined | Frontend #2 |
 | TK3 | Replace `#38bdf8`/`#55bbf6` brand literals with `currentColor`/token-driven SVG and canvas theme read from CSS variables | Frontend #1 |
 | TK4 | Darken light `--orange` and light orange preset text step to ≥4.5:1 on `--bg` | Frontend #1 |
 | TK5 | Move accent presets into `tokens.css`; enterprise.css keeps no token definitions | Frontend #1 |
 | TK6 | Remove or adopt the 21 unused tokens; glass set decision recorded | Frontend #1 |
-| TK7 | Add `--sh-*`, `--z-*`, `--ease-*` families and migrate literal shadow/radius/easing | Frontend #1 |
+| TK7 | Implement the semantic contract above in `tokens.css` exactly (`--z-*`, `--sh-*`, `--overlay-*`, six motion tokens) and migrate the mapped literals; no value outside the tables | Frontend #1 |
 | TK8 | Sweep remaining CSS hex (`#fff` → `--ac-on`/surface token) with grep gate: hex allowed only in tokens.css and flag artwork | Frontend #2 |
 | TK9 | `forced-colors` token mapping (Canvas/CanvasText/Highlight) | Frontend #1 |
-| TK10 | QA: contrast script in CI for every text pair both themes + presets; screenshot pack 108 before sign-off | QA |
+| TK10 | QA: contrast script in CI for every text pair both themes + presets; screenshot pack 109 before sign-off | QA |
 
 ## QA plan
 
 Recompute the contrast table from live tokens (script, both themes, all
 presets); grep gates for hex outside `tokens.css` (flag artwork
 allowlisted), undefined `var(--…)` names, and hex fallbacks; then the
-108-screenshot pack in FA-RTL/EN-LTR × light/dark. Until then:
-screenshots **0/108**, no visual sign-off.
+109-screenshot pack in FA-RTL/EN-LTR × light/dark. Until then:
+screenshots **0/109**, no visual sign-off.
