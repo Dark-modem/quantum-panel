@@ -416,6 +416,17 @@ key may be added under `state.*`.
 
 ## 11. Real-test needs (not done here)
 
+- Agent detail drawer header badge scoring (manager verdict
+  2026-12-29): scored in the separate submatrix in the status-badge
+  re-audit (#264 §3.1), denominator **7**, tally **0 pass /
+  6 partial / 1 fail of 7**, never summed with the status main 48
+  or the migration denominator 5. Header badge text comes only from
+  this SC9 single registry under `badge.*`; the stale word is only
+  «کهنه» (`badge.stale_age`), no parallel or synonym text. B5
+  category ≠ state is excluded there with reason. Agents may not
+  pass until all seven checks pass with merged Frontend #1
+  implementation, QA verification and the real defined agent detail
+  drawer screenshot (0/109, no sign-off).
 - Screenshot pack (109-shot plan, 0/109 taken, #71/#74) once Frontend adoption lands:
   every §4 state × dark/light × FA/EN at 1440/375, greyscale pass to prove
   principle 1.
