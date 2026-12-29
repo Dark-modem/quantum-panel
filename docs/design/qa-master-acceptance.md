@@ -257,14 +257,36 @@ earlier tally governing by claim; main six-section matrix **48**
 (0/43/5 in open #270); and agent detail drawer accessibility
 submatrix **7** with only truly applicable checks X1, X2, X3,
 X4, X5, X6, X8 (**0 pass / 4 partial / 3 fail of 7**, #270
-§4.1), X7 excluded with reason (drawer chart/sparkline submatrix
-#256 §2.7 already scores it); **7 is never summed with 48 or 13**
+§4.1), X7 excluded with reason (the drawer chart/sparkline text
+equivalent is scored once in #279 §1.1; #256 §2.7 scores
+presentation); **7 is never summed with 48 or 13**
 and no combined total is announced. Agents may not pass until
 all seven checks pass with merged Frontend #1 implementation,
 QA verification with real AT evidence (NVDA/JAWS and VoiceOver,
 FA and EN), and the real defined agent detail drawer screenshot
 (0/109, no sign-off). Both P0s stay open until merged execution
 plus QA evidence; open #207/#821 earn no credit.
+
+Data-visualization denominators stay separate (manager verdict
+2026-12-29): main six-surface matrix **48** (6/26/16 in open
+#279), queue DV1–DV10 as an overlapping denominator, and the
+agent detail drawer chart/sparkline text-equivalent submatrix
+**6** with only the truly applicable checks V1, V2, V3, V6, V7
+and V8 (**0 pass / 3 partial / 3 fail of 6**, #279 §1.1); **6 is
+never summed with 48 or DV10** and no combined total is
+announced. V4/V5 inspection are excluded there with reason (a
+sparkline beside its textual value is decorative; an inspection
+tooltip would duplicate a value already in text). Overlap is
+explicit and nothing is recounted: #256 §2.7 (denominator 7)
+scores drawer chart presentation, #270 §4.1 excluded X7, and
+the text equivalent is scored once in #279 §1.1. Text comes
+only from the SC9 single copy registry (69 `state.*` keys, 0/69
+wired; `badge.*` and `form.*` are separate namespaces in that
+registry, outside the 69 count), and no data, series, range or
+Backend behaviour is invented. Agents may not pass until all
+six checks pass with merged Frontend #1 implementation, QA
+verification with real AT evidence, and the real defined agent
+detail drawer screenshot (0/109, no sign-off).
 
 ### G6 — Device, zoom, forced-colors (24 runs)
 Denominator: 4 viewports (1440, 1024, 768, 375) × 3 conditions (default,
