@@ -168,12 +168,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	if tlsHasCert() {
 		if exp, _, err := tlsCertExpiry(); err == nil {
 			days := int(time.Until(exp).Hours() / 24)
-			state := "valid"
-			if days < 0 {
-				state = "expired"
-			} else if days < 15 {
-				state = "expiring_soon"
-			}
+			state := overviewCertState(days)
 			cert = map[string]any{
 				"expiry":    exp.Format("2006-01-02 15:04:05"),
 				"days_left": days,
@@ -243,6 +238,18 @@ func overviewSectionError(section string, err error) map[string]any {
 // error state for the failed ones), otherwise "ready". Loading is the
 // client state before this response arrives; the API never fabricates
 // placeholder data for it.
+// overviewCertState classifies certificate days-left: expired
+// below 0, expiring_soon under 15 days, else valid.
+func overviewCertState(days int) string {
+	if days < 0 {
+		return "expired"
+	}
+	if days < 15 {
+		return "expiring_soon"
+	}
+	return "valid"
+}
+
 func overviewDataState(totalEntities, sectionErrorCount int) string {
 	if sectionErrorCount > 0 {
 		return "partial_error"
