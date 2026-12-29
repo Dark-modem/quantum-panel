@@ -179,7 +179,12 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"latency_kind":    nilIfEmpty(latKind),
 		"snapshot_age_ms": dashboardSnapshotAgeValue(snap.AgeMs()),
 		"snapshot_at":     nilIfEmpty(snapAt),
-		"role":            nilIfEmpty(st.Role),
+		// Contract section 3.4 names: generated_at is when the
+		// snapshot was generated (RFC 3339), age_ms its age; both
+		// null before the first snapshot, never a fake fresh stamp.
+		"generated_at": nilIfEmpty(snapAt),
+		"age_ms":       dashboardSnapshotAgeValue(snap.AgeMs()),
+		"role":         nilIfEmpty(st.Role),
 		// Phase 11 requirement 7: the panel host's own IP is NOT UI data
 		// (the central panel carries no tunnels). The top bar reads
 		// GET /api/ui/session instead.
