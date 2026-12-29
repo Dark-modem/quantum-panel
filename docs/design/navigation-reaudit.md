@@ -118,9 +118,22 @@ with that real evidence.
 | ND2 | Breadcrumb Agents › name with `aria-current="page"`; closing the agent detail drawer returns the breadcrumb to Agents | partial | Breadcrumb parent is a real link (NAV-9 partial), but there is no breadcrumb element or `aria-current`, and no agent detail drawer close behaviour |
 | ND3 | Active section state stays Agents and primary nav is unchanged while the agent detail drawer is open | partial | Active state is triple-encoded in the shell, but with no agent detail drawer on `dev` the open state is unmeasured |
 | ND4 | Focus navigation: opening moves focus into the agent detail drawer; Escape/close returns focus to the opening agent row | fail | Page drill-in moves no focus on open or close; focus is dropped to the document top |
-| ND5 | History: one stated rule for agent detail drawer open/close (navigation standard §8.4 `replaceState`) | partial | Shell uses `replaceState`, but the open agent detail drawer spec (#305 §6) states Back/Forward push history; the two texts contradict and no pass is possible until one rule governs |
+| ND5 | History: ND5 governing history rule (manager verdict 2026-12-29) — open from list `pushState`, Back closes, Forward reopens; UI close `history.back()` for an app-created entry, `replaceState` to the list after a direct deep-link; internal tab/section/filter changes `replaceState`, no duplicate entries | partial | Rule now governs in #259/#804/#305/#273, but no agent detail drawer or history behaviour exists on merged `dev`; Frontend #1 implementation and QA Back/Forward/deep-link evidence still owed, so no pass |
 | ND6 | Refresh/login restore of the open agent detail drawer; stale agent id lands on the agents list with the info toast, never silent | partial | Deep-link restore ships for sections, but unknown routes are silent (NAV-13) and the stale-detail toast does not exist |
 | ND7 | Document title follows the agent detail drawer (Detail — Section — Quantum) and returns to the section title on close | fail | Title sync is still owed work (NQ7); no merged evidence of detail title behaviour |
+
+ND5 governing history rule (manager verdict 2026-12-29): opening the
+agent detail drawer from the agents list uses `pushState`; browser Back
+closes it and Forward reopens it. Closing from the UI uses
+`history.back()` when the app created that history entry; when the user
+arrived by direct deep-link, UI close uses `replaceState` to return to
+the agents list so Back does not take them out of the panel. Internal
+agent detail drawer changes (tab, section, filter) use `replaceState`
+and never create duplicate history entries. Frontend #1 implements; QA
+verifies with Back, Forward and direct deep-link evidence. This is a
+decision, not an implementation claim: ND5 stays partial, no pass,
+until merged implementation and QA evidence (screenshots 0/109, no
+sign-off).
 
 Excluded main-matrix checks, with reasons, not scored to fill the
 submatrix: check 1 nav presence/order (the shell list is unchanged
