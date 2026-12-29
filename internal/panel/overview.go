@@ -253,6 +253,13 @@ func overviewDataState(totalEntities, sectionErrorCount int) string {
 	return "ready"
 }
 
+// overviewTrafficWindows names the traffic window boundaries:
+// today starts at the UTC day boundary, 7d/30d are rolling spans
+// ending now. All windows end at now.
+func overviewTrafficWindows(now int64) (todayFrom, weekFrom, monthFrom int64) {
+	return now - now%86400, now - 7*86400, now - 30*86400
+}
+
 // overviewSumOrNil follows the same rule as the resources avg/max
 // entries: with no agent report yet a sum is unknown (null), never a
 // fake measured zero. agent_count stays a real 0.
