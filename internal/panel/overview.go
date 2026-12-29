@@ -23,8 +23,10 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	// section errors instead of silent zero counts, so the UI can render
 	// an honest error state rather than fake empty data.
 	sectionErrors := []map[string]any{}
+	failedSections := map[string]bool{}
 	noteErr := func(section string, err error) {
 		if err != nil {
+			failedSections[section] = true
 			sectionErrors = append(sectionErrors, overviewSectionError(section, err))
 		}
 	}
@@ -155,6 +157,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	}
 	cachedBlock := uiOverviewTraffic
 	cacheAge := now - uiOverviewAt
+	trafficComputedAt := uiOverviewAt
 	uiOverviewMu.Unlock()
 
 	alertsOpen := 0
@@ -203,6 +206,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	}
 	overviewContractFields(resp, len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
 	resp["errors"] = sectionErrors
+	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
 	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
 	writeJSON(w, resp)
 }
@@ -285,4 +289,44 @@ func overviewTunnelCounts(tunnels []store.Tunnel, verdicts map[string]string) ma
 		}
 	}
 	return counts
+}
+
+// overviewSources is the dashboard spec Q1 contract: an authoritative
+// last-success timestamp per data source, so the UI can label stale
+// data honestly (D3/D12 stale style). Store sections read live in this
+// handler succeed at `now` or fail (last_success_at null, never a
+// fabricated time); host and alerts are also read live here. Traffic
+// is the one cached source, so it reports when its block was actually
+// computed and its cache age. No staleness threshold is set here —
+// the limit comes from QA evidence, not from this payload.
+func overviewSources(now int64, failed map[string]bool, trafficComputedAt int64) map[string]any {
+	live := func(section string) map[string]any {
+		if failed[section] {
+			return map[string]any{"ok": false, "last_success_at": nil}
+		}
+		return map[string]any{
+			"ok":                      true,
+			"last_success_at":         now,
+			"last_success_at_rfc3339": time.Unix(now, 0).UTC().Format(time.RFC3339),
+		}
+	}
+	age := now - trafficComputedAt
+	if age < 0 {
+		age = 0
+	}
+	return map[string]any{
+		"datacenters": live("datacenters"),
+		"servers":     live("servers"),
+		"agents":      live("agents"),
+		"topologies":  live("topologies"),
+		"tunnels":     live("tunnels"),
+		"host":        live("host"),
+		"alerts":      live("alerts"),
+		"traffic": map[string]any{
+			"ok":                  true,
+			"computed_at":         trafficComputedAt,
+			"computed_at_rfc3339": time.Unix(trafficComputedAt, 0).UTC().Format(time.RFC3339),
+			"cache_age_seconds":   age,
+		},
+	}
 }
