@@ -143,9 +143,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 			health = "DOWN"
 		}
 	}
-	if reasons == nil {
-		reasons = []string{}
-	}
+	reasons = dashboardReasonsOrEmpty(reasons)
 	snapAt := ""
 	if !snap.At.IsZero() {
 		snapAt = snap.At.UTC().Format(time.RFC3339)
@@ -1180,4 +1178,12 @@ func dashboardBagherActive(status map[string]any) bool {
 	}
 	bConn, ok := status["connected"].(bool)
 	return ok && bConn
+}
+
+// dashboardReasonsOrEmpty: [] never null on the wire.
+func dashboardReasonsOrEmpty(reasons []string) []string {
+	if reasons == nil {
+		return []string{}
+	}
+	return reasons
 }
