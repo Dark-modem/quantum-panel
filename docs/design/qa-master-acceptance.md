@@ -33,7 +33,7 @@ credit is reported as a tally, never rounded up to a pass.
 | Gate | Denominator | Latest known tally (merged evidence) | Execution owner | Verdict owner |
 |---|---|---|---|---|
 | G1 Visual criteria | 59 criteria | 7 pass / 41 partial / 11 fail | QA + UI/UX | UI/UX |
-| G2 Screenshot pack | 109 shots (A48 B36 C12 D12 + E1 agent-detail drawer) | 0 taken; 94 shootable / 15 blocked | QA, DevOps host | UI/UX |
+| G2 Screenshot pack | 109 shots (A48 B36 C12 D12 + E1 agent detail drawer) | 0 taken; 94 shootable / 15 blocked | QA, DevOps host | UI/UX |
 | G3 Frontend pilot | 49 items (8 entry + 41 exit) once #803 merges; 48 on merged `dev` until then | 0 / 49 conditional (0 / 48 on `dev`) | Frontend #1, #2 adoption | UI/UX + QA |
 | G4 Keyboard and focus | 48 cells (6 sections × 8 checks) | 11 pass / 32 partial / 5 fail | QA | UI/UX |
 | G5 Assistive technology | 48 cells (6 sections × 8 checks) | 0 pass / 43 partial / 5 fail (code audit) | QA | UI/UX |
@@ -83,7 +83,7 @@ does not move it.
 
 ### G2 — Screenshot pack (109)
 Run the pinned pack exactly as specified: A48 populated, B36 state variants,
-C12 extras, D12 theme/RTL, plus E1, the defined agent-detail drawer shot
+C12 extras, D12 theme/RTL, plus E1, the defined agent detail drawer shot
 (`agents-agent-detail-drawer-1440-dark-fa.png`), blocked until Frontend #1
 implements the agent detail drawer. Source:
 [screenshot-execution-pack.md](screenshot-execution-pack.md) and
@@ -105,7 +105,7 @@ screenshot subset is 19 of the 109 in G2 and is not a substitute for G2.
 
 ### G4 — Keyboard and focus (48)
 Full keyboard traversal of all six sections: visible focus, logical order,
-roving tabindex where specified, modal and agent-detail-agent detail drawer trap/Escape/focus-return to the agent row, skip link,
+roving tabindex where specified, modal and agent detail drawer trap/Escape/focus-return to the agent row, skip link,
 search and toolbar operation, graph node operation, and no keyboard trap
 outside a modal. Source: [keyboard-focus-audit.md](keyboard-focus-audit.md).
 Danger-confirm initial focus on Cancel is an explicit test case in every
@@ -135,6 +135,21 @@ decision, not an implementation claim: ND5 stays partial, no pass,
 until merged implementation and QA evidence (screenshots 0/109, no
 sign-off).
 
+Modal denominators stay separate (manager verdict
+2026-12-29): main dialog-family matrix **40** (7/25/8 in
+open #260), #122 acceptance denominator **5** (0 closed /
+1 partial / 4 open), plus the confirmation/bounded-form
+dialog over the agent detail drawer submatrix **8** with
+only the truly applicable criteria (**0 pass / 6 partial /
+2 fail of 8**, #260 §5.1); **8 is never summed with 40 or
+5**, and the related dialog families may not pass until all
+eight checks pass on merged Frontend #1 implementation and
+QA evidence that Escape closes only the top dialog, focus
+returns to the trigger inside the agent detail drawer, and
+the agent detail drawer plus agents-list context stay intact
+(screenshots 0/109, no sign-off). The `entConfirm` P0 closes
+only with the merged fix plus QA evidence.
+
 ### G5 — Assistive technology (48)
 Screen-reader runs in both languages: NVDA and JAWS on Windows, VoiceOver on
 macOS/iOS, FA and EN. Checks: names/roles/structure, table headers, form
@@ -143,7 +158,7 @@ and graph text alternatives, status not conveyed by colour alone. Source:
 [accessibility-standard.md](accessibility-standard.md). A code audit tally is
 not an AT result; only recorded AT runs count. Table audit denominators
 stay separate (manager verdict 2026-12-29): main six-section
-matrix **48** (10/30/8 in open #255) and agent-detail drawer
+matrix **48** (10/30/8 in open #255) and agent detail drawer
 table submatrix **7** with only the truly applicable criteria
 C1–C5, C7, C8 (**0 pass / 6 partial / 1 fail of 7**, #255
 §2.1); **48 and 7 are never summed**, C6 pager is excluded
@@ -165,7 +180,7 @@ layout intact at 200% zoom. Source:
 are labelled as such and do not replace at least one real-device pass at
 375px per language. Responsive audit denominators stay separate
 (manager verdict 2026-12-29): main six-section matrix **48**
-(10/34/4 in open #250) and agent-detail drawer submatrix **8**
+(10/34/4 in open #250) and agent detail drawer submatrix **8**
 with the same C1–C8 checks (**0 pass / 6 partial / 2 fail of 8**,
 #250 §2.1); **48 and 8 are never summed**, neither is added to
 the 24 G6 runs, and the Agents row may not pass until all eight
