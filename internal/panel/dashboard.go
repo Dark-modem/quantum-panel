@@ -34,6 +34,12 @@ type cpuSample struct {
 	when  time.Time
 }
 
+// dashboardCheckedStamp formats the dashboard checked stamp as
+// UTC RFC3339.
+func dashboardCheckedStamp(now time.Time) string {
+	return now.UTC().Format(time.RFC3339)
+}
+
 func handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if !dashboardRangeValid(r.URL.Query().Get("range")) {
 		writeAPIError(w, r, "E-IN-06", "range must be one of 1h, 24h, 7d, 30d, 90d")
@@ -215,7 +221,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"bagher":      bagherStatus,
 		"matrix":      st.Matrix,
 		"xray":        xrayDashLinks(snap),
-		"checked":     time.Now().UTC().Format(time.RFC3339),
+		"checked":     dashboardCheckedStamp(time.Now()),
 	}
 	dashboardContractFields(d, len(all), bagherActive)
 	writeJSON(w, d)
