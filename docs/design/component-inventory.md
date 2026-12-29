@@ -435,6 +435,12 @@ Contract:
   defined shot `agents-agent-detail-drawer-1440-dark-fa.png`
   from the 109-shot matrix (currently 0/109, that shot blocked).
   No pass, compliance or sign-off is claimed before all three.
+- Responsive submatrix (manager verdict 2026-12-29): scored
+  separately with the same eight responsive checks C1–C8 in
+  #250 §2.1; main responsive denominator stays **48**, drawer
+  denominator is **8**, never summed. Current tally
+  **0 pass / 6 partial / 2 fail of 8** on merged evidence, and
+  the Agents row may not pass until all eight drawer checks pass.
 - Overlap with Modal (§5) is explicit: shared token, dialog
   semantics, trap/Escape/return and screenshot-gate evidence is
   scored in both components because they are independent; it is
