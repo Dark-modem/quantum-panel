@@ -192,7 +192,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	overviewContractFields(resp, len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
 	resp["errors"] = sectionErrors
 	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
-	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
+	resp["generated_at_rfc3339"] = overviewGeneratedAtRFC3339(now)
 	writeJSON(w, resp)
 }
 
@@ -347,4 +347,9 @@ func overviewSources(now int64, failed map[string]bool, trafficComputedAt int64)
 			"cache_age_seconds":   age,
 		},
 	}
+}
+
+// overviewGeneratedAtRFC3339 renders the unix generated_at stamp.
+func overviewGeneratedAtRFC3339(now int64) string {
+	return time.Unix(now, 0).UTC().Format(time.RFC3339)
 }
