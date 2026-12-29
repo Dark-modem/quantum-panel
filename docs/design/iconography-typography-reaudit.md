@@ -10,7 +10,7 @@ Scope scanned by script: `tokens.css`, `base.css`, `enterprise.css`,
 `quantum-mesh.css`, `fonts.css`, `index.html`, `app.js`, `meshtabs.js`,
 `topology.js`, `tunnel_overview.js`, `matrix_edit.js` under
 `internal/panel/`. Counts are reproducible greps, not visual inspection.
-Real screenshots remain **0/108**; no visual sign-off, device, or
+Real screenshots remain **0/109**; no visual sign-off, device, or
 assistive-technology claim is made.
 
 ## 1. Verdict
@@ -45,7 +45,10 @@ Evidence that has not moved:
   `app.js:2141`), info (`i-info` vs `ICO_INFO`, `app.js:6891`). The ten
   missing glyphs of #97 §8 (`i-close`, `i-check`, `i-chevron-*`,
   `i-filter`, `i-menu`, `i-spinner`, `i-download`/`i-upload`,
-  `i-play`/`i-stop`, canonical `i-eye-off`, `i-sort`) are still absent
+  `i-play`/`i-stop`, canonical `i-eye-off`) are still absent;
+  `i-sort` is **not used** in this phase — no sorting in any of the
+  six sections (manager sorting verdict, 2026-12-29) — and must not
+  be drawn
   from the sprite; the menu button is still the text glyph `☰`
   (`index.html:1534`).
 - Global stroke is still correct (`tokens.css:18`, 1.9 round) and still
@@ -140,6 +143,42 @@ section passes any check outright because every check has at least one
 measured defect in shared CSS or generated markup; partial here means
 "token layer correct, adoption incomplete", not "nearly done".
 
+### 4.1 Agent detail drawer submatrix (manager verdict, 2026-12-29)
+
+Icon, typography and spacing inside the agent detail drawer (DD1) are
+scored in this **separate submatrix, denominator 8**, using the same
+C1–C8 checks. All eight truly apply to the drawer surface (close and
+action icons, header/metadata type, internal padding/gap, FA tracking
+and bidi units); none is excluded and none is scored merely to fill
+the matrix. **The 8 is never summed with the main 48 or with the
+#102 §7 acceptance denominator 5**, and no combined total is
+announced. Only existing icons and standard tokens are used — icon
+sizes 14/16/18/22, stroke 1.9, `--fs-*`/`--lh-*`/`--sp-*` — and no
+arbitrary new size, weight or spacing value is created for the
+drawer. `i-sort` is not used in this phase and is not drawn. Any new
+icon-only label text comes only from the SC9 single copy registry,
+with no parallel or synonym text, and is not counted inside the 69
+`state.*` keys without an explicit verdict.
+
+| Check | Drawer surface | Score | Evidence on merged `dev` |
+|---|---|---|---|
+| C1 | close/action glyphs from sprite, one glyph per concept | **fail** | `i-close` still absent from sprite; text `×` is the shipped close pattern (§2) |
+| C2 | icon sizes 14/16/18/22 only | partial | sanctioned sizes are the norm; 9–56px overrides remain in shared CSS (§2) |
+| C3 | stroke 1.9 + token colour, no overrides | partial | global stroke correct; per-component overrides remain (§2) |
+| C4 | decorative icons hidden; icon-only FA/EN labels; no text glyphs | **fail** | close is a text glyph and its FA/EN label is not wired from the single registry; `focusable="false"` on 1 svg (§2) |
+| C5 | type token-only, ≥12px, no half-pixel | partial | token scale correct; literal/half-pixel/sub-12 type remains (§3) |
+| C6 | weights 500/600/700, paired line-height | partial | 650/800 and px line-heights remain (§3) |
+| C7 | spacing `--sp-*`/4px grid, logical properties | partial | `--sp-*` adoption real; 669 off-grid literals remain (§3) |
+| C8 | FA tracking guard, tabular numerals, `<bdi>` units | partial | guard exists in one place only; tabular numerals not on all numeric cells (§3) |
+
+**Tally: 0 pass / 6 partial / 2 fail of 8.** No check passes without
+merged Frontend #1 implementation, QA verification and the real
+defined agent detail drawer screenshot (screenshots 0/109, no
+sign-off); open implementation PRs receive no evidence credit. The
+Agents row of the main 48 matrix may not be reported pass until all
+eight drawer checks pass. Fixes ride the existing ITQ1–ITQ9 items;
+no new queue denominator is created.
+
 ## 5. Acceptance gates re-scored
 
 - #97 §2 grep acceptance (stroke-width only global + charts; duplicated
@@ -150,7 +189,7 @@ measured defect in shared CSS or generated markup; partial here means
   rhythm tokens present in CSS (not verified in computed style).
   Open: zero sub-12/half-pixel, zero off-set weights and px
   line-heights, zero off-grid spacing; FA joined-letterform evidence
-  needs screenshots (0/108).
+  needs screenshots (0/109).
 - Migration order: #97 steps 1–5 — step 1 not started (sprite still
   13), meshtabs `ICO_*` retirement is the only step-2 movement.
   #102 steps 1–5 — step 1 partial (token adoption doubled, literals
@@ -161,7 +200,7 @@ measured defect in shared CSS or generated markup; partial here means
 | ID | Fix | Owner | Gate |
 |---|---|---|---|
 | ITQ1 | Move §3/§4 glyphs into sprite (plus, copy, search, refresh, kebab, bell, empty, agent, tunnel, server, link, users, app, cloud, bill); retire `ICO_*`/`ST_ICO_*` | Frontend #1 | duplicated `d=` → 0 |
-| ITQ2 | Draw #97 §8 glyphs; replace `✓ ✗ ⚠ ☰ ×` text icons | Frontend #1 | glyph grep = 0 in markup |
+| ITQ2 | Draw #97 §8 glyphs except `i-sort` (not used this phase, do not draw); replace `✓ ✗ ⚠ ☰ ×` text icons | Frontend #1 | glyph grep = 0 in markup |
 | ITQ3 | Remove component icon size/stroke overrides; four sizes only; delete `.iA` | Frontend #1 | stroke-width grep = global + charts |
 | ITQ4 | `aria-hidden` + `focusable="false"` on every decorative svg; FA/EN label audit of icon-only controls | Frontend #2 | scripted svg scan |
 | ITQ5 | CSS type literals → tokens, half-pixel and sub-12 first (graph/KPI/chart labels to `--fs-caption`) | Frontend #1 | CSS literal count → 0 |
@@ -180,11 +219,11 @@ keyboard/screen-reader pass announcing every icon-only control by its
 mirrored directional glyphs with unmirrored search/refresh; numeric
 columns aligned digit-for-digit in both languages; card padding/gap
 computed style `--sp-4` at 1440/1024/768/375 in all six sections.
-Screenshot evidence comes from the 108-shot pack; until it runs, this
+Screenshot evidence comes from the 109-shot pack; until it runs, this
 re-audit claims no visual confirmation.
 
 ## 8. Dependency and order
 
 No hard dependency. Land before Frontend icon/type migration so ITQ1,
 ITQ5 and ITQ8 are in scope from the start; ITQ10 needs the display-token
-decision before KPI figures are touched. Screenshots 0/108, no sign-off.
+decision before KPI figures are touched. Screenshots 0/109, no sign-off.
