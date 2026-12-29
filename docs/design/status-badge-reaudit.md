@@ -6,7 +6,7 @@ other re-audits) were treated as pending and given no credit — only
 merged `dev` code and merged docs were scored. Contract:
 [status-badge-standard.md](status-badge-standard.md) (#139) §3–§9,
 §12 migration; vocabulary target also #177 (pending, not merged).
-Real screenshots remain **0/108**; no visual sign-off, device, AT, or
+Real screenshots remain **0/109**; no visual sign-off, device, AT, or
 forced-colors claim is made here.
 
 ## 1. Census (merged code only)
@@ -102,6 +102,34 @@ Agents is strongest (central `STATE_KIND`, neutral unknown); no
 section passes B1, B4, B7, or B8 — the shell work (§12 step 1) has
 not landed.
 
+### 3.1 Agent detail drawer header badge submatrix (manager verdict 2026-12-29)
+
+The status badge in the agent detail drawer header (Online/Offline/
+Pending beside the agent name, aggregation, live announcement of a
+status change, and stale behaviour inside the agent detail drawer) is
+scored separately, denominator **7**, tally **0 pass / 6 partial /
+1 fail of 7**, never summed with the main 48 or the migration
+denominator 5; no combined total is announced. Badge text comes only
+from the SC9 single copy registry under the `badge.*` namespace
+(15 keys, separate from the 69 `state.*` keys); no parallel or
+synonym text is created, and the stale word is only «کهنه»
+(`badge.stale_age`), never «قدیمی» for stale («قدیمی» is the separate
+outdated state). Only truly applicable criteria are scored:
+B1 single `.badge` dialect partial, B2 five variants/token-only
+partial, B3 §4 vocabulary from `badge.*` **fail** (0 wired; merged
+`dev` still names the keys in `state.*`), B4 text + shape non-colour
+cue partial, B6 unknown neutral + no raw fallback partial,
+B7 pending/checking/stale/age partial (stale only «کهنه», limit from
+Backend/QA evidence, never invented), B8 semantics/live region/
+reduced-motion/forced-colors partial. B5 category ≠ state is
+excluded with reason, not scored to fill the matrix: the header shows
+entity status only and carries no category chip; category colour is
+scored in the main 48. The agents row may not pass until all seven
+checks pass with merged Frontend #1 implementation, QA verification
+and the real defined agent detail drawer screenshot (0/109, no
+sign-off). Fixes ride existing SB1/SB2/SB6/SB7/SB8/SB9; no new queue
+denominator is created.
+
 ## 4. Migration re-score (#139 §12, denominator 5)
 
 **0 closed / 1 partial / 4 open.** Step 1 (formalise `.badge`:
@@ -116,23 +144,23 @@ PRs were not credited.
 | ID | Item | Owner |
 |---|---|---|
 | SB1 | Shell: hollow `dim` dot, remove `ok` glow (`base.css:20`–`22`), reduced-motion + forced-colors border in badge shell | Frontend #1 |
-| SB2 | Add §9.3 `state.*` FA+EN keys; migrate section keys, no raw fallback (`topology.js:985`, `app.js:10191`, `app.js:8479`) | Frontend #1 |
+| SB2 | Add §9.3 `badge.*` FA+EN keys in the SC9 single registry (separate namespace, never counted in the 69 `state.*`); migrate section keys, no raw fallback (`topology.js:985`, `app.js:10191`, `app.js:8479`) | Frontend #1 |
 | SB3 | Topologies: `.topo-state-pill` → `.badge`, unknown yellow → `dim` (`enterprise.css:1324`, `topology.js:1179`) | Frontend #2 |
 | SB4 | Category chips neutral: protocol/engine/FRP/version (`app.js:1726`,`:1805`,`:2170`), delete `u-pill-*` and `badge-exp/cat/repo/upl` | Frontend #1/#2 |
 | SB5 | Retire `.pill`, `.status-indicator`, bare `.dot`/`.ns-dot`/eng/ctb dots; one 6px dot; dot-only only §5.3 with aria name + legend | Frontend #1/#2 |
 | SB6 | Checking `info` badge; pending per D2 (Backend transition, no UI threshold) | Frontend #2 + Backend |
 | SB7 | Age shown everywhere values age; stale badge only after D3/D12 Backend/QA limits, never invented | Frontend #2 + Backend/QA |
 | SB8 | One pulse (§8), retire extra status animations; per-section polite live region, no poll spam | Frontend #1 |
-| SB9 | Merge/apply #177 vocabulary alignment, then grep proof: retired names = 0, `state.*` keys present both locales | Manager verdict, Frontend #1 |
+| SB9 | Merge/apply #177 vocabulary alignment, then grep proof: retired names = 0, `badge.*` keys present both locales in the SC9 single registry | Manager verdict, Frontend #1 |
 
 ## 6. QA plan (real tests, not done here)
 
-Screenshot subset from the 108 pack per section × state × FA/EN ×
+Screenshot subset from the 109 pack per section × state × FA/EN ×
 light/dark at 1440/375, plus greyscale pass (principle 1); contrast
 measurement of the five variant pairs both themes recorded in the
 adopting PR; screen-reader pass on badge text + live announcements;
 forced-colors and 200% zoom; reduced-motion static check. Until
-then: screenshots 0/108, no sign-off.
+then: screenshots 0/109, no sign-off.
 
 Dependency: none hard; independent docs. Prefer before Frontend
 badge migration so SB1/SB3/SB4 are in scope from the start; #177
