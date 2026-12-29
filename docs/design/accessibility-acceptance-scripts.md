@@ -11,7 +11,7 @@ A11Y-1…13), [`keyboard-focus-audit.md`](./keyboard-focus-audit.md)
 (#193). This document is the executable script pack QA runs on a
 real build. **No script here has been executed**: no keyboard-only,
 screen-reader, forced-colors, zoom or device run is claimed, real
-screenshots remain **0/108**, there is no WCAG compliance claim and
+screenshots remain **0/109**, there is no WCAG compliance claim and
 no visual sign-off. A script result exists only when its evidence
 record (§7) is filled from a run.
 
@@ -25,7 +25,7 @@ the denominator: a run passes only if both languages pass. Theme:
 dark is the default run; light is repeated for S5/S7 only.
 Viewports: 1440 for S1–S4, 375 for the S6 reflow leg. A section
 may be called accepted only at 8/8 with both P0 gates (§2) closed;
-the phase gate is 48/48 plus the 108-shot pack. Partial credit is
+the phase gate is 48/48 plus the 109-shot pack. Partial credit is
 recorded per step, never rounded up to a pass.
 
 ## 2. Entry gates (run first, block everything)
@@ -189,12 +189,32 @@ construction. This predicts runs; it is not a result.
 | cores | ~ | ~ | ~ | ✗ | ✗ | ~ | ~ | ~ |
 | benchmark | ~ | ~ | ~ | ✗ | ✗ | ✗ | ~ | ~ |
 
-Tally: **0 ✓ / 33 ~ / 15 ✗ of 48**. S4 fails everywhere (0/62 SC9
+Tally: **0 ✓ / 33 ~ / 15 ✗ of 48**. S4 fails everywhere (0/69 SC9
 keys wired, two toast systems), S5 fails everywhere (zero
 `forced-colors`), S2 fails in agents (`.mtb-modal` + D5/DD1 drill-in, drawer not yet connected),
 S6 fails where columns hide or 620px tables ship. No section is
 ready to pass a full script today; that is the honest baseline QA
 executes against.
+
+A11Y-1…13 recount (manager verdict 2026-12-29): recounted item by
+item on the single base merged `dev` `f662e58` under one evidence
+criterion in the accessibility re-audit (#270 §4) — closed only
+where acceptance is met in merged code with no rendered/AT
+evidence owed, partial only for a working mechanism satisfying a
+named subset, open for dead/unwired or unchanged-baseline states.
+Derived tally **1 closed / 3 partial / 9 open of 13**; neither
+earlier tally (keyboard audit 1/6/6, re-audit 1/3/9) governs by
+claim. Agent detail drawer accessibility is scored in the
+separate submatrix in #270 §4.1, denominator **7** (X1, X2, X3,
+X4, X5, X6, X8; X7 excluded because drawer chart/sparkline has
+its own submatrix #256 §2.7), tally **0 pass / 4 partial / 3 fail
+of 7**, **never summed with this 48 or with A11Y-13**. Agents may
+not pass until all seven checks pass with merged Frontend #1
+implementation and real AT evidence from these scripts (S2/S3/S4
+run against the drawer surface in FA and EN) plus the real
+defined agent detail drawer screenshot (0/109, no sign-off).
+Both P0 entry gates G1/G2 stay open until merged execution plus
+QA evidence; open #207/#821 earn no credit.
 
 ## 6. Fix queue
 
@@ -203,20 +223,20 @@ executes against.
 | AX1 | Close both P0s (G1 danger focus, G2 `aria-busy`) before any pass is recorded | Frontend #1 |
 | AX2 | Skip link + landmark/heading sweep (S1/S3) | Frontend #1, #2 adoption |
 | AX3 | Single `.ent-modal` contract for confirmation/limited forms; remove `.mtb-modal`; connect agent-detail inline-end drawer per DD1 verdict (already given 2026-12-28) | Frontend #1 (drawer shell + agent connection), Frontend #2 own sections only, UI/UX text/acceptance, QA verify |
-| AX4 | Wire 62 SC9 `state.*` keys + `tuNoVitals`; one toast/live system (S4) | Frontend #1/#2, UI/UX text |
+| AX4 | Wire 69 SC9 `state.*` keys + `tuNoVitals`; one toast/live system (S4) | Frontend #1/#2, UI/UX text |
 | AX5 | `forced-colors` layer with system colours (S5) | Frontend #1 |
 | AX6 | Reflow: remove 620px tables and column hiding (S6) | Frontend #2 |
 | AX7 | Target-size floor 32/44px; light `--orange` contrast (S7) | Frontend #1, UI/UX tokens |
 | AX8 | Tap-to-inspect + hover independence (S8) | Frontend #1/#2 |
 | AX9 | Execute 48 runs × FA/EN on a seeded build; file evidence records | QA |
-| AX10 | Re-run after fixes; only 48/48 + 108/108 screenshots unlock sign-off | QA, UI/UX acceptance |
+| AX10 | Re-run after fixes; only 48/48 + 109/109 screenshots unlock sign-off | QA, UI/UX acceptance |
 
 ## 7. Evidence record (one per run, mandatory)
 
 `script, section, language, theme, viewport, build commit,
 browser/version, OS, AT/version (S3/S4), fixture id, tester, date
 (Tehran), step results (pass/fail per numbered step), defects
-filed, screenshots attached (ids from the 108 pack), verdict`.
+filed, screenshots attached (ids from the 109 pack), verdict`.
 A run without this record did not happen. Defects link the exact
 step; re-runs append, never overwrite. QA owns execution and
 records; Frontend #1/#2 own fixes; Backend owns seed/fixture data
