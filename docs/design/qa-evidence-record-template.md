@@ -35,7 +35,7 @@ Related merged standards:
 6. Both P0 gates block sign-off until closed with merged evidence:
    `entConfirm` initially focuses the danger action, and `setBtnLoading` is
    shadowed so the intended `aria-busy` behaviour is dead.
-7. SC9 is binding: the 62 approved `state.*` keys and exact FA/EN text in
+7. SC9 is binding: the 69 approved `state.*` keys (62 + 7 approved shared keys; implementation still 0/69 wired) and exact FA/EN text in
    [state copy FA/EN](state-copy-fa-en.md) are the single source for state
    text. No parallel system, synonymous key, or new hardcoded state text is
    accepted. Add `tuNoVitals` with its approved text. Remove the 29 dead keys
@@ -66,7 +66,7 @@ has happened. If the manager changes either denominator, the change, reason,
 and effective SHA are recorded before execution; old runs keep their original
 denominator.
 
-Screenshot readiness is not a pass prediction. The 14 blocked shots remain in
+Screenshot readiness is not a pass prediction. The 15 blocked shots remain in
 the 109 denominator. A section screenshot subset never replaces the full
 109-shot phase denominator.
 
@@ -160,8 +160,18 @@ Evidence quality rules:
 Completion requires 109 accounted items: taken and judged, failed, or blocked
 with owner. Sign-off requires all required shots taken and passed; 94
 shootable is readiness only. The record separates A48, B36, C12, and D12 and
-reports the 14 blocked items by ID and blocker. Baseline promotion is a
+reports the 15 blocked items by ID and blocker. Baseline promotion is a
 separate UI/UX + QA decision and never happens merely because files exist.
+The agent detail drawer baseline is scored in the separate submatrix
+in #308 §8.1, denominator **8**, tally **0 pass / 4 partial / 4 fail
+of 8**, never summed with the visual-regression main 48 or with this
+109-shot denominator. Overlap is explicit: it measures baseline
+readiness for the same single E1 shot
+`agents-agent-detail-drawer-1440-dark-fa.png` already counted once in
+the 109; it adds no shot and E1 is never counted twice. A partial
+baseline is engineering comparison only and never sign-off; agents
+may not pass until the real E1 shot exists and its baseline is
+approved by UI/UX + QA (screenshots 0/109).
 
 ### 5.2 AT — 48 proposed scripts
 
@@ -225,7 +235,7 @@ in every section today; no section is sign-off ready.
 | ID | Work | Owner | Evidence required |
 |---|---|---|---|
 | QE1 | Close both P0 gates | Frontend #1 | Merged fix SHA + keyboard/AT retest |
-| QE2 | Wire the 62 SC9 keys, add `tuNoVitals`, prove dead-key removal | Frontend #1/#2 by section | FA/EN AT + screenshot records |
+| QE2 | Wire the 69 SC9 keys, add `tuNoVitals`, prove dead-key removal | Frontend #1/#2 by section | FA/EN AT + screenshot records |
 | QE3 | Provide canonical seed, frozen clock, and blocked-state data | Backend | Seed manifest + hash |
 | QE4 | Provide pinned screenshot/AT/device execution environment | DevOps + QA | Immutable environment record |
 | QE5 | Execute and judge the 109-shot matrix | QA | 109 item records + manifest |
