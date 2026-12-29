@@ -496,6 +496,28 @@ sections; UI/UX owns the text and acceptance.
   real AT evidence, and the real defined agent detail drawer
   screenshot (0/109, no sign-off).
 
+- Permission/role scoring (manager verdict 2026-12-29): permission/role
+  state inside the agent detail drawer is scored in the separate
+  submatrix in the permission document (#280 §2.1), denominator **7**,
+  tally **0 pass / 3 partial / 4 fail of 7**, never summed with the
+  permission main **48**, the PR1–PR10 queue, or any 48 in this
+  document. Only truly applicable checks are scored (capability source,
+  hide/disable-with-reason, denial copy, session-expiry context, 403
+  in place, read-only record, keyboard/AT announcement); check 4
+  danger-confirmation focus is excluded with reason there because the
+  dialog-over-drawer submatrix (#260 §5.1, denominator 8) already
+  scores initial focus on that stacked surface — overlap is explicit
+  and the same `entConfirm` P0 evidence is never recounted. No role,
+  grant or denial reason is invented; everything stays conditional on
+  the real Backend model, and explicit single-operator confirmation
+  closes the disposition on that evidence. Text comes only from the
+  SC9 single copy registry (69 `state.*` keys, 0/69 wired; `badge.*`
+  and `form.*` are separate namespaces in that registry, outside the
+  69 count). Agents may not pass until all seven checks pass with
+  merged Frontend #1 implementation, QA verification and the real
+  defined agent detail drawer screenshot (0/109, no sign-off).
+
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
