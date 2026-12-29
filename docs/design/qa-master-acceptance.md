@@ -94,6 +94,22 @@ cover cores, benchmark history, and the traffic series; a near-empty
 "populated" shot is labelled `seed=partial` and does not count as populated.
 Clock, timezone, and locale are fixed and recorded in the run report.
 
+Visual-regression denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (6/24/18 in open #308),
+VR1–VR10 queue, and agent detail drawer baseline submatrix **8**
+(**0 pass / 4 partial / 4 fail of 8**, #308 §8.1) are reported
+separately and **never summed with each other or with the 109-shot
+G2 denominator**; no combined total is announced. Overlap is
+explicit: the submatrix measures baseline readiness for the same
+single E1 shot `agents-agent-detail-drawer-1440-dark-fa.png`
+already counted once in the 109 (94 shootable / 15 blocked /
+0 taken); it adds no shot and E1 is never counted twice. #308 and
+#313 record 109 shots, 15 blocked and SC9 69 keys (0/69 wired).
+A partial baseline is engineering comparison only and never
+sign-off. Agents may not pass until all eight checks pass with
+the real E1 shot from merged Frontend #1 implementation and an
+approved baseline judged by UI/UX + QA (0/109, no sign-off).
+
 ### G3 — Frontend pilot (49 conditional)
 The 8 entry items must pass before pilot implementation starts; the exit
 items gate section adoption, starting with agents. Denominator is 49
