@@ -1123,22 +1123,28 @@ func recordTrafficSampleAt(traffic map[string]any, at time.Time) {
 
 // trafficHistory returns downsampled points for range=1h|24h|7d|30d|90d.
 // Default 24h. Missing interface (tunnel down) yields gaps: null values.
+// dashboardRangeSpanSeconds maps a dashboard range to its span;
+// "" and "24h" (and anything else) mean one day.
+func dashboardRangeSpanSeconds(rng string) int64 {
+	switch rng {
+	case "1h":
+		return 3600
+	case "7d":
+		return 7 * 86400
+	case "30d":
+		return 30 * 86400
+	case "90d":
+		return 90 * 86400
+	}
+	return 24 * 3600
+}
+
 func trafficHistory(rng string) []trafficPoint {
 	histMu.Lock()
 	defer histMu.Unlock()
 	hist := loadHistory()
 	now := time.Now().Unix()
-	span := int64(24 * 3600)
-	switch rng {
-	case "1h":
-		span = 3600
-	case "7d":
-		span = 7 * 86400
-	case "30d":
-		span = 30 * 86400
-	case "90d":
-		span = 90 * 86400
-	}
+	span := dashboardRangeSpanSeconds(rng)
 	cutoff := now - span
 	var in []trafficPoint
 	for _, p := range hist {
