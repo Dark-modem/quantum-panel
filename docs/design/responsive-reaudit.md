@@ -10,7 +10,8 @@ scrolls horizontally, data is never hidden by width.
 Evidence is scripted source measurement of the eight
 `internal/panel/` files with `file:line` citations.
 Open PRs were verified pending and given no credit.
-Real screenshots remain **0/108**; no visual sign-off
+Real screenshots remain **0/109** (94 shootable /
+15 blocked / 0 taken, incl. the blocked defined drawer shot); no visual sign-off
 and no device testing is claimed.
 
 ## 1. Global measurement vs #109
@@ -72,6 +73,63 @@ no check that needs pixels is marked pass on that basis.
 | Benchmark | partial | partial | pass | fail | partial | pass | partial | partial |
 
 **Tally: 10 pass / 34 partial / 4 fail of 48.**
+
+### 2.1 Agent-detail drawer responsive submatrix (separate denominator)
+
+By manager verdict (2026-12-29) the agent-detail drawer (DD1,
+independent tenth component) is scored in a **separate submatrix
+with the same eight responsive checks C1–C8**. The main
+denominator stays **48**; the drawer submatrix denominator is
+**8**; **the two denominators are never summed** (no 56), and
+shared evidence is not unique work. No drawer exists in merged
+`dev` — agent detail is page drill-in plus `.mtb-modal` overlays,
+the only drawer is the mobile navigation drawer, and open #305 /
+#815 / Frontend #1 shell styles #826 receive no credit — so
+**no check passes** without the merged Frontend #1 implementation
+and real screenshot evidence (screenshots 0/109).
+
+| Surface | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 |
+|---|---|---|---|---|---|---|---|---|
+| Agent-detail drawer | fail | partial | partial | fail | partial | partial | partial | partial |
+
+**Drawer tally: 0 pass / 6 partial / 2 fail of 8.**
+
+- C1 fail: no drawer breakpoint ships; existing agent detail
+  switches at 700px, off the {480, 640, 1024} contract, and the
+  ≤640px full-width drawer form exists only in open #305/#815.
+- C2 partial: `.ent-modal` is viewport-capped
+  (`min(94vw, 520px)`, `overflow: auto`, `enterprise.css:63-64`)
+  and a nav drawer ships, but no drawer containment, body lock
+  or `overscroll-behavior: contain` exists for detail.
+- C3 partial: shipped agent detail data is not width-hidden in
+  the drill-in head (stacks, `enterprise.css:1810-1817`), but
+  drawer content hiding at any width is unverifiable until the
+  surface exists; section column-hiding stays scored in §2.
+- C4 fail: no full-width ≤640px drawer and no 375px drawer
+  form ships; a 94vw modal is not the drawer surface.
+- C5 partial: capped modal widths and the nav drawer are
+  reusable evidence at 768/1024, but the contracted
+  `min(560px, 100vw)` / `100dvh` drawer is unimplemented and
+  unmeasured at both medium widths.
+- C6 partial: wide detail exists as page/modal, but there is
+  no 1440px drawer evidence; the defined shot
+  `agents-agent-detail-drawer-1440-dark-fa.png` is blocked in
+  the 109 pack (0/109 taken).
+- C7 partial: agent detail actions ship, but drawer close/row
+  targets and toolbar wrap are undefined in merged code (the
+  ≥44px coarse-pointer rule is contract only, open #305/#815)
+  and the section clear-filter target is still 28px.
+- C8 partial: inline-end anchoring and logical properties are
+  contracted (open #305/#815), but RTL mirroring of the drawer
+  edge, back affordance and breadcrumb is unverified.
+
+**Agents-row condition:** the Agents row in §2 may not be
+reported pass — in whole or by rounding its tally — until
+**all eight drawer checks pass** on merged implementation plus
+screenshot evidence, so the drawer surface is never left
+unmeasured behind a section pass. Until then Agents stays
+1/6/1 of 8 within the main 48, and the drawer stays 0/6/2
+of its separate 8.
 
 ## 3. Section evidence
 
@@ -155,13 +213,17 @@ exactly what the stacked-card contract was written for.
 | RQ9 | Cores switch 700→640, restore ID in cards, scroller affordance | Frontend #2 |
 | RQ10 | Container-query values onto 640/1024 | Frontend #1 |
 
+Drawer closure is not a new queue denominator: it rides RQ1
+(breakpoint), RQ2/RQ5 (agents stacking/targets) and the DD1
+drawer item owned by Frontend #1, and closes only when all
+eight §2.1 checks pass with the real drawer shot.
 Order: RQ1–RQ2 (shared) → RQ3–RQ6 (section fails) →
 RQ7–RQ10. Each item closes only on screenshot evidence
 at 1440/1024/768/375 FA+EN, per #109 §8.
 
 ## 5. QA device plan (not executed)
 
-1. Docker host + pinned Playwright run of the 108-shot
+1. Docker host + pinned Playwright run of the 109-shot
    matrix; responsive subset is every section ×
    1440/1024/768/375 × FA/EN, populated + one state.
 2. Scripted assertion per shot:
@@ -172,5 +234,5 @@ at 1440/1024/768/375 FA+EN, per #109 §8.
    200% zoom reflow, FA font metrics at 375px,
    graph touch pan, sticky column in RTL.
 4. UI/UX sign-off only after shots exist. Today:
-   screenshots **0/108**, sign-off **none**, device
+   screenshots **0/109**, sign-off **none**, device
    testing **none** — this audit is source evidence only.
