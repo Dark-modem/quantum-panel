@@ -187,6 +187,19 @@ QA verification and the real defined agent detail drawer screenshot
 (0/109, no sign-off). The `setBtnLoading` P0 closes only with the
 merged fix plus QA evidence.
 
+Icon/type/spacing denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (0/45/3 in open #263),
+#102 §7 acceptance denominator **5** (0 closed / 2 partial / 3 open),
+and agent detail drawer icon/type/spacing submatrix **8** with all
+truly applicable checks C1–C8 (**0 pass / 6 partial / 2 fail of 8**,
+#263 §4.1); **8 is never summed with 48 or 5** and no combined total
+is announced. Only existing icons and standard tokens are used; no
+arbitrary new size or spacing value is created, and `i-sort` is not
+used in this phase and is not drawn. Agents may not pass until all
+eight checks pass with merged Frontend #1 implementation, QA
+verification and the real defined agent detail drawer screenshot
+(0/109, no sign-off).
+
 ### G6 — Device, zoom, forced-colors (24 runs)
 Denominator: 4 viewports (1440, 1024, 768, 375) × 3 conditions (default,
 200% zoom, forced-colors) × 2 languages (FA-RTL, EN-LTR) = 24 runs, each run
