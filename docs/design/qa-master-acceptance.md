@@ -218,6 +218,24 @@ QA verification and the real defined agent detail drawer screenshot
 (0/109, no sign-off). The `setBtnLoading` P0 closes only with the
 merged fix plus QA evidence.
 
+Error-recovery denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (2/23/23 in open #278),
+queue ER1–ER10 as an overlapping denominator, and the agent detail
+drawer error/partial submatrix **7** with only the truly applicable
+checks (**0 pass / 4 partial / 3 fail of 7**, #278 §3.1); **7 is
+never summed with 48 or ER10** and no combined total is announced.
+Undo/rollback is excluded there with reason (no undo surface defined
+inside the agent detail drawer; the same Backend semantics are
+already scored in the main matrix and ER9). Text comes only from
+the SC9 single copy registry (69 `state.*` keys, 0/69 wired;
+`badge.*` and `form.*` are separate namespaces in that registry,
+outside the 69 count), no parallel or synonym text, and no Backend
+behaviour is invented. Agents may not pass until all seven checks
+pass with merged Frontend #1 implementation, QA verification and
+the real defined agent detail drawer screenshot (0/109, no
+sign-off). Both P0s close only with merged execution plus QA
+evidence.
+
 Icon/type/spacing denominators stay separate (manager verdict
 2026-12-29): main six-section matrix **48** (0/45/3 in open #263),
 #102 §7 acceptance denominator **5** (0 closed / 2 partial / 3 open),
