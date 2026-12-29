@@ -58,7 +58,7 @@ in §1.1.**
 | G2 Screenshot pack | 109 (94 shootable / 15 blocked / 0 taken) | pack + preparation; agent detail drawer shot E1 in open #822/#823 | G1 evidence; G3 subset 19 of 109; G7 theme/RTL shots D12 |
 | G3 Frontend pilot | 49 conditional on #803 merge (48 on `dev`) | pilot acceptance; X41 agent detail drawer in #803 | G1 criteria; G2 subset; G4/G5 entry gates E3/E4 are the two P0s |
 | G4 Keyboard/focus | 48 cells (11/32/5) | keyboard audit | G3 E3/X2; G5 same traversal surfaces; G8 queue items |
-| G5 Assistive technology | 48 cells (0/43/5 code audit, 0 AT runs) | accessibility standard, scripts #307 | G4 surfaces; G7 language runs; G3 E4/X8 `aria-busy`; table main 48 and agent detail drawer submatrix 7 in #255, reported separately, never summed |
+| G5 Assistive technology | 48 cells (0/43/5 code audit, 0 AT runs) | accessibility standard, scripts #307 | G4 surfaces; G7 language runs; G3 E4/X8 `aria-busy`; table main 48 and agent detail drawer submatrix 7 in #255, accessibility main 48 / A11Y-13 / agent detail drawer submatrix 7 in #270, all reported separately, never summed |
 | G6 Device/zoom/forced-colors | 24 runs (0 run) | responsive standard | G2 viewports; G7 languages/themes; responsive main 48 and agent detail drawer submatrix 8 in #250, reported separately, never summed |
 | G7 RTL/theme | 48 cells (12/35/1, sole fail `tuNoVitals`) | RTL/theme review | G2 D12; SC9 copy wiring; Q4 calendar/bidi |
 | G8 Fix queue | 26 items W01–W26 from 131 source items | queue-3 in open #274; queue-1/queue-2 superseded, never added | Every gate: W items are the fixes that move G1–G7 tallies |
@@ -214,6 +214,23 @@ used in this phase and is not drawn. Agents may not pass until all
 eight checks pass with merged Frontend #1 implementation, QA
 verification and the real defined agent detail drawer screenshot
 (0/109, no sign-off).
+
+Accessibility denominators stay separate (manager verdict
+2026-12-29): A11Y-1…13 recounted item by item on the single base
+merged `dev` `f662e58` under one evidence criterion (#270 §4),
+derived tally **1 closed / 3 partial / 9 open of 13**, neither
+earlier tally governing by claim; main six-section matrix **48**
+(0/43/5 in open #270); and agent detail drawer accessibility
+submatrix **7** with only truly applicable checks X1, X2, X3,
+X4, X5, X6, X8 (**0 pass / 4 partial / 3 fail of 7**, #270
+§4.1), X7 excluded with reason (drawer chart/sparkline submatrix
+#256 §2.7 already scores it); **7 is never summed with 48 or 13**
+and no combined total is announced. Agents may not pass until
+all seven checks pass with merged Frontend #1 implementation,
+QA verification with real AT evidence (NVDA/JAWS and VoiceOver,
+FA and EN), and the real defined agent detail drawer screenshot
+(0/109, no sign-off). Both P0s stay open until merged execution
+plus QA evidence; open #207/#821 earn no credit.
 
 ### G6 — Device, zoom, forced-colors (24 runs)
 Denominator: 4 viewports (1440, 1024, 768, 375) × 3 conditions (default,
