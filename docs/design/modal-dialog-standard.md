@@ -315,7 +315,18 @@ body scroll (header and footer stay visible):
   error); a failed submit never closes the dialog, never
   opens a second modal, and never reports only by toast.
   Server errors map to fields or to the summary without
-  raw backend text (PR #118).
+  raw backend text (PR #118). Form copy uses the `form.*`
+  namespace in the same single registry (manager verdict
+  2026-12-29): denominator **16**, independent of and never
+  counted inside the 69 `state.*` keys, **0/16 wired**; no
+  parallel or synonym copy. A bounded edit/confirm dialog
+  over the agent-detail drawer returns focus and values to
+  the drawer; drawer form acceptance is the separate
+  DF1–DF8 submatrix (#251 §6, denominator 8, never summed
+  with the form 48), and the Agents form row may not pass
+  until all eight items pass with real evidence. The
+  `setBtnLoading` P0 closes only with the merged fix plus
+  QA evidence.
 
 ### 3.6 Stacking
 
