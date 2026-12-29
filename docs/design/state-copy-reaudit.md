@@ -3,7 +3,7 @@
 Owner: Quantum UI Lead — UI/UX. Status: re-audit only; this document
 changes no code and claims no implementation. Evidence base: live
 `dev` `18da5ad` (merged code only; open PRs are pending and earn no
-credit). Real screenshots: **0/108**; no visual sign-off is claimed.
+credit). Real screenshots: **0/109**; no visual sign-off is claimed.
 
 Contracts re-measured: state copy FA/EN (#77,
 [`state-copy-fa-en.md`](./state-copy-fa-en.md)), six-section RTL/theme
@@ -164,7 +164,7 @@ FA-RTL and EN-LTR screenshots per section × state (empty/error/
 loading/pending/disabled) matched verbatim against #77; grep gates
 for dead/missing keys in CI; raw-key scan of rendered DOM in both
 languages; numeral/date/bidi cases from #200 §4 on device. Until
-then: screenshots **0/108**, no sign-off.
+then: screenshots **0/109**, no sign-off.
 
 ## 7. Manager verdict on SC9 (2026-12-28)
 
@@ -222,6 +222,15 @@ Option 2 with the single-copy-system constraint:
 4. **`tuNoVitals`.** Text owned by UI/UX (#200 wording); execution
    Frontend #1/#2 in their own sections (tunnels: Frontend #2); QA
    verifies.
+5. **Form keys (manager verdict, 2026-12-29).** The 16 `form.*` keys
+   of the form standard stay, like `badge.*`, a separate namespace in
+   this same single copy registry. Their denominator is **16**,
+   independent of and never counted inside the 69 `state.*` keys;
+   implementation is **0/16 wired**. No parallel or synonym copy;
+   UI/UX owns text and acceptance, Frontend #1/#2 wire their own
+   sections, QA verifies. Drawer form acceptance is the separate
+   DF1–DF8 submatrix in #251 §6 (denominator 8, never summed with
+   the form 48).
 
 The verdict is recorded in the SC1–SC9 queue above and returned to
 the owners: execution belongs to Frontend #1 for their sections and
@@ -229,7 +238,7 @@ Frontend #2 for their sections; UI/UX (Quantum UI Lead — UI/UX)
 remains owner of the text and of acceptance. Quality first, speed
 second; all 10 team rules stand. This verdict is a decision, not
 implementation: until the wiring ships and is re-measured, the
-tallies in §2–§4 stand unchanged and screenshots remain **0/108**
+tallies in §2–§4 stand unchanged and screenshots remain **0/109**
 with no sign-off.
 
 ## 8. Dependency / order
