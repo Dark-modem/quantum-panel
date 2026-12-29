@@ -1080,28 +1080,7 @@ func recordTrafficSampleAt(traffic map[string]any, at time.Time) {
 	if n := len(hist); n > 0 && now-hist[n-1].T < 4 {
 		return // the same snapshot, or one too close to the last point
 	}
-	pt := trafficPoint{T: now}
-	if v, ok := traffic["up"].(uint64); ok {
-		c := v
-		pt.Up = &c
-	} else {
-		var z uint64 = 0
-		pt.Up = &z
-	}
-	if v, ok := traffic["down"].(uint64); ok {
-		c := v
-		pt.Down = &c
-	} else {
-		var z uint64 = 0
-		pt.Down = &z
-	}
-	if v, ok := traffic["total"].(uint64); ok {
-		c := v
-		pt.Total = &c
-	} else {
-		var z uint64 = 0
-		pt.Total = &z
-	}
+	pt := dashboardTrafficPointFromCounters(traffic, now)
 	if v, ok := activeConns().(int); ok {
 		c := v
 		pt.Conns = &c
@@ -1180,4 +1159,21 @@ func dashboardBagherActive(status map[string]any) bool {
 	}
 	bConn, ok := status["connected"].(bool)
 	return ok && bConn
+}
+
+// dashboardTrafficPointFromCounters: Q5 sole source — the point carries
+// only the agents' cumulative counters; no second rate source.
+func dashboardTrafficPointFromCounters(traffic map[string]any, now int64) trafficPoint {
+	pt := trafficPoint{T: now}
+	for _, f := range []struct {
+		key string
+		dst **uint64
+	}{{"up", &pt.Up}, {"down", &pt.Down}, {"total", &pt.Total}} {
+		var c uint64
+		if v, ok := traffic[f.key].(uint64); ok {
+			c = v
+		}
+		*f.dst = &c
+	}
+	return pt
 }
