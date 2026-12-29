@@ -288,6 +288,27 @@ six checks pass with merged Frontend #1 implementation, QA
 verification with real AT evidence, and the real defined agent
 detail drawer screenshot (0/109, no sign-off).
 
+Permission/role denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (0/21/27 in open
+#280), queue PR1–PR10 as an overlapping denominator, and the agent
+detail drawer permission/role submatrix **7** with only the truly
+applicable checks (**0 pass / 3 partial / 4 fail of 7**, #280
+§2.1); **7 is never summed with 48 or PR10** and no combined total
+is announced. Check 4 danger-confirmation focus is excluded there
+with reason: the dialog-over-drawer submatrix (#260 §5.1,
+denominator 8) already scores initial focus on that stacked
+surface, overlap is explicit, and the same `entConfirm` P0
+evidence is never recounted. No role, grant or denial reason is
+invented; everything stays conditional on the real Backend model,
+and explicit single-operator confirmation closes the disposition
+on that evidence. Text comes only from the SC9 single copy
+registry (69 `state.*` keys, 0/69 wired; `badge.*` and `form.*`
+are separate namespaces in that registry, outside the 69 count).
+Agents may not pass until all seven checks pass with merged
+Frontend #1 implementation, QA verification and the real defined
+agent detail drawer screenshot (0/109, no sign-off). Both P0s
+close only with merged execution plus QA evidence.
+
 ### G6 — Device, zoom, forced-colors (24 runs)
 Denominator: 4 viewports (1440, 1024, 768, 375) × 3 conditions (default,
 200% zoom, forced-colors) × 2 languages (FA-RTL, EN-LTR) = 24 runs, each run
