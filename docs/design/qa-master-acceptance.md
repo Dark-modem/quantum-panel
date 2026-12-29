@@ -53,7 +53,7 @@ in §1.1.**
 | G3 Frontend pilot | 49 conditional on #803 merge (48 on `dev`) | pilot acceptance; X41 drawer in #803 | G1 criteria; G2 subset; G4/G5 entry gates E3/E4 are the two P0s |
 | G4 Keyboard/focus | 48 cells (11/32/5) | keyboard audit | G3 E3/X2; G5 same traversal surfaces; G8 queue items |
 | G5 Assistive technology | 48 cells (0/43/5 code audit, 0 AT runs) | accessibility standard, scripts #307 | G4 surfaces; G7 language runs; G3 E4/X8 `aria-busy` |
-| G6 Device/zoom/forced-colors | 24 runs (0 run) | responsive standard | G2 viewports; G7 languages/themes |
+| G6 Device/zoom/forced-colors | 24 runs (0 run) | responsive standard | G2 viewports; G7 languages/themes; responsive main 48 and drawer submatrix 8 in #250, reported separately, never summed |
 | G7 RTL/theme | 48 cells (12/35/1, sole fail `tuNoVitals`) | RTL/theme review | G2 D12; SC9 copy wiring; Q4 calendar/bidi |
 | G8 Fix queue | 26 items W01–W26 from 131 source items | queue-3 in open #274; queue-1/queue-2 superseded, never added | Every gate: W items are the fixes that move G1–G7 tallies |
 
@@ -121,7 +121,14 @@ data hidden by width, targets reachable, focus visible in forced-colors, and
 layout intact at 200% zoom. Source:
 [responsive-layout-standard.md](responsive-layout-standard.md). Emulator runs
 are labelled as such and do not replace at least one real-device pass at
-375px per language.
+375px per language. Responsive audit denominators stay separate
+(manager verdict 2026-12-29): main six-section matrix **48**
+(10/34/4 in open #250) and agent-detail drawer submatrix **8**
+with the same C1–C8 checks (**0 pass / 6 partial / 2 fail of 8**,
+#250 §2.1); **48 and 8 are never summed**, neither is added to
+the 24 G6 runs, and the Agents row may not pass until all eight
+drawer checks pass on merged implementation plus real drawer
+screenshot evidence (0/109).
 
 ### G7 — RTL and theme (48)
 FA-RTL and EN-LTR crossed with light and dark, per section: logical
