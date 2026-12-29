@@ -4,7 +4,7 @@ Status: design specification and readiness audit on merged `dev`
 `4c782e9`. Open/pending pull requests receive no credit. This document
 changes no panel code or test code, invents no Backend contract, and
 claims no Docker, browser, device, screenshot, diff or sign-off
-execution. Real screenshots remain **0/108**; therefore no baseline
+execution. Real screenshots remain **0/109**; therefore no baseline
 exists yet and no visual-regression pass can be claimed.
 
 Related merged standards:
@@ -16,10 +16,13 @@ Related merged standards:
 
 ## 1. Current evidence
 
-The denominator is already defined and must not drift: **108 shots =
-A48 + B36 + C12 + D12**, six sections × 18. The merged preparation
-audit records **94 shootable, 14 blocked and 0 taken**. Blocked shots
-remain named evidence, never silent omissions: dashboard 4, agents 2,
+The denominator is already defined and must not drift: **109 shots =
+A48 + B36 + C12 + D12 + E1**, where E1 is the defined agent detail
+drawer shot `agents-agent-detail-drawer-1440-dark-fa.png`
+(manager verdict 2026-12-29). The record is **94 shootable,
+15 blocked and 0 taken**. Blocked shots remain named evidence, never
+silent omissions: dashboard 4, agents 3 (including E1, blocked until
+Frontend #1 implements the agent detail drawer),
 topologies 3, tunnels 1, cores 2 and benchmark 2.
 
 The merged runner, `tests/ui_screenshots.py`, defines the matrix and
@@ -58,7 +61,7 @@ overwritten. Every set has a manifest containing at least:
 | Baseline ID | Stable ID plus creation date; never reused |
 | Product revision | Exact panel commit SHA and build identifier |
 | Capture environment | Pinned container image digest, browser version, OS/architecture |
-| Matrix version | 108 shot IDs, tier, section, state, viewport, theme and language |
+| Matrix version | 109 shot IDs (A48 + B36 + C12 + D12 + E1 agent detail drawer), tier, section, state, viewport, theme and language |
 | Fixture version | Seed/fixture revision and completeness: `full` or explicitly `partial` |
 | Determinism | Frozen browser/panel instant, timezone, locale, reduced-motion and scale factor |
 | Image integrity | Filename, dimensions, byte size and SHA-256 for every PNG |
@@ -66,9 +69,10 @@ overwritten. Every set has a manifest containing at least:
 | Approval | UI/UX visual verdict, QA execution verdict and manager order where sign-off is affected |
 | Supersession | Previous baseline ID and reason for replacement |
 
-The 108 denominator stays visible even when only 94 can be shot.
+The 109 denominator stays visible even when only 94 can be shot;
+E1 stays in the manifest and blocked set until its real shot exists.
 A partial baseline may be used for engineering comparison, but it
-must be labelled partial and cannot sign off a section. The first
+must be labelled partial and is never sign-off for a section. The first
 approved full baseline requires the seed, clock and blocked-shot
 conditions in the execution pack and preparation audit to be closed
 or explicitly accepted on record by the manager.
@@ -196,7 +200,8 @@ final verdict/order. Today there is no baseline and no sign-off.
 ## 7. Copy, accessibility and P0 gates
 
 State text in screenshots follows the SC9 verdict: the approved
-62 `state.*` keys and exact FA/EN text from
+69 `state.*` keys (62 + 7 approved shared keys;
+implementation still 0/69 wired) and exact FA/EN text from
 [state copy FA/EN](state-copy-fa-en.md) are the single source; no
 parallel system, synonymous key or new hardcoded state text is
 accepted because it appears only in a fixture. `tuNoVitals` uses the
@@ -230,9 +235,42 @@ baseline capability is not executed or approved.
 
 **Matrix tally: 6 pass / 24 partial / 18 fail of 48.** The uniform
 row pattern is intentional: the missing baseline, comparator, storage
-and mask registry are shell-level capabilities, while the 14 blocked
+and mask registry are shell-level capabilities, while the 15 blocked
 shots and seed gaps remain section-specific in §1. Screenshots are
-**0/108** and no baseline or sign-off is claimed.
+**0/109** and no baseline or sign-off is claimed.
+
+### 8.1 Agent detail drawer baseline submatrix
+
+Manager verdict 2026-12-29: the agent detail drawer baseline is scored
+in this separate submatrix, denominator **8**, tally
+**0 pass / 4 partial / 4 fail of 8**. It is **never summed** with the
+main 48, with the VR1–VR10 queue, or with the 109-shot denominator,
+and no combined total is announced. Overlap is explicit: the submatrix
+measures baseline readiness for the same single E1 shot
+`agents-agent-detail-drawer-1440-dark-fa.png` already counted once in
+the 109 (94 shootable / 15 blocked / 0 taken); it adds no shot and
+the E1 shot is never counted twice. The main-matrix agents C1 pass
+covers section shot identity only and does not cover E1.
+
+All eight checks truly apply to that one shot's baseline lifecycle;
+none is scored merely to fill the matrix:
+
+| Check | Score | Evidence today |
+|---|---|---|
+| C1 denominator/shot identity | partial | E1 identity defined by verdict; runner/manifest do not yet encode it and the shot is blocked |
+| C2 deterministic fixture/clock | fail | no merged agent detail drawer, drawer fixture or frozen open-state capture |
+| C3 pinned capture environment | partial | pinned container/digest specified; no execution credited |
+| C4 durable baseline storage/manifest | fail | no storage, manifest, hash or promotion record exists |
+| C5 diff/threshold policy implemented | fail | no comparator, diff image or calibrated threshold exists |
+| C6 mask governance | fail | no mask registry, owner or expiry rule exists |
+| C7 review and promotion workflow | partial | workflow specified in §6; not implemented or approved in use |
+| C8 evidence report plus SC9/P0 gates | partial | gates specified (SC9 69 keys, 0/69 wired; both P0s open); no run evidence |
+
+Agents may not pass until all eight checks pass with the real E1
+agent detail drawer shot captured from merged Frontend #1
+implementation and an approved (not partial) baseline judged by
+UI/UX + QA. A partial baseline is engineering comparison only and
+never sign-off (screenshots 0/109).
 
 ## 9. Implementation queue and owners
 
@@ -241,12 +279,12 @@ shots and seed gaps remain section-specific in §1. Screenshots are
 | VR1 | Provision Docker host, disposable panel and pinned Playwright by digest; record exact dev SHA | DevOps/QA |
 | VR2 | Confirm safe fixture endpoints/import for cores, benchmark and traffic history; no invented payloads | Backend/QA |
 | VR3 | Extend seed assertions and freeze browser/panel clock, timezone and randomness | UI/UX + Backend/QA + DevOps |
-| VR4 | Capture same revision twice; publish repeatability/noise evidence for 108 IDs | QA |
+| VR4 | Capture same revision twice; publish repeatability/noise evidence for 109 IDs | QA |
 | VR5 | Select durable baseline artifact storage, retention, access and restore | DevOps, manager verdict |
 | VR6 | Implement manifest, SHA-256 integrity, comparator, diff images and changed-region report | Frontend #1 + QA |
 | VR7 | Implement mask registry with narrow scope, owner, expiry and masked-pixel reporting | Frontend #1 + UI/UX + QA |
 | VR8 | Add review/promotion workflow with separate approval and previous-baseline rollback | QA + UI/UX, manager verdict |
-| VR9 | Close or formally accept the 14 blocked shots; update runner in the fixing change | Frontend #1/#2 + UI/UX |
+| VR9 | Close or formally accept the 15 blocked shots (including E1); update runner in the fixing change | Frontend #1/#2 + UI/UX |
 | VR10 | Judge first full baseline against pack criteria, visual criteria and section acceptance | QA + UI/UX, manager final verdict |
 
 Dependency: this specification is independent as a document, but a
