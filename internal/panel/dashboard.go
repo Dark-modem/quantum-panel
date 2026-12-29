@@ -1123,6 +1123,28 @@ func recordTrafficSampleAt(traffic map[string]any, at time.Time) {
 }
 
 // trafficHistory returns downsampled points for range=1h|24h|7d|30d|90d.
+// dashboardDownsampleHistory caps history at maxPts points,
+// always keeping the first and last point; empty stays [].
+func dashboardDownsampleHistory(in []trafficPoint, maxPts int) []trafficPoint {
+	if len(in) <= maxPts {
+		if in == nil {
+			return []trafficPoint{}
+		}
+		return in
+	}
+	step := float64(len(in)-1) / float64(maxPts-1)
+	out := make([]trafficPoint, 0, maxPts)
+	for i := 0; i < maxPts-1; i++ {
+		idx := int(float64(i) * step)
+		if idx >= len(in) {
+			idx = len(in) - 1
+		}
+		out = append(out, in[idx])
+	}
+	out = append(out, in[len(in)-1])
+	return out
+}
+
 // Default 24h. Missing interface (tunnel down) yields gaps: null values.
 // dashboardRangeSpanSeconds maps a dashboard range to its span;
 // "" and "24h" (and anything else) mean one day.
@@ -1153,24 +1175,7 @@ func trafficHistory(rng string) []trafficPoint {
 			in = append(in, p)
 		}
 	}
-	maxPts := 240
-	if len(in) <= maxPts {
-		if in == nil {
-			return []trafficPoint{}
-		}
-		return in
-	}
-	step := float64(len(in)-1) / float64(maxPts-1)
-	out := make([]trafficPoint, 0, maxPts)
-	for i := 0; i < maxPts-1; i++ {
-		idx := int(float64(i) * step)
-		if idx >= len(in) {
-			idx = len(in) - 1
-		}
-		out = append(out, in[idx])
-	}
-	out = append(out, in[len(in)-1])
-	return out
+	return dashboardDownsampleHistory(in, 240)
 }
 
 // dashboardBagherActive: active when is_active or connected is true.
