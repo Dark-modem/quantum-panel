@@ -1123,6 +1123,18 @@ func recordTrafficSampleAt(traffic map[string]any, at time.Time) {
 }
 
 // trafficHistory returns downsampled points for range=1h|24h|7d|30d|90d.
+// dashboardHistorySince keeps points at or after cutoff
+// (boundary inclusive).
+func dashboardHistorySince(hist []trafficPoint, cutoff int64) []trafficPoint {
+	var in []trafficPoint
+	for _, p := range hist {
+		if p.T >= cutoff {
+			in = append(in, p)
+		}
+	}
+	return in
+}
+
 // Default 24h. Missing interface (tunnel down) yields gaps: null values.
 // dashboardRangeSpanSeconds maps a dashboard range to its span;
 // "" and "24h" (and anything else) mean one day.
@@ -1146,13 +1158,7 @@ func trafficHistory(rng string) []trafficPoint {
 	hist := loadHistory()
 	now := time.Now().Unix()
 	span := dashboardRangeSpanSeconds(rng)
-	cutoff := now - span
-	var in []trafficPoint
-	for _, p := range hist {
-		if p.T >= cutoff {
-			in = append(in, p)
-		}
-	}
+	in := dashboardHistorySince(hist, now-span)
 	maxPts := 240
 	if len(in) <= maxPts {
 		if in == nil {
