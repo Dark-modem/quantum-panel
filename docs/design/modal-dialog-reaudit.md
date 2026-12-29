@@ -9,7 +9,11 @@ PR #122). Evidence is a scripted scan of the eight
 Open PRs were treated as pending and given no credit —
 including #207 (`feat/entconfirm-focus`), which targets
 the P0 below but is not merged code. Real screenshots
-remain **0/108** and there is no visual sign-off.
+remain **0/109** and there is no visual sign-off.
+Naming is explicit throughout: the mobile navigation
+surface is always the **nav drawer** and the DD1 agent
+surface is always the **agent detail drawer**; the bare
+word is not used where it could mean either surface.
 
 ## 1. What changed since #122 — almost nothing
 
@@ -177,6 +181,37 @@ the missing `alertdialog` + `aria-describedby`; the
 agent-flow fails are the private shell, absent trap and
 absent Escape/return on the highest-blast-radius flows.
 
+### 5.1 Dialog over the agent detail drawer — separate submatrix
+
+Manager verdict (2026-12-29): a confirmation or bounded-form
+dialog opened over the agent detail drawer is scored in this
+separate submatrix, denominator **8**, tally **0 pass /
+6 partial / 2 fail of 8**. It is **never summed with the
+main 40 or with the #122 acceptance denominator 5**, and no
+combined total is announced. All eight main checks are truly
+applicable to this stacked surface, so none is excluded and
+none is scored merely to fill the matrix:
+
+| Check | Verdict | Merged-evidence basis |
+|---|---|---|
+| C1 sole shell and layering | partial | `.ent-modal` and the `--z-dialog` 120 over `--z-drawer` 110 contract exist as text (#802 §3.6, #305 §3.1), but the agent detail drawer and the stacked dialog are not merged implementation |
+| C2 width contract | partial | 520/640/760px widths are defined, but dialog width over the 560px agent detail drawer at 375/768px is unimplemented and unshot |
+| C3 name and description | fail | `entConfirm` has no `alertdialog` or `aria-describedby`; bounded-form naming is uneven, so the top layer is not reliably announced over the agent detail drawer |
+| C4 initial focus | fail | P0: `entConfirm` focuses the danger button (`app.js:260`); Cancel must receive focus, and the P0 closes only with the merged fix plus QA evidence |
+| C5 trap, Escape and return | partial | `trapModal` traps and returns focus generically, but Escape closing **only the top dialog** and focus returning to the exact trigger **inside the agent detail drawer** are not merged or QA-verified |
+| C6 closing, dirty state and context | partial | Dirty/discard rules exist as text, but the agent detail drawer staying open underneath with its values, scroll and the agents-list context preserved is not merged or QA-verified |
+| C7 footer, danger and pending | partial | Verb-on-button and tier text exist, but danger focus is the P0 above and pending/`aria-busy` behaviour over the agent detail drawer is unverified |
+| C8 RTL, i18n and responsive | partial | Logical-property and copy rules exist, but FA/EN, RTL mirroring and the stacked form at 375px have no merged implementation or screenshot evidence (0/109) |
+
+No check passes without merged Frontend #1 implementation,
+QA verification of Escape-top-only, focus return to the
+trigger inside the agent detail drawer, and preservation of
+the open agent detail drawer plus agents-list context, and
+the real defined agent detail drawer screenshot. The related
+dialog families — `entConfirm` and the `.mtb-modal` agent
+flows that migrate onto the bounded dialog — may not be
+reported pass until all eight checks pass on that evidence.
+
 ## 6. #122 acceptance re-scored — denominator 5
 
 | #122 acceptance item | Verdict |
@@ -185,7 +220,7 @@ absent Escape/return on the highest-blast-radius flows.
 | One open/close pair, no direct `hidden` toggling, Escape/backdrop/focus/return per §3.3–3.4 everywhere | open |
 | Exactly three widths 520/640/760 at 94vw; wizard 640 everywhere | open |
 | Danger: Cancel focused, verb on button, tier gate, typed confirmation where required | partial (verb + one typed gate only) |
-| FA RTL / EN LTR same checklist, logical properties, screenshot pack coverage | open (0/108 shots) |
+| FA RTL / EN LTR same checklist, logical properties, screenshot pack coverage | open (0/109 shots) |
 
 **0 closed / 1 partial / 4 open of 5.** No acceptance
 item closed since #122 merged; this is a standards-to-
@@ -195,12 +230,12 @@ code gap, not a standards gap.
 
 | ID | Fix | Owner |
 |---|---|---|
-| MQ1 | **P0:** `entConfirm` initial focus danger → Cancel (`app.js:260`); land/verify #207 or equivalent | Frontend #1 |
-| MQ2 | One open/close pair owning trap/Escape/backdrop/initial-focus/return/`inert`; ban direct `hidden` toggling (`app.js:13084`, `topology.js:1043`) | Frontend #1 |
+| MQ1 | **P0:** `entConfirm` initial focus danger → Cancel (`app.js:260`); closes only with the merged fix plus QA evidence, never on an open PR | Frontend #1 |
+| MQ2 | One open/close pair owning trap/Escape/backdrop/initial-focus/return/`inert`, including Escape closing only the top dialog over the agent detail drawer and focus returning to its trigger inside the agent detail drawer; ban direct `hidden` toggling (`app.js:13084`, `topology.js:1043`) | Frontend #1 |
 | MQ3 | Three named widths only; use `.ent-modal-wide`, add `.ent-modal-xwide`, retire 600/620/720/`u-maxw-*` dialog widths; topology wizard 620→640 | Frontend #1 |
 | MQ4 | `alertdialog` + `aria-describedby` + identity/consequence/tier API for danger; migrate `entConfirm` call sites | Frontend #1 |
 | MQ5 | Name every dialog via `aria-labelledby`; fix cores picker, ctunnel detail, member wizard; describedby for consequence text | Frontend #1/#2 |
-| MQ6 | Migrate agent wizard/edit/update/delete + D5 detail onto `.ent-modal`; delete `.mtb-modal` injection (`meshtabs.js:525-529`) | Frontend #2 |
+| MQ6 | Migrate agent wizard/edit/update/delete onto `.ent-modal` as confirmation/bounded-form dialogs over the agent detail drawer, preserving the open agent detail drawer and agents-list context; delete `.mtb-modal` injection (`meshtabs.js:525-529`) | Frontend #1 agent detail drawer connection; Frontend #2 own sections |
 | MQ7 | Retire `tuModal` as a shell (keep flow content); dirty-input discard guard per §3.4 | Frontend #2 |
 | MQ8 | Delete dead `.modal` CSS (`quantum-mesh.css:195-205`); z-index token (120 vs 200) | Frontend #1 |
 | MQ9 | Logical footer/close properties; icon-set close glyph; `data-i18n-aria` on all 7 missing close buttons | Frontend #2 |
@@ -211,20 +246,23 @@ QA verifies only: keyboard-only completion of wizard,
 delete gate and discard flow; screen-reader announcement
 of name/description and `alertdialog` in FA and EN
 (NVDA/JAWS/VoiceOver); Enter-immediately-after-open must
-not confirm (MQ1 regression); focus return after row
+not confirm (MQ1 regression); Escape over the agent detail drawer
+closes only the top dialog, focus returns to the trigger
+inside the agent detail drawer, and the agent detail drawer
+plus agents-list context stay intact; focus return after row
 deletion and list re-render; backdrop behaviour with
 dirty forms on touch; 375px footer wrap and internal
 scroll with on-screen keyboard; 200% zoom reflow;
 forced-colors overlay/danger rendering; reduced-motion
 substitution. Screenshot pack covers confirm, wizard
 step, detail and delete at 1440/1024/768/375 in both
-themes and languages — currently **0/108**, no sign-off.
+themes and languages — currently **0/109**, no sign-off.
 
 ## Acceptance for this re-audit
 
-- Matrix denominator 40 (7/25/8) and #122 acceptance
-  denominator 5 (0/1/4) recomputed by script from the
-  tables above; every `file:line` citation inside the
+- Matrix denominator 40 (7/25/8), dialog over the agent detail drawer submatrix denominator 8 (0/6/2, §5.1, never summed
+  with 40 or 5) and #122 acceptance denominator 5 (0/1/4)
+  recomputed by script from the tables above; every `file:line` citation inside the
   live file ranges at `f5db149`.
 - Dependency: none hard; independent docs. Preferably
   merged before Frontend modal migration so MQ1/MQ2 are
