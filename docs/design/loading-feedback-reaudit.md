@@ -8,7 +8,7 @@ code is scored. Standards re-measured: feedback/toast (#135,
 (#146, [loading-skeleton-standard.md](loading-skeleton-standard.md)) and
 empty/error (#154,
 [empty-error-state-standard.md](empty-error-state-standard.md)).
-Real screenshots remain **0/108**; no visual sign-off, device, AT or
+Real screenshots remain **0/109**; no visual sign-off, device, AT or
 compliance claim is made.
 
 ## 1. Headline
@@ -97,6 +97,41 @@ unmapped everywhere. Cores E1 fails on `.eng-empty`
 Retry wiring exists via `STATE_ACTIONS` but offline/partial shells do
 not, and error copy is raw.
 
+### 2.1 Agent detail drawer loading/feedback submatrix — denominator 8
+
+Manager verdict 2026-12-29: loading and feedback inside the agent
+detail drawer are scored in this separate submatrix. Denominator
+**8**, tally **0 pass / 4 partial / 4 fail of 8**. It is **never
+summed with the main denominator 48 or the acceptance denominator
+20**, and no combined total is announced. All eight main checks are
+truly applicable to this surface, so none is excluded and none is
+scored merely to fill the matrix:
+
+| Check | Result | Merged-evidence basis |
+|---|---|---|
+| L1 first-load skeleton at final geometry | partial | Skeleton compositions exist, but no merged agent detail drawer first-load skeleton is measured. |
+| L2 refresh keeps content + region `aria-busy` | partial | `keepBody` preserves content/scroll; region `aria-busy` is essentially absent. |
+| L3 pending button | fail | P0 `setBtnLoading` shadowing leaves the button `aria-busy` path dead. |
+| F1 one toast/banner shell over the drawer | fail | Agents still use the mesh toast dialect beside the enterprise shell. |
+| F2 duration, persistence, cap/queue/coalesce, pause | fail | Durations/persistence are wrong in both toast systems; no pause. |
+| F3 no raw Backend text | fail | Raw error text is unmapped; no `feedback.*` mapping is wired. |
+| E1 empty/no-result shell | partial | Shared shells exist; drawer empty state is not measured on merged code. |
+| E2 error/offline/partial/stale shell + Retry | partial | Retry wiring exists; offline/partial shells and stale labelling are incomplete. |
+
+Skeleton, stale and error behaviour follow the existing loading,
+empty/error and feedback standards. State text comes only from the
+SC9 single copy registry (69 approved `state.*` keys, 0/69 wired);
+any `feedback.*` mapping keys, if needed, are a separate namespace
+in that same registry, never counted inside the 69, with no parallel
+or synonym text. The stale word is only «کهنه». No display timing,
+stale limit or Backend behaviour is invented: thresholds remain
+Backend/QA evidence. The Agents row may not pass until all eight
+checks pass with merged Frontend #1 implementation, QA verification
+and the real defined agent detail drawer screenshot (0/109, no
+sign-off). The `setBtnLoading` P0 closes only with the merged fix
+plus QA evidence; open implementation PRs earn no credit. Fixes ride
+LF1–LF10; no new queue denominator is created.
+
 ## 3. Acceptance re-score — denominator 20
 
 | Standard | Items | Closed | Partial | Open |
@@ -137,4 +172,4 @@ one toast per 4 s; error-exit drill killing the data endpoint mid-load
 per section; layout-shift measurement skeleton→content; throttled
 first load and refresh once §4 thresholds exist; screenshot pack
 loading/feedback/state shots at 1440/375, FA RTL and EN, both themes —
-currently 0/108, so no visual sign-off.
+currently 0/109, so no visual sign-off.
