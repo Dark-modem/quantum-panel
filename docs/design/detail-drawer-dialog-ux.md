@@ -434,6 +434,22 @@ sections; UI/UX owns the text and acceptance.
   animated/reduced and FA/EN evidence, and the real defined
   agent detail drawer screenshot (0/109, no sign-off).
 
+- Visual-regression baseline scoring (manager verdict 2026-12-29):
+  the agent detail drawer baseline is scored in the separate
+  submatrix in #308 §8.1, denominator **8**, tally
+  **0 pass / 4 partial / 4 fail of 8**, never summed with the
+  visual-regression main 48, the VR queue, the 109-shot
+  denominator, or any 48 in this document. Overlap is explicit:
+  it measures baseline readiness for the same single E1 shot
+  `agents-agent-detail-drawer-1440-dark-fa.png` already counted
+  once in the 109 (94 shootable / 15 blocked / 0 taken); it adds
+  no shot and E1 is never counted twice. #308 and #313 record
+  109 shots, 15 blocked and SC9 69 keys (0/69 wired). A partial
+  baseline is engineering comparison only and never sign-off.
+  Agents may not pass until all eight checks pass with the real
+  E1 shot from merged Frontend #1 implementation and an approved
+  baseline judged by UI/UX + QA (0/109, no sign-off).
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
