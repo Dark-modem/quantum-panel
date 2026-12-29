@@ -185,7 +185,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 			"30d":            cachedBlock["30d"],
 			"per_datacenter": cachedBlock["per_datacenter"],
 		},
-		"alerts":                map[string]any{"open": alertsOpen},
+		"alerts":                overviewAlertsBlock(alertsOpen),
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
 	}
@@ -256,6 +256,11 @@ func overviewDataState(totalEntities, sectionErrorCount int) string {
 // ending now. All windows end at now.
 func overviewTrafficWindows(now int64) (todayFrom, weekFrom, monthFrom int64) {
 	return now - now%86400, now - 7*86400, now - 30*86400
+}
+
+// overviewAlertsBlock is the alerts summary: open count only.
+func overviewAlertsBlock(open int) map[string]any {
+	return map[string]any{"open": open}
 }
 
 // overviewSumOrNil follows the same rule as the resources avg/max
