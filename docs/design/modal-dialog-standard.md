@@ -325,13 +325,32 @@ body scroll (header and footer stay visible):
   action inside a form dialog is the single exception and
   it returns focus to the form dialog, which stays open
   and dirty-state intact.
-- Overlay z-index comes from the token layer: dialog
-  overlay above drawer and topbar, below toast, so a
-  result toast is visible after close. The current spread
-  (`.ent-modal-ov` 120, `.mtb-modal-ov` 200,
-  `.modal-scrim` 90, toast 99/400) collapses to one
-  dialog value; the command palette shares the dialog
-  layer and likewise never stacks with a dialog.
+- Overlay z-index comes from the semantic token layer
+  (manager verdict 2026-12-29; full literal mapping in the
+  design-token re-audit #275, drawer contract in #305 §3.1):
+  `--z-sticky` 20, `--z-sidebar` 50, `--z-nav-scrim` 60,
+  `--z-nav-drawer` 61, `--z-popover` 80, `--z-drawer` 110,
+  `--z-dialog` 120, `--z-toast` 130, `--z-terminal` 140.
+  Every value maps an existing literal except
+  `--z-drawer: 110`, the one new value, justified by the
+  layering gap: above nav drawer and popover, below dialog
+  so an edit/confirm dialog opens over the detail drawer,
+  below toast so a result toast is visible after close.
+  The current spread (`.ent-modal-ov` 120, palette 125,
+  `.mtb-modal-ov` 200, `.modal-scrim` 90, toast 99/100/400)
+  collapses onto these tokens; the command palette shares
+  `--z-dialog` and likewise never stacks with a dialog.
+  No implementation may introduce a z-index, shadow,
+  overlay or motion literal outside this family:
+  `--overlay-bg`/`--overlay-drawer-bg` are the existing
+  `--ent-modal-bg` `rgba(0,0,0,.55)`, `--overlay-blur` is
+  the existing `blur(6px)`, `--sh-dialog`/`--sh-drawer`
+  are the existing `var(--lift)`, and drawer motion is
+  enter `var(--dur) var(--spring)`, exit
+  `var(--dur-fast) var(--ease-out)`. UI/UX owns the
+  standard and values, Frontend #1 implements in
+  `tokens.css`, QA owns the evidence; none of the new
+  token names exists in code yet.
 
 ### 3.7 Danger confirmation and discard
 
@@ -464,7 +483,8 @@ Frontend #2 adopts inside section flows, UI/UX accepts):
 
 1. Shell hardening (Frontend #1): single open/close pair
    owning trap/Escape/backdrop/initial-focus/return/inert,
-   three named widths, logical footer, z-index token;
+   three named widths, logical footer, the §3.6 semantic
+   `--z-*`/`--sh-*`/`--overlay-*` tokens in `tokens.css`;
    delete dead `.modal` CSS. No visual change intended.
 2. Danger confirm (Frontend #1): `alertdialog`, Cancel
    focus, identity/consequence/tier API; migrate the 46
