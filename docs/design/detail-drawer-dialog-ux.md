@@ -332,6 +332,19 @@ sections; UI/UX owns the text and acceptance.
   sign-off). The `entConfirm` P0 closes only with the merged
   fix plus QA evidence.
 
+- Header badge scoring (manager verdict 2026-12-29): the status
+  badge in the agent detail drawer header is scored in the separate
+  submatrix in the status-badge re-audit (#264 §3.1), denominator
+  **7**, tally **0 pass / 6 partial / 1 fail of 7**, never summed
+  with the status main 48, the migration denominator 5, or any 48
+  in this document. Badge text comes only from the SC9 single copy
+  registry under the `badge.*` namespace; the stale word is only
+  «کهنه», no parallel or synonym text. B5 category ≠ state is
+  excluded there with reason. Agents may not pass until all seven
+  checks pass with merged Frontend #1 implementation, QA
+  verification and the real defined agent detail drawer screenshot
+  (0/109, no sign-off).
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
