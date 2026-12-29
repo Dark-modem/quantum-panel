@@ -441,6 +441,16 @@ Contract:
   denominator is **8**, never summed. Current tally
   **0 pass / 6 partial / 2 fail of 8** on merged evidence, and
   the Agents row may not pass until all eight drawer checks pass.
+- Table submatrix (manager verdict 2026-12-29): the tunnels
+  relations table inside the drawer is scored separately
+  in #255 §2.1 with only the truly applicable table
+  criteria; main table denominator stays **48**, drawer
+  denominator is **7**, never summed. C6 pager is excluded
+  with reason (single-entity relations list, no pagination
+  contract) and is not scored to fill the matrix. Current
+  tally **0 pass / 6 partial / 1 fail of 7** on merged
+  evidence; the Agents table row may not pass until all
+  seven drawer checks pass with real evidence.
 - Overlap with Modal (§5) is explicit: shared token, dialog
   semantics, trap/Escape/return and screenshot-gate evidence is
   scored in both components because they are independent; it is
