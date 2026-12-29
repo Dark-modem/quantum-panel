@@ -21,7 +21,7 @@ data evidence from those owners (§11).
 Pending inputs, cited as pending and never assumed merged: the
 six-section RTL/theme review (PR #184, dashboard row 2 pass / 6
 partial of 8 checks), the fresh fix queue (PR #176), and the spec
-status-vocabulary alignment (PR #177). Real screenshots: **0 of 108**
+status-vocabulary alignment (PR #177). Real screenshots: **0 of 109**
 (#71 pack not yet executed); no visual sign-off is claimed anywhere
 in this spec.
 
@@ -324,7 +324,7 @@ exists today.
 4. QA: screenshot matrix for dashboard states × 1440/1024/768/375
    × FA/EN × light/dark from the #71 pack, taking implementation
    evidence from Frontend #1 and data evidence from Backend Go #2;
-   UI/UX sign-off only after real shots exist (today 0/108).
+   UI/UX sign-off only after real shots exist (today 0/109).
 
 ## 12. Acceptance checklist (denominator 24)
 
