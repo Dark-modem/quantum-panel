@@ -203,6 +203,19 @@ func determineStatus(score int, loss float64) string {
 }
 
 // probeTCP attempts multiple TCP connections to measure latency and packet loss.
+// benchmarkJitterMs is the mean absolute step between
+// consecutive RTT samples; fewer than two samples means 0.
+func benchmarkJitterMs(rtts []float64) float64 {
+	if len(rtts) < 2 {
+		return 0
+	}
+	var diffSum float64
+	for i := 1; i < len(rtts); i++ {
+		diffSum += math.Abs(rtts[i] - rtts[i-1])
+	}
+	return diffSum / float64(len(rtts)-1)
+}
+
 func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
 	if count <= 0 {
 		count = 3
@@ -247,13 +260,7 @@ func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration
 	}
 	avgRTT = total / float64(len(rtts))
 
-	if len(rtts) > 1 {
-		var diffSum float64
-		for i := 1; i < len(rtts); i++ {
-			diffSum += math.Abs(rtts[i] - rtts[i-1])
-		}
-		jitter = diffSum / float64(len(rtts)-1)
-	}
+	jitter = benchmarkJitterMs(rtts)
 
 	return avgRTT, minRTT, maxRTT, loss, jitter, nil
 }
@@ -313,13 +320,7 @@ func probeTLS(ctx context.Context, addr string, count int, timeout time.Duration
 	}
 	avgRTT = total / float64(len(rtts))
 
-	if len(rtts) > 1 {
-		var diffSum float64
-		for i := 1; i < len(rtts); i++ {
-			diffSum += math.Abs(rtts[i] - rtts[i-1])
-		}
-		jitter = diffSum / float64(len(rtts)-1)
-	}
+	jitter = benchmarkJitterMs(rtts)
 
 	return avgRTT, minRTT, maxRTT, loss, jitter, nil
 }
