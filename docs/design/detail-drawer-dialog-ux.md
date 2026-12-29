@@ -21,7 +21,7 @@ Related merged standards:
 
 ## 1. What ships today
 
-There is no detail drawer. "Detail" is three different surfaces, and which
+There is no agent detail drawer. "Detail" is three different surfaces, and which
 one a user gets depends on the section, not on the content:
 
 - **Full-page drill-in** for agents and mesh tunnels. The agent detail
@@ -51,7 +51,7 @@ surface, and it is not a modal dialog: it has an `aria-label` but no
 `role="dialog"`/`aria-modal`, no focus trap, and the page behind it stays
 reachable by keyboard. It does restore focus to the opener on close
 (`app.js:532-536`) and closes on Escape (`app.js:548`) and overlay click
-(`app.js:540`) — behaviour a detail drawer should inherit, not reinvent.
+(`app.js:540`) — behaviour an agent detail drawer should inherit, not reinvent.
 
 Focus handling is split the same way:
 
@@ -120,7 +120,7 @@ No section may invent a fourth presentation. Moving an existing surface
 between presentations is a manager verdict, not a Frontend preference.
 
 **DD1 verdict (2026-12-28, senior manager): option B approved. D5 is
-formally amended from dialog-only to an inline-end detail drawer for
+formally amended from dialog-only to an inline-end agent detail drawer for
 agent detail.** The shipped page drill-in must be converted to that
 agent detail drawer; a separate agent detail page and dialog-only agent detail are
 both superseded. Ownership is exact: **Frontend #1 owns both the agent detail drawer
@@ -128,7 +128,7 @@ shell and the agent-detail connection; UI/UX owns text and acceptance;
 QA verifies; Frontend #2 owns agent detail drawer connection only in its own
 sections.**
 
-By manager verdict (2026-12-29) the agent-detail drawer is an
+By manager verdict (2026-12-29) the agent detail drawer is an
 independent **tenth component** in the component inventory
 (denominator 10, re-audit matrix 80 in #268), not a Modal subset,
 because its shell, focus behaviour, layout and responsive form are
@@ -170,7 +170,7 @@ implementation, QA verification and the real defined agent detail drawer shot
 ### 3.1 Agent detail drawer token contract (no arbitrary literal)
 
 Manager verdict (2026-12-29): semantic z-index, shadow and motion
-families plus a agent detail drawer-overlay token are defined before
+families plus an agent detail drawer overlay token are defined before
 implementation; UI/UX owns the standard and values, Frontend #1
 implements in `tokens.css`, QA owns evidence. The full literal
 mapping is recorded in the design-token re-audit (#275); the agent detail drawer
@@ -285,7 +285,7 @@ sections; UI/UX owns the text and acceptance.
   screenshots 0/109). The Agents row of the main matrix may not be
   reported pass until **all eight agent detail drawer checks pass**.
 - Chart/sparkline scoring (manager verdict 2026-12-29): any chart
-  or sparkline in the agent-detail drawer is scored in the
+  or sparkline in the agent detail drawer is scored in the
   separate submatrix in the chart/graph re-audit (#256 §2.7),
   denominator **7**, tally **0 pass / 5 partial / 2 fail of 7**,
   never summed with the chart/graph 40 or with any 48 in this
@@ -314,6 +314,23 @@ sections; UI/UX owns the text and acceptance.
   earlier push-vs-`replaceState` contradiction is superseded by
   that verdict. ND5 stays partial, no pass, until merged Frontend #1
   implementation and QA Back/Forward/direct deep-link evidence.
+- Dialog over the agent detail drawer scoring (manager verdict
+  2026-12-29): confirmation and bounded-form dialogs over the
+  agent detail drawer are scored in the separate submatrix in
+  the modal re-audit (#260 §5.1), denominator **8**, tally
+  **0 pass / 6 partial / 2 fail of 8**, never summed with the
+  modal 40, the #122 acceptance denominator 5, or any 48 in
+  this document. Only truly applicable criteria are scored;
+  all eight modal checks apply to the stacked surface and
+  none is scored merely to fill the matrix. Escape closes
+  only the top dialog, focus returns to the trigger inside
+  the agent detail drawer, and the agent detail drawer stays
+  open with the agents-list context preserved. The related
+  dialog families may not pass until all eight checks pass
+  with merged Frontend #1 implementation, QA verification and
+  the real defined agent detail drawer screenshot (0/109, no
+  sign-off). The `entConfirm` P0 closes only with the merged
+  fix plus QA evidence.
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
