@@ -450,6 +450,25 @@ sections; UI/UX owns the text and acceptance.
   E1 shot from merged Frontend #1 implementation and an approved
   baseline judged by UI/UX + QA (0/109, no sign-off).
 
+- Error-recovery scoring (manager verdict 2026-12-29): error and
+  partial behaviour inside the agent detail drawer is scored in the
+  separate submatrix in the error-recovery document (#278 §3.1),
+  denominator **7**, tally **0 pass / 4 partial / 3 fail of 7**,
+  never summed with the error-recovery main **48**, the ER1–ER10
+  queue, or any 48 in this document. Only the truly applicable
+  checks are scored (retry in place, offline, stale marking,
+  partial feeds, confirmation safety, SC9 copy, announcement/focus);
+  undo/rollback is excluded with reason there because no undo
+  surface is defined inside the agent detail drawer and the same
+  Backend semantics are already scored in the main matrix and ER9.
+  Text comes only from the SC9 single copy registry (69 `state.*`
+  keys, 0/69 wired; `badge.*` and `form.*` are separate namespaces
+  in that registry, outside the 69 count); no parallel or synonym
+  text and no Backend behaviour is invented. Agents may not pass
+  until all seven checks pass with merged Frontend #1
+  implementation, QA verification and the real defined agent detail
+  drawer screenshot (0/109, no sign-off).
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
