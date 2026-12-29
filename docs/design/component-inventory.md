@@ -1,6 +1,12 @@
 # Quantum Panel — Component Inventory and Contract (Phase 2)
 
 Status: inventory and contract only; no implementation claim.
+Screenshots remain **0/109** (94 shootable / 15 blocked / 0 taken)
+and there is no visual sign-off. The inventory denominator is
+**10 components**: by manager verdict (2026-12-29) the agent-detail
+drawer (DD1) is an independent tenth component, not a Modal subset,
+because its shell, focus behaviour, layout and responsive form are
+separate from a dialog.
 Measured on upstream `dev` `f44a535` by scripted scan of the
 eight embedded UI files in `internal/panel/` (`index.html`,
 `app.js`, `meshtabs.js`, `topology.js`, `base.css`,
@@ -36,12 +42,13 @@ contract and visual acceptance.
 | Status badge | `badge`, `pill`, `*-pill`, `*-badge`, chips | `badge` |
 | Pager | `mtb-pager`, `topo-pager`, `ctun-pager` | one pager |
 | Overflow menu | `topo-menu`, `usermenu` | one menu pattern |
+| Agent-detail drawer | page drill-in, `mtb-modal` detail, mobile navigation drawer | inline-end detail drawer (§11, DD1) |
 
 The token layer is largely complete (`tokens.css:66-94`:
 spacing `--sp-1` to `--sp-12`, `--ctl-h: 36px`,
 `--ctl-touch: 44px`, radius `--r-sm` to `--r-xl`); the gaps
 below are adoption gaps, not missing definitions, except where
-§11 says otherwise.
+§12 says otherwise.
 
 ## 2. Button
 
@@ -185,8 +192,11 @@ is the sole modal; this contract records the target shape.
 Contract:
 
 - One modal: `ent-modal` with widths 520px (confirm/form),
-  640px (wizard, per #60), and 760px (wide detail) as named
-  modifiers; `width: min(94vw, …)` always.
+  640px (wizard, per #60), and 760px (wide bounded form) as named
+  modifiers; `width: min(94vw, …)` always. Dialogs are only for
+  confirmation and bounded forms: agent detail is the independent
+  inline-end drawer of §11 (DD1), never a modal and never a
+  separate detail page.
 - Structure: header with title and close, body, footer with
   secondary then primary in reading order; danger
   confirmations follow §2.
@@ -297,8 +307,11 @@ in places, blurring interactive and static meanings.
 Contract:
 
 - One badge: `badge` with exactly the five tones. Status is
-  dot plus text label, never color alone; the label uses #77
-  state copy in FA and EN.
+  dot plus text label, never color alone; the label copy lives in
+  the single SC9 copy registry under the separate `badge.*`
+  namespace (15 keys, FA and EN), never in `state.*` — the
+  `state.*` denominator is 69 and no parallel or synonym copy
+  system may be added.
 - Badges are static text. Anything clickable is a chip or
   button (§7, §2), never a badge.
 - Size: caption type per #102, padding from spacing tokens,
@@ -379,7 +392,60 @@ Migration: Frontend #1 (menu and state block), Frontend #2
 (row actions and section states). Order: menu with the table;
 states with the filter bar.
 
-## 11. Gaps and migration order
+## 11. Agent-detail drawer (tenth component, DD1)
+
+Inventory: no agent-detail drawer exists in merged `dev`. Detail
+is page drill-in (no focus move), `mtb-modal` detail overlays, and
+the mobile navigation drawer (no `role="dialog"`/`aria-modal`, no
+focus trap; focus restore and Escape only). The drawer contract is
+defined in #305 and the modal alignment in #802, both open; open
+Frontend #1 shell styles (#826) are likewise not implementation
+evidence.
+
+Contract:
+
+- One drawer: modal surface anchored to the inline end
+  (`inset-inline-end: 0`, mirroring in RTL), width
+  `min(560px, 100vw)`, full `100dvh` height, overlay behind it;
+  at ≤640px it becomes full-width. It is not a third modal system
+  and not a Modal subset: shell, focus, layout and responsive
+  form are its own, while it reuses `.ent-modal` tokens and the
+  `trapModal` behaviour. Where no drawer, `--z-*` or shadow token
+  exists yet, the adopting PR defines that token family or bounds
+  the reference to existing values; no new literals.
+- Behaviour: `role="dialog"`, `aria-modal="true"`, labelled by
+  the agent name heading; opening moves focus into the drawer,
+  Tab is trapped, Escape closes the topmost surface only, and
+  closing by any route returns focus to the opening agent row
+  (with an announced fallback if the row is gone). Body scroll
+  is locked and drawer scroll is contained. A destructive
+  confirmation opened from the drawer focuses Cancel, never the
+  danger action (the standing P0).
+- States: loading, error, empty and partial render inside the
+  drawer using the shared state block (§10) and the single SC9
+  registry — 69 `state.*` keys for state copy, `badge.*` keys
+  for badge labels, `tuNoVitals` where it applies; no hardcoded
+  or synonym text. No sorting control appears inside the drawer
+  in the current phase.
+- RTL and touch: inline-end placement in FA and EN, logical
+  properties only, Latin technical values in `<bdi>`, close and
+  row actions at least 44px on coarse pointers.
+- Acceptance: merged Frontend #1 shell and agent connection,
+  QA keyboard and screen-reader verification, and the real
+  defined shot `agents-agent-detail-drawer-1440-dark-fa.png`
+  from the 109-shot matrix (currently 0/109, that shot blocked).
+  No pass, compliance or sign-off is claimed before all three.
+- Overlap with Modal (§5) is explicit: shared token, dialog
+  semantics, trap/Escape/return and screenshot-gate evidence is
+  scored in both components because they are independent; it is
+  not unique work and must not be summed as separate fixes.
+
+Migration: Frontend #1 (drawer shell and agent connection),
+Frontend #2 (drawer connection only in its own sections), UI/UX
+(text and acceptance), QA (verification only). Order: after the
+modal shell (step 2), whose tokens and trap it reuses.
+
+## 12. Gaps and migration order
 
 Explicit gaps in the current code, not decided by this
 document:
@@ -404,7 +470,9 @@ Migration order, each step screenshot-verified before the
 next: (1) badge and state block; (2) modal shell and form
 field; (3) table shell with stack; (4) button family cleanup;
 (5) filter bar and pager; (6) overflow menu and row actions;
-(7) card shell. Frontend #1 leads steps 1–3 and the shared
+(7) card shell; (8) agent-detail drawer shell and agent
+connection, after the modal shell of step 2. Frontend #1 leads
+steps 1–3 and the shared
 parts of 4–7; Frontend #2 adopts inside section skeletons in
 the same order. UI/UX accepts each step against this contract
 and the section specs; nothing here is implemented until a
