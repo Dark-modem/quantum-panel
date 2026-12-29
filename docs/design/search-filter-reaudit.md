@@ -10,7 +10,7 @@ owns section adoption; QA verifies only.
 Evidence base: live `dev` at `6bb227d`, read through the API on 2026-12-28.
 All `file:line` citations are against `internal/panel/` at that commit.
 Open pull requests were checked and treated as pending with no credit; only
-merged `dev` code is scored. Real screenshots are still **0/108**; no visual
+merged `dev` code is scored. Real screenshots are still **0/109**; no visual
 sign-off, device, browser, or assistive-technology test is claimed.
 
 ## 1. Headline result
@@ -36,6 +36,12 @@ and are marked `n/a` in the notes.
 Migration stages from #148 §7, denominator 6: **0 closed / 4 partial /
 2 open**. No stage is complete; the shell stage and the dashboard stage
 moved, agents and tunnels adoption have not started in merged code.
+
+Agent detail drawer disposition (manager verdict 2026-12-29): the drawer
+does contain truly filterable sets, so it is scored in the separate
+submatrix in §3.1, denominator **7**, tally **0 pass / 5 partial / 2 fail
+of 7**, never summed with the main **48** or the migration denominator
+**6**. No combined total is announced.
 
 ## 2. What improved since #148 (evidence `e98ca31` → `6bb227d`)
 
@@ -100,6 +106,44 @@ screenshot check.
 - Mobile 2×2 filter grid at ≤700px with `--ctl-touch` buttons
   (`enterprise.css:1827`–`1835`) is deliberate, but the switch is 700px,
   not the contract's 640px, and clear stays 28px.
+
+### 3.1 Agent detail drawer filter submatrix — 0/5/2 of 7
+
+Applicability is real, not invented: agent detail already filters two
+loaded sets by state — engine cards (`engFilter`, `meshtabs.js:2713`,
+`:3164`, chips `:3150`–`:3156`, `:3212`–`:3214`) and the tunnels
+relations table (`tunFilter`, `meshtabs.js:2714`, `:3222`, chips
+`:3157`–`:3163`, `:3215`–`:3217`). Under DD1 both sets move into the
+agent detail drawer unchanged in kind. There is **no text-searchable
+set and no search box inside the drawer**, so main check 2
+(search-input contract) is excluded with this reason and is not scored
+to fill the matrix; no search capability is invented. The other seven
+checks truly apply:
+
+| Check | Result | Evidence on merged `dev` |
+|---|---|---|
+| 1 shell / grouping | partial | Two `.mtb-eng-filters` chip rows share one class, but neither group has `role="group"` or a group label naming the facet |
+| 3 filter controls | partial | Single-select state chips filter locally and compose with the fixed order; selected state is `.on` class/colour only, no `aria-pressed`, no per-option counts |
+| 4 clear / reset | partial | The explicit All chip resets each facet, but there is no labelled clear action using `state.shared.clear_filters` and reset is per-facet, never one action for both |
+| 5 result count | fail | No filtered-of-total count and no `aria-live` announcement for either set |
+| 6 no-result state | fail | Filtered-empty engines reuse the true-empty `agNoEng` text; filtered-empty tunnels render a stopped/unknown label, not the approved shared no-result copy; neither has `role="status"` or a clear action |
+| 7 keyboard / focus | partial | Chips are native buttons, but re-render keeps scroll only (`agtRerenderKeepScroll`, `meshtabs.js:3270`–`3275`) and does not restore focus to the activated chip; pressed state is not programmatic |
+| 8 mobile / touch / RTL | partial | Chip rows scroll within their own row at narrow width (`enterprise.css:1821`–`1823`), but chip padding gives targets below the 32px / 44px-touch floor and no 375px drawer evidence exists |
+
+**Tally: 0 pass / 5 partial / 2 fail of 7.** This denominator is never
+summed with the main 48 or the migration 6, and no combined total is
+announced. Text comes only from the SC9 single copy registry: the
+approved `state.shared.no_results.*` and `state.shared.clear_filters`
+keys are the no-result/clear source, existing `L()` chip labels are
+interim and retire onto that registry, and no parallel or synonym text
+is created; implementation remains **0/69** wired. Sorting is not added
+in this phase: both sets keep their fixed order, no sort control and no
+`aria-sort` ride along with the filter fix. The Agents row may not be
+reported pass until all seven checks pass with merged Frontend #1
+implementation, QA verification and the real defined agent detail
+drawer screenshot (screenshots 0/109, no sign-off). Fixes ride the
+existing SQ1/SQ3/SQ5/SQ6/SQ9/SQ10 items; no new queue denominator is
+created.
 
 ### Topologies — 0/6/2
 
@@ -210,10 +254,11 @@ presentation and mobile wizard layout, both screenshot-dependent.
   are not among them. Escape-to-clear in a section search box: **0**.
 - Filtered-count `aria-live` in the six sections: **0** (the only live
   count remains the errors table, `index.html:2575`).
-- Clear-filters i18n keys from #148 §3.5 (`state.shared.clear_filters`,
-  `state.<section>.nomatch.title`): **0** in code; existing copy keys
-  (`agNoMatch`, `tuNoMatch`) are reused, which is acceptable, but the
-  shared clear label does not exist as a key.
+- Clear/no-result copy follows SC9: the approved
+  `state.shared.clear_filters` and `state.shared.no_results.*` keys in
+  the single registry (69 `state.*` keys) are the sole source, with
+  **0/69** wired in code; existing keys (`agNoMatch`, `tuNoMatch`) are
+  interim only, and no parallel or synonym key is created.
 - Custom dropdown listbox semantics (`aria-haspopup="listbox"`,
   `role="listbox"` on `.mtb-cdd-pop`): **0** in agents/tunnels.
 
@@ -243,7 +288,7 @@ ride along with the shell.
   RTL arrow behaviour and focus return.
 - Focus/caret retention while typing after shell migration.
 - 375px layouts in FA RTL and EN LTR for all five toolbars (screenshot
-  pack, currently 0/108).
+  pack, currently 0/109).
 - Escape-to-clear vs browser-native `type="search"` clear affordance.
 - Per-option count correctness when search + filters compose (ctunnel
   layer counts today; selects after SQ1).
@@ -253,5 +298,5 @@ ride along with the shell.
 No hard dependency on other open design PRs. Recommended order: merge
 before Frontend toolbar migration starts, so SQ1–SQ4 are in scope from
 the first shell PR; re-measure after each adoption stage against the
-48-check matrix above. Screenshots remain 0/108 and no visual sign-off
+48-check matrix above. Screenshots remain 0/109 and no visual sign-off
 is given by this document.
