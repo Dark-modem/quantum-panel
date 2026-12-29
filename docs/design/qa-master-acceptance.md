@@ -150,6 +150,21 @@ the agent detail drawer plus agents-list context stay intact
 (screenshots 0/109, no sign-off). The `entConfirm` P0 closes
 only with the merged fix plus QA evidence.
 
+Search/filter denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (9/30/9 in open #266),
+#148 §7 migration denominator **6** (0 closed / 4 partial / 2 open),
+plus the agent detail drawer filter submatrix **7** (**0 pass /
+5 partial / 2 fail of 7**, #266 §3.1), recorded only because the
+drawer truly contains filterable engine/tunnel sets; **7 is never
+summed with 48 or 6** and no combined total is announced. The drawer
+has no text-searchable set, so the search-input check is excluded
+there with reason and no search capability is invented. Text comes
+only from the SC9 single copy registry (implementation 0/69 wired),
+no parallel or synonym text, and sorting is not added in this phase.
+Agents may not pass until all seven checks pass with merged Frontend
+#1 implementation, QA verification and the real defined agent detail
+drawer screenshot (0/109, no sign-off).
+
 ### G5 — Assistive technology (48)
 Screen-reader runs in both languages: NVDA and JAWS on Windows, VoiceOver on
 macOS/iOS, FA and EN. Checks: names/roles/structure, table headers, form
