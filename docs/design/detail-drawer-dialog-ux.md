@@ -84,7 +84,8 @@ named only by `title` in places.
 
 State copy in detail surfaces is not on the single copy system: loading
 is a bare skeleton (`meshtabs.js:3022`), error and empty text are local
-strings, and none of the 62 approved `state.*` keys is wired. This is
+strings, and none of the 69 approved `state.*` keys is wired (62 from #77 plus the
+7 shared keys approved 2026-12-29; implementation 0/69). This is
 the SC9 verdict (below), failing in every section.
 
 ## 2. Decision: one detail surface model
@@ -101,7 +102,8 @@ weight, never by section habit:
    a modal dialog anchored to the inline-end edge
    (`inset-inline-end: 0`, so it mirrors correctly in RTL), width
    `min(560px, 100vw)`, full `100dvh` height, overlay behind it. It is
-   not a third modal system: it reuses `.ent-modal` tokens, `trapModal`,
+   not a third modal system: it reuses the semantic tokens in §3.1,
+   `trapModal`,
    and the same header/body/footer structure.
 3. **Page drill-in** only where the detail is itself a workspace with
    its own sub-navigation (topology graph, core method board). A page
@@ -124,8 +126,8 @@ By manager verdict (2026-12-29) the agent-detail drawer is an
 independent **tenth component** in the component inventory
 (denominator 10, re-audit matrix 80 in #268), not a Modal subset,
 because its shell, focus behaviour, layout and responsive form are
-separate. Overlap with Modal is explicit — shared `.ent-modal`
-tokens, dialog semantics, trap/Escape/focus return and the
+separate. Overlap with Modal is explicit — shared semantic
+tokens (§3.1), dialog semantics, trap/Escape/focus return and the
 screenshot gate — and shared evidence must not be summed as unique
 work. No pass is given without the merged Frontend #1
 implementation, QA verification and the real defined drawer shot
@@ -158,6 +160,34 @@ implementation, QA verification and the real defined drawer shot
   destructive confirmation from detail focuses **Cancel**, never the
   danger button. Until the `entConfirm` P0 (`app.js:260`) is fixed, no
   new destructive action may be added to any detail surface.
+
+### 3.1 Drawer token contract (no arbitrary literal)
+
+Manager verdict (2026-12-29): semantic z-index, shadow and motion
+families plus a drawer-overlay token are defined before
+implementation; UI/UX owns the standard and values, Frontend #1
+implements in `tokens.css`, QA owns evidence. The full literal
+mapping is recorded in the design-token re-audit (#275); the drawer
+consumes exactly these tokens and no other layer/shadow/motion
+value:
+
+| Surface part | Token | Value |
+|---|---|---|
+| Overlay container (panel anchored inline-end inside it; no second panel z-index) | `--z-drawer` | 110 — above nav drawer 61 and popover 80, below dialog 120 so edit/confirm opens over the drawer, below toast 130 |
+| Overlay background | `--overlay-drawer-bg` | `var(--overlay-bg)` = existing `--ent-modal-bg` `rgba(0,0,0,.55)` (`tokens.css:473`) |
+| Overlay backdrop | `--overlay-blur` | `blur(6px)`, from `.ent-modal-ov` (`enterprise.css:61`) |
+| Panel elevation | `--sh-drawer` | `var(--lift)`, as the mobile nav drawer (`index.html:630`); direction-neutral for RTL |
+| Panel enter / overlay enter | `transform var(--dur) var(--spring)` / `opacity var(--dur) var(--ease-out)` | existing `.25s` + `--spring` (`tokens.css:88,120`); `--ease-out` names the existing `cubic-bezier(.16,1,.3,1)` literal |
+| Exit (both) | `var(--dur-fast) var(--ease-out)` | existing `.15s` (`tokens.css:87`) |
+
+`--z-drawer: 110` is the only new numeric value, justified by the
+layering gap alone; every other value maps an existing literal.
+Reduced motion makes enter/exit instant, reduced transparency
+removes the blur, and forced-colors keeps a `CanvasText` panel
+border. None of these tokens exists in `tokens.css` yet; this is a
+contract, not an implementation claim, and no drawer pass is
+declared without Frontend #1 implementation, QA verification and
+the defined drawer screenshot in the 109 pack.
 
 ## 4. Focus, keyboard and scroll contract
 
@@ -196,7 +226,7 @@ error, partial, ready — with the single copy system. **SC9 verdict,
 recorded explicitly:** the approved `state.*` keys and exact FA/EN text
 of #77 are the single source for state text; no parallel system,
 synonymous key or new hardcoded state text may be created; implementation
-wires the same 62 keys into code; `tuNoVitals` is added with the approved
+wires the same 69 approved keys into code (0/69 wired today); `tuNoVitals` is added with the approved
 #200 text; the 29 dead keys are removed only after proof of no
 consumption, with tests. Frontend #1 and Frontend #2 execute their own
 sections; UI/UX owns the text and acceptance.
@@ -256,13 +286,13 @@ no surface pins header/footer and contains scroll together.
 | ID | Item | Owner |
 |---|---|---|
 | DD1 | **Resolved 2026-12-28:** option B; D5 amended to inline-end agent detail drawer. Convert shipped page drill-in to the drawer; no detail page, no dialog-only agent detail | Frontend #1 (drawer shell + agent connection); UI/UX text/acceptance; QA verify; Frontend #2 own sections only |
-| DD2 | Build the drawer shell on `.ent-modal` tokens + `trapModal`, connect agent detail to it, and retire `.mtb-modal` detail overlays into it; Frontend #2 connects only its own sections | Frontend #1; Frontend #2 own sections only |
+| DD2 | Build the drawer shell on the §3.1 semantic tokens (implemented in `tokens.css` by Frontend #1, no arbitrary literal) + `trapModal`, connect agent detail to it, and retire `.mtb-modal` detail overlays into it; Frontend #2 connects only its own sections | Frontend #1; Frontend #2 own sections only |
 | DD3 | Fix P0 `entConfirm` danger focus (`app.js:260`): Cancel receives focus; gate for all detail danger actions | Frontend #1 |
 | DD4 | Fix P0 `setBtnLoading` shadowing so detail action busy/`aria-busy` state is real | Frontend #1 |
 | DD5 | Focus contract §4 on every detail: open to heading, trap, Escape layering, return to opening row control, announced fallback | Frontend #1/#2 |
 | DD6 | Scroll contract: pinned header/footer, body-only scroll, `overscroll-behavior: contain`, body lock, list scroll/filter/page preservation | Frontend #1/#2 |
 | DD7 | One action registry per entity type across row/kebab/detail, disabled-with-reason everywhere | Frontend #2 |
-| DD8 | Five states per detail on the SC9 single copy system (62 #77 keys, `tuNoVitals` #200 text, dead keys only after proof + tests) | Frontend #1/#2, UI/UX text |
+| DD8 | Five states per detail on the SC9 single copy system (69 approved keys, `tuNoVitals` #200 text, dead keys only after proof + tests) | Frontend #1/#2, UI/UX text |
 | DD9 | Deep-link/Back parity and not-found state for every detail; no silent redirect | Frontend #2 |
 | DD10 | Acceptance: keyboard-only round trip per section, 375/768/1024/1440, RTL + both themes + forced-colors, screenshots into the 109 pack | QA / UI/UX |
 
