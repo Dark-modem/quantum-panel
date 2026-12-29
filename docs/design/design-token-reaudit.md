@@ -90,7 +90,7 @@ topology.js 1). Canvas/terminal themes hardcode surfaces
   `--ent-chart-grid`, `--ent-row-h`, `--er-b25`, `--orange-soft` and
   type tokens `--fw-body/--fw-caption/--fw-small/--lh-small`.
 - No `--sh-*` shadow, `--z-*` stacking or `--ease-*` easing token family
-  exists; `--dur-*` has 8 definitions but easing is `--spring` plus
+  exists; `--dur-*` has 2 definitions (`--dur-fast`, `--dur`) but easing is `--spring` plus
   literals. Literal `font-size` (395), `border-radius` (380) and
   `box-shadow` (50) declarations without `var(--…)` remain across the
   five style-bearing files.
@@ -160,11 +160,23 @@ introduced for the drawer.
 | `--overlay-drawer-bg` | `var(--overlay-bg)` | same scrim as dialog: the list behind the drawer must recede exactly as behind a dialog, and an edit dialog over the drawer needs the second separation; `.mtb-modal-ov` `.45` (`meshtabs.js:525`), `.scrim` `.45` (`quantum-mesh.css:83`) and nav `color-mix(var(--bg) 55%)` (`index.html:626`) do not set the detail-drawer value |
 | `--overlay-blur` | `blur(6px)` | `.ent-modal-ov` `enterprise.css:61`; `.mtb-modal-ov` blur(9px) saturate(120%) retires with that system |
 
-Drawer motion: panel enter `transform var(--dur) var(--spring)`
-(the mobile nav drawer pattern, `index.html:631`, with the
-inline-end mirror), overlay enter `opacity var(--dur) var(--ease-out)`,
-exit `var(--dur-fast) var(--ease-out)` for both; under
-`prefers-reduced-motion` both are instant with no information loss.
+Agent detail drawer motion (manager verdict 2026-12-29, scored
+in the motion re-audit #267 §4.1, denominator **7**, tally
+**0 pass / 5 partial / 2 fail of 7**, never summed with the
+motion main 48 or migration 6; this token denominator stays
+**16**): panel enter `transform var(--dur) var(--spring)`,
+overlay enter `opacity var(--dur-fast) var(--ease-out)` (the
+modal-overlay rule, motion standard §5.1), exit
+`var(--dur-fast) var(--ease-out)` for both; under
+`prefers-reduced-motion` both are instant with no information
+loss. Only the six contractual motion tokens may be used; no
+arbitrary new duration or curve is created. The inline-end
+sign is explicit and opposite the nav drawer: EN-LTR starts
+at `translateX(102%)`, FA-RTL at `translateX(-102%)`, both
+ending at `transform: none`. Agents may not pass until all
+seven checks pass with merged Frontend #1 implementation, QA
+real animated/reduced and FA/EN evidence, and the defined
+agent detail drawer screenshot (0/109, no sign-off).
 Under `prefers-reduced-transparency` the overlay blur is removed and
 under `forced-colors` the panel keeps a `CanvasText` border; QA
 proves both, neither is claimed here.
