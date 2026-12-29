@@ -377,6 +377,22 @@ sections; UI/UX owns the text and acceptance.
   with merged Frontend #1 implementation, QA verification and the
   real defined agent detail drawer screenshot (0/109, no sign-off).
 
+- Search/filter scoring (manager verdict 2026-12-29): the agent detail
+  drawer truly contains filterable sets (engine cards and tunnels
+  relations, state chips in merged code), so they are scored in the
+  separate submatrix in the search/filter re-audit (#266 §3.1),
+  denominator **7**, tally **0 pass / 5 partial / 2 fail of 7**, never
+  summed with the search main **48**, the migration denominator **6**,
+  or any 48 in this document. There is no text-searchable set inside
+  the drawer, so the search-input check is excluded there with reason
+  and no search capability is invented. Text comes only from the SC9
+  single copy registry (approved shared no-result/clear keys,
+  implementation 0/69 wired); no parallel or synonym text is created,
+  and sorting is not added in this phase — both sets keep fixed order.
+  Agents may not pass until all seven checks pass with merged Frontend
+  #1 implementation, QA verification and the real defined agent detail
+  drawer screenshot (0/109, no sign-off).
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
