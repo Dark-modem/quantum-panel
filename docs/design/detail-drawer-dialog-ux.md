@@ -393,6 +393,25 @@ sections; UI/UX owns the text and acceptance.
   #1 implementation, QA verification and the real defined agent detail
   drawer screenshot (0/109, no sign-off).
 
+- Accessibility scoring (manager verdict 2026-12-29): A11Y-1…13
+  were recounted item by item on the single base merged `dev`
+  `f662e58` under one evidence criterion in the accessibility
+  re-audit (#270 §4), derived tally **1 closed / 3 partial /
+  9 open of 13**; neither earlier tally governs by claim.
+  Accessibility of the agent detail drawer is scored in the
+  separate submatrix in #270 §4.1, denominator **7** (only truly
+  applicable checks X1, X2, X3, X4, X5, X6, X8; X7 chart/graph
+  text equivalent excluded with reason because drawer
+  chart/sparkline has its own submatrix #256 §2.7), tally
+  **0 pass / 4 partial / 3 fail of 7**, never summed with the
+  accessibility main 48, with A11Y-13, or with any 48 in this
+  document. Agents may not pass until all seven checks pass with
+  merged Frontend #1 implementation, QA verification with real
+  AT evidence (NVDA/JAWS and VoiceOver, FA and EN), and the real
+  defined agent detail drawer screenshot (0/109, no sign-off).
+  Both P0s (`entConfirm` danger focus, shadowed `setBtnLoading`)
+  stay open until merged execution plus QA evidence.
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
