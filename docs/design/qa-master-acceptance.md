@@ -249,6 +249,22 @@ the 24 G6 runs, and the Agents row may not pass until all eight
 agent detail drawer checks pass on merged implementation plus real agent detail drawer
 screenshot evidence (0/109).
 
+Motion denominators stay separate (manager verdict
+2026-12-29): main six-section matrix **48** (0/45/3 in open
+#267), migration denominator **6** (0 closed / 2 partial /
+4 open), and agent detail drawer motion submatrix **7**
+(**0 pass / 5 partial / 2 fail of 7**, #267 §4.1) are reported
+separately and **never summed with each other or with the 24
+G6 runs**; no combined total is announced. M4 is excluded
+with reason in #267 (the shell has no infinite animation).
+Only the six contractual motion tokens may be used,
+reduced-motion enter/exit is instant, and no arbitrary new
+duration or curve is created. Agents may not pass until all
+seven checks pass with merged Frontend #1 implementation, QA
+verification with real animated/reduced and FA/EN evidence,
+and the real defined agent detail drawer screenshot
+(0/109, no sign-off).
+
 ### G7 — RTL and theme (48)
 FA-RTL and EN-LTR crossed with light and dark, per section: logical
 properties, bidi isolation of Latin technical values, Jalali date in FA and
