@@ -3,7 +3,7 @@
 Owner: Quantum UI Lead — UI/UX
 Status: design specification and live-code audit; no implementation claimed
 Baseline: live `dev` `4c782e9` (2026-12-28)
-Screenshots: **0/108 taken; no visual sign-off**
+Screenshots: **0/109 taken (94 shootable / 15 blocked / 0 taken); no visual sign-off**
 
 ## 1. Scope and non-invention rule
 
@@ -67,7 +67,10 @@ Evidence behind the tally:
   `index.html`, 2 in `enterprise.css`, 5 in `base.css`).
 - Check 3 fails: denial copy does not exist; raw Backend text can still reach
   the user through error paths, against the single-copy-system verdict
-  (SC9: the 62 approved `state.*` keys are the only state-text source).
+  (SC9: the 69 approved `state.*` keys — 62 + 7 shared, 0/69 wired —
+  are the only state-text source; `badge.*` 15 keys and `form.*` 16 keys
+  are separate namespaces in the same single registry, outside the 69
+  count, form implementation 0/16).
 - Check 4 fails where danger actions exist: `entConfirm` focuses the Yes
   button (`internal/panel/app.js:260`, `$('entModalYes').focus()`), the known
   P0. Tunnel delete and engine uninstall both route through it
@@ -88,6 +91,50 @@ Evidence behind the tally:
   (removed from tab order, no reason announced); tunnels are partial only
   because their error surface uses `role="alert"` with a localized expired
   message (`internal/panel/meshtabs.js:437`).
+
+### 2.1 Agent detail drawer permission/role submatrix (manager verdict 2026-12-29)
+
+Naming is explicit throughout: the mobile navigation surface is the
+**nav drawer**; the DD1 surface is the **agent detail drawer**; the bare
+word "drawer" is not used where it could mean either. Permission/role
+state inside the agent detail drawer is scored separately below, with
+only the truly applicable checks from §2. Denominator **7**, tally
+**0 pass / 3 partial / 4 fail of 7**, never summed with the main **48**
+or the PR1–PR10 queue, and no combined total is announced. No role,
+grant, capability name or denial reason is invented: every check stays
+conditional on the real Backend model (PR1); if Backend explicitly
+confirms a single-operator model, this disposition closes on that
+evidence instead of shipping invented role UI.
+
+| Check | Score | Evidence / gap |
+|---|---|---|
+| 1 capability source consumed in drawer | fail | no capability/role payload exists to consume (§1) |
+| 2 hide/disable-with-reason on drawer actions | partial | disabled/hidden mechanisms ship, no permission rule decides between them |
+| 3 denial reason in approved copy | fail | no denial copy; text only from SC9 single registry (69 `state.*`, 0/69 wired) |
+| 5 session expiry preserves drawer context | partial | 401 handling exists, but no preserved drawer route/state or return after re-login |
+| 6 403 denial in place, drawer stays open | fail | no 403 panel-denial state; a denial would surface as a generic error |
+| 7 read-only agent record presentation | partial | `readonly` fields exist, no read-only record mode or badge |
+| 8 keyboard/AT announcement of permission state | fail | native `disabled` removes controls from tab order with no reason announced |
+
+Check 4 (danger-confirmation initial focus) is excluded with reason and
+gets no filler score: confirmation/bounded-form dialog over the agent
+detail drawer is scored once in the modal/dialog submatrix (#260 §5.1,
+denominator 8, 0 pass / 6 partial / 2 fail), whose C4 already scores
+initial focus on that stacked surface; scoring it again here would
+recount the same `entConfirm` P0 evidence. The permission rule itself
+stands in §4: a confirmation is never the permission check. Overlap is
+explicit and nothing is recounted: #260 scores the stacked dialog
+shell/focus/layering, this submatrix scores only the permission/role
+state of the drawer surface beneath it.
+
+Agents may not pass until all seven checks pass with merged Frontend #1
+implementation, QA verification and the real defined agent detail
+drawer screenshot `agents-agent-detail-drawer-1440-dark-fa.png`
+(counted once inside the 109; 0/109, no sign-off). Text, an open PR or
+green CI passes no check. Both P0s (`entConfirm` danger focus,
+`setBtnLoading` shadowing) close only with merged execution plus QA
+evidence. Fixes ride PR1–PR10; no new queue denominator is created.
+
 
 ## 3. Disabled vs hidden — the rule
 
@@ -147,8 +194,12 @@ Once Backend publishes grants, apply exactly one rule per action:
   tier, no auto-dismiss) with the approved reason and, only if Backend
   provides one, the request-access path. Never bounce a 403 to login, never
   show raw Backend text, and map denial codes through the single copy system
-  (SC9: 62 `state.*` keys, `tuNoVitals` with approved text, dead keys
-  removed only after proof and tests).
+  (SC9: 69 `state.*` keys, 0/69 wired, `tuNoVitals` with approved text,
+  dead keys removed only after proof and tests; `badge.*`/`form.*` are
+  separate namespaces in the same registry, outside the 69 count). Any
+  new permission/session key enters that same registry only with an
+  explicit verdict and clear denominator, never inside the 69 count and
+  never as parallel/synonym or hardcoded text.
 - **Offline / 5xx** remain distinct states per the error-recovery spec;
   permission copy must not be reused for connectivity failures.
 - Idle timeout: warn before sign-out only if Backend exposes remaining time;
@@ -182,10 +233,12 @@ role labels.
 ## 8. Acceptance
 
 - Denominator: the 48-cell matrix above, re-measured after PR1–PR9; no cell
-  passes on pending PRs or green CI alone.
+  passes on pending PRs or green CI alone. The §2.1 agent detail drawer
+  submatrix (denominator 7, 0/3/4) is reported separately and never
+  summed with 48 or PR1–PR10; overlap with #260 §5.1 is explicit there.
 - Evidence per cell: code reference, keyboard walkthrough, AT announcement
-  check, RTL + both themes, and screenshots from the 108-shot pack
-  (currently **0/108**; no sign-off claimed).
+  check, RTL + both themes, and screenshots from the 109-shot pack
+  (currently **0/109**, 94 shootable / 15 blocked; no sign-off claimed).
 - Blockers stated honestly: without PR1, checks 1, 3 and 6 cannot pass and
   no role UI may ship; the `entConfirm` P0 blocks check 4.
 - Quality first, speed second; all 10 team rules stand.
