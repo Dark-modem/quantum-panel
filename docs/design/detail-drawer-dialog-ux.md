@@ -363,6 +363,20 @@ sections; UI/UX owns the text and acceptance.
   `setBtnLoading` P0 closes only with the merged fix plus QA
   evidence.
 
+- Icon/type/spacing scoring (manager verdict 2026-12-29): icon,
+  typography and spacing inside the agent detail drawer are scored
+  in the separate submatrix in the iconography/typography re-audit
+  (#263 §4.1), denominator **8**, tally **0 pass / 6 partial / 2 fail
+  of 8**, never summed with the icon main 48, the #102 §7 acceptance
+  denominator 5, or any 48 in this document. All eight C1–C8 checks
+  truly apply; none is excluded or scored to fill the matrix. Only
+  existing icons and standard tokens are used (sizes 14/16/18/22,
+  stroke 1.9, `--fs-*`/`--lh-*`/`--sp-*`); no arbitrary new size or
+  spacing value is created, and `i-sort` is not used in this phase
+  and is not drawn. Agents may not pass until all eight checks pass
+  with merged Frontend #1 implementation, QA verification and the
+  real defined agent detail drawer screenshot (0/109, no sign-off).
+
 ## 7. Matrix — 6 sections × 8 checks = 48
 
 Checks: C1 one surface model (incl. D5) · C2 named entry point ·
