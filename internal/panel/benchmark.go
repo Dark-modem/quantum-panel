@@ -216,6 +216,14 @@ func benchmarkJitterMs(rtts []float64) float64 {
 	return diffSum / float64(len(rtts)-1)
 }
 
+// benchmarkLossPercent is failed probes as a percentage.
+func benchmarkLossPercent(failed, count int) float64 {
+	if count <= 0 {
+		return 100
+	}
+	return (float64(failed) / float64(count)) * 100.0
+}
+
 func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
 	if count <= 0 {
 		count = 3
@@ -241,7 +249,7 @@ func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration
 		rtts = append(rtts, rtt)
 	}
 
-	loss = (float64(failed) / float64(count)) * 100.0
+	loss = benchmarkLossPercent(failed, count)
 	if len(rtts) == 0 {
 		return 0, 0, 0, 100.0, 0, fmt.Errorf("all %d probes failed to %s", count, addr)
 	}
@@ -301,7 +309,7 @@ func probeTLS(ctx context.Context, addr string, count int, timeout time.Duration
 		rtts = append(rtts, rtt)
 	}
 
-	loss = (float64(failed) / float64(count)) * 100.0
+	loss = benchmarkLossPercent(failed, count)
 	if len(rtts) == 0 {
 		return 0, 0, 0, 100.0, 0, fmt.Errorf("all %d TLS probes failed to %s", count, addr)
 	}
