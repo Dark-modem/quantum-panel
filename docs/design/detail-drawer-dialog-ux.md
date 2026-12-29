@@ -406,8 +406,10 @@ sections; UI/UX owns the text and acceptance.
   Accessibility of the agent detail drawer is scored in the
   separate submatrix in #270 §4.1, denominator **7** (only truly
   applicable checks X1, X2, X3, X4, X5, X6, X8; X7 chart/graph
-  text equivalent excluded with reason because drawer
-  chart/sparkline has its own submatrix #256 §2.7), tally
+  text equivalent excluded with reason because that text
+  equivalent is scored once in the data-visualization drawer
+  submatrix #279 §1.1, while #256 §2.7 scores presentation),
+  tally
   **0 pass / 4 partial / 3 fail of 7**, never summed with the
   accessibility main 48, with A11Y-13, or with any 48 in this
   document. Agents may not pass until all seven checks pass with
@@ -468,6 +470,31 @@ sections; UI/UX owns the text and acceptance.
   until all seven checks pass with merged Frontend #1
   implementation, QA verification and the real defined agent detail
   drawer screenshot (0/109, no sign-off).
+
+- Data-visualization text-equivalent scoring (manager verdict
+  2026-12-29): the chart/sparkline text equivalent inside the
+  agent detail drawer is scored in the separate submatrix in
+  the data-visualization accessibility document (#279 §1.1),
+  denominator **6**, tally **0 pass / 3 partial / 3 fail of 6**,
+  never summed with the data-visualization main **48**, the
+  DV1–DV10 queue, the chart/graph drawer submatrix **7**
+  (#256 §2.7) or any 48 in this document. Only truly applicable
+  checks are scored (V1 name/summary incl. live announcement,
+  V2 table alternative for a full chart, V3 non-colour, V6
+  forced-colors, V7 reduced motion, V8 states/RTL); V4/V5
+  inspection are excluded with reason there because a sparkline
+  beside its textual value is decorative and an inspection
+  tooltip would duplicate a value already in text. Overlap is
+  explicit and nothing is recounted: #256 scores presentation,
+  #270 §4.1 excluded X7, and the text equivalent is scored
+  once in #279 §1.1. Text comes only from the SC9 single copy
+  registry (69 `state.*` keys, 0/69 wired; `badge.*` and
+  `form.*` are separate namespaces in that registry, outside
+  the 69 count); no data, series, range or Backend behaviour
+  is invented. Agents may not pass until all six checks pass
+  with merged Frontend #1 implementation, QA verification with
+  real AT evidence, and the real defined agent detail drawer
+  screenshot (0/109, no sign-off).
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
