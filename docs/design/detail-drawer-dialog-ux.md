@@ -183,12 +183,17 @@ value:
 | Overlay background | `--overlay-drawer-bg` | `var(--overlay-bg)` = existing `--ent-modal-bg` `rgba(0,0,0,.55)` (`tokens.css:473`) |
 | Overlay backdrop | `--overlay-blur` | `blur(6px)`, from `.ent-modal-ov` (`enterprise.css:61`) |
 | Panel elevation | `--sh-drawer` | `var(--lift)`, as the nav drawer (`index.html:630`); direction-neutral for RTL |
-| Panel enter / overlay enter | `transform var(--dur) var(--spring)` / `opacity var(--dur) var(--ease-out)` | existing `.25s` + `--spring` (`tokens.css:88,120`); `--ease-out` names the existing `cubic-bezier(.16,1,.3,1)` literal |
+| Panel enter / overlay enter | `transform var(--dur) var(--spring)` / `opacity var(--dur-fast) var(--ease-out)` | existing `.25s` + `--spring` (`tokens.css:88,120`); overlay uses the modal-overlay `--dur-fast` rule (motion standard §5.1); `--ease-out` names the existing `cubic-bezier(.16,1,.3,1)` literal |
 | Exit (both) | `var(--dur-fast) var(--ease-out)` | existing `.15s` (`tokens.css:87`) |
 
 `--z-drawer: 110` is the only new numeric value, justified by the
 layering gap alone; every other value maps an existing literal.
-Reduced motion makes enter/exit instant, reduced transparency
+The inline-end motion sign is explicit and opposite the nav
+drawer: EN-LTR starts at `translateX(102%)`, FA-RTL at
+`translateX(-102%)`, both ending at `transform: none`; only
+the six contractual motion tokens may be used and no arbitrary
+new duration or curve is created. Reduced motion makes
+enter/exit instant, reduced transparency
 removes the blur, and forced-colors keeps a `CanvasText` panel
 border. None of these tokens exists in `tokens.css` yet; this is a
 contract, not an implementation claim, and no agent detail drawer pass is
@@ -411,6 +416,23 @@ sections; UI/UX owns the text and acceptance.
   defined agent detail drawer screenshot (0/109, no sign-off).
   Both P0s (`entConfirm` danger focus, shadowed `setBtnLoading`)
   stay open until merged execution plus QA evidence.
+
+- Motion scoring (manager verdict 2026-12-29): motion of the
+  agent detail drawer is scored in the separate submatrix in
+  the motion re-audit (#267 §4.1), denominator **7**, tally
+  **0 pass / 5 partial / 2 fail of 7**, never summed with the
+  motion main 48, the migration denominator 6, or any 48 in
+  this document. Only truly applicable checks are scored; M4
+  infinite-means-live-state is excluded with reason there
+  because the shell has no infinite animation and scoring
+  pulse/spinner/shimmer here would double-count the
+  loading/status submatrices. Only the six contractual motion
+  tokens may be used, reduced-motion enter/exit is instant,
+  and no arbitrary new duration or curve is created. Agents
+  may not pass until all seven checks pass with merged
+  Frontend #1 implementation, QA verification with real
+  animated/reduced and FA/EN evidence, and the real defined
+  agent detail drawer screenshot (0/109, no sign-off).
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
