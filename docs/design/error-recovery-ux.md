@@ -1,8 +1,13 @@
 # Error recovery UX — Quantum UI Lead, UI/UX
 
-Status: specification and live-code audit on `dev` `4c782e9` (2026-12-28).
-Pending PRs receive no credit. Screenshots taken: **0/108**; no visual
-sign-off, device, assistive-technology or compliance claim is made.
+Status: specification and live-code audit on `dev` `4c782e9` (2026-12-28),
+aligned 2026-12-29 to the DD1, SC9 and screenshot-denominator verdicts.
+Pending PRs receive no credit. Screenshots taken: **0/109** (94 shootable /
+15 blocked / 0 taken); no visual sign-off, device, assistive-technology
+or compliance claim is made. Naming contract: the mobile navigation
+surface is always the **nav drawer** and the DD1 surface is always the
+**agent detail drawer**; bare "drawer" is not used where it could mean
+either surface.
 This document consolidates recovery behaviour; it does not replace the
 empty/error (#154), feedback/toast (#135), loading (#146), modal (#122),
 form (#118) or state-copy (#77) standards.
@@ -16,9 +21,13 @@ form (#118) or state-copy (#77) standards.
    scroll, selection and form input. A visible Retry that does nothing is
    forbidden. Retry is idempotent-safe: reads may auto-retry; mutations
    never auto-retry without Backend idempotency evidence.
-3. **One copy system (SC9 verdict, 2026-12-28).** The 62 approved
-   `state.*` keys and exact FA/EN text of #77 are the single source for
-   state text. No parallel system, synonymous key or new hardcoded state
+3. **One copy system (SC9 verdict, 2026-12-28; denominator verdict
+   2026-12-29).** The **69 approved `state.*` keys** (the 62 keys of #77
+   plus the 7 approved shared keys) and their exact FA/EN text are the
+   single source for state text; implementation is **0/69 wired**.
+   `badge.*` (15 keys) and `form.*` (16 keys, 0/16 wired) are separate
+   namespaces in the same single registry and are never counted inside
+   the 69. No parallel system, synonymous key or new hardcoded state
    text. `tuNoVitals` is added with the approved #200 text; the 29 dead
    keys are removed only after proof of no consumption, with tests.
    Raw Backend text never reaches the user; map error codes to approved
@@ -65,7 +74,7 @@ form (#118) or state-copy (#77) standards.
   confirmation (`index.html:3288`–`3290`). There is no general undo for
   agent/tunnel/core mutations, and none may be promised without Backend
   semantics (D9/D11).
-- Copy: 0 of the 62 #77 `state.*` keys are wired into code; three copy
+- Copy: 0 of the 69 approved `state.*` keys are wired into code; three copy
   systems ship. This is the SC9 migration, not a new-copy task.
 
 ## 3. Recovery matrix — 6 sections × 8 checks = 48
@@ -86,6 +95,41 @@ failure · U undo/rollback honesty · C confirmation safety · K #77/SC9 copy
 **Tally: 2 pass / 23 partial / 23 fail of 48.** Offline, confirmation
 focus and SC9 copy fail in all six sections; they are shell-level fixes,
 not six section fixes.
+
+### 3.1 Agent detail drawer error/partial submatrix (manager verdict 2026-12-29)
+
+Error and partial behaviour inside the agent detail drawer is scored in
+this separate submatrix with only the truly applicable checks, explicit
+denominator **7**, tally **0 pass / 4 partial / 3 fail of 7**. It is
+never summed with the main **48** or with the ER1–ER10 queue, and no
+combined total is announced. Text comes only from the SC9 single copy
+registry (69 `state.*` keys, 0/69 wired; `badge.*` and `form.*` are
+separate namespaces in that registry, outside the 69 count); no
+parallel or synonym text and no Backend behaviour, stale limit,
+idempotency or undo semantics is invented here.
+
+| Check | Score | Evidence today |
+|---|---|---|
+| R retry in place, drawer and agents-list context preserved | ◐ partial | Central retry dispatch exists for sections; the agent detail drawer is not implemented on merged `dev`, so retry inside it is unmeasured |
+| O offline / unreachable state inside the agent detail drawer | ✗ fail | No online/offline listener exists; offline is indistinguishable from a generic failure |
+| S stale marking with Backend last-success timestamp | ◐ partial | Stale pattern exists at section level; no stale marker or timestamp is defined or measured inside the agent detail drawer |
+| P partial failure of the engine and tunnels-relations feeds | ◐ partial | Tunnels partial pattern exists, but silent empty substitution still occurs and no partial marker covers the agent detail drawer feeds |
+| C confirmation safety over the agent detail drawer | ✗ fail | `entConfirm` P0: initial focus is the danger button (`app.js:260`) |
+| K SC9 single-registry copy | ✗ fail | 0/69 `state.*` keys wired; raw Backend text still reaches the user |
+| A announcement and focus on error, partial and recovery | ◐ partial | Toast/live-region patterns exist; alert-once, polite partial and focus return inside the agent detail drawer are unmeasured |
+
+Excluded with reason, not scored to fill the matrix: **U undo/rollback
+honesty** — no undo or rollback surface is defined inside the agent
+detail drawer, and undo honesty for mutations is already scored in the
+main matrix and ER9 against Backend semantics; scoring it here would
+double-count the same Backend decision. If Backend defines a real
+agent detail drawer undo, U returns only with a fresh verdict and an
+explicit new denominator. The Agents row may not pass until all seven
+checks pass with merged Frontend #1 implementation, QA verification
+and the real defined agent detail drawer screenshot
+`agents-agent-detail-drawer-1440-dark-fa.png`, counted once inside the
+109 (0/109, no sign-off). Fixes ride ER1–ER10; no new queue denominator
+is created.
 
 ## 4. Specification
 
@@ -145,7 +189,7 @@ not six section fixes.
 |---|---|---|
 | ER1 | P0: `entConfirm` initial focus Cancel (`app.js:260`) | Frontend #1 |
 | ER2 | P0: unshadow `setBtnLoading`, restore `aria-busy` | Frontend #1 |
-| ER3 | SC9: wire 62 #77 keys, add `tuNoVitals` (#200), remove 29 dead keys after proof + tests; map raw errors to approved copy | Frontend #1/#2, UI/UX text+acceptance |
+| ER3 | SC9: wire 69 approved `state.*` keys (0/69 today; `badge.*` 15 and `form.*` 16 are separate namespaces in the same registry, outside the 69), add `tuNoVitals` (#200), remove 29 dead keys after proof + tests; map raw errors to approved copy | Frontend #1/#2, UI/UX text+acceptance |
 | ER4 | Shell offline state + reconnect announcement | Frontend #1 |
 | ER5 | `.ent-partial` everywhere; remove silent empty substitution | Frontend #1/#2 |
 | ER6 | Retry contract test; fix dead benchmark Retry | Frontend #2 + QA |
@@ -156,9 +200,14 @@ not six section fixes.
 
 ## 6. Acceptance
 
-- Matrix re-measured on merged code only; target denominator stays 48.
-- Screenshots 0/108 until the pinned run executes; recovery states are
-  part of the 108, not a substitute for it. No sign-off before evidence.
+- Matrix re-measured on merged code only; target denominator stays 48,
+  and the agent detail drawer submatrix denominator stays 7, never
+  summed with 48 or ER1–ER10.
+- Screenshots 0/109 (94 shootable / 15 blocked / 0 taken) until the
+  pinned run executes; recovery states are part of the 109, not a
+  substitute for it. No sign-off before evidence, and no check passes
+  on text, an open PR or green CI alone — only on merged execution
+  plus QA evidence.
 - Owners: UI/UX owns this spec, copy and acceptance; Frontend #1 shell
   and own sections, Frontend #2 own sections; Backend owns timestamps,
   idempotency, timeout and undo semantics; QA verifies only.
