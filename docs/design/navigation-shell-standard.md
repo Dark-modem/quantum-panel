@@ -22,6 +22,19 @@ all seven checks pass with merged Frontend #1 implementation, QA
 verification and the real defined agent detail drawer screenshot
 (0/109, no sign-off).
 
+ND5 governing history rule (manager verdict 2026-12-29): opening the
+agent detail drawer from the agents list uses `pushState`; browser Back
+closes it and Forward reopens it. Closing from the UI uses
+`history.back()` when the app created that history entry; when the user
+arrived by direct deep-link, UI close uses `replaceState` to return to
+the agents list so Back does not take them out of the panel. Internal
+agent detail drawer changes (tab, section, filter) use `replaceState`
+and never create duplicate history entries. Frontend #1 implements; QA
+verifies with Back, Forward and direct deep-link evidence. This is a
+decision, not an implementation claim: ND5 stays partial, no pass,
+until merged implementation and QA evidence (screenshots 0/109, no
+sign-off).
+
 Evidence base: `dev` at `e98ca31`. All `file:line` citations are against
 `internal/panel/` at that commit. No device, browser, or assistive-technology
 test was run for this document; §10 lists what still needs real testing. No
@@ -307,10 +320,17 @@ actions shrink; actions never wrap to a second row.
 3. Unknown or removed section: land on dashboard and show the standard
    info toast naming the unknown route (closes NAV-13) — never a blank
    panel, never silent.
-4. Section switches use `replaceState` (no history spam); detail open/
-   close within a section also replaces. This is now a stated decision:
-   the browser Back button leaves the panel. If product later wants
-   in-panel history, that is a separate decision with QA evidence.
+4. Section switches use `replaceState` (no history spam). Agent detail
+   drawer history follows the ND5 governing history rule above
+   (manager verdict 2026-12-29): open from the agents list
+   `pushState`, Back closes, Forward reopens; UI close
+   `history.back()` for an app-created entry and `replaceState` to
+   the agents list after a direct deep-link, so Back does not take
+   the user out of the panel; internal agent detail drawer changes
+   (tab, section, filter) `replaceState`, never duplicate entries.
+   Frontend #1 implements; QA verifies Back, Forward and direct
+   deep-link evidence. ND5 stays partial until merged implementation
+   and that QA evidence.
 5. Deep links restore section + detail after refresh and after login;
    a detail id that no longer exists lands on the section list with the
    §8.3 toast pattern.
@@ -378,6 +398,8 @@ stated.
 
 - Whether operations/system groups (§3.1) keep all current items visible
   or some move behind settings — product decision, manager verdict.
-- In-panel Back-button history (§8.4) if product asks for it.
+- ND5 agent detail drawer history (§8.4) implementation by Frontend #1
+  and QA Back/Forward/direct deep-link evidence; the rule is decided,
+  ND5 stays partial until that merged evidence exists.
 - Command-palette parity with the single nav source (stage 1 must not
   regress palette items; palette contract is a separate document).
