@@ -1670,12 +1670,12 @@
               </section>
       <section id="tab-tunnel" class="topo-managed-only" role="tabpanel" hidden>
         <div class="xr-err" id="topologyError" role="alert" hidden></div>
-        <div class="tunnel-card topo-page" id="topologyListCard">
+        <div class="tunnel-card ent-card topo-page" id="topologyListCard" role="region" aria-labelledby="topologiesTitle">
           <header class="topo-hero">
             <div class="topo-hero-text">
               <div class="topo-title-row">
                 <span class="topo-title-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
-                <p class="tc-title card-title" data-i18n="topology_hero_title">Topologies</p>
+                <p class="tc-title card-title" id="topologiesTitle" data-i18n="topology_hero_title">Topologies</p>
               </div>
             </div>
             <div class="topo-hero-side">
@@ -1719,7 +1719,7 @@
           </table></div>
           <div class="topo-list-foot"><div id="topoPager" class="mtb-pager mtb-pager2"></div></div>
         </div>
-                <div class="tunnel-card topo-detail-head-card" id="topologyHeadCard" hidden>
+                <div class="tunnel-card ent-card topo-detail-head-card" id="topologyHeadCard" role="region" aria-labelledby="topologyHeadName" hidden>
           <div class="topo-head-row">
             <div class="topo-head-id">
               <span class="topo-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
@@ -1745,14 +1745,14 @@
           </div>
           <div class="topo-head-stats" id="topologyHeadStats" role="group" aria-label="Topology stats"></div>
         </div>
-        <div class="tunnel-card" id="topologyDetailCard" hidden>
+        <div class="tunnel-card ent-card" id="topologyDetailCard" role="region" aria-labelledby="topologyMapTitle" hidden>
           
-          <div class="tc-header topo-map-head"><span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span><p class="tc-title" data-i18n="topology_map_t">Topology map</p><button type="button" id="topoMapAddAgentBtn" class="quantum-btn quantum-btn-primary" data-i18n="agents_add" style="margin-inline-start:auto">Add agent</button></div>
+          <div class="tc-header topo-map-head"><span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span><p class="tc-title" id="topologyMapTitle" data-i18n="topology_map_t">Topology map</p><button type="button" id="topoMapAddAgentBtn" class="quantum-btn quantum-btn-primary" data-i18n="agents_add" style="margin-inline-start:auto">Add agent</button></div>
           <div id="topologyGraph"></div>
         </div>
-        <div class="tunnel-card" id="topologyTunnelsCard" hidden>
+        <div class="tunnel-card ent-card" id="topologyTunnelsCard" role="region" aria-labelledby="topologyTunnelsTitle" hidden>
           <div class="tc-header u-flex-wrap-gap8">
-            <span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.1 0l2.1-2.1a5 5 0 00-7.1-7.1L10.9 5"/><path d="M14 11a5 5 0 00-7.1 0L4.8 13.1a5 5 0 007.1 7.1L13.1 19"/></svg></span><p class="tc-title" data-i18n="topo_tunnels_t">Established tunnels</p>
+            <span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.1 0l2.1-2.1a5 5 0 00-7.1-7.1L10.9 5"/><path d="M14 11a5 5 0 00-7.1 0L4.8 13.1a5 5 0 007.1 7.1L13.1 19"/></svg></span><p class="tc-title" id="topologyTunnelsTitle" data-i18n="topo_tunnels_t">Established tunnels</p>
             <span class="badge dim" id="topologyTunnelsCount">—</span>
             <span class="u-flex-1"></span>
             <button type="button" class="quantum-btn quantum-btn-primary u-btn-30" id="topologyAddTunnelBtn2" hidden>+ <span data-i18n="tunnels_new">New Tunnel</span></button>
