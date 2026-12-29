@@ -14,7 +14,7 @@ typography and spacing (PR #102), state copy (PR #77), the
 section specs (PR #83 agents, #84 topologies, #89 tunnels,
 #93 cores/benchmark), and open item D5 as amended by
 the DD1 verdict (2026-12-28, senior manager: agent detail
-opens in an inline-end detail drawer; no separate detail
+opens in an inline-end agent detail drawer; no separate detail
 page; dialog only for confirmation and limited forms) in
 [`open-design-decisions.md`](./open-design-decisions.md)
 (PR #95). Links to unmerged PRs resolve when they merge, in
@@ -23,7 +23,10 @@ scan of the eight `internal/panel/` files (`index.html`,
 `app.js`, `meshtabs.js`, `topology.js`, `base.css`,
 `tokens.css`, `enterprise.css`, `quantum-mesh.css`) read at
 `f44a535`; counts below are reproducible from that scan, not
-from a running panel.
+from a running panel. Naming is explicit throughout: the
+mobile navigation surface is always the **nav drawer** and
+the DD1 agent surface is always the **agent detail drawer**;
+the bare word is not used where it could mean either surface.
 
 ## 1. Audit — three modal systems
 
@@ -320,8 +323,8 @@ body scroll (header and footer stay visible):
   2026-12-29): denominator **16**, independent of and never
   counted inside the 69 `state.*` keys, **0/16 wired**; no
   parallel or synonym copy. A bounded edit/confirm dialog
-  over the agent-detail drawer returns focus and values to
-  the drawer; drawer form acceptance is the separate
+  over the agent detail drawer returns focus and values to
+  the agent detail drawer; agent detail drawer form acceptance is the separate
   DF1–DF8 submatrix (#251 §6, denominator 8, never summed
   with the form 48), and the Agents form row may not pass
   until all eight items pass with real evidence. The
@@ -338,14 +341,14 @@ body scroll (header and footer stay visible):
   and dirty-state intact.
 - Overlay z-index comes from the semantic token layer
   (manager verdict 2026-12-29; full literal mapping in the
-  design-token re-audit #275, drawer contract in #305 §3.1):
+  design-token re-audit #275, agent detail drawer contract in #305 §3.1):
   `--z-sticky` 20, `--z-sidebar` 50, `--z-nav-scrim` 60,
   `--z-nav-drawer` 61, `--z-popover` 80, `--z-drawer` 110,
   `--z-dialog` 120, `--z-toast` 130, `--z-terminal` 140.
   Every value maps an existing literal except
   `--z-drawer: 110`, the one new value, justified by the
   layering gap: above nav drawer and popover, below dialog
-  so an edit/confirm dialog opens over the detail drawer,
+  so an edit/confirm dialog opens over the agent detail drawer,
   below toast so a result toast is visible after close.
   The current spread (`.ent-modal-ov` 120, palette 125,
   `.mtb-modal-ov` 200, `.modal-scrim` 90, toast 99/100/400)
@@ -356,7 +359,7 @@ body scroll (header and footer stay visible):
   `--overlay-bg`/`--overlay-drawer-bg` are the existing
   `--ent-modal-bg` `rgba(0,0,0,.55)`, `--overlay-blur` is
   the existing `blur(6px)`, `--sh-dialog`/`--sh-drawer`
-  are the existing `var(--lift)`, and drawer motion is
+  are the existing `var(--lift)`, and agent detail drawer motion is
   enter `var(--dur) var(--spring)`, exit
   `var(--dur-fast) var(--ease-out)`. UI/UX owns the
   standard and values, Frontend #1 implements in
@@ -430,13 +433,13 @@ body scroll (header and footer stay visible):
   no-empty-topology-on-cancel guarantee is preserved
   exactly as implemented today.
 
-## 5. Agent-detail drawer (D5 as amended by DD1) and six-section mapping
+## 5. Agent detail drawer (D5 as amended by DD1) and six-section mapping
 
 DD1 (2026-12-28, senior manager) formally amended D5:
-agent detail opens in an **inline-end detail drawer**;
+agent detail opens in an **inline-end agent detail drawer**;
 there is no separate agent detail page, and dialog is
 only for confirmation and limited forms. DD1 is a
-decision, not an implementation claim. The drawer is
+decision, not an implementation claim. The agent detail drawer is
 therefore a first-class surface, not a tooltip:
 read-only fields in the PR #118 field grammar (label +
 value, units per PR #102), status with the PR #77 state
@@ -444,17 +447,31 @@ copy, actions in the footer (Edit secondary, Delete
 danger separated to the inline start, Close primary),
 backdrop/Escape dismiss freely (read-only, §3.4), and
 focus returns to the invoking row (§3.3). Editing from
-detail opens the edit form dialog over the drawer
+detail opens the edit form dialog over the agent detail drawer
 (one-dialog rule, §3.6) and returns to a refreshed
-drawer on save. Drawer shell and agent-detail
-connection are Frontend #1; Frontend #2 connects the
-drawer only inside its own sections; UI/UX owns text
+agent detail drawer on save. Agent detail drawer shell and
+agent-detail connection are Frontend #1; Frontend #2 connects
+the agent detail drawer only inside its own sections; UI/UX owns text
 and acceptance; QA verifies.
+
+Dialog over the agent detail drawer scoring (manager verdict
+2026-12-29): confirmation and bounded-form dialogs over the
+agent detail drawer are scored in the separate submatrix in
+the modal re-audit (#260 §5.1), denominator **8**, tally
+**0 pass / 6 partial / 2 fail of 8**, never summed with the
+modal 40 or the #122 acceptance denominator 5. Escape closes
+only the top dialog, focus returns to the trigger inside the
+agent detail drawer, and the agent detail drawer stays open
+with the agents-list context preserved. The related dialog
+families may not pass until all eight checks pass on merged
+Frontend #1 implementation and QA evidence; the `entConfirm`
+P0 closes only with the merged fix plus QA evidence
+(screenshots 0/109, no sign-off).
 
 | Section | Dialogs under this standard |
 |---|---|
 | dashboard | confirm (tier 1–2) for destructive card actions; rename/limit forms (520px); update review (xwide, Cancel focused) |
-| agents | add wizard 640px 3 steps + result; edit form; delete tier 2–3 typed confirm; inline-end detail drawer (D5 as amended by DD1); update dialogs on the shared shell |
+| agents | add wizard 640px 3 steps + result; edit form; delete tier 2–3 typed confirm; inline-end agent detail drawer (D5 as amended by DD1); update dialogs on the shared shell |
 | topologies | create/edit wizard 640px; member/weight dialogs (520px, wizard-only weight edit per D7); delete tier 3 with dependency list |
 | tunnels | create/edit form (520px); delete confirm naming the tunnel; detail summary dialog; no private `tuModal` shell |
 | cores | picker (xwide); install/uninstall confirm (uninstall non-ctunnel only, tier 2, per D11); artifact/checker detail |
@@ -502,8 +519,8 @@ Frontend #2 adopts inside section flows, UI/UX accepts):
    `entConfirm` call sites onto it mechanically.
 3. Agents proving case: add wizard, edit, update and
    delete onto `.ent-modal` (Frontend #2 adoption);
-   drawer shell and agent-detail connection onto the
-   DD1 inline-end detail drawer (Frontend #1);
+   agent detail drawer shell and agent-detail connection onto
+   the DD1 inline-end agent detail drawer (Frontend #1);
    delete `.mtb-modal` CSS injection
    (`meshtabs.js:525-529`) when the last user leaves.
 4. Tunnels and topologies (Frontend #2): retire `tuModal`
