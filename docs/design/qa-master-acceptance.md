@@ -196,6 +196,19 @@ at or above 4.5:1 in both themes. Source:
 [six-section-rtl-theme-review.md](six-section-rtl-theme-review.md) and
 [i18n-copy-pack-dashboard.md](i18n-copy-pack-dashboard.md).
 
+Status-badge denominators (manager verdict 2026-12-29): main
+six-section matrix **48** (2/39/7 in open #264), migration
+denominator **5** (0 closed / 1 partial / 4 open), and the agent
+detail drawer header badge submatrix **7** (0 pass / 6 partial /
+1 fail of 7, #264 §3.1) are reported separately and **never summed
+with each other**; no combined total is announced. Header badge text
+comes only from the SC9 single registry under `badge.*`, stale word
+only «کهنه», no parallel or synonym text; B5 category ≠ state is
+excluded in #264 with reason. Agents may not pass until all seven
+checks pass with merged Frontend #1 implementation, QA verification
+and the real defined agent detail drawer screenshot (0/109, no
+sign-off).
+
 ### G8 — Fix queue (26)
 One working queue only: W01–W26 in queue-3 (open #274), consolidating 131
 source items. Queue-1 (28) and queue-2 (54) are superseded history and are
