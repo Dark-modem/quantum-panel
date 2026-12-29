@@ -14427,3 +14427,9 @@ function renderChecker() {
 })();
 
 
+
+// DD1 drawer: open/close with Escape and focus return to the row.
+let _drawerReturn = null;
+function openDrawer(el) { _drawerReturn = document.activeElement; el.hidden = false; const f = el.querySelector('[data-drawer-close]') || el; f.focus(); }
+function closeDrawer(el) { el.hidden = true; if (_drawerReturn) _drawerReturn.focus(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ent-drawer:not([hidden])').forEach(closeDrawer); });
