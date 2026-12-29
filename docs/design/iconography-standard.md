@@ -254,7 +254,7 @@ and added to the sprite before the surfaces that need them ship:
 
 | Missing | Needed by | Interim |
 |---|---|---|
-| `i-close` (×) | modal/drawer close, chip remove | text `×`/`✗` — defect |
+| `i-close` (×) | modal/agent detail drawer close, chip remove | text `×`/`✗` — defect |
 | `i-check` | success, selected, measured | text `✓` ×19 — defect |
 | `i-chevron-down` / `-end` | selects, accordions, pagination | CSS triangles / rotated glyphs |
 | `i-filter` | filter bars (agents/tunnels/cores) | text label only |
@@ -265,9 +265,24 @@ and added to the sprite before the surfaces that need them ship:
 | `i-eye-off` canonical | password/token visibility | inline variants |
 | `i-sort` | not used — no sorting in any of the six sections in the current phase (manager sorting verdict, 2026-12-29) | not shipped, do not draw |
 
-Drawing these ten is Frontend #1 work under this standard; each lands as
+Drawing the required §8 glyphs — `i-sort` excluded, not used in this phase and not to be drawn — is Frontend #1 work under this standard; each lands as
 one sprite symbol with a §3-style FA/EN label row added here in the same
 PR. Until then, no surface may invent a local variant.
+
+### 8.1 Agent detail drawer scoring (manager verdict, 2026-12-29)
+
+Icon, typography and spacing inside the agent detail drawer are
+scored in the separate submatrix in the iconography/typography
+re-audit (#263 §4.1), denominator **8**, tally **0 pass / 6 partial /
+2 fail of 8**, never summed with the main 48 or the #102 §7
+acceptance denominator 5. All eight C1–C8 checks truly apply; none
+is excluded or scored to fill the matrix. Only existing icons and
+standard tokens are used (sizes 14/16/18/22, stroke 1.9,
+`--fs-*`/`--lh-*`/`--sp-*`); no arbitrary new size or spacing value
+is created for the agent detail drawer, and `i-sort` is not used in
+this phase. Agents may not pass until all eight checks pass with
+merged Frontend #1 implementation, QA verification and the real
+defined agent detail drawer screenshot (0/109, no sign-off).
 
 ## 9. Migration order
 
@@ -278,7 +293,7 @@ PR. Until then, no surface may invent a local variant.
 2. Replace inline redraws and `ICO_*` uses with `<use>`; delete the
    constants. Target: duplicated icon `d=` count zero.
 3. Remove component size/stroke overrides; keep the four §2 sizes.
-4. Draw §8 glyphs; replace text glyphs.
+4. Draw §8 glyphs except `i-sort` (not used this phase); replace text glyphs.
 5. Re-shoot the screenshot pack; sign off per §5 acceptance.
 
 Each step is a separate small PR; steps 1–2 change no pixels and need no
