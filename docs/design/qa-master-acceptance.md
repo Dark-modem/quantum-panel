@@ -11,12 +11,18 @@ the head and re-count before any gate run.
 Scope: the six sections only — dashboard, agents, topologies, tunnels, cores,
 benchmark. Decisions D1–D12 as amended by DD1, dashboard Q1–Q6, and SC9 stand:
 no bulk actions (D1), no sorting in any of the six sections in the current
-phase (fixed order, no `aria-sort`), agent detail is an inline-end drawer
+phase (fixed order, no `aria-sort`), agent detail is an inline-end agent detail drawer
 (DD1 amending D5; dialogs only for confirmation and bounded forms), one copy
 registry with 69 `state.*` keys plus `tuNoVitals` (SC9, 0/69 wired), and no
 invented pending/stale thresholds — Backend owns those semantics and QA
 supplies the evidence (D2/D3/D12, Q1/Q3). Decisions are not implementation
 claims.
+
+Naming (manager verdict 2026-12-29): the mobile navigation surface is
+always the **nav drawer** and the DD1 agent surface is always the
+**agent detail drawer**, in this document and in every design
+document; the bare word for either surface is not used where it could
+be ambiguous.
 
 ## 1. Master denominator
 
@@ -49,11 +55,11 @@ in §1.1.**
 | Gate | Denominator | Source | Overlaps with |
 |---|---|---|---|
 | G1 Visual criteria | 59 (7/41/11) | delta series; delta-4 in open #269 | G2 shots evidence criteria; G3 pilot exit items restate criteria; G8 items close criteria |
-| G2 Screenshot pack | 109 (94 shootable / 15 blocked / 0 taken) | pack + preparation; drawer shot E1 in open #822/#823 | G1 evidence; G3 subset 19 of 109; G7 theme/RTL shots D12 |
-| G3 Frontend pilot | 49 conditional on #803 merge (48 on `dev`) | pilot acceptance; X41 drawer in #803 | G1 criteria; G2 subset; G4/G5 entry gates E3/E4 are the two P0s |
+| G2 Screenshot pack | 109 (94 shootable / 15 blocked / 0 taken) | pack + preparation; agent detail drawer shot E1 in open #822/#823 | G1 evidence; G3 subset 19 of 109; G7 theme/RTL shots D12 |
+| G3 Frontend pilot | 49 conditional on #803 merge (48 on `dev`) | pilot acceptance; X41 agent detail drawer in #803 | G1 criteria; G2 subset; G4/G5 entry gates E3/E4 are the two P0s |
 | G4 Keyboard/focus | 48 cells (11/32/5) | keyboard audit | G3 E3/X2; G5 same traversal surfaces; G8 queue items |
-| G5 Assistive technology | 48 cells (0/43/5 code audit, 0 AT runs) | accessibility standard, scripts #307 | G4 surfaces; G7 language runs; G3 E4/X8 `aria-busy`; table main 48 and drawer submatrix 7 in #255, reported separately, never summed |
-| G6 Device/zoom/forced-colors | 24 runs (0 run) | responsive standard | G2 viewports; G7 languages/themes; responsive main 48 and drawer submatrix 8 in #250, reported separately, never summed |
+| G5 Assistive technology | 48 cells (0/43/5 code audit, 0 AT runs) | accessibility standard, scripts #307 | G4 surfaces; G7 language runs; G3 E4/X8 `aria-busy`; table main 48 and agent detail drawer submatrix 7 in #255, reported separately, never summed |
+| G6 Device/zoom/forced-colors | 24 runs (0 run) | responsive standard | G2 viewports; G7 languages/themes; responsive main 48 and agent detail drawer submatrix 8 in #250, reported separately, never summed |
 | G7 RTL/theme | 48 cells (12/35/1, sole fail `tuNoVitals`) | RTL/theme review | G2 D12; SC9 copy wiring; Q4 calendar/bidi |
 | G8 Fix queue | 26 items W01–W26 from 131 source items | queue-3 in open #274; queue-1/queue-2 superseded, never added | Every gate: W items are the fixes that move G1–G7 tallies |
 
@@ -79,7 +85,7 @@ does not move it.
 Run the pinned pack exactly as specified: A48 populated, B36 state variants,
 C12 extras, D12 theme/RTL, plus E1, the defined agent-detail drawer shot
 (`agents-agent-detail-drawer-1440-dark-fa.png`), blocked until Frontend #1
-implements the drawer. Source:
+implements the agent detail drawer. Source:
 [screenshot-execution-pack.md](screenshot-execution-pack.md) and
 [screenshot-run-preparation.md](screenshot-run-preparation.md).
 The 15 currently blocked shots stay blocked — and are reported as blocked,
@@ -93,17 +99,28 @@ The 8 entry items must pass before pilot implementation starts; the exit
 items gate section adoption, starting with agents. Denominator is 49
 (8 entry + X1–X41) once #803 merges; until then merged `dev` still reads 48
 and 49 is not yet the official `dev` denominator. X41 passes only with the
-real drawer shot, Frontend #1 implementation, and QA verification. Source:
+real agent detail drawer shot, Frontend #1 implementation, and QA verification. Source:
 [frontend-pilot-acceptance.md](frontend-pilot-acceptance.md). The pilot
 screenshot subset is 19 of the 109 in G2 and is not a substitute for G2.
 
 ### G4 — Keyboard and focus (48)
 Full keyboard traversal of all six sections: visible focus, logical order,
-roving tabindex where specified, modal and agent-detail-drawer trap/Escape/focus-return to the agent row, skip link,
+roving tabindex where specified, modal and agent-detail-agent detail drawer trap/Escape/focus-return to the agent row, skip link,
 search and toolbar operation, graph node operation, and no keyboard trap
 outside a modal. Source: [keyboard-focus-audit.md](keyboard-focus-audit.md).
 Danger-confirm initial focus on Cancel is an explicit test case in every
 section that can raise it.
+
+Navigation denominators stay separate (manager verdict 2026-12-29):
+main six-section matrix **48** (20/22/6 in open #259) and
+NAV-1…NAV-13 denominator **13** (0 closed / 1 partial / 12 open),
+plus the agent detail drawer navigation submatrix **7** with only
+the truly applicable criteria ND1–ND7 (**0 pass / 5 partial / 2 fail
+of 7**, #259 §3.1); **7 is never summed with 48 or 13**, excluded
+checks carry reasons there, and the Agents row may not pass until
+all seven checks pass on merged Frontend #1 implementation, QA
+verification and the real defined agent detail drawer screenshot
+evidence (0/109, no sign-off).
 
 ### G5 — Assistive technology (48)
 Screen-reader runs in both languages: NVDA and JAWS on Windows, VoiceOver on
@@ -119,8 +136,8 @@ C1–C5, C7, C8 (**0 pass / 6 partial / 1 fail of 7**, #255
 §2.1); **48 and 7 are never summed**, C6 pager is excluded
 with reason (single-entity relations list, no pagination
 contract) and is not scored to fill the matrix, and the
-Agents table row may not pass until all seven drawer checks
-pass on merged implementation plus real drawer screenshot
+Agents table row may not pass until all seven agent detail drawer checks
+pass on merged implementation plus real agent detail drawer screenshot
 evidence (0/109). Evidence counts are recounted on one base
 before any item closes (on `dev` `f662e58`: 130 `<th>`,
 7 `aria-busy`).
@@ -139,7 +156,7 @@ are labelled as such and do not replace at least one real-device pass at
 with the same C1–C8 checks (**0 pass / 6 partial / 2 fail of 8**,
 #250 §2.1); **48 and 8 are never summed**, neither is added to
 the 24 G6 runs, and the Agents row may not pass until all eight
-drawer checks pass on merged implementation plus real drawer
+agent detail drawer checks pass on merged implementation plus real agent detail drawer
 screenshot evidence (0/109).
 
 ### G7 — RTL and theme (48)
