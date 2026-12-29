@@ -7,7 +7,7 @@ the motion standard (#113): `tokens.css`, `base.css`,
 `enterprise.css`, `quantum-mesh.css`, `index.html`, `app.js`,
 `meshtabs.js`, `topology.js` under `internal/panel/`. Open PRs
 were treated as pending and given no credit. Screenshots remain
-0/108; no device, vestibular or reduced-motion OS test is claimed.
+0/109; no device, vestibular or reduced-motion OS test is claimed.
 
 ## 1. Counts against #113
 
@@ -116,6 +116,56 @@ surfaces dominating agents and tunnels, and dashboard JS/smooth
 motion that is not systematically gated. This is a code-evidence
 score, not a perceived-smoothness or vestibular-safety verdict.
 
+### 4.1 Agent detail drawer motion submatrix (manager verdict 2026-12-29)
+
+Motion of the DD1 agent detail drawer is scored separately with
+only the truly applicable checks: denominator **7**, tally
+**0 pass / 5 partial / 2 fail of 7**. **7 is never summed with
+the main 48 or the migration denominator 6**, and no combined
+total is announced. Only the six contractual motion tokens may
+be used (`--dur-fast`, `--dur`, `--dur-meter`, `--spring`,
+`--ease-out`, `--ease-pulse`); no arbitrary new duration or
+curve is created. The governing drawer motion is: panel enter
+`transform var(--dur) var(--spring)`, overlay enter
+`opacity var(--dur-fast) var(--ease-out)` (the modal-overlay
+rule in the motion standard §5.1, not a second overlay timing),
+exit `var(--dur-fast) var(--ease-out)` for both, and instant
+enter/exit under `prefers-reduced-motion` with no information
+loss. The inline-end direction sign is explicit and opposite
+the nav drawer: in EN-LTR the panel is anchored inline-end
+(right) and starts at `translateX(102%)`; in FA-RTL it is
+anchored inline-end (left) and starts at `translateX(-102%)`;
+both end at `transform: none`. The nav drawer is inline-start
+(`index.html:629-634`) and must not be copied sign-for-sign.
+
+| Check | Score | Merged-`dev` evidence |
+|---|---|---|
+| M1 duration tokens | partial | `--dur-fast`/`--dur` exist (`tokens.css:87-88`) and the nav panel already moves at the `.25s` value (`index.html:631`), but as a literal; no agent detail drawer exists to consume the tokens |
+| M2 easing tokens / no overshoot | fail | `--spring` exists (`tokens.css:120`) but contractual `--ease-out` occurs 0 times in code and the retired overshoot literal remains ×2 |
+| M3 one surface definition | fail | no agent detail drawer surface ships; modal/toast entry duplicates in §2 remain and the only drawer motion is the nav drawer |
+| M5 reduced-motion substitution | partial | the blanket guard (`base.css:107-114`) collapses durations and the contract makes enter/exit instant, but no drawer, OS reduced-motion run or animated/reduced pair exists |
+| M6 JS / smooth-scroll gating | partial | nav open/close is a class toggle inheriting the CSS guard, but there is no shared reduced-motion helper and smooth-scroll calls remain ungated; no drawer JS exists |
+| M7 RTL direction | partial | the nav drawer mirror pattern exists (`index.html:631-634`) and the opposite inline-end sign is now explicit above, but no agent detail drawer or FA/EN motion pair exists |
+| M8 transform/opacity only | partial | nav panel/overlay already animate `transform`/`opacity` only (`index.html:626-631`) and the contract keeps that rule, but the drawer itself is unimplemented |
+
+M4 (infinite means live state) is excluded with reason, not
+scored to fill the matrix: the drawer shell has no infinite
+animation; infinite pulse/spinner/shimmer inside it belongs to
+the loading/feedback and status-badge submatrices, and scoring
+it here would double-count. If a future shell adds an infinite
+animation, M4 returns only with a fresh verdict and an explicit
+new denominator. The Agents row of the main matrix may not pass
+until all seven checks pass with merged Frontend #1
+implementation, QA verification with real animated/reduced and
+FA/EN evidence, and the real defined agent detail drawer
+screenshot (screenshots 0/109, no sign-off; a still screenshot
+alone does not prove motion). Fixes ride MQ1/MQ3/MQ5/MQ7/MQ8;
+no new queue denominator is created. Textual staleness absorbed
+here: the motion standard §3 says "two are added" while its own
+table adds three tokens (`--dur-meter`, `--ease-out`,
+`--ease-pulse`) to the three existing ones for the six-token
+contract; the table governs.
+
 ## 5. Migration steps re-scored
 
 Against #113 §8, denominator 6: **0 closed / 2 partial / 4 open**.
@@ -151,7 +201,7 @@ for modal, wizard, drawer, toast and skeleton; keyboard pass
 proving input never waits on animation; low-end device jank
 check for meters, backdrop blur and graph dash flow; 375px
 touch press/drawer timing. Until those run, screenshots stay
-0/108 and there is no visual sign-off.
+0/109 and there is no visual sign-off.
 
 Related: [motion standard](motion-standard.md),
 [accessibility standard](accessibility-standard.md),
