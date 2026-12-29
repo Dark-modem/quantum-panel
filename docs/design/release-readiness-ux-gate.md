@@ -2,9 +2,9 @@
 
 **Owner:** Quantum UI Lead — UI/UX
 **Scope:** dashboard, agents, topologies, tunnels, cores, benchmark
-**Evidence base:** merged `dev` at `4c782e9` when this gate was written. Open pull
-requests receive no credit and cannot close a gate item until merged and
-remeasured.
+**Evidence base:** re-read on live merged `dev` at `f662e58` for this update.
+Open pull requests receive no credit and cannot close a gate item until
+merged and remeasured on the release candidate.
 
 This document defines the UX release decision. It is not a release approval,
 not a sign-off, and not a compliance claim. On the evidence below the current
@@ -38,18 +38,22 @@ unnamed exception has no effect.
 | --- | ---: | --- | --- |
 | Visual criteria | 59 | 7 pass / 41 partial / 11 fail | Not met |
 | Screenshot pack | 109 | 0 taken; 94 shootable / 15 blocked | Not met |
-| Frontend pilot acceptance | 48 | 0 pass | Not met |
+| Frontend pilot acceptance | 49, conditional on #803 merging (48 on merged `dev` until then) | 0 pass | Not met |
 | Keyboard and focus audit | 48 | 11 pass / 32 partial / 5 fail | Not met |
 | RTL and theme review | 48 | 12 pass / 35 partial / 1 fail | Not met |
-| Fix queue 1 | 28 | 2 closed / 14 partial / 12 open | Not met |
-| State copy | 62 keys | 0 wired in merged code | Not met |
+| Consolidated fix queue | W01–W26 from 131 source items, recorded in open #274 | Not merged; no evidence credit yet | Not met |
+| State copy | 69 `state.*` keys | 0/69 wired in merged code | Not met |
 | P0 defects | 2 | 2 open | Blocking |
 
 The denominators measure different things and must not be added together or
-converted into a single invented percentage. Queue 2 is superseded as a
-working denominator and must not be added to queue 1 or to any consolidated
-queue. Pending consolidation, QA-master, seed, and specification documents
-are inventory only until merged.
+converted into a single invented percentage. The single working queue is the
+consolidated W01–W26 queue (131 source items deduplicated into 26); until
+#274 merges it is not an official `dev` denominator and receives no evidence
+credit. Queue 1 (28) and queue 2 (54) are superseded working lists: queue 2
+already carries queue 1 items, so neither may be added to the other or to
+W01–W26. Gate items below overlap W items as evidence gates over the same
+work; they are never summed with the queue. Pending QA-master, seed, and
+specification documents are inventory only until merged.
 
 ### P0 blockers
 
@@ -67,22 +71,32 @@ Neither P0 may be frozen into a screenshot baseline as expected behaviour.
 
 ### SC9 copy verdict
 
-There is one copy system only. The approved `state.*` keys and exact FA/EN
-text in [state-copy-fa-en.md](./state-copy-fa-en.md) are the single source for
-state text. No parallel system, synonymous key, or new hardcoded state text
-may be created. Implementation must wire the same 62 keys into code, add
-`tuNoVitals` with the approved dashboard copy-pack text, and remove the 29
-dead keys only after proving no consumption, with tests. Frontend #1 and
-Frontend #2 execute in their own sections; UI/UX owns text and acceptance.
+There is one copy system only. The approved registry denominator is **69
+`state.*` keys** (the original 62 plus the 7 approved shared keys); merged
+`dev` still carries 62 and implementation is **0/69 wired**. The exact FA/EN
+text in [state-copy-fa-en.md](./state-copy-fa-en.md) is the single source for
+state text. The 15 `badge.*` keys and the 16 `form.*` keys are separate
+namespaces in the same single registry, outside the 69 count (form
+implementation 0/16); they are not a parallel system. No parallel system,
+synonymous key, or new hardcoded state text may be created. Implementation
+must wire the same 69 keys into code, add `tuNoVitals` with the approved
+dashboard copy-pack text, and remove the 29 dead keys only after proving no
+consumption, with tests. Frontend #1 and Frontend #2 execute in their own
+sections; UI/UX owns text and acceptance.
 
 ### DD1 drawer verdict
 
 DD1 option B is approved: D5 is formally amended from dialog-only agent detail
-to an inline-end detail drawer, with no separate agent-detail page. Dialogs
-remain for confirmation and bounded forms. Frontend #1 owns both the drawer
+to an inline-end **agent detail drawer**, with no separate agent-detail page.
+Dialogs remain for confirmation and bounded forms. Naming is explicit
+everywhere: the mobile navigation surface is the **nav drawer** and the DD1
+surface is the **agent detail drawer**; bare "drawer" must not be used where
+the surface could be ambiguous, and nav drawer behaviour is never evidence
+for the agent detail drawer. Frontend #1 owns both the agent detail drawer
 shell and the agent-detail connection; UI/UX owns text and acceptance; QA
-verifies; Frontend #2 owns drawer connection only in its own sections. This
-is a recorded decision, not evidence that the drawer has been implemented.
+verifies; Frontend #2 owns agent detail drawer connection only in its own
+sections. This is a recorded decision, not evidence that the agent detail
+drawer has been implemented.
 
 ## 3. Must-pass gate
 
@@ -93,10 +107,10 @@ is a recorded decision, not evidence that the drawer has been implemented.
 | RG3 | Visual criteria remeasured | UI/UX + QA | All 59 criteria scored on the release candidate; every fail closed or covered by a named non-P0 exception |
 | RG4 | Screenshot pack executed | QA + DevOps | 109/109 images from the pinned runner, canonical seed, frozen clock, manifest, and hashes; blocked shots resolved, not omitted |
 | RG5 | Visual baseline approved | UI/UX + QA | Baseline promotion record; diffs reviewed; no P0 behaviour frozen as expected |
-| RG6 | Pilot acceptance passed | Frontend #1 + QA | 48/48 entry and exit items with the evidence type each item requires |
-| RG7 | SC9 copy wired | Frontend #1/#2 | 62/62 approved keys consumed, `tuNoVitals` present, no parallel or synonymous state copy, dead-key removal proved by tests |
-| RG8 | DD1 drawer implemented | Frontend #1 | Inline-end agent drawer, no separate detail page, pinned header/footer, focus return to the opening row, Escape behaviour verified |
-| RG9 | Keyboard and focus pass | Frontend #1/#2 + QA | Release-candidate keyboard runs for all six sections, including dialog, drawer, table, chart, and graph operation |
+| RG6 | Pilot acceptance passed | Frontend #1 + QA | 49/49 entry and exit items after #803 merges (denominator 49 is conditional on that merge; 48 on merged `dev` until then), including X41, with the evidence type each item requires |
+| RG7 | SC9 copy wired | Frontend #1/#2 | 69/69 approved `state.*` keys consumed, `badge.*` (15) and `form.*` (16) wired from the same registry outside the 69 count, `tuNoVitals` present, no parallel or synonymous state copy, dead-key removal proved by tests |
+| RG8 | DD1 agent detail drawer implemented | Frontend #1 | Merged inline-end agent detail drawer, no separate detail page, pinned header/footer, focus trap, Escape closing only the top layer, focus return to the opening agent row, the agent detail drawer submatrices passed, and the defined real shot `agents-agent-detail-drawer-1440-dark-fa.png` taken from the merged implementation; that shot is counted once inside the 109 of RG4 and RG8 adds no second shot. Agents cannot pass on nav drawer evidence |
+| RG9 | Keyboard and focus pass | Frontend #1/#2 + QA | Release-candidate keyboard runs for all six sections, including dialog, nav drawer, agent detail drawer, table, chart, and graph operation |
 | RG10 | Assistive-technology pass | QA | Named AT/browser combinations, scripts, recordings or logs, and defects closed; code inspection alone does not pass |
 | RG11 | RTL, theme, forced-colors pass | Frontend #1/#2 + QA | FA/EN, light/dark, forced-colors, zoom/reflow, and reduced-motion evidence on the release candidate |
 | RG12 | Responsive pass | Frontend #1/#2 + QA | 1440, 1024, 768, and 375 widths with no page horizontal scroll and no hidden data |
@@ -109,10 +123,13 @@ is a recorded decision, not evidence that the drawer has been implemented.
 | RG19 | Rollback rehearsed | DevOps + QA | Previous version restored in a rehearsal, data compatibility stated, and user-visible rollback copy approved |
 | RG20 | Final verdict recorded | Manager | GO or NO-GO with commit, evidence pack, exceptions, owners, and expiry; UI/UX acceptance and QA verification recorded separately |
 
-Current score: **0/20 must-pass items closed.** RG1, RG2, RG4, and RG7 are
-known blockers on merged evidence. The remaining items cannot pass on the
-current candidate because their required execution or remeasurement has not
-been performed.
+Current score: **0/20 must-pass items closed; verdict NO-GO.** The
+denominator 20 changes only by an explicit item-by-item recount with a fresh
+manager verdict, never silently. No item passes without merged execution and
+QA evidence on the release candidate; text, an open pull request, or green CI
+closes nothing. RG1, RG2, RG4, and RG7 are known blockers on merged
+evidence. The remaining items cannot pass on the current candidate because
+their required execution or remeasurement has not been performed.
 
 ## 4. Section readiness matrix
 
@@ -131,7 +148,9 @@ C7 RTL/theme/responsive; C8 owner, evidence, and rollback readiness.
 
 **Matrix tally: 0 pass / 30 partial / 18 fail of 48.** Screenshots, P0 safety,
 and SC9 fail in every section. Agents remain partial on C5 because DD1 is a
-decision and the drawer is not merged evidence yet.
+decision and the agent detail drawer is not merged evidence yet; the agents
+row cannot pass until the agent detail drawer submatrices pass with the real
+defined shot.
 
 ## 5. Evidence pack
 
@@ -143,7 +162,8 @@ The release record must contain, for the exact release-candidate commit:
 - pilot, keyboard, AT, RTL/theme, forced-colors, zoom, and responsive records
   naming tool, version, profile, operator, date, and result;
 - grep and test output proving one `setBtnLoading`, safe confirmation focus,
-  62 consumed SC9 keys, `tuNoVitals`, and no parallel state-copy system;
+  69 consumed SC9 `state.*` keys plus `badge.*`/`form.*` from the same
+  registry, `tuNoVitals`, and no parallel state-copy system;
 - Backend evidence for timestamps, stale limits, error codes, idempotency,
   retention, and any rollback or undo semantics shown in the UI;
 - the exception register, including expired exceptions marked expired;
@@ -174,8 +194,8 @@ be promised in the UI without Backend evidence.
 | ID | Item | Owner |
 | --- | --- | --- |
 | RR1 | Close both P0 defects and prove them with keyboard and contract evidence | Frontend #1 |
-| RR2 | Wire SC9 exactly: 62 keys, `tuNoVitals`, proved dead-key removal | Frontend #1/#2 |
-| RR3 | Implement the DD1 inline-end agent drawer | Frontend #1 |
+| RR2 | Wire SC9 exactly: 69 `state.*` keys plus `badge.*`/`form.*` namespaces, `tuNoVitals`, proved dead-key removal | Frontend #1/#2 |
+| RR3 | Implement the DD1 inline-end agent detail drawer and take its defined real shot | Frontend #1 |
 | RR4 | Resolve seed and blocked shots, then execute 109/109 screenshots | Backend + DevOps + QA |
 | RR5 | Remeasure the 59 criteria and close or except every fail | UI/UX + QA |
 | RR6 | Execute pilot, keyboard, AT, RTL/theme, forced-colors, zoom, and responsive records | QA |
