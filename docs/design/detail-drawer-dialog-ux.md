@@ -1,10 +1,16 @@
-# Detail drawer and dialog UX — Quantum UI Lead, UI/UX
+# Agent detail drawer and dialog UX — Quantum UI Lead, UI/UX
 
 Status: design specification and code audit on merged `dev` `4c782e9`.
 Open/pending pull requests receive no credit. This document changes no panel
 code, invents no entity, field or Backend contract, and claims no browser,
 device, assistive-technology, screenshot or sign-off execution.
 Screenshots remain **0/109**.
+
+Naming (manager verdict 2026-12-29): the mobile navigation surface is
+always the **nav drawer** and the DD1 agent surface is always the
+**agent detail drawer**, in this document and in every design
+document. The bare word for either surface is not used where it could
+be ambiguous.
 
 Related merged standards:
 [modal/dialog](modal-dialog-standard.md),
@@ -24,7 +30,7 @@ one a user gets depends on the section, not on the content:
   Both set a breadcrumb name (`window.mtbAgtDetail` / `mtbTunDetail`,
   consumed at `app.js:336-346`) and both offer a Back-to-list button.
   This contradicts D5 as amended by the DD1 verdict below: agent detail
-  is an inline-end drawer, not a page and not dialog-only. The shipped
+  is an inline-end agent detail drawer, not a page and not dialog-only. The shipped
   page drill-in is therefore unimplemented against the amended verdict,
   not satisfied by it.
 - **Card show/hide drill-in** for legacy tunnels: `openTunnelDetail`
@@ -39,7 +45,7 @@ one a user gets depends on the section, not on the content:
   `meshtabs.js:529`). The modal standard already decided `.ent-modal` is
   the sole modal; the second system still ships.
 
-The only drawer in the panel is the mobile navigation drawer
+The only nav drawer in the panel is the mobile navigation surface
 (`index.html:1575`, `app.js:525-548`). It is a nav surface, not a detail
 surface, and it is not a modal dialog: it has an `aria-label` but no
 `role="dialog"`/`aria-modal`, no focus trap, and the page behind it stays
@@ -97,8 +103,8 @@ weight, never by section habit:
    one entity, read-mostly, fits the 520/640/760 widths from the modal
    standard without internal navigation. Dialog remains for bounded
    forms and confirmations; it is no longer the agent-detail surface.
-2. **Drawer** for a working detail: long, multi-block, compared against
-   the list behind it, or containing its own toolbar/tabs. The drawer is
+2. **Agent detail drawer** for a working detail: long, multi-block, compared against
+   the list behind it, or containing its own toolbar/tabs. The agent detail drawer is
    a modal dialog anchored to the inline-end edge
    (`inset-inline-end: 0`, so it mirrors correctly in RTL), width
    `min(560px, 100vw)`, full `100dvh` height, overlay behind it. It is
@@ -116,10 +122,10 @@ between presentations is a manager verdict, not a Frontend preference.
 **DD1 verdict (2026-12-28, senior manager): option B approved. D5 is
 formally amended from dialog-only to an inline-end detail drawer for
 agent detail.** The shipped page drill-in must be converted to that
-drawer; a separate agent detail page and dialog-only agent detail are
-both superseded. Ownership is exact: **Frontend #1 owns both the drawer
+agent detail drawer; a separate agent detail page and dialog-only agent detail are
+both superseded. Ownership is exact: **Frontend #1 owns both the agent detail drawer
 shell and the agent-detail connection; UI/UX owns text and acceptance;
-QA verifies; Frontend #2 owns drawer connection only in its own
+QA verifies; Frontend #2 owns agent detail drawer connection only in its own
 sections.**
 
 By manager verdict (2026-12-29) the agent-detail drawer is an
@@ -130,11 +136,11 @@ separate. Overlap with Modal is explicit — shared semantic
 tokens (§3.1), dialog semantics, trap/Escape/focus return and the
 screenshot gate — and shared evidence must not be summed as unique
 work. No pass is given without the merged Frontend #1
-implementation, QA verification and the real defined drawer shot
+implementation, QA verification and the real defined agent detail drawer shot
 `agents-agent-detail-drawer-1440-dark-fa.png` (screenshots 0/109,
 94 shootable / 15 blocked / 0 taken).
 
-## 3. Anatomy (dialog and drawer share it)
+## 3. Anatomy (dialog and agent detail drawer share it)
 
 - **Header, pinned** (never scrolls away): entity name as the dialog's
   accessible name (`aria-labelledby`), status badge with text (never
@@ -161,22 +167,22 @@ implementation, QA verification and the real defined drawer shot
   danger button. Until the `entConfirm` P0 (`app.js:260`) is fixed, no
   new destructive action may be added to any detail surface.
 
-### 3.1 Drawer token contract (no arbitrary literal)
+### 3.1 Agent detail drawer token contract (no arbitrary literal)
 
 Manager verdict (2026-12-29): semantic z-index, shadow and motion
-families plus a drawer-overlay token are defined before
+families plus a agent detail drawer-overlay token are defined before
 implementation; UI/UX owns the standard and values, Frontend #1
 implements in `tokens.css`, QA owns evidence. The full literal
-mapping is recorded in the design-token re-audit (#275); the drawer
+mapping is recorded in the design-token re-audit (#275); the agent detail drawer
 consumes exactly these tokens and no other layer/shadow/motion
 value:
 
 | Surface part | Token | Value |
 |---|---|---|
-| Overlay container (panel anchored inline-end inside it; no second panel z-index) | `--z-drawer` | 110 — above nav drawer 61 and popover 80, below dialog 120 so edit/confirm opens over the drawer, below toast 130 |
+| Overlay container (panel anchored inline-end inside it; no second panel z-index) | `--z-drawer` | 110 — above nav drawer 61 and popover 80, below dialog 120 so edit/confirm opens over the agent detail drawer, below toast 130 |
 | Overlay background | `--overlay-drawer-bg` | `var(--overlay-bg)` = existing `--ent-modal-bg` `rgba(0,0,0,.55)` (`tokens.css:473`) |
 | Overlay backdrop | `--overlay-blur` | `blur(6px)`, from `.ent-modal-ov` (`enterprise.css:61`) |
-| Panel elevation | `--sh-drawer` | `var(--lift)`, as the mobile nav drawer (`index.html:630`); direction-neutral for RTL |
+| Panel elevation | `--sh-drawer` | `var(--lift)`, as the nav drawer (`index.html:630`); direction-neutral for RTL |
 | Panel enter / overlay enter | `transform var(--dur) var(--spring)` / `opacity var(--dur) var(--ease-out)` | existing `.25s` + `--spring` (`tokens.css:88,120`); `--ease-out` names the existing `cubic-bezier(.16,1,.3,1)` literal |
 | Exit (both) | `var(--dur-fast) var(--ease-out)` | existing `.15s` (`tokens.css:87`) |
 
@@ -185,9 +191,9 @@ layering gap alone; every other value maps an existing literal.
 Reduced motion makes enter/exit instant, reduced transparency
 removes the blur, and forced-colors keeps a `CanvasText` panel
 border. None of these tokens exists in `tokens.css` yet; this is a
-contract, not an implementation claim, and no drawer pass is
+contract, not an implementation claim, and no agent detail drawer pass is
 declared without Frontend #1 implementation, QA verification and
-the defined drawer screenshot in the 109 pack.
+the defined agent detail drawer screenshot in the 109 pack.
 
 ## 4. Focus, keyboard and scroll contract
 
@@ -196,7 +202,7 @@ the defined drawer screenshot in the 109 pack.
   entity name and status are announced by the accessible name, not by a
   toast.
 - `trapModal` (or its successor) wraps every presentation, including
-  the drawer and every `.mtb-modal` survivor until that system is
+  the agent detail drawer and every `.mtb-modal` survivor until that system is
   removed. `aria-modal="true"` may only be present where the trap is
   actually active.
 - Escape closes the topmost surface only. A confirmation opened from
@@ -209,7 +215,7 @@ the defined drawer screenshot in the 109 pack.
 - Page drill-ins move focus to the detail heading on open and back to
   the opening row control on return, and preserve list scroll position,
   search, filters and page across the round trip.
-- Scroll: body locked while a dialog/drawer is open; the body region
+- Scroll: body locked while a dialog/agent detail drawer is open; the body region
   contains its own scroll (`overscroll-behavior: contain`); opening
   starts at the top of the body; re-render/poll updates never reset
   body scroll or steal focus. Smooth-scroll on open respects
@@ -246,7 +252,7 @@ sections; UI/UX owns the text and acceptance.
   independent of and never counted inside the 69 `state.*` keys,
   **0/16 wired**; no parallel or synonym copy. UI/UX owns text and
   acceptance; Frontend #1/#2 wire their own sections; QA verifies.
-  Drawer form acceptance is scored separately as DF1–DF8 in the form
+  Agent detail drawer form acceptance is scored separately as DF1–DF8 in the form
   re-audit (#251 §6): denominator **8**, tally **0 pass / 0 partial /
   8 fail**, never summed with the form 48 or this document's 48.
   The Agents form row may not pass until all eight DF items pass
@@ -263,22 +269,22 @@ sections; UI/UX owns the text and acceptance.
   already ships) and Back/Forward move between list and detail; opening
   detail pushes history, in-detail tab/filter changes replace it.
   Secrets never enter the URL.
-- At ≤640px the drawer becomes full-width and the dialog becomes a
+- At ≤640px the agent detail drawer becomes full-width and the dialog becomes a
   bottom-anchored sheet with the same pinned header/footer; no data is
   hidden to fit, targets stay ≥44px on coarse pointers, and safe-area
-  insets are honoured. RTL mirrors the drawer edge, back affordance and
+  insets are honoured. RTL mirrors the agent detail drawer edge, back affordance and
   breadcrumb separator; themes and forced-colors keep status readable
   without colour alone.
-- Responsive scoring (manager verdict 2026-12-29): the drawer is
+- Responsive scoring (manager verdict 2026-12-29): the agent detail drawer is
   scored in a **separate submatrix with the same eight responsive
   checks C1–C8** as the six-section re-audit (#250 §2.1). The main
-  responsive denominator stays **48**, the drawer submatrix
+  responsive denominator stays **48**, the agent detail drawer submatrix
   denominator is **8**, and **the two are never summed**. Current
-  drawer tally on merged evidence is **0 pass / 6 partial / 2 fail
+  agent detail drawer tally on merged evidence is **0 pass / 6 partial / 2 fail
   of 8** (C1 breakpoint and C4 narrow-375 fail; no pass without
   merged Frontend #1 implementation and real screenshot evidence,
   screenshots 0/109). The Agents row of the main matrix may not be
-  reported pass until **all eight drawer checks pass**.
+  reported pass until **all eight agent detail drawer checks pass**.
 - Chart/sparkline scoring (manager verdict 2026-12-29): any chart
   or sparkline in the agent-detail drawer is scored in the
   separate submatrix in the chart/graph re-audit (#256 §2.7),
@@ -289,9 +295,25 @@ sections; UI/UX owns the text and acceptance.
   reasons recorded there, and no data, range, cap or Backend
   behaviour is invented — the submatrix applies only to a
   Backend-published series. The related chart surface may not
-  pass until all seven drawer checks pass with merged
-  implementation, QA verification and the real defined drawer
+  pass until all seven agent detail drawer checks pass with merged
+  implementation, QA verification and the real defined agent detail drawer
   screenshot (0/109, no sign-off).
+
+- Navigation scoring (manager verdict 2026-12-29): the navigation
+  surface of the agent detail drawer is scored in the separate
+  submatrix in the navigation re-audit (#259 §3.1), denominator
+  **7**, tally **0 pass / 5 partial / 2 fail of 7**, never summed
+  with the navigation 48, the NAV-1…NAV-13 denominator 13, or any
+  48 in this document. Only truly applicable criteria are scored;
+  nav presence/order, tablist keyboard model, panel labelling, badge
+  behaviour and nav drawer/collapse behaviour are excluded with
+  reasons recorded there. The Agents row may not pass until all
+  seven checks pass with merged Frontend #1 implementation, QA
+  verification and the real defined agent detail drawer screenshot
+  (0/109, no sign-off). ND5 records a live contradiction: this
+  section states Back/Forward push history while the navigation
+  standard §8.4 states detail open/close uses `replaceState`; no
+  pass is possible until one rule governs.
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
@@ -319,8 +341,8 @@ no surface pins header/footer and contains scroll together.
 
 | ID | Item | Owner |
 |---|---|---|
-| DD1 | **Resolved 2026-12-28:** option B; D5 amended to inline-end agent detail drawer. Convert shipped page drill-in to the drawer; no detail page, no dialog-only agent detail | Frontend #1 (drawer shell + agent connection); UI/UX text/acceptance; QA verify; Frontend #2 own sections only |
-| DD2 | Build the drawer shell on the §3.1 semantic tokens (implemented in `tokens.css` by Frontend #1, no arbitrary literal) + `trapModal`, connect agent detail to it, and retire `.mtb-modal` detail overlays into it; Frontend #2 connects only its own sections | Frontend #1; Frontend #2 own sections only |
+| DD1 | **Resolved 2026-12-28:** option B; D5 amended to inline-end agent detail drawer. Convert shipped page drill-in to the agent detail drawer; no detail page, no dialog-only agent detail | Frontend #1 (agent detail drawer shell + agent connection); UI/UX text/acceptance; QA verify; Frontend #2 own sections only |
+| DD2 | Build the agent detail drawer shell on the §3.1 semantic tokens (implemented in `tokens.css` by Frontend #1, no arbitrary literal) + `trapModal`, connect agent detail to it, and retire `.mtb-modal` detail overlays into it; Frontend #2 connects only its own sections | Frontend #1; Frontend #2 own sections only |
 | DD3 | Fix P0 `entConfirm` danger focus (`app.js:260`): Cancel receives focus; gate for all detail danger actions | Frontend #1 |
 | DD4 | Fix P0 `setBtnLoading` shadowing so detail action busy/`aria-busy` state is real | Frontend #1 |
 | DD5 | Focus contract §4 on every detail: open to heading, trap, Escape layering, return to opening row control, announced fallback | Frontend #1/#2 |
