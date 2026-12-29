@@ -193,6 +193,7 @@ func determineStatus(score int, loss float64) string {
 	if score >= 80 {
 		return "healthy"
 	}
+
 	if score >= 60 {
 		return "good"
 	}
@@ -200,6 +201,26 @@ func determineStatus(score int, loss float64) string {
 		return "warning"
 	}
 	return "critical"
+}
+
+// benchmarkRTTStats returns mean/min/max of RTT samples;
+// no samples means all zero.
+func benchmarkRTTStats(rtts []float64) (avg, min, max float64) {
+	if len(rtts) == 0 {
+		return 0, 0, 0
+	}
+	min, max = rtts[0], rtts[0]
+	total := 0.0
+	for _, r := range rtts {
+		if r < min {
+			min = r
+		}
+		if r > max {
+			max = r
+		}
+		total += r
+	}
+	return total / float64(len(rtts)), min, max
 }
 
 // probeTCP attempts multiple TCP connections to measure latency and packet loss.
@@ -254,19 +275,7 @@ func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration
 		return 0, 0, 0, 100.0, 0, fmt.Errorf("all %d probes failed to %s", count, addr)
 	}
 
-	minRTT = rtts[0]
-	maxRTT = rtts[0]
-	total := 0.0
-	for _, r := range rtts {
-		if r < minRTT {
-			minRTT = r
-		}
-		if r > maxRTT {
-			maxRTT = r
-		}
-		total += r
-	}
-	avgRTT = total / float64(len(rtts))
+	avgRTT, minRTT, maxRTT = benchmarkRTTStats(rtts)
 
 	jitter = benchmarkJitterMs(rtts)
 
@@ -314,19 +323,7 @@ func probeTLS(ctx context.Context, addr string, count int, timeout time.Duration
 		return 0, 0, 0, 100.0, 0, fmt.Errorf("all %d TLS probes failed to %s", count, addr)
 	}
 
-	minRTT = rtts[0]
-	maxRTT = rtts[0]
-	total := 0.0
-	for _, r := range rtts {
-		if r < minRTT {
-			minRTT = r
-		}
-		if r > maxRTT {
-			maxRTT = r
-		}
-		total += r
-	}
-	avgRTT = total / float64(len(rtts))
+	avgRTT, minRTT, maxRTT = benchmarkRTTStats(rtts)
 
 	jitter = benchmarkJitterMs(rtts)
 
