@@ -344,6 +344,24 @@ sections; UI/UX owns the text and acceptance.
   checks pass with merged Frontend #1 implementation, QA
   verification and the real defined agent detail drawer screenshot
   (0/109, no sign-off).
+- Loading/feedback scoring (manager verdict 2026-12-29): loading
+  and feedback inside the agent detail drawer are scored in the
+  separate submatrix in the loading/feedback re-audit (#262 §2.1),
+  denominator **8**, tally **0 pass / 4 partial / 4 fail of 8**,
+  never summed with the loading main 48, the acceptance
+  denominator 20, or any 48 in this document. All eight checks
+  L1–L3, F1–F3 and E1–E2 truly apply; none is excluded or scored
+  to fill the matrix. Skeleton, stale («کهنه» only) and error
+  behaviour follow the existing standards; text comes only from
+  the SC9 single copy registry, any `feedback.*` keys are a
+  separate namespace in that registry and never counted inside
+  the 69 `state.*` keys, and no parallel or synonym text, display
+  timing, stale limit or Backend behaviour is invented. Agents
+  may not pass until all eight checks pass with merged Frontend
+  #1 implementation, QA verification and the real defined agent
+  detail drawer screenshot (0/109, no sign-off). The
+  `setBtnLoading` P0 closes only with the merged fix plus QA
+  evidence.
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
