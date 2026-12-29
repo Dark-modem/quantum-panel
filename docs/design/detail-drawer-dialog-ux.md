@@ -4,7 +4,7 @@ Status: design specification and code audit on merged `dev` `4c782e9`.
 Open/pending pull requests receive no credit. This document changes no panel
 code, invents no entity, field or Backend contract, and claims no browser,
 device, assistive-technology, screenshot or sign-off execution.
-Screenshots remain **0/108**.
+Screenshots remain **0/109**.
 
 Related merged standards:
 [modal/dialog](modal-dialog-standard.md),
@@ -119,6 +119,18 @@ both superseded. Ownership is exact: **Frontend #1 owns both the drawer
 shell and the agent-detail connection; UI/UX owns text and acceptance;
 QA verifies; Frontend #2 owns drawer connection only in its own
 sections.**
+
+By manager verdict (2026-12-29) the agent-detail drawer is an
+independent **tenth component** in the component inventory
+(denominator 10, re-audit matrix 80 in #268), not a Modal subset,
+because its shell, focus behaviour, layout and responsive form are
+separate. Overlap with Modal is explicit — shared `.ent-modal`
+tokens, dialog semantics, trap/Escape/focus return and the
+screenshot gate — and shared evidence must not be summed as unique
+work. No pass is given without the merged Frontend #1
+implementation, QA verification and the real defined drawer shot
+`agents-agent-detail-drawer-1440-dark-fa.png` (screenshots 0/109,
+94 shootable / 15 blocked / 0 taken).
 
 ## 3. Anatomy (dialog and drawer share it)
 
@@ -252,7 +264,7 @@ no surface pins header/footer and contains scroll together.
 | DD7 | One action registry per entity type across row/kebab/detail, disabled-with-reason everywhere | Frontend #2 |
 | DD8 | Five states per detail on the SC9 single copy system (62 #77 keys, `tuNoVitals` #200 text, dead keys only after proof + tests) | Frontend #1/#2, UI/UX text |
 | DD9 | Deep-link/Back parity and not-found state for every detail; no silent redirect | Frontend #2 |
-| DD10 | Acceptance: keyboard-only round trip per section, 375/768/1024/1440, RTL + both themes + forced-colors, screenshots into the 108 pack | QA / UI/UX |
+| DD10 | Acceptance: keyboard-only round trip per section, 375/768/1024/1440, RTL + both themes + forced-colors, screenshots into the 109 pack | QA / UI/UX |
 
-Both P0s (DD3, DD4) gate acceptance. Screenshots remain **0/108**; no
+Both P0s (DD3, DD4) gate acceptance. Screenshots remain **0/109**; no
 sign-off, device or compliance claim is made by this document.
