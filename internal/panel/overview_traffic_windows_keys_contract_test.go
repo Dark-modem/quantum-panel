@@ -2,15 +2,10 @@ package panel
 
 import "testing"
 
-// Traffic windows contract: exactly today/7d/30d keys.
+// Traffic windows contract: today at UTC day boundary, 7d/30d rolling.
 func TestOverviewTrafficWindowsKeysContract(t *testing.T) {
-	windows := overviewTrafficWindows(1700000000)
-	if len(windows) != 3 {
-		t.Fatalf("windows = %v", windows)
-	}
-	for _, key := range []string{"today", "7d", "30d"} {
-		if _, ok := windows[key]; !ok {
-			t.Errorf("missing %s in %v", key, windows)
-		}
+	today, week, month := overviewTrafficWindows(1700000000)
+	if today != 1699920000 || week != 1700000000-7*86400 || month != 1700000000-30*86400 {
+		t.Errorf("windows = %d %d %d", today, week, month)
 	}
 }
