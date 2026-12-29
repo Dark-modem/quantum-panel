@@ -117,12 +117,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 			up++
 			total++
 		}
-		switch {
-		case healthy == total:
-			health = "HEALTHY"
-		case up > 0:
-			health = "DEGRADED"
-		}
+		health = dashboardFleetHealth(healthy, up, total)
 	} else {
 		pingMs := parsePingMs(st.PingMs)
 		greConfigured := st.Gre.Exists || st.FrpUp
@@ -1180,4 +1175,17 @@ func dashboardBagherActive(status map[string]any) bool {
 	}
 	bConn, ok := status["connected"].(bool)
 	return ok && bConn
+}
+
+// dashboardFleetHealth: HEALTHY when all healthy, DEGRADED when
+// any up, else DOWN.
+func dashboardFleetHealth(healthy, up, total int) string {
+	switch {
+	case healthy == total:
+		return "HEALTHY"
+	case up > 0:
+		return "DEGRADED"
+	default:
+		return "DOWN"
+	}
 }
