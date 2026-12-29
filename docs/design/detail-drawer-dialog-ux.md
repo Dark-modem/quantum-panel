@@ -258,6 +258,16 @@ sections; UI/UX owns the text and acceptance.
   insets are honoured. RTL mirrors the drawer edge, back affordance and
   breadcrumb separator; themes and forced-colors keep status readable
   without colour alone.
+- Responsive scoring (manager verdict 2026-12-29): the drawer is
+  scored in a **separate submatrix with the same eight responsive
+  checks C1–C8** as the six-section re-audit (#250 §2.1). The main
+  responsive denominator stays **48**, the drawer submatrix
+  denominator is **8**, and **the two are never summed**. Current
+  drawer tally on merged evidence is **0 pass / 6 partial / 2 fail
+  of 8** (C1 breakpoint and C4 narrow-375 fail; no pass without
+  merged Frontend #1 implementation and real screenshot evidence,
+  screenshots 0/109). The Agents row of the main matrix may not be
+  reported pass until **all eight drawer checks pass**.
 
 ## 7. Matrix — 6 sections × 8 checks = 48
 
