@@ -241,6 +241,17 @@ sections; UI/UX owns the text and acceptance.
   and never replaced by empty.
 - Not-found (stale deep-link, deleted entity): a named state with a
   route back to the list, not a silent redirect to the dashboard.
+- Form copy (manager verdict 2026-12-29): `form.*` is a separate
+  namespace in the same single registry, denominator **16**,
+  independent of and never counted inside the 69 `state.*` keys,
+  **0/16 wired**; no parallel or synonym copy. UI/UX owns text and
+  acceptance; Frontend #1/#2 wire their own sections; QA verifies.
+  Drawer form acceptance is scored separately as DF1–DF8 in the form
+  re-audit (#251 §6): denominator **8**, tally **0 pass / 0 partial /
+  8 fail**, never summed with the form 48 or this document's 48.
+  The Agents form row may not pass until all eight DF items pass
+  with real evidence; the `setBtnLoading` P0 closes only with the
+  merged fix plus QA evidence.
 
 ## 6. Entry, deep-link and responsive behaviour
 
