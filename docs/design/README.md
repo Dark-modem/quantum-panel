@@ -1,3 +1,18 @@
+# Design docs index
+
+> **TW-UIUX-04 recount (2026-12-30, UI/UX Lead, UI/UX):** live `dev`
+> `16b5fcd`; 456 open PRs total at recount. Official screenshots
+> **0/109 = 94 shootable + 15 blocked, 0 taken**; item 109 is the defined
+> agent-detail-drawer shot, blocked until Frontend #1 implements DD1.
+> #822/#823/#803 merged; #271 remains open with old 108 and no evidence
+> credit. #281 onboarding disposition is recorded on its branch for QA
+> verdict. Runner still encodes 108, clicks sidebar on mobile, hardcodes
+> `/ui`, uses invalid start|stop row-spinner regex and lacks seed asserts;
+> no Docker host or installed Playwright was available to UI/UX, so no real
+> screenshot or visual sign-off is claimed. This index merges last after a
+> fresh recount, full green CI and QA/manager verdict; green CI alone is
+> not merge-ready.
+
 # Quantum Panel — Design Documents Index and Handover Map
 
 Owner of this index: Quantum UI Lead — UI/UX.
