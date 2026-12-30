@@ -54,6 +54,9 @@ type benchmarkReport struct {
 	BestCarrierName string          `json:"best_carrier_name,omitempty"`
 	AutoPilot       autoPilotStatus `json:"auto_pilot"`
 	Metrics         []carrierMetric `json:"metrics"`
+
+	ReportAgeSeconds  *int64 `json:"report_age_seconds,omitempty"`
+	ReportGeneratedAt string `json:"report_generated_at_rfc3339,omitempty"`
 }
 
 type autoPilotStatus struct {
@@ -170,6 +173,16 @@ func calculateScore(loss, rtt, jitter float64) int {
 	return int(math.Round(raw))
 }
 
+// benchmarkDurationSec is the report duration in whole
+// milliseconds expressed as seconds, never negative.
+func benchmarkDurationSec(start, now time.Time) float64 {
+	d := float64(now.Sub(start).Milliseconds()) / 1000.0
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
 // benchUnmeasured marks a carrier the benchmark cannot probe for real.
 const benchUnmeasured = "unmeasured"
 
@@ -180,6 +193,7 @@ func determineStatus(score int, loss float64) string {
 	if score >= 80 {
 		return "healthy"
 	}
+
 	if score >= 60 {
 		return "good"
 	}
@@ -189,7 +203,48 @@ func determineStatus(score int, loss float64) string {
 	return "critical"
 }
 
+// benchmarkRTTStats returns mean/min/max of RTT samples;
+// no samples means all zero.
+func benchmarkRTTStats(rtts []float64) (avg, min, max float64) {
+	if len(rtts) == 0 {
+		return 0, 0, 0
+	}
+	min, max = rtts[0], rtts[0]
+	total := 0.0
+	for _, r := range rtts {
+		if r < min {
+			min = r
+		}
+		if r > max {
+			max = r
+		}
+		total += r
+	}
+	return total / float64(len(rtts)), min, max
+}
+
 // probeTCP attempts multiple TCP connections to measure latency and packet loss.
+// benchmarkJitterMs is the mean absolute step between
+// consecutive RTT samples; fewer than two samples means 0.
+func benchmarkJitterMs(rtts []float64) float64 {
+	if len(rtts) < 2 {
+		return 0
+	}
+	var diffSum float64
+	for i := 1; i < len(rtts); i++ {
+		diffSum += math.Abs(rtts[i] - rtts[i-1])
+	}
+	return diffSum / float64(len(rtts)-1)
+}
+
+// benchmarkLossPercent is failed probes as a percentage.
+func benchmarkLossPercent(failed, count int) float64 {
+	if count <= 0 {
+		return 100
+	}
+	return (float64(failed) / float64(count)) * 100.0
+}
+
 func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
 	if count <= 0 {
 		count = 3
@@ -215,32 +270,14 @@ func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration
 		rtts = append(rtts, rtt)
 	}
 
-	loss = (float64(failed) / float64(count)) * 100.0
+	loss = benchmarkLossPercent(failed, count)
 	if len(rtts) == 0 {
 		return 0, 0, 0, 100.0, 0, fmt.Errorf("all %d probes failed to %s", count, addr)
 	}
 
-	minRTT = rtts[0]
-	maxRTT = rtts[0]
-	total := 0.0
-	for _, r := range rtts {
-		if r < minRTT {
-			minRTT = r
-		}
-		if r > maxRTT {
-			maxRTT = r
-		}
-		total += r
-	}
-	avgRTT = total / float64(len(rtts))
+	avgRTT, minRTT, maxRTT = benchmarkRTTStats(rtts)
 
-	if len(rtts) > 1 {
-		var diffSum float64
-		for i := 1; i < len(rtts); i++ {
-			diffSum += math.Abs(rtts[i] - rtts[i-1])
-		}
-		jitter = diffSum / float64(len(rtts)-1)
-	}
+	jitter = benchmarkJitterMs(rtts)
 
 	return avgRTT, minRTT, maxRTT, loss, jitter, nil
 }
@@ -281,32 +318,14 @@ func probeTLS(ctx context.Context, addr string, count int, timeout time.Duration
 		rtts = append(rtts, rtt)
 	}
 
-	loss = (float64(failed) / float64(count)) * 100.0
+	loss = benchmarkLossPercent(failed, count)
 	if len(rtts) == 0 {
 		return 0, 0, 0, 100.0, 0, fmt.Errorf("all %d TLS probes failed to %s", count, addr)
 	}
 
-	minRTT = rtts[0]
-	maxRTT = rtts[0]
-	total := 0.0
-	for _, r := range rtts {
-		if r < minRTT {
-			minRTT = r
-		}
-		if r > maxRTT {
-			maxRTT = r
-		}
-		total += r
-	}
-	avgRTT = total / float64(len(rtts))
+	avgRTT, minRTT, maxRTT = benchmarkRTTStats(rtts)
 
-	if len(rtts) > 1 {
-		var diffSum float64
-		for i := 1; i < len(rtts); i++ {
-			diffSum += math.Abs(rtts[i] - rtts[i-1])
-		}
-		jitter = diffSum / float64(len(rtts)-1)
-	}
+	jitter = benchmarkJitterMs(rtts)
 
 	return avgRTT, minRTT, maxRTT, loss, jitter, nil
 }
@@ -394,7 +413,7 @@ func runCarrierBenchmark(customReq ...benchmarkRunRequest) *benchmarkReport {
 	t := newBenchmarkTargets(customReq)
 	candidates := probeCarrierCandidates(t)
 	best, bestName := rankCarrierCandidates(candidates)
-	duration := float64(time.Since(t.start).Milliseconds()) / 1000.0
+	duration := benchmarkDurationSec(t.start, time.Now())
 
 	report := &benchmarkReport{
 		Timestamp:       time.Now().Format("2006-01-02 15:04:05"),
@@ -778,6 +797,28 @@ func applyBenchmarkCarrier(target string) (string, error) {
 	return detail, nil
 }
 
+// stampBenchmarkReportAge adds the additive report-age fields derived
+// from the report's own execution timestamp: report_age_seconds (whole
+// seconds since the run, clamped at 0 for clock skew) and
+// report_generated_at_rfc3339. No staleness threshold or flag is
+// asserted — clients judge age against their own policy. An
+// unparseable timestamp leaves both fields absent rather than
+// inventing an age; empty/error responses never carry them.
+func stampBenchmarkReportAge(rep *benchmarkReport, now time.Time) {
+	rep.ReportAgeSeconds = nil
+	rep.ReportGeneratedAt = ""
+	generated, err := time.ParseInLocation("2006-01-02 15:04:05", rep.Timestamp, time.Local)
+	if err != nil {
+		return
+	}
+	age := int64(now.Sub(generated) / time.Second)
+	if age < 0 {
+		age = 0
+	}
+	rep.ReportAgeSeconds = &age
+	rep.ReportGeneratedAt = generated.Format(time.RFC3339)
+}
+
 // stampBenchmarkReportContract stamps the shared payload contract on a
 // benchmark report: contract_version 1 always, data_state "ready" when
 // every carrier probe answered, and "partial_error" with the standard
@@ -831,6 +872,7 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 	}
 	out := *rep
 	stampBenchmarkReportContract(&out)
+	stampBenchmarkReportAge(&out, time.Now())
 	if out.Metrics == nil {
 		out.Metrics = []carrierMetric{}
 	}
@@ -887,7 +929,12 @@ func validateBenchmarkRunRequest(req benchmarkRunRequest) error {
 func handleBenchmarkRun(w http.ResponseWriter, r *http.Request) {
 	var req benchmarkRunRequest
 	if r.Body != nil && r.ContentLength > 0 {
-		dec := json.NewDecoder(r.Body)
+		// Same strict discipline as the pair decoder: unknown fields
+		// (e.g. a mistyped target_host) are rejected instead of being
+		// silently ignored while the probe runs with defaults, and the
+		// body is bounded.
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+		dec.DisallowUnknownFields()
 		if err := dec.Decode(&req); err != nil {
 			writeAPIError(w, r, "E-IN-06", "invalid json")
 			return
@@ -908,7 +955,9 @@ func handleBenchmarkRun(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-BENCH-02", "benchmark already running")
 		return
 	}
-	writeJSON(w, rep)
+	out := *rep
+	stampBenchmarkReportAge(&out, time.Now())
+	writeJSON(w, &out)
 }
 
 // POST /api/benchmark/apply

@@ -123,7 +123,8 @@ third.
 ### 1.3 Progress — determinate only where the backend counts
 
 - Exactly one true progressbar exists: engine install on
-  the agent detail, `role="progressbar"` with
+  the agent detail drawer (DD1 inline-end drawer;
+  decision, not an implementation claim), `role="progressbar"` with
   `aria-valuemin/max/now` and a visible percent
   (`meshtabs.js:3201-3203`). This is the correct pattern.
 - Two look-alikes are not progressbars: the cores
@@ -151,7 +152,7 @@ third.
 - First-load-only skeleton is implemented exactly twice:
   dashboard (`.dash-loading` until first poll resolves)
   and topologies (`topologyLoading && !topologyLoadedOnce`,
-  `topology.js:117`, `1487`). Agent detail has the refresh
+  `topology.js:117`, `1487`). The agent detail drawer (DD1) has the refresh
   half: in-place actions re-render with `keepBody` so no
   skeleton flashes and scroll is restored
   (`meshtabs.js:3013`, `3273`).
@@ -384,6 +385,25 @@ use the typography standard's numeral rules (#102) and are
 never mirrored. `Loading…` / «در حال بارگذاری…»
 (`app.js:779`, `i18n-fa.js:722`) remains the shared generic
 string; section copy overrides it per #77.
+
+### 9.1 Agent detail drawer loading/feedback scoring
+
+Manager verdict 2026-12-29: loading and feedback inside the agent
+detail drawer are scored in the separate submatrix in the
+loading/feedback re-audit (#262 §2.1), denominator **8**, tally
+**0 pass / 4 partial / 4 fail of 8**, **never summed with the main
+48 or the acceptance denominator 20**. All eight checks L1–L3,
+F1–F3 and E1–E2 truly apply; none is excluded or scored to fill the
+matrix. Skeleton, stale («کهنه» only) and error behaviour follow
+this standard and the empty/error standard; text comes only from
+the SC9 single copy registry, and any `feedback.*` keys are a
+separate namespace in that registry, never counted inside the 69
+`state.*` keys, with no parallel or synonym text. No display
+timing, stale limit or Backend behaviour is invented. Agents may
+not pass until all eight checks pass with merged Frontend #1
+implementation, QA verification and the real defined agent detail
+drawer screenshot (0/109, no sign-off). The `setBtnLoading` P0
+closes only with the merged fix plus QA evidence.
 
 ## 10. Migration and real-test needs
 
