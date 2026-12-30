@@ -26,6 +26,8 @@ func TestBenchmarkRunRejectsInvalidInput(t *testing.T) {
 		{"wss port too large", `{"wss_port":65536}`},
 		{"ssh port too large", `{"ssh_port":70000}`},
 		{"negative backhaul port", `{"backhaul_port":-3080}`},
+		{"unknown field", `{"target_hots":"127.0.0.1"}`},
+		{"unknown field beside valid", `{"target_host":"127.0.0.1","apply":true}`},
 	}
 	for _, tc := range cases {
 		rr := httptest.NewRecorder()
@@ -53,5 +55,21 @@ func TestValidateBenchmarkRunRequestAcceptsDefaultsAndValidTarget(t *testing.T) 
 		if err := validateBenchmarkRunRequest(req); err != nil {
 			t.Errorf("valid request %+v rejected: %v", req, err)
 		}
+	}
+}
+
+// The run body is bounded like the pair decoder's (8192 bytes): an
+// oversized body is rejected with E-IN-06 before any probe runs.
+func TestBenchmarkRunRejectsOversizedBody(t *testing.T) {
+	withTempConfig(t)
+	body := `{"target_host":"` + strings.Repeat("a", 9000) + `"}`
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/benchmark/run", strings.NewReader(body))
+	handleBenchmarkRun(rr, req)
+	if rr.Code != http.StatusBadRequest {
+		t.Errorf("oversized body: got %d, want 400 (%s)", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), `"E-IN-06"`) {
+		t.Errorf("oversized body: want E-IN-06, got %s", rr.Body.String())
 	}
 }
