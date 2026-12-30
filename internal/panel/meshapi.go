@@ -674,25 +674,22 @@ func handleMeshTopoPatch(w http.ResponseWriter, r *http.Request) {
 	if !meshReadBody(w, r, &body) {
 		return
 	}
-	if body.Enabled != nil {
-		tp.Enabled = *body.Enabled
+	_ = tp // existence checked above; the patch itself is one atomic
+	// update of only the provided fields, so a concurrent PATCH of a
+	// different field is never overwritten with a stale read and a
+	// mid-write failure cannot leave partial state behind the error.
+	var hc, fo *string
+	if body.HealthCheck != nil {
+		v := string(*body.HealthCheck)
+		hc = &v
 	}
-	if _, err := s.UpsertTopology(store.Topology{Name: tp.Name, Enabled: tp.Enabled, CreatedAt: tp.CreatedAt}); err != nil {
+	if body.Failover != nil {
+		v := string(*body.Failover)
+		fo = &v
+	}
+	if err := s.PatchTopology(id, body.Enabled, hc, fo); err != nil {
 		meshErr(w, r, err)
 		return
-	}
-	if body.HealthCheck != nil || body.Failover != nil {
-		hc, fo := tp.HealthCheck, tp.Failover
-		if body.HealthCheck != nil {
-			hc = string(*body.HealthCheck)
-		}
-		if body.Failover != nil {
-			fo = string(*body.Failover)
-		}
-		if err := s.SetTopologyBalancing(id, hc, fo); err != nil {
-			meshErr(w, r, err)
-			return
-		}
 	}
 	meshAudit(meshActor(r), "mesh.topology.update", fmt.Sprintf(`{"id":%d}`, id))
 	writeJSON(w, map[string]any{"ok": true})
@@ -929,6 +926,7 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		t.Engine = *body.Engine
 	}
+	var paramsPtr *string
 	if body.EngineParams != nil {
 		if !json.Valid(*body.EngineParams) || len(*body.EngineParams) > 16<<10 {
 			writeAPIError(w, r, "E-IN-06", "engine_params must be valid JSON <= 16 KiB")
@@ -936,6 +934,7 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		np := mergeEngineSecrets(t.Engine, t.EngineParams, string(*body.EngineParams))
 		t.EngineParams = np
+		paramsPtr = &t.EngineParams
 	}
 	if t.Engine == "matrix" {
 		np, nerr := normalizeMatrixInstanceParam(t.TunnelKey, json.RawMessage(t.EngineParams))
@@ -943,12 +942,17 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, r, "E-IN-06", nerr.Error())
 			return
 		}
-		t.EngineParams = string(np)
+		if string(np) != t.EngineParams {
+			t.EngineParams = string(np)
+			paramsPtr = &t.EngineParams
+		}
 	}
 	if body.Enabled != nil {
 		t.Enabled = *body.Enabled
 	}
-	if err := s.UpdateTunnel(t); err != nil {
+	// One atomic update of only the provided fields: a concurrent
+	// PATCH of the other field is never overwritten with a stale read.
+	if err := s.PatchTunnel(t, paramsPtr, body.Enabled); err != nil {
 		meshErr(w, r, err)
 		return
 	}

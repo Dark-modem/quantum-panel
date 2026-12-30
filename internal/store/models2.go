@@ -168,6 +168,49 @@ func (s *Store) SetTopologyBalancing(id int64, healthCheckJSON, failoverJSON str
 	return requireRow(res)
 }
 
+// PatchTopology applies only the provided fields in ONE update, so a
+// balancing-only patch cannot resurrect a stale enabled value read by
+// an earlier concurrent request (lost update), and a failure cannot
+// leave enabled changed with balancing unwritten behind an error
+// response. Nil fields keep their stored values. Repeating the same
+// patch converges to the same row.
+func (s *Store) PatchTopology(id int64, enabled *bool, healthCheck, failover *string) error {
+	if healthCheck != nil {
+		if err := validJSONOrEmpty(*healthCheck); err != nil {
+			return fmt.Errorf("health_check: %v", err)
+		}
+	}
+	if failover != nil {
+		if err := validJSONOrEmpty(*failover); err != nil {
+			return fmt.Errorf("failover: %v", err)
+		}
+	}
+	var sets []string
+	var args []any
+	if enabled != nil {
+		sets = append(sets, "enabled = ?")
+		args = append(args, boolInt(*enabled))
+	}
+	if healthCheck != nil {
+		sets = append(sets, "health_check = ?")
+		args = append(args, *healthCheck)
+	}
+	if failover != nil {
+		sets = append(sets, "failover = ?")
+		args = append(args, *failover)
+	}
+	if len(sets) == 0 {
+		_, err := s.GetTopology(id)
+		return err
+	}
+	args = append(args, id)
+	res, err := s.db.Exec(`UPDATE topologies SET `+strings.Join(sets, ", ")+` WHERE id = ?`, args...)
+	if err != nil {
+		return err
+	}
+	return requireRow(res)
+}
+
 // DeleteTopology removes an empty group only. Foreign keys are checked in
 // the same write; a confirmation cannot authorize deleting other records.
 func (s *Store) DeleteTopology(id int64) error {
@@ -196,6 +239,49 @@ func (s *Store) UpdateTunnel(t Tunnel) error {
 		AND ?7<>?8 AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=?6 AND server_id=?7)
 		AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=?6 AND server_id=?8)`,
 		t.Engine, t.EngineParams, boolInt(t.Enabled), t.ID, t.TunnelKey, t.TopologyID, t.LocalServerID, t.RemoteServerID)
+	if err != nil {
+		return wrapFK(err)
+	}
+	if err = requireRow(res); err == ErrNotFound {
+		if _, e := s.GetTunnel(t.ID); e != nil {
+			return e
+		}
+		return fmt.Errorf("%w: the tunnel's original endpoints must both be topology members", ErrRelationship)
+	}
+	return err
+}
+
+// PatchTunnel applies only the provided fields in ONE update under the
+// same identity/membership guard as UpdateTunnel, so a params-only
+// patch cannot resurrect a stale enabled value (and vice versa) when
+// two PATCHes race. Nil fields keep their stored values; repeating
+// the same patch converges.
+func (s *Store) PatchTunnel(t Tunnel, engineParams *string, enabled *bool) error {
+	if engineParams != nil {
+		if err := validJSONOrEmpty(*engineParams); err != nil {
+			return fmt.Errorf("engine_params: %v", err)
+		}
+	}
+	var sets []string
+	var args []any
+	if engineParams != nil {
+		sets = append(sets, "engine_params = ?")
+		args = append(args, *engineParams)
+	}
+	if enabled != nil {
+		sets = append(sets, "enabled = ?")
+		args = append(args, boolInt(*enabled))
+	}
+	if len(sets) == 0 {
+		_, err := s.GetTunnel(t.ID)
+		return err
+	}
+	args = append(args, t.ID, t.TunnelKey, t.TopologyID, t.LocalServerID, t.RemoteServerID)
+	res, err := s.db.Exec(`UPDATE tunnels SET `+strings.Join(sets, ", ")+`
+		WHERE id=? AND tunnel_key=? AND topology_id=? AND local_server_id=? AND remote_server_id=?
+		AND local_server_id<>remote_server_id
+		AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=tunnels.topology_id AND server_id=tunnels.local_server_id)
+		AND EXISTS(SELECT 1 FROM topology_members WHERE topology_id=tunnels.topology_id AND server_id=tunnels.remote_server_id)`, args...)
 	if err != nil {
 		return wrapFK(err)
 	}
