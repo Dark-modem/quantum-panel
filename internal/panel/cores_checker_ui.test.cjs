@@ -52,6 +52,8 @@ const sandbox = {
   $: id => el(id), el,
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
   tr: (_k, fb) => fb,
+  sc9: k => ({'state.benchmark.disabled.title':'Benchmark unavailable','state.benchmark.disabled.description':'A benchmark needs at least one connected agent.','state.benchmark.empty.title':'No benchmark results yet','state.benchmark.empty.description':'Run a benchmark to compare protocols.','state.benchmark.empty.action':'Run benchmark','state.benchmark.pending.title':'Benchmark running…','state.benchmark.pending.description':'Measurement is in progress; results will appear when it finishes.','state.benchmark.loading.title':'Loading results…','state.benchmark.loading.description':'Fetching the latest benchmark results.','state.cores.disabled.title':'Install unavailable','state.cores.disabled.description':'No installable release was found for this platform.','state.cores.empty.action':'Install core','state.shared.clear_filters':'Clear filters'}[k] || k),
+  sc9State: (sec, st, act, lbl) => '<div class="ent-empty" role="status"><b>' + sec + '.' + st + '</b></div>',
   currentLang: 'en',
   BASE: '', at: p => p,
   api: async (p, b, m) => { apiCalls.push({ path: p, body: b, method: m || 'GET' }); if (!apiHandler) throw new Error('no api handler'); return apiHandler(p, b, m); },
@@ -274,7 +276,7 @@ function sourceMatchCoresListEnd() {
   assert.ok(gridHtml.includes('WaterWall') && gridHtml.includes('EasyTier') && gridHtml.includes('VortexL2') && gridHtml.includes('Naive'), 'every repo core renders in the grid');
   assert.ok(gridHtml.includes('In repo'), 'the feed-only cards carry the honest In-repo line');
   assert.ok(gridHtml.includes('v1.6.0'), 'the feed version badge renders');
-  assert.ok(gridHtml.includes('Unavailable'), 'no install without an artifact — the honest disabled action');
+  assert.ok(gridHtml.includes('Install unavailable'), 'no install without an artifact — the honest disabled action');
   // the feed-only core's drill-down opens with its catalog
   vm.runInContext('ctunPageOpen("waterwall")', sandbox);
   html = el('ctunPage').innerHTML;
