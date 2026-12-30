@@ -1425,7 +1425,7 @@
           : (s === 'down' ? '<span class="mtb-optico er">' + MTB_ICO.alerc + '</span>' : '');
         return { v: s, lbl: L('st_' + s), ico: ico };
       })) +
-      (anyF ? '<button type="button" class="mtb-fclear" data-tuclear title="' + esc(L('state.shared.clear_filters')) + '">\u00d7</button>' : '') +
+      (anyF ? '<button type="button" class="mtb-fclear" data-tuclear title="' + esc(L('state.shared.clear_filters')) + '" aria-label="' + esc(L('state.shared.clear_filters')) + '">\u00d7</button>' : '') +
       '</div></div>';
 
     var trs = pageRows.map(function (r) {
