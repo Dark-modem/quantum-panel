@@ -11,7 +11,9 @@ P2 A4 (#66), gaps A1–A4 in
 items F01/F07/F09 in
 [`frontend-fix-queue.md`](./frontend-fix-queue.md) (#75), and
 state copy in [`state-copy-fa-en.md`](./state-copy-fa-en.md)
-(#77), and D1/D2/D4/D5 verdicts in
+(#77), status vocabulary in
+[`status-badge-standard.md`](./status-badge-standard.md) (#139,
+§4/§7), and D1/D2/D4/D5 verdicts in
 [`open-design-decisions.md`](./open-design-decisions.md) (#95,
 senior-manager verdicts 2026-12-28). Where this spec and an earlier decision conflict, the
 earlier decision wins and this file is corrected. Docs only: no
@@ -29,9 +31,12 @@ there, not duplicated here.
 One list surface, top to bottom: page header (one `<h1>` 24px,
 agent count as sub-caption, primary CTA at inline-end), optional
 KPI strip, filter bar (§3), table card (§2), pager. No second
-list, card grid, or detail surface on this page; row detail, if
-any, is the edit dialog (§4) — dialog-only, no agent detail
-page or expandable row detail (D5). Shell width/padding/gaps follow
+list, card grid, or detail page on this page; agent detail opens
+in the inline-end detail drawer (D5 as amended by the DD1 verdict,
+2026-12-28), with no agent detail page, dialog-only detail, or
+expandable row detail. Frontend #1 owns both the drawer shell and
+the agent-detail connection; UI/UX owns text and acceptance; QA
+verifies. Shell width/padding/gaps follow
 P1 G5; card radius `--r-lg`; section spacing `--sp-4` multiples
 only, no off-grid values.
 
@@ -61,9 +66,14 @@ only (D1). Row height, header style and cell
 padding are §2.2 exact; minimum font-size 12px everywhere in the
 section.
 
-- Status: shared badge, dot + text label, never color alone;
-  states online/offline/pending map to `--ok`/`--er`/`--wr`
-  tokens only, no hex literals in agents CSS/JS.
+- Status: the one `.badge` component (status-badge standard
+  §3), dot + text label, never color alone. Display vocabulary
+  is fixed (§4/§7): **Online/آنلاین** (`ok`), **Offline/آفلاین**
+  (`err`), **Pending/در انتظار** (`info`), **Unknown/نامشخص**
+  (`dim`, hollow dot), **Revoked/باطل‌شده** (`err`). No other
+  status word is shown in this section; unknown backend values
+  fall back to Unknown `dim`, never the raw string. Token
+  colours only, no hex literals in agents CSS/JS.
 - Name cell: name in `<bdi>`, ellipsis truncation with `title`
   for the full value; secondary line (IP/host) 12px `--dim`,
   LTR in `<bdi dir="ltr">`.
@@ -145,14 +155,15 @@ every state except first-load loading.
 | filtered-empty | §2.2 pattern inside table card; Clear filters action | §3 above |
 | error | Per-card error in table card, Retry refetches list only; stale rows, if any, stay visible and marked stale | `state.agents.error.*`, `state.shared.retry` |
 | loading | Skeleton rows at final row height, count = page size; no layout shift when data lands | `state.agents.loading.*` (aria-live) |
-| pending | Row-level: newly created agent shows pending badge + provisioning text until first connection; other rows unaffected. Backend owns the pending→error transition; the UI sets no timeout/threshold and only renders API state (D2) | `state.agents.pending.*` |
+| pending | Row-level: newly created agent shows the **Pending/در انتظار** `info` badge + provisioning text until first connection; other rows unaffected. Backend owns the pending→error transition; the UI sets no timeout/threshold and only renders API state (D2) | `state.agents.pending.*` |
 | disabled | Row action visible disabled with visible reason; focus skips it | `state.shared.action_unavailable`, `state.agents.disabled.description` |
 
 - Acceptance: empty vs filtered-empty vs error screenshots are
   visually distinct at 1440 dark FA; skeleton-to-data swap
   moves no element by more than 0px (row height identical);
   error Retry recovers without page reload; pending row shows
-  badge + text, not a spinner alone.
+  the Pending `info` badge + text, not a spinner alone, and
+  Unknown renders `dim` (hollow dot), never `warn`.
 
 ## 6. FA RTL / EN
 
@@ -161,7 +172,9 @@ column order, filter order, pager direction and modal footer
 mirror in RTL; icons that imply direction mirror, status dots
 and logos do not. Agent names, IPs, hostnames, versions and
 enrollment values render LTR in `<bdi>` with tabular numerals.
-Dates use the active locale; relative "last seen" text is
+Dates follow Q4 explicitly: FA Jalali, EN Gregorian, always with
+explicit locale; a stored calendar preference does not override
+Q4 in the current phase. Relative "last seen" text is
 localized, the absolute value is in `title`. No string is
 hard-coded in markup — every label resolves through the #77 /
 existing i18n keys, one name per concept per language.
@@ -223,8 +236,10 @@ verdicts (2026-12-28); none remains open here:
    phase 2 (§2); revisit only after sign-off by new verdict.
 2. Sortable columns — **closed, D4(a):** fixed order
    (status, then name), no sorting (§2, §8).
-3. Agent detail surface — **closed, D5(a):** dialog-only,
-   no detail page (§1, §4).
+3. Agent detail surface — **closed, D5 as amended (DD1 option B,
+   2026-12-28):** inline-end detail drawer, no detail page and no
+   dialog-only detail (§1, §4). Frontend #1 owns the drawer shell
+   and agent connection; UI/UX owns text/acceptance; QA verifies.
 4. Pending timeout — **closed, D2(c):** Backend owns the
    pending transition; no UI threshold (§5). Any backend-side
    value is Backend's to define; none is invented here.
