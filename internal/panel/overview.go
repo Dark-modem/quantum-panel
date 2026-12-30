@@ -23,8 +23,10 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	// section errors instead of silent zero counts, so the UI can render
 	// an honest error state rather than fake empty data.
 	sectionErrors := []map[string]any{}
+	failedSections := map[string]bool{}
 	noteErr := func(section string, err error) {
 		if err != nil {
+			failedSections[section] = true
 			sectionErrors = append(sectionErrors, overviewSectionError(section, err))
 		}
 	}
@@ -47,17 +49,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	for _, s := range servers {
 		svCounts[s.Role]++
 	}
-	agCounts := map[string]int{"online": 0, "offline": 0}
-	// The counts map was initialized but never filled (phase-11 UI probe:
-	// the dashboard answered online:0/offline:0 while 3 agents were
-	// connected) — classify with the same verdict the agents list uses.
-	for _, a := range agents {
-		if uiAgentOnline(a) {
-			agCounts["online"]++
-		} else {
-			agCounts["offline"]++
-		}
-	}
+	agCounts := overviewAgentCounts(agents)
 	tpCounts := map[string]int{"total": len(topos), "enabled": 0}
 	for _, t := range topos {
 		if t.Enabled {
@@ -155,6 +147,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	}
 	cachedBlock := uiOverviewTraffic
 	cacheAge := now - uiOverviewAt
+	trafficComputedAt := uiOverviewAt
 	uiOverviewMu.Unlock()
 
 	alertsOpen := 0
@@ -165,12 +158,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	if tlsHasCert() {
 		if exp, _, err := tlsCertExpiry(); err == nil {
 			days := int(time.Until(exp).Hours() / 24)
-			state := "valid"
-			if days < 0 {
-				state = "expired"
-			} else if days < 15 {
-				state = "expiring_soon"
-			}
+			state := overviewCertState(days)
 			cert = map[string]any{
 				"expiry":    exp.Format("2006-01-02 15:04:05"),
 				"days_left": days,
@@ -197,12 +185,14 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 			"30d":            cachedBlock["30d"],
 			"per_datacenter": cachedBlock["per_datacenter"],
 		},
-		"alerts":                map[string]any{"open": alertsOpen},
+		"alerts":                overviewAlertsBlock(alertsOpen),
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
 	}
 	overviewContractFields(resp, len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
 	resp["errors"] = sectionErrors
+	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
+	resp["connections"] = overviewConnections(now)
 	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
 	writeJSON(w, resp)
 }
@@ -239,6 +229,18 @@ func overviewSectionError(section string, err error) map[string]any {
 // error state for the failed ones), otherwise "ready". Loading is the
 // client state before this response arrives; the API never fabricates
 // placeholder data for it.
+// overviewCertState classifies certificate days-left: expired
+// below 0, expiring_soon under 15 days, else valid.
+func overviewCertState(days int) string {
+	if days < 0 {
+		return "expired"
+	}
+	if days < 15 {
+		return "expiring_soon"
+	}
+	return "valid"
+}
+
 func overviewDataState(totalEntities, sectionErrorCount int) string {
 	if sectionErrorCount > 0 {
 		return "partial_error"
@@ -247,6 +249,18 @@ func overviewDataState(totalEntities, sectionErrorCount int) string {
 		return "empty"
 	}
 	return "ready"
+}
+
+// overviewTrafficWindows names the traffic window boundaries:
+// today starts at the UTC day boundary, 7d/30d are rolling spans
+// ending now. All windows end at now.
+func overviewTrafficWindows(now int64) (todayFrom, weekFrom, monthFrom int64) {
+	return now - now%86400, now - 7*86400, now - 30*86400
+}
+
+// overviewAlertsBlock is the alerts summary: open count only.
+func overviewAlertsBlock(open int) map[string]any {
+	return map[string]any{"open": open}
 }
 
 // overviewSumOrNil follows the same rule as the resources avg/max
@@ -266,6 +280,20 @@ func overviewSumOrNil(reportingAgents int, sum float64) any {
 // down, never as disabled. total-up therefore equals
 // degraded+down+disabled, so clients must not label that remainder
 // "Disabled".
+// overviewAgentCounts splits agents online/offline with the same
+// verdict the agents list uses.
+func overviewAgentCounts(agents []store.Agent) map[string]int {
+	counts := map[string]int{"online": 0, "offline": 0}
+	for _, a := range agents {
+		if uiAgentOnline(a) {
+			counts["online"]++
+		} else {
+			counts["offline"]++
+		}
+	}
+	return counts
+}
+
 func overviewTunnelCounts(tunnels []store.Tunnel, verdicts map[string]string) map[string]int {
 	counts := map[string]int{"total": len(tunnels), "up": 0, "degraded": 0, "down": 0, "disabled": 0}
 	for _, t := range tunnels {
@@ -285,4 +313,71 @@ func overviewTunnelCounts(tunnels []store.Tunnel, verdicts map[string]string) ma
 		}
 	}
 	return counts
+}
+
+// overviewSources is the dashboard spec Q1 contract: an authoritative
+// last-success timestamp per data source, so the UI can label stale
+// data honestly (D3/D12 stale style). Store sections read live in this
+// handler succeed at `now` or fail (last_success_at null, never a
+// fabricated time); host and alerts are also read live here. Traffic
+// is the one cached source, so it reports when its block was actually
+// computed and its cache age. No staleness threshold is set here —
+// the limit comes from QA evidence, not from this payload.
+func overviewSources(now int64, failed map[string]bool, trafficComputedAt int64) map[string]any {
+	live := func(section string) map[string]any {
+		if failed[section] {
+			return map[string]any{"ok": false, "last_success_at": nil}
+		}
+		return map[string]any{
+			"ok":                      true,
+			"last_success_at":         now,
+			"last_success_at_rfc3339": time.Unix(now, 0).UTC().Format(time.RFC3339),
+		}
+	}
+	age := now - trafficComputedAt
+	if age < 0 {
+		age = 0
+	}
+	return map[string]any{
+		"datacenters": live("datacenters"),
+		"servers":     live("servers"),
+		"agents":      live("agents"),
+		"topologies":  live("topologies"),
+		"tunnels":     live("tunnels"),
+		"host":        live("host"),
+		"alerts":      live("alerts"),
+		"traffic": map[string]any{
+			"ok":                  true,
+			"computed_at":         trafficComputedAt,
+			"computed_at_rfc3339": time.Unix(trafficComputedAt, 0).UTC().Format(time.RFC3339),
+			"cache_age_seconds":   age,
+		},
+	}
+}
+
+// overviewConnections is the dashboard spec Q2 contract. Definition
+// (manager-approved): established TCP (ESTABLISHED) on tunnel service
+// ports at sampling time, split Iran/foreign — never all connections
+// and never UDP sessions. No agent reports this datum yet (the agent
+// protocol carries listening ports only, and the panel host carries
+// no tunnels), so counts are null with an honest error instead of a
+// fabricated number or the online-agent count under a connections
+// label. When agent sampling lands, this block fills with the real
+// per-side counts, sampling timestamp, and included ports.
+func overviewConnections(now int64) map[string]any {
+	side := func() map[string]any {
+		return map[string]any{
+			"established_tcp": nil,
+			"included_ports":  []int{},
+			"sampled_at":      nil,
+		}
+	}
+	return map[string]any{
+		"definition": "established TCP (ESTABLISHED) on tunnel service ports at sampling time",
+		"data_state": "error",
+		"error":      "agent connection sampling not reported yet",
+		"hint":       "Counts appear once agents report established TCP on tunnel service ports; online agents are not connections.",
+		"iran":       side(),
+		"foreign":    side(),
+	}
 }
