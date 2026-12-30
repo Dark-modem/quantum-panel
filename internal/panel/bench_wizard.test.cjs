@@ -46,6 +46,8 @@ const sandbox = {
   $: id => el(id), el,
   esc,
   tr: (_k, fb) => fb,
+  sc9: k => ({'state.benchmark.disabled.title':'Benchmark unavailable','state.benchmark.disabled.description':'A benchmark needs at least one connected agent.','state.benchmark.empty.title':'No benchmark results yet','state.benchmark.empty.description':'Run a benchmark to compare protocols.','state.benchmark.empty.action':'Run benchmark','state.benchmark.pending.title':'Benchmark running…','state.benchmark.pending.description':'Measurement is in progress; results will appear when it finishes.','state.benchmark.loading.title':'Loading results…','state.benchmark.loading.description':'Fetching the latest benchmark results.','state.cores.disabled.title':'Install unavailable','state.cores.disabled.description':'No installable release was found for this platform.','state.cores.empty.action':'Install core','state.shared.clear_filters':'Clear filters'}[k] || k),
+  sc9State: (sec, st, act, lbl) => '<div class="ent-empty" role="status"><b>' + sec + '.' + st + '</b></div>',
   currentLang: 'en',
   BASE: '', at: p => p,
   api: async (p, b, m) => { apiCalls.push({ path: p, body: b, method: m || (b ? 'POST' : 'GET') }); if (!apiHandler) throw new Error('no api handler'); return apiHandler(p, b, m); },
@@ -191,7 +193,7 @@ function wireApi() {
   assert.ok(html.includes('Select cores to benchmark'), 'step 4 names itself');
   assert.ok(body4.includes('gre') && !body4.includes('east-only') && !body4.includes('west-only') && !body4.includes('out-of-scope-fixture'), 'only actual shared methods');
   assert.ok(!body4.includes('data-bw-core="frp"') && !body4.includes('Recommended'), 'only CTunnel is offered');
-  assert.ok(body4.includes('Active measurement unavailable') && el('bwNext').disabled, 'absent capability is explicit');
+  assert.ok(body4.includes('Benchmark unavailable') && el('bwNext').disabled, 'absent capability is explicit');
   vm.runInContext(`bwPickCore('ctunnel'); bwPickCore('frp');`, sandbox);
   await vm.runInContext('bwStart()', sandbox);
   assert.ok(!apiCalls.some(c => c.path.endsWith('/pair-run')), 'missing capability cannot be clicked around');
