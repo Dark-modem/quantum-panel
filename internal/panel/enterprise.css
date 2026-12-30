@@ -3423,3 +3423,4 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 .ent-drawer-b .tunnel-card{margin-bottom:var(--sp-3)}
 [data-tu-pending]{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
 [data-tu-disabled-reason]{display:block;font-size:12px}
+.ent-drawer-b .dcard-title svg{width:20px;height:20px;flex:none}
