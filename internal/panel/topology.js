@@ -992,7 +992,7 @@ function renderTopoMembers(topo) {
   const sideBlock = (side, lbl) => {
     const list = members(side);
     return '<div class="topo-mem-side"><div class="topo-mem-side-h"><b>' + esc(lbl) + '</b>' +
-      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mem-add="' + side + '">+ ' + esc(tr('', 'Add agent')) + '</button></div>' +
+      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mem-add="' + side + '">+ ' + esc(sc9('state.shared.add_agent')) + '</button></div>' +
       (list.length ? list.map(a => memRow(a, side)).join('') : '<div class="u-hint-12">' + esc(tr('', 'No agents on this side yet')) + '</div>') + '</div>';
   };
   card.innerHTML = '<div class="tc-header u-flex-wrap-gap8"><p class="tc-title" data-i18n="topo_members_t">' + esc(tr('', 'Agents on this topology')) + '</p></div>' +
@@ -1055,7 +1055,7 @@ function topoMemWizRender() {
   const steps = topoMemWizSteps();
   const n = steps.length, step = topoMemWiz.step;
   $('topoMemWizRing').innerHTML = topoCreateRing(step, n);
-  $('topoMemWizTitle').textContent = tr('', 'Add agent') + ' \u2014 ' + tr('', topoMemWiz.topoName);
+  $('topoMemWizTitle').textContent = sc9('state.shared.add_agent') + ' \u2014 ' + tr('', topoMemWiz.topoName);
   const back = ov.querySelector('[data-mem-wiz-back]');
   back.hidden = step === 1;
   const next = document.getElementById('topoMemWizNext');
@@ -1486,7 +1486,7 @@ function topologyRender() {
       </tr>`;
       }).join('')
     : searching
-      ? `<tr class="topo-list-empty"><td colspan="7"><div class="ent-empty" role="status"><b>${esc(sc9('state.shared.no_results.title'))}</b><span>${esc(sc9('state.shared.no_results.description'))}</span><span>${esc(sc9('state.shared.clear_filters'))}</span></div></td></tr>`
+      ? `<tr class="topo-list-empty"><td colspan="7"><div class="ent-empty" role="status"><b>${esc(sc9('state.shared.no_results.title'))}</b><span>${esc(sc9('state.shared.no_results.description'))}</span><button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-topo-clear-search>${esc(sc9('state.shared.clear_filters'))}</button></div></td></tr>`
       : topologyLoading && !topologyLoadedOnce
         ? `<tr class="topo-list-empty topo-list-skel"><td colspan="7"><div role="status" aria-label="${esc(sc9('state.topologies.loading.title') + ' — ' + sc9('state.topologies.loading.description'))}">${skel(2)}</div></td></tr>`
         // a list that could not be read, or one that is empty while the
@@ -1503,6 +1503,8 @@ function topologyRender() {
   // One clear action in the empty state: the same wizard the header button opens.
   const emptyNew = document.querySelector('[data-topo-new]');
   if (emptyNew) emptyNew.onclick = topologyCreate;
+  const clearSearch = document.querySelector('[data-topo-clear-search]');
+  if (clearSearch) clearSearch.onclick = () => { topologySearchQuery = ''; const si = $('topologySearch'); if (si) si.value = ''; topoPage = 1; topologyRender(); };
   const assigned = new Set(topologyData.topologies.flatMap(t => t.tunnel_ids || []));
   if (!topo) return;
   // an id the inventory does not hold is UNVERIFIED: no state is invented for it
