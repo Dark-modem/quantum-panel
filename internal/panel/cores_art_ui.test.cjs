@@ -48,6 +48,7 @@ const sandbox = {
   $: id => el(id), el,
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
   tr: (_k, fb) => fb,
+  sc9: k => ({'state.shared.retry':'Retry'})[k] || k,
   currentLang: 'en',
   BASE: '', at: p => p,
   api: async () => { throw new Error('api() is not used on the artifact paths'); },
