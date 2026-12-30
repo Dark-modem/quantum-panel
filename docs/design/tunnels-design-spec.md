@@ -86,9 +86,12 @@ minimum font-size 12px everywhere in the section. Pending,
 zero and missing cells stay distinct: skeleton bar / `0` / dim
 `—` (`.mtb-pending` opacity pattern deleted, P1 U3).
 
-- Sort: Name, Weight, Traffic 7d, Traffic 30d sortable with
-  `aria-sort` on the active header; default order is the API
-  order, unchanged by filtering.
+- Order: fixed API order, unchanged by filtering. No column
+  sorting in the current phase — in tunnels or any of the six
+  sections (manager sorting verdict, 2026-12-29; table and
+  toolbar standards carry no exception, `i-sort` is not used).
+  Frontend does not implement sorting from this spec; a future
+  review needs real-need evidence and a fresh verdict.
 - Acceptance: grep `mtb-tun-tbl` = 0, `mtb-act` = 0,
   `mtb-pending` = 0; computed badge font-size ≥12px; FA and EN
   populated screenshots show the nine columns in order with
@@ -287,7 +290,8 @@ distinct:
 ## 8. Accessibility
 
 - Table semantics: real `<table>` with `<th scope="col">`,
-  `aria-sort` on the sorted header, caption or `aria-label`
+  no `aria-sort` (no sorting in the current phase), caption or
+  `aria-label`
   naming the list; stacked mode keeps the same DOM semantics.
 - Every icon action has an accessible name in the active
   language including the tunnel name (e.g. "Delete tunnel
