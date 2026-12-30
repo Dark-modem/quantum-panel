@@ -10099,7 +10099,7 @@ async function bwRenderCoreStep() {
   bwState.methods = methods;
   bwState.picked = methods.length ? bwState.picked.filter(e => e === 'ctunnel') : [];
   const available = bwState.activeSupported === true;
-  const notice = available ? tr('', 'Only methods reported by both installed CTunnel versions are eligible.') : tr('', 'Active measurement unavailable: both endpoints must support opted-in probes and cleanup receipts.');
+  const notice = available ? tr('', 'Only methods reported by both installed CTunnel versions are eligible.') : sc9('state.benchmark.disabled.title') + ' — ' + sc9('state.benchmark.disabled.description');
   body.innerHTML = '<p class="pbw-hint" role="status">' + esc(notice) + '</p>' + (methods.length
     ? '<button type="button" class="pbw-card pbw-core" data-bw-core="ctunnel" aria-pressed="' + bwState.picked.includes('ctunnel') + '"' + (available ? '' : ' disabled') + '><b>CTunnel</b><span class="pbw-card-sub">' + methods.map(esc).join(' · ') + '</span></button>'
     : '<p>' + esc(tr('', 'No shared installed CTunnel methods were reported.')) + '</p>');
