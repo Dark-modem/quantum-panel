@@ -10223,11 +10223,12 @@ function bwRenderRun() {
   const v = g.view || {}, resources = v.resources || [], peers = v.peers || [];
   const cleanupLine = v.cleanup_confirmed === true ? esc(tr('', 'Both endpoints confirmed cleanup.')) : ((pairRows.length || resources.length || g.running) ? esc(tr('', 'Cleanup unverified — waiting for both endpoints.')) : '');
   const receipts = resources.map(r => '<p class="qs-hint">' + esc(r.method) + ': ' + (r.cleanup || []).map((c,i) => esc(peers[i] || '—') + ' · ' + esc(tr('',c))).join(' / ') + '</p>').join('');
-  const cell = x => '<td>' + (x == null ? '—' : esc(String(x))) + '</td>';
+  const benchHeads = ['Method','Status','Source','Loss','Jitter','RTT','Goodput','Rank','Note'];
+  const cell = (x, i) => '<td data-label="' + esc(tr('', benchHeads[i])) + '">' + (x == null ? '—' : esc(String(x))) + '</td>';
   const num = (x, unit) => typeof x === 'number' ? x.toFixed(2) + unit : null;
-  const pairTable = pairRows.length ? '<h3>' + esc(tr('', 'Core benchmarks')) + '</h3><div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Core benchmarks')) + '" tabindex="0"><table class="ent-tbl bench-results"><thead><tr>' + ['Method','Status','Source','Loss','Jitter','RTT','Goodput','Rank','Note'].map(k => '<th>' + esc(tr('',k)) + '</th>').join('') + '</tr></thead><tbody>' + pairRows.map(r => {
+  const pairTable = pairRows.length ? '<h3>' + esc(tr('', 'Core benchmarks')) + '</h3><div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Core benchmarks')) + '" tabindex="0"><table class="ent-tbl bench-results ent-stack"><thead><tr>' + benchHeads.map(k => '<th>' + esc(tr('',k)) + '</th>').join('') + '</tr></thead><tbody>' + pairRows.map(r => {
     const measured = !v.legacy && r.status === 'ok';
-    return '<tr>' + [r.method || r.engine, bwRunStatus(r.status)[1], r.source, measured ? num(r.loss_pct,'%') : null, measured ? num(r.jitter_ms,' ms') : null, measured ? num(r.rtt_ms,' ms') : null, measured && typeof r.goodput_bytes_s === 'number' ? fmtSpeedRate(r.goodput_bytes_s) : null, measured ? r.rank : null, r.note].map(cell).join('') + '</tr>';
+    return '<tr>' + [r.method || r.engine, bwRunStatus(r.status)[1], r.source, measured ? num(r.loss_pct,'%') : null, measured ? num(r.jitter_ms,' ms') : null, measured ? num(r.rtt_ms,' ms') : null, measured && typeof r.goodput_bytes_s === 'number' ? fmtSpeedRate(r.goodput_bytes_s) : null, measured ? r.rank : null, r.note].map((x, i) => cell(x, i)).join('') + '</tr>';
   }).join('') + '</tbody></table></div>' : '';
   host.innerHTML =
     '<div class="pbw-stepper-wrap">' + bwStepperHTML() + '</div>' +
@@ -10493,7 +10494,7 @@ function ctbRenderRun() {
     '<span class="badge ' + (view.rows.length ? 'ok' : 'dim') + '"><span class="dot"></span>' + esc(tr('', '{n} method rows').replace('{n}', String(view.rows.length))) + '</span></div>' +
     errBox + feedErr + runBanner +
     (view.rows.length
-      ? '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Method history')) + '" tabindex="0"><table class="ent-tbl bench-results"><thead><tr>' +
+      ? '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Method history')) + '" tabindex="0"><table class="ent-tbl bench-results ent-stack"><thead><tr>' +
         '<th>' + esc(tr('', 'Method')) + '</th><th>' + esc(tr('', 'Layer')) + '</th><th>' + esc(tr('', 'Transport')) + '</th><th>' + esc(tr('', 'IP')) + '</th>' +
         '<th>' + esc(tr('', 'Reachability')) + '</th><th>' + esc(tr('', 'Latency')) + '</th><th>' + esc(tr('', 'Throughput')) + '</th>' +
         '<th>' + esc(tr('', 'PMTU')) + '</th><th>' + esc(tr('', 'Score')) + '</th><th>' + esc(tr('', 'Error')) + '</th>' +
