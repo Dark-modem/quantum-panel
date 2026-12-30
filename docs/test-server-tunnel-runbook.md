@@ -144,8 +144,8 @@ Run in order. A failed or stopped scenario blocks later scenarios until the mana
 
 - Blocked unless the permission explicitly allows it with throwaway material. Owner: senior manager. Real signing material is never used or altered.
 - Once allowed: apply the throwaway wrong-checksum configuration in an isolated test entry; attempt bring-up once; capture the error.
-- Expected log: clean `error` state, no tunnel `up`, error text scrubbed and containing no secret material.
-- Pass: clean error as above. Stop immediately: tunnel reaches `up`, or any secret appears in errors/logs: quarantine the log, §6 stop order, report.
+- Expected log: tunnel stays `down` (or `unknown` if no entity created) with `failure_cause` recorded (`error` is not a shared-vocabulary status, PR #854), no tunnel `up`, error text scrubbed and containing no secret material.
+- Pass: rejection as above, with the shared-vocabulary status and `failure_cause` recorded (TW-NETWORK-30). Stop immediately: tunnel reaches `up`, or any secret appears in errors/logs: quarantine the log, §6 stop order, report.
 - Cleanup/rollback: delete the throwaway entry; verify absence in `$TUNNEL_LIST_CMD` and configuration listing.
 
 ## 4. Immediate stop conditions (any scenario)
