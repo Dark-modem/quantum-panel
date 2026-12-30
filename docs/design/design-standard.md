@@ -159,8 +159,11 @@ One table: `.ent-tbl` inside `.ent-tbl-wrap`
 (`role="region"`, `aria-label`, `tabindex="0"`).
 
 - Header: `--fs-caption`, `--mu`, sentence case, **text only** (no icon
-  per column). Sortable headers use the existing `data-sort`/`aria-sort`
-  pattern with visible direction.
+  per column). No sortable headers in any of the six sections in
+  the current phase (manager sorting verdict, 2026-12-29): no
+  `data-sort`/`aria-sort` sorting pattern, fixed section order
+  only; a future review needs real-need evidence and a fresh
+  verdict.
 - Cells: `--fs-body`, row padding `--ent-tbl-py/--ent-tbl-px`
   (8/12px; compact density 4px vertical). Numeric columns use `.num`:
   end-aligned in LTR, mirrored correctly in RTL, tabular numerals.
