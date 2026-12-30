@@ -30,3 +30,24 @@ test('every L()/Lf() literal key exists in TXT (no raw-key leak)', () => {
   const missing = [...used].filter(k => !defined.has(k));
   assert.deepEqual(missing, []);
 });
+
+test('SC9 surfaces wire all 52 own keys (52/69; dashboard/agents are Frontend #1)', () => {
+  const surfaces = ['meshtabs.js', 'app.js', 'topology.js']
+    .map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+  const rows = [...doc.matchAll(/`(state\.(?:shared|topologies|tunnels|cores|benchmark)\.[^`]+)` \|/g)];
+  const own = [...new Set(rows.map(r => r[1]))];
+  assert.equal(own.length, 52);
+  // dynamic constructions: entError/skel section+state, sc9State, stateError section
+  const dynamic = new Set([
+    ...['title', 'description'].flatMap(p => [
+      'state.tunnels.error.' + p, 'state.tunnels.loading.' + p,
+      'state.benchmark.error.' + p, 'state.benchmark.empty.' + p,
+      'state.benchmark.pending.' + p, 'state.cores.empty.' + p,
+    ]),
+  ]);
+  const missing = own.filter(k => !surfaces.includes("'" + k + "'") && !dynamic.has(k));
+  assert.deepEqual(missing, []);
+  assert.ok(surfaces.includes('window.sc9Text = L'), 'single registry accessor exposed');
+  assert.ok(!/state\.(dashboard|agents)\./.test(surfaces.replace(/"state\.[^"]+": \[/g, '')),
+    'dashboard/agents keys stay Frontend #1, not wired here');
+});
