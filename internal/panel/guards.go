@@ -363,6 +363,12 @@ func auditSummary(action string, d map[string]any) string {
 		return fmt.Sprintf("forward #%s deleted", str("id"))
 	case "mesh.agent.link":
 		return fmt.Sprintf("agent %s linked to server #%s", str("agent"), str("server_id"))
+	case "mesh.agent.rename":
+		return fmt.Sprintf("agent %s renamed to %s", str("agent"), str("name"))
+	case "mesh.agent.engine_enable":
+		return fmt.Sprintf("engine %s enabled on agent %s", str("engine"), str("agent"))
+	case "mesh.agent.engine_disable":
+		return fmt.Sprintf("engine %s disabled on agent %s", str("engine"), str("agent"))
 	case "mesh.agent.public_ip":
 		return fmt.Sprintf("agent %s public IP override set to %s", str("agent"), str("public_ip"))
 	case "mesh.agent.engine_catalog":

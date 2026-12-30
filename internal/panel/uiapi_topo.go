@@ -419,6 +419,8 @@ func handleUITunnelWeight(w http.ResponseWriter, r *http.Request) {
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "weight"}, err.Error())
 		return
 	}
+	meshAudit(meshActor(r), "mesh.weight.set",
+		fmt.Sprintf(`{"topology_id":%d,"tunnel_id":%d,"weight":%d}`, topo.ID, t.ID, weight))
 	pcts := h.uiResolvedPercents(topo.ID, mustListTunnels(h.Store, topo.ID), uiVerdictsFn())
 	writeJSON(w, map[string]any{
 		"status": "ok", "tunnel": key, "weight": weight,
