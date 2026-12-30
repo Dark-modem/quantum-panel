@@ -297,14 +297,20 @@ One row (wrapping to the §3.6 mobile form), in DOM order:
 - Trigger: filtered set empty **and** unfiltered set non-empty. Distinct
   from true empty, loading, and error (#77 states; cores four-state split
   is the model).
-- Copy follows #77: title names the miss, action clears. Existing strings
-  are kept where they exist — agents `agNoMatch`, tunnels `tuNoMatch`,
-  cores "No engines match your search.", ctunnel "No methods match your
-  search." — and topologies gains the equivalent ("No topologies match
-  the search/filters" / «توپولوژی‌ای مطابق جستوجو/فیلتر نیست») instead of
-  falling through to its empty copy. New i18n keys follow the #77 scheme:
-  `state.<section>.nomatch.title` + shared
-  `state.shared.clear_filters` («پاک‌کردن فیلترها» / "Clear filters").
+- Copy follows SC9 (manager verdicts 2026-12-28 and 2026-12-29;
+  recorded in #272): one copy system only, **69 `state.*` keys**
+  (62 #77 + 7 approved shared) are the sole source, and no parallel
+  or synonym key is created. The no-result state uses the approved
+  `state.shared.no_results.title` («نتیجه‌ای پیدا نشد» /
+  "No results found"), `state.shared.no_results.description`
+  («جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید.» /
+  "Try a different search or clear the filters to see more.") and
+  the clear action `state.shared.clear_filters`
+  («پاک‌کردن فیلترها» / "Clear filters"). Existing dictionary
+  strings (`agNoMatch`, `tuNoMatch`, cores/ctunnel no-match strings)
+  are interim only and retire onto these keys during migration.
+  Implementation is 0/69 wired; no hardcoded substitute ships and
+  no pass until real wiring + QA verification.
 - Anatomy: `role="status"` region in place of the rows (ctunnel pattern,
   `app.js:13989`), title + clear button (§3.2). The table header may stay
   (agents/tunnels pattern) or the region replaces the grid (cores
@@ -342,6 +348,35 @@ One row (wrapping to the §3.6 mobile form), in DOM order:
   sorting.
 - Also out of scope: saved views, filter presets, advanced/query syntax,
   server-side search (§3.3), multi-select filters.
+
+### 3.8 Agent detail drawer filters (DD1 disposition)
+
+Manager verdict 2026-12-29: a separate submatrix is recorded only
+because the agent detail drawer truly contains filterable sets — the
+engine cards and tunnels relations table, each filtered by state chips
+in merged code (`meshtabs.js:2713`–`2714`, `:3150`–`3164`,
+`:3212`–`3222`). It contains no text-searchable set, so no search box
+is invented for the drawer and the search-input check is excluded with
+that reason in the re-audit. The separate submatrix (#266 §3.1) has
+denominator **7**, tally **0 pass / 5 partial / 2 fail of 7**, and is
+never summed with the main six-section **48** or the migration
+denominator **6**; no combined total is announced.
+
+Contract for both chip groups: labelled `role="group"` per facet,
+`aria-pressed` on every chip (selected state never colour/class only),
+one labelled clear action from `state.shared.clear_filters`, a
+filtered-of-total `aria-live="polite"` count per set, the approved
+`state.shared.no_results.*` copy with `role="status"` and the same clear
+action when a filter empties a non-empty set, focus restored to the
+activated chip after re-render, and 32px / 44px-touch targets with the
+chip row scrolling only within itself at ≤640px. All text comes only
+from the SC9 single copy registry (69 `state.*` keys, implementation
+0/69 wired); existing `L()` labels are interim and no parallel or
+synonym text is created. Sorting is not added in this phase: both sets
+keep fixed order with no sort control and no `aria-sort`. Agents may
+not pass until all seven checks pass with merged Frontend #1
+implementation, QA verification and the real defined agent detail
+drawer screenshot (screenshots 0/109, no sign-off).
 
 ## 4. Six-section mapping
 

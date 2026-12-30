@@ -159,3 +159,48 @@ func TestCoresEmptyStateWireShape(t *testing.T) {
 		t.Fatalf("empty-state payload keys drifted: %v", out)
 	}
 }
+
+// Wire: the cores error state (feed failure) is the exact complement of
+// the empty state: contract pair, cores [], the standard error envelope
+// (error/error_code/hint), and none of the success-only checked_at /
+// staleness fields — a failed fetch must not date the data, and no
+// unexpected key may drift in.
+func TestCoresErrorStateWireShape(t *testing.T) {
+	swapCoresSeams(t, nil, errors.New("github api: 403"), nil)
+	code, out := coresAvailable(t, "")
+	if code != 200 {
+		t.Fatalf("status %d: %v", code, out)
+	}
+	if out["contract_version"] != float64(1) || out["data_state"] != "error" {
+		t.Fatalf("contract = %v/%v (%v)", out["contract_version"], out["data_state"], out)
+	}
+	if cores, ok := out["cores"].([]any); !ok || len(cores) != 0 {
+		t.Fatalf("cores must be [], got %v", out["cores"])
+	}
+	if msg, _ := out["error"].(string); msg != "github api: 403" {
+		t.Fatalf("error = %v, want the feed failure verbatim", out["error"])
+	}
+	if out["error_code"] != "E-UPDATE-01" {
+		t.Fatalf("error_code = %v, want E-UPDATE-01", out["error_code"])
+	}
+	if hint, _ := out["hint"].(string); hint == "" {
+		t.Fatalf("hint missing: %v", out)
+	}
+	for _, k := range []string{"checked_at", "checked_age_seconds", "checked_stale", "stale_after_seconds"} {
+		if _, has := out[k]; has {
+			t.Fatalf("%s must stay absent on feed failure: %v", k, out)
+		}
+	}
+	wantKeys := map[string]bool{
+		"contract_version": true, "cores": true, "data_state": true,
+		"error": true, "error_code": true, "hint": true,
+	}
+	for k := range out {
+		if !wantKeys[k] {
+			t.Fatalf("unexpected key %q in error-state payload: %v", k, out)
+		}
+	}
+	if len(out) != len(wantKeys) {
+		t.Fatalf("error-state payload keys drifted: %v", out)
+	}
+}
