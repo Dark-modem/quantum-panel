@@ -1,3 +1,5 @@
+// SC9 accessor is defined in app.js; keep an injected one, else fall back to the registry.
+var sc9 = typeof sc9 === 'function' ? sc9 : function (k) { return window.sc9Text ? window.sc9Text(k) : ''; };
 // A topology groups existing tunnels between a pair of servers. Only an empty
 // grouping can be deleted; tunnels and engines are never removed automatically.
 let topologyData = { topologies: [], tunnels: [] };
