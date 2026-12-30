@@ -3419,3 +3419,7 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 .ent-drawer-b{flex:1;overflow:auto;padding:var(--sp-4)}
 .ent-drawer-f{border-top:1px solid var(--ln);display:flex;gap:var(--sp-3);justify-content:flex-end}
 @media (max-width:640px){.ent-drawer{width:100vw}}
+.ent-drawer-h{justify-content:space-between}
+.ent-drawer-b .tunnel-card{margin-bottom:var(--sp-3)}
+[data-tu-pending]{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
+[data-tu-disabled-reason]{display:block;font-size:12px}
