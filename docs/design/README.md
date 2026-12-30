@@ -1,5 +1,38 @@
 # Design docs index
 
+> **TW-UIUX-05 visual recount (2026-12-30, UI/UX Lead, UI/UX):**
+> Fresh merged `dev` `16b5fcd`; denominator **59** from merged
+> `docs/design/visual-review-delta-4.md` (#269) recounted at
+> **7 pass / 41 partial / 11 fail** — no criterion moved. Official
+> screenshots remain incomplete: taken=73, failed=9, blocked=15,
+> loading missing=12 of 109 (run 52657351164 completed/failure);
+> rerun 52675226694 also completed/failure (agents/tunnels
+> error-extra), so screenshot-set criteria stay fail and **no visual
+> sign-off** is claimed. Fresh code still shows both P0s
+> (`entConfirm` danger focus `app.js:260`; shadowed `setBtnLoading`
+> `app.js:117` vs `app.js:1542`), `.mtb-modal` (`meshtabs.js:529`),
+> 0 `data-label` in `meshtabs.js`, legacy `#tunnelsListCard`
+> (`index.html:1770`), graph overflow (`enterprise.css:1381`,
+> `topology.js:905`), benchmark 620px (`enterprise.css:480`) and
+> 0 UI refs to `data_state`/`unmeasured`.
+>
+> | Fail | Owner | Priority |
+> |---|---|---|
+> | 3.6.1 dashboard screenshot set | DevOps/QA execution; UI/UX acceptance | P0 |
+> | 4.6.1 five-section screenshot set | DevOps/QA execution; Frontend #1 blocked shots; UI/UX acceptance | P0 |
+> | 4.1.3 agents single modal + validation | Frontend #1 shared modal; Frontend #2 agents adoption | P0 |
+> | 4.3.2 tunnels single modal/form | Frontend #1 shared modal; Frontend #2 tunnels adoption | P0 |
+> | 4.5.3 benchmark four-state results | Backend semantics; Frontend #1/#2 rendering; QA verify | P0 |
+> | 4.1.2 agents filter bar + pager | Frontend #2 adoption; Frontend #1 shared shell | P1 |
+> | 4.1.6 agents stacked data-label | Frontend #2 adoption | P1 |
+> | 4.2.2 topologies graph contract | Frontend #1/#2; QA verify | P1 |
+> | 4.3.1 tunnels table + badge ≥12px | Frontend #2 adoption; Frontend #1 shared table | P1 |
+> | 4.3.6 tunnels stacked, single surface | Frontend #2 adoption | P1 |
+> | 4.5.6 benchmark stacked ≤640 | Frontend #1/#2; QA verify | P1 |
+>
+> This index still merges last after fresh recount, full green CI and
+> QA/manager verdict; green CI alone is not merge-ready.
+
 > **TW-UIUX-04 exact 109 report (2026-12-30, UI/UX Lead, UI/UX):**
 > DevOps runner https://github.com/Dark-modem/quantum-panel/actions/runs/52657351164
 > completed/failure with **taken=73, failed=9, blocked=15, loading
