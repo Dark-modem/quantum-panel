@@ -2,7 +2,7 @@
 
 - Author: Quantum Network Lab, network testing / lab.
 - Status: preparation document. **No simulation and no server test was executed.** Every scenario remains `not_executed`.
-- Builds on: `docs/local-simulation-preparation.md`, `docs/outage-packet-loss-scenarios.md`, `docs/scenario-thresholds-result-template.md` (PR #137).
+- Builds on: `docs/local-simulation-preparation.md`, `docs/outage-packet-loss-scenarios.md`, `docs/scenario-thresholds-and-result-template.md` (PR #137).
 - Execution requires separate manager permission. Nothing in this document is run by merging it.
 
 ## 1. Script set to prepare
@@ -36,7 +36,7 @@ Approved defaults: impairment steps and degraded/down thresholds from the thresh
 
 ## 4. Result template
 
-Use the result record template in `docs/scenario-thresholds-result-template.md`. One record per scenario run, with `status` of `not_executed`, `executed`, or `partial`, a reason for anything not executed, full metric set with null for unmeasured values, status sequence with `observed_at` and `failure_cause`, pinned versions, and scrubbed notes.
+Use the result record template in `docs/scenario-thresholds-and-result-template.md`. One record per scenario run, with `status` of `not_executed`, `executed`, or `partial`, a reason for anything not executed, full metric set with null for unmeasured values, status sequence with `observed_at` and `failure_cause`, pinned versions, and scrubbed notes.
 
 ## 5. Readiness checklist
 
