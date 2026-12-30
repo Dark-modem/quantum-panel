@@ -126,7 +126,7 @@ function setFieldError(input, msg) {
 }
 // Retry / action buttons re-run the loader that rendered them.
 const STATE_ACTIONS = {
-  benchmark: () => loadBenchWizard(), logs: () => loadLogs(),
+  benchmark: () => loadBenchWizard(), benchwiz: () => loadBenchWizard(), logs: () => loadLogs(),
   errors: () => loadErrors(), status: () => refresh(), rslogs: () => refreshRightSidebarLogs(),
   setup: () => goTab('setup'),
   ctbagents: () => { ctbAgents = null; ctbAgentsErr = null; loadCtunBoard(); },
