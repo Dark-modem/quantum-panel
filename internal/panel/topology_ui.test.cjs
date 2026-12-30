@@ -19,7 +19,7 @@ const sandbox={
  // addEventListener/querySelector keep the document-level wiring in topology.js (menus, Escape) loadable
  assert, console, Set, document:{activeElement:null,querySelectorAll(){return []},querySelector(){return null},addEventListener(){}},
  window:{_lastLocal:{role:'iran (matrix hub)',local_pub:'185.226.119.74'}},
- $:el, el, tr:(_k,fb)=>fb, esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
+ $:el, el, tr:(_k,fb)=>fb, sc9:k=>({'state.topologies.empty.title':'No topologies yet','state.topologies.empty.description':'The connection map will be built here once agents are added.','state.shared.add_agent':'Add agent','state.shared.no_results.title':'No results found','state.shared.no_results.description':'Try a different search or clear the filters to see more.','state.shared.clear_filters':'Clear filters','state.topologies.loading.title':'Loading topology…','state.topologies.loading.description':'Fetching nodes and links.','state.topologies.error.title':'Could not load the topology','state.topologies.error.description':'The connection map could not be loaded.','state.shared.partial.title':'Some data could not be loaded','state.shared.partial.description':"What's shown may be incomplete or out of date.",'state.shared.retry':'Retry','state.topologies.pending.title':'Probing links…','state.topologies.pending.description':'Link status is being measured; results will update shortly.','state.topologies.disabled.title':'Map controls disabled','state.topologies.disabled.description':'Zoom and pan are unavailable until there is a node.'}[k]||k), esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
  _tunnelDetail:null, applyTunnelDetail(){},renderTunnelsList(){},toastErr(){},toastOk(){},toastWarn(){},goTab(){},setRole(){},openTunnelDetail(){},
  skel:n=>{let s='';for(let i=0;i<(n||3);i++)s+='<div class="ent-skel u-h-14"></div>';return '<div class="u-grid u-gap-8">'+s+'</div>';},
  api:async(path,body,method)=>{calls.push({path,body,method});if(path==='/api/topologies'&&!body)return {topologies:[],tunnels:[]};return {topology:{id:'new'}};},
@@ -129,7 +129,7 @@ assert.ok($('topologyGraph').innerHTML.includes('data-topology-cable="matrix"'))
 assert.ok($('topologyBoundList').innerHTML.includes('data-topo-view-tunnel="matrix"'));
 assert.equal($('topologyUnassignedCard'),null);assert.equal($('topologyUnassigned'),null);
 topologySearchQuery='zzz-nomatch';topologyRender();
-assert.ok($('topologiesList').innerHTML.includes('No topology matches your search.'),'search miss explains itself');
+assert.ok($('topologiesList').innerHTML.includes('No results found'),'search miss explains itself');
 assert.ok(!$('topologiesList').innerHTML.includes('topo-list-row'),'search miss renders no topology row');
 topologySearchQuery=String(topo.local_ip);topologyRender();
 assert.ok($('topologiesList').innerHTML.includes('data-topo-id="'+esc(topo.id)+'"'),'search matches the server IP');
@@ -139,20 +139,20 @@ topologySearchQuery='';
 // the list/grid view toggle retired with the mockup rebuild — the list is the only view now
 topologyData={topologies:[topo],tunnels:one};
 // First-load skeleton: while the first fetch is in flight the list shows
-// skeleton rows and never the "Build your first topology" empty state.
+// skeleton rows and never the "No topologies yet" empty state.
 assert.equal(topologyLoadedOnce,false,'no load has finished yet');
 topologyLoading=true;topologyData={topologies:[],tunnels:[]};topologyRender();
 let loadingHTML=$('topologiesList').innerHTML;
 assert.ok(loadingHTML.includes('ent-skel'),'first load renders skeleton bars');
 assert.ok(loadingHTML.includes('topo-list-skel'),'skeleton row keeps the empty-row slot');
-assert.ok(!loadingHTML.includes('Build your first topology'),'empty state must not flash during the first load');
+assert.ok(!loadingHTML.includes('No topologies yet'),'empty state must not flash during the first load');
 topologyLoading=false;topologyLoadedOnce=true;topologyRender();
-assert.ok($('topologiesList').innerHTML.includes('Build your first topology'),'finished first load with zero topologies shows the empty state');
+assert.ok($('topologiesList').innerHTML.includes('No topologies yet'),'finished first load with zero topologies shows the empty state');
 topologyLoading=false;topologyLoadedOnce=true;topologyData={topologies:[topo],tunnels:one};topologyRender();
 assert.ok($('topologiesList').innerHTML.includes('topo-list-row'),'finished first load with data renders rows');
 assert.ok(!$('topologiesList').innerHTML.includes('ent-skel'),'no skeleton once data is on screen');
 topologySearchQuery='zzz-nomatch';topologyRender();
-assert.ok($('topologiesList').innerHTML.includes('No topology matches your search.'),'search miss after load still explains itself');
+assert.ok($('topologiesList').innerHTML.includes('No results found'),'search miss after load still explains itself');
 topologySearchQuery='';
 topologyData={topologies:[topo],tunnels:one};
 `,sandbox);
@@ -170,10 +170,10 @@ assert.ok(/\.topo-flag-svg\s*\{[^}]*width\s*:\s*20px[^}]*height\s*:\s*14px/.test
  const pending=vm.runInContext('topologyReload()',sandbox);
  let duringLoad=el("topologiesList").innerHTML;
  assert.ok(duringLoad.includes('ent-skel'),'topologyReload paints the skeleton synchronously on the first load');
- assert.ok(!duringLoad.includes('Build your first topology'),'empty state never flashes while the first fetch is in flight');
+ assert.ok(!duringLoad.includes('No topologies yet'),'empty state never flashes while the first fetch is in flight');
  await pending;
  assert.equal(vm.runInContext('topologyLoadedOnce',sandbox),true,'first response marks the load complete');
- assert.ok(el('topologiesList').innerHTML.includes('Build your first topology'),'zero topologies after the first load shows the empty state');
+ assert.ok(el('topologiesList').innerHTML.includes('No topologies yet'),'zero topologies after the first load shows the empty state');
  sandbox.api=async(p,b,m)=>{calls.push({path:p,body:b,method:m});if(p==='/api/topologies'&&!b)throw new Error('boom');return {};};
  calls=[];await vm.runInContext('topologyReload()',sandbox);
  assert.equal(vm.runInContext('topologyLoadedOnce',sandbox),true,'a failed first load also completes the gate');
