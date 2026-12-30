@@ -2075,12 +2075,12 @@
       <!-- ==================== CORES TAB ==================== -->
       <section id="tab-cores" role="tabpanel" hidden>
         <div id="coresList">
-        <div class="ent-card eng-headcard">
+        <div class="ent-card eng-headcard" role="region" aria-labelledby="coresTitle">
           <div class="eng-head">
             <span class="eng-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)"/></svg></span>
-            <p class="tc-title card-title" data-i18n="eng_title">Cores</p>
+            <p class="tc-title card-title" id="coresTitle" data-i18n="eng_title">Cores</p>
           </div>
-          <div class="eng-tools">
+          <div class="eng-tools ent-filter-bar">
             <div class="eng-search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
               <input id="engSearch" class="quantum-input" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
@@ -2088,13 +2088,13 @@
             <div class="mtb-eng-filters" id="engFilters"></div>
           </div>
         </div>
-        <div class="ent-card eng-gridcard" id="engList"></div>
-        <div class="ent-card eng-artcard" id="engArtCard">
+        <div class="ent-card eng-gridcard" id="engList" role="region" aria-labelledby="coresTitle"></div>
+        <div class="ent-card eng-artcard" id="engArtCard" role="region" aria-labelledby="engArtTitle">
           <div class="eng-art-head">
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title card-title" data-i18n="eng_art_title">Artifact store</p>
+                <p class="tc-title card-title" id="engArtTitle" data-i18n="eng_art_title">Artifact store</p>
                 <p class="ent-help eng-art-sub" data-i18n="eng_art_sub">Signed core binaries the agents install — fetch from the quantum-cores repo or upload manually.</p>
               </div>
             </div>
@@ -2107,12 +2107,12 @@
           <div id="engArtList"></div>
         </div>
         <!-- Overnight methods checker (ui/ux-1): per source project, methods found vs added -->
-        <div class="ent-card eng-artcard" id="chkCard">
+        <div class="ent-card eng-artcard" id="chkCard" role="region" aria-labelledby="chkTitle">
           <div class="eng-art-head">
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 15l3 3 4-5"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title card-title" data-i18n="chk_title">Methods checker</p>
+                <p class="tc-title card-title" id="chkTitle" data-i18n="chk_title">Methods checker</p>
                 <p class="ent-help eng-art-sub" data-i18n="chk_sub">Per source project: tunnel methods found upstream vs added to the cores manifests — the overnight completeness program.</p>
               </div>
             </div>
