@@ -1,17 +1,21 @@
 # Design docs index
 
-> **TW-UIUX-04 recount (2026-12-30, UI/UX Lead, UI/UX):** live `dev`
-> `16b5fcd`; 456 open PRs total at recount. Official screenshots
-> **0/109 = 94 shootable + 15 blocked, 0 taken**; item 109 is the defined
-> agent-detail-drawer shot, blocked until Frontend #1 implements DD1.
-> #822/#823/#803 merged; #271 remains open with old 108 and no evidence
-> credit. #281 onboarding disposition is recorded on its branch for QA
-> verdict. Runner still encodes 108, clicks sidebar on mobile, hardcodes
-> `/ui`, uses invalid start|stop row-spinner regex and lacks seed asserts;
-> no Docker host or installed Playwright was available to UI/UX, so no real
-> screenshot or visual sign-off is claimed. This index merges last after a
-> fresh recount, full green CI and QA/manager verdict; green CI alone is
-> not merge-ready.
+> **TW-UIUX-04 exact 109 report (2026-12-30, UI/UX Lead, UI/UX):**
+> DevOps runner https://github.com/Dark-modem/quantum-panel/actions/runs/52657351164
+> completed/failure with **taken=73, failed=9, blocked=15, loading
+> missing=12; 73+9+15+12=109**. Latest rerun
+> https://github.com/Dark-modem/quantum-panel/actions/runs/52675226694 also
+> completed/failure (agents and tunnels error-extra shards failed; loading
+> artifacts present), but no accessible aggregate count supersedes the
+> official count above. Blocked 15, owner Frontend #1: dashboard error x2
+> (G3), chart-empty + chart-error (G4); agents wizard + delete-confirm (A1),
+> agent-detail-drawer item 109 (DD1); topologies error x2 (T4),
+> graph-selected (T1); tunnels disabled-reason (U4); cores installing +
+> checker-fail (C4); benchmark results + summary (B1). Failed/missing
+> runner completion owner DevOps/QA; visual acceptance owner UI/UX only on
+> real screenshots. **No visual sign-off is claimed.** #281 onboarding and
+> this index await QA verdict; this index merges last after fresh recount,
+> full green CI and QA/manager verdict; green CI alone is not merge-ready.
 
 # Quantum Panel — Design Documents Index and Handover Map
 
