@@ -10033,7 +10033,7 @@ function bwRenderTopoCards() {
       '</button>';
   }).join('');
   body.innerHTML =
-    '<div class="pbw-cards pbw-cards-3">' + (cards || '<div class="ent-empty ent-empty-sm" role="status"><b>' + esc(tr('', 'No topologies yet')) + '</b></div>') + '</div>' +
+    '<div class="pbw-cards pbw-cards-3">' + (cards || '<div class="ent-empty ent-empty-sm" role="status"><b>' + esc(sc9('state.topologies.empty.title')) + '</b></div>') + '</div>' +
     '<p class="pbw-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>' + esc(tr('', 'Only agents belonging to the selected topology will be available in the next steps.')) + '</p>';
 }
 function bwAgentCard(m, side, picked, disabled, reason) {
@@ -13375,7 +13375,7 @@ function renderCtunPage() {
   // the repo feed answers honestly when unreachable — the page says so
   const feedErr = coresAvailErr && !methods
     ? '<div class="ctun-feederr" role="alert"><b>' + esc(tr('', 'The repo feed is unreachable')) + '</b><span>' + esc(coresAvailErr) + '</span>' +
-      '<button type="button" class="eng-act" data-ctun-feed-retry>' + esc(tr('', 'Retry')) + '</button></div>'
+      '<button type="button" class="eng-act" data-ctun-feed-retry>' + esc(sc9('state.shared.retry')) + '</button></div>'
     : '';
   const hero =
     '<div class="ctun-hero"><span class="ctun-hero-ic" aria-hidden="true">' + CTUN_ICO_LINK + '</span>' +
@@ -13732,7 +13732,7 @@ function renderArtStore() {
   if (artLoading) { list.innerHTML = artSkeleton(); return; }
   if (artError) {
     list.innerHTML = '<div class="eng-error"><b>' + esc(tr('', 'Artifact store error')) + '</b><details><summary>' + esc(tr('', 'Details')) + '</summary><pre>' + esc(artError) + '</pre></details>' +
-      '<button type="button" class="eng-act" data-art-retry>' + esc(tr('', 'Retry')) + '</button></div>';
+      '<button type="button" class="eng-act" data-art-retry>' + esc(sc9('state.shared.retry')) + '</button></div>';
     return;
   }
   const rows = artList || [];
@@ -14113,7 +14113,7 @@ function artModalRepoPane() {
   if (coresAvailErr && !rows.length) {
     feedErr.hidden = false;
     feedErr.innerHTML = '<b>' + esc(tr('', 'The repo feed is unreachable')) + '</b><span>' + esc(coresAvailErr) + '</span>' +
-      '<button type="button" class="eng-act" data-art-feed-retry>' + esc(tr('', 'Retry')) + '</button>';
+      '<button type="button" class="eng-act" data-art-feed-retry>' + esc(sc9('state.shared.retry')) + '</button>';
     sel.innerHTML = '<option value="">—</option>';
     sel.disabled = true;
     artModalVersion();
@@ -14390,12 +14390,12 @@ function renderChecker() {
       '<span class="ent-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 15.5h.01"/></svg></span>' +
       '<b>' + esc(tr('', 'Checker not live yet')) + '</b>' +
       '<span>' + esc(tr('', 'The backend has not published GET /api/overnight/checker yet — this view fills in as soon as the endpoint lands.')) + '</span>' +
-      '<button type="button" class="eng-act" data-chk-retry>' + esc(tr('', 'Retry')) + '</button></div>';
+      '<button type="button" class="eng-act" data-chk-retry>' + esc(sc9('state.shared.retry')) + '</button></div>';
     return;
   }
   if (chkErr) {
     body.innerHTML = '<div class="eng-error"><b>' + esc(tr('', 'Checker error')) + '</b><details><summary>' + esc(tr('', 'Details')) + '</summary><pre>' + esc(chkErr.msg) + '</pre></details>' +
-      '<button type="button" class="eng-act" data-chk-retry>' + esc(tr('', 'Retry')) + '</button></div>';
+      '<button type="button" class="eng-act" data-chk-retry>' + esc(sc9('state.shared.retry')) + '</button></div>';
     return;
   }
   if (!chkData) return;
