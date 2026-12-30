@@ -297,7 +297,7 @@ for (const [lang,labels] of Object.entries({en:['Last observed IPv4','Last obser
     const agent={id:'agt_stable',name:'West & East',datacenter:'Delta <DC>',linked:false,server:null,addresses:{ipv4:{observed:'192.0.2.30',observed_at:now},ipv6:{observed:null}},public_ip_override:'2001:db8::50',effective_public_ip:'2001:db8::50'};
     const h=harness(({url,method})=> method!=='GET'?null:url===listURL?{data:{agents:[agent]}}:url===detailURL(agent.id)?{data:{agent,topologies:[],engines:[],tunnels:[]}}:null,lang);
     h.open();await settle();const list=row(h.list().innerHTML,agent.id);assert.ok(list.includes('Delta &lt;DC&gt;'),'registration datacenter must display even without server link');assert.ok(list.includes(labels[4]),'link state must be separate from DC');assert.ok(list.includes('data-agedit="agt_stable"'));assert.ok(list.includes(labels[5]));
-    h.openDetail(agent.id);await settle();const html=h.list().innerHTML;for(const label of labels){assert.ok(html.includes(label),'missing: '+label)};assert.ok(html.indexOf('192.0.2.30')>html.indexOf(labels[0]));assert.ok(html.slice(html.indexOf(labels[1]),html.indexOf(labels[3])).includes(labels[2]),'missing family is explicitly unknown');assert.ok(html.indexOf('2001:db8::50')>html.indexOf(labels[3]),'override must never be the observed IPv6');assert.ok(html.includes('data-agedit="agt_stable"'));assert.equal(h.calls.filter(c=>c.method!=='GET').length,0);
+    h.openDetail(agent.id);await settle();const html=h.id('mtbAgtDrawer')._drawerBody.innerHTML;for(const label of labels){assert.ok(html.includes(label),'missing: '+label)};assert.ok(html.indexOf('192.0.2.30')>html.indexOf(labels[0]));assert.ok(html.slice(html.indexOf(labels[1]),html.indexOf(labels[3])).includes(labels[2]),'missing family is explicitly unknown');assert.ok(html.indexOf('2001:db8::50')>html.indexOf(labels[3]),'override must never be the observed IPv6');assert.ok(html.includes('data-agedit="agt_stable"'));assert.equal(h.calls.filter(c=>c.method!=='GET').length,0);
   });
 }
 
@@ -340,9 +340,11 @@ test('clicking an agent name while on the Agents tab opens its detail', async ()
   assert.equal(h.calls.filter(c => c.url === listURL).length, listsBefore,
     'opening the detail does not refetch (and re-render) the table');
   assert.ok(h.calls.some(c => c.url === detailURL('agt_a')), 'the agent detail endpoint was fetched');
-  assert.match(h.list().innerHTML, /mtb-detail-name/, 'the detail body painted, not the table');
-  assert.match(h.list().innerHTML, /A-node/, 'the detail names the clicked agent');
-  assert.doesNotMatch(h.list().innerHTML, /data-agd="agt_a"/, 'the table is gone once the detail opens');
+  const drawer = h.id('mtbAgtDrawer');
+  assert.ok(drawer && drawer.hidden === false, 'the DD1 drawer opened');
+  assert.match(drawer._drawerBody.innerHTML, /mtb-detail-name/, 'the detail painted inside the drawer');
+  assert.match(drawer._drawerBody.innerHTML, /A-node/, 'the detail names the clicked agent');
+  assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'the table stays behind the drawer (no separate page)');
   assert.equal(h.location.hash, '#t=magt&ag=agt_a', 'the open detail is named in the hash (deep-link/refresh safe)');
 });
 
@@ -366,7 +368,7 @@ test('clicking a topology map node from another tab opens the agent detail', asy
   assert.ok(h.calls.some(c => c.url === detailURL('agt_a')), 'the agent detail endpoint was fetched');
   assert.equal(h.calls.filter(c => c.url === listURL).length, 1,
     'the table was fetched only for the first visit — the node click never re-renders it');
-  assert.match(h.list().innerHTML, /mtb-detail-name/, 'the detail body painted, not the table');
+  assert.match(h.id('mtbAgtDrawer')._drawerBody.innerHTML, /mtb-detail-name/, 'the detail painted inside the drawer');
   assert.equal(h.location.hash, '#t=magt&ag=agt_a');
 });
 
@@ -379,18 +381,28 @@ test('opening a detail then re-clicking Agents nav returns to the list', async (
   await settle();
   clickOn(targetFor('agt_a'));
   await settle();
-  assert.match(h.list().innerHTML, /mtb-detail-name/, 'detail open');
+  assert.match(h.id('mtbAgtDrawer')._drawerBody.innerHTML, /mtb-detail-name/, 'detail open in drawer');
   h.navClick('magt'); // nav re-click on «Agents» while its detail is open (bindNav path)
   await settle();
+  assert.equal(h.id('mtbAgtDrawer').hidden, true, 'nav re-click closes the drawer');
   assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'nav re-click returns to the table');
   assert.equal(h.location.hash, '#t=magt');
   clickOn(targetFor('agt_a'));
   await settle();
-  assert.match(h.list().innerHTML, /mtb-detail-name/, 'detail opens again after returning');
+  assert.match(h.id('mtbAgtDrawer')._drawerBody.innerHTML, /mtb-detail-name/, 'detail opens again after returning');
   const back = { closest: sel => sel.includes('[data-agback]') ? { getAttribute: () => null } : null };
   clickOn(back);
   await settle();
+  assert.equal(h.id('mtbAgtDrawer').hidden, true, 'the Back button closes the drawer');
   assert.match(h.list().innerHTML, /data-agd="agt_a"/, 'the Back button returns to the table');
   assert.equal(h.location.hash, '#t=magt');
 });
 
+
+test('UI-002 tunnel markers: disabled reason and real row pending', () => {
+  assert.ok(source.includes('data-tu-disabled-reason'), 'disabled tunnel rows carry the reason stamp');
+  assert.ok(source.includes("setAttribute('aria-busy', 'true')"), 'pending row is aria-busy');
+  assert.ok(source.includes("setAttribute('data-tu-pending', '')"), 'pending stamp is selectable');
+  assert.ok(source.includes('ent-spinner'), 'pending stamp carries the spinner');
+  assert.ok(source.includes('ent-drawer-ov') && source.includes('data-drawer-close'), 'drawer shell is wired');
+});
