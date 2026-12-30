@@ -10189,8 +10189,14 @@ async function bwStart() {
 }
 async function bwPoll() {
   if (!bwState.running) return;
-  try { const next = await api('/api/benchmark/pair'); bwState.view = next; bwState.running = next.running === true; bwState.pairErr = null; benchHistoryRender(next.history); }
-  catch (err) { bwState.pairErr = err.message; }
+  try { const next = await api('/api/benchmark/pair'); bwState.view = next; bwState.running = next.running === true; bwState.pairErr = null; bwState.pollFails = 0; benchHistoryRender(next.history); }
+  catch (err) {
+    bwState.pairErr = err.message;
+    // Bounded pending: 15 consecutive poll failures (~30s) end the run
+    // in the error state instead of an endless pending skeleton.
+    bwState.pollFails = (bwState.pollFails || 0) + 1;
+    if (bwState.pollFails >= 15) bwState.running = false;
+  }
   bwRenderRun(); if (bwState.running) bwState.timer = setTimeout(bwPoll, 2000);
 }
 async function bwStop() {
@@ -10432,13 +10438,18 @@ async function ctbPoll() {
     const d = await api('/api/benchmark/method-board?iran=' + encodeURIComponent(ctbState.iran) + '&kharej=' + encodeURIComponent(ctbState.kharej));
     ctbState.view = ctbNormBoard(d);
     ctbState.err = null;
+    ctbState.pollFails = 0;
     ctbRenderRun();
     if (ctbState.view && ctbState.view.running) ctbState.timer = setTimeout(ctbPoll, 2000);
     else { ctbState.running = false; ctbRenderRun(); toastOk(tr('', 'Method board'), tr('', 'Live board finished')); }
   } catch (err) {
     ctbState.err = (err && err.message) || String(err);
+    // Bounded pending: 15 consecutive poll failures (~45s) stop the
+    // board in the error state instead of polling forever.
+    ctbState.pollFails = (ctbState.pollFails || 0) + 1;
     ctbRenderRun();
-    ctbState.timer = setTimeout(ctbPoll, 3000);
+    if (ctbState.pollFails < 15) ctbState.timer = setTimeout(ctbPoll, 3000);
+    else ctbState.running = false;
   }
 }
 function ctbRenderRunning(view) {
