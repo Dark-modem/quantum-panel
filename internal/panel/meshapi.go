@@ -754,7 +754,10 @@ func handleMeshWeightSet(w http.ResponseWriter, r *http.Request) {
 		TunnelID       *int64 `json:"tunnel_id"`
 		Weight         *int   `json:"weight"`
 	}
-	if !meshReadBody(w, r, &body) || body.Weight == nil {
+	if !meshReadBody(w, r, &body) {
+		return // meshReadBody already wrote the single error object
+	}
+	if body.Weight == nil {
 		writeAPIError(w, r, "E-IN-02", "weight is required")
 		return
 	}
