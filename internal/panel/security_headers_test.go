@@ -172,3 +172,43 @@ func TestPeerTLSPinning(t *testing.T) {
 		t.Error("pin must not be overwritten on mismatch")
 	}
 }
+
+func TestSecurityMiddlewareAPINoStore(t *testing.T) {
+	oldBase := cfg.BasePath
+	cfg.BasePath = "secretbase"
+	defer func() { cfg.BasePath = oldBase }()
+
+	h := securityMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	for _, path := range []string{
+		"/api/ui/agents",
+		"/api/mesh/topologies",
+		"/api/agents/tokens",
+		"/secretbase/api/ui/tunnels",
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
+			t.Errorf("%s Cache-Control = %q, want %q", path, got, "private, no-store")
+		}
+	}
+
+	// Non-API responses keep their own caching policy.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/assets/app.js", nil))
+	if got := rec.Header().Get("Cache-Control"); got != "" {
+		t.Errorf("non-API Cache-Control = %q, want unset", got)
+	}
+
+	// A handler may still override with its own stricter policy.
+	override := securityMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("ok"))
+	}))
+	rec = httptest.NewRecorder()
+	override.ServeHTTP(rec, httptest.NewRequest("GET", "/api/ui/agents", nil))
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("handler override Cache-Control = %q, want %q", got, "no-store")
+	}
+}
