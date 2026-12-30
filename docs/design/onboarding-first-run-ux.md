@@ -5,7 +5,7 @@ genuinely-empty experience for the six sections in UI/UX scope:
 `dashboard`, `agents`, `topologies`, `tunnels`, `cores`, `benchmark`.
 Evidence is merged `dev` code only (`4c782e9` at writing); open PRs get
 no credit. This document changes no code and claims no implementation,
-no screenshot and no sign-off: screenshots remain **0/108**.
+no screenshot and no sign-off: screenshots remain **0/109 (94 shootable / 15 blocked, 0 taken)**.
 
 Related merged standards: [empty/error state](empty-error-state-standard.md),
 [state copy FA/EN](state-copy-fa-en.md),
@@ -160,7 +160,7 @@ Reading of the tally:
 
 ### 4.3 Copy (SC9)
 
-- All first-run/empty text renders from the 62 approved `state.*`
+- All first-run/empty text renders from the 69 approved `state.*` (62 + 7 manager-approved shared keys; `badge.*` 15 and `form.*` 16 are separate namespaces in the same registry, outside the 69)
   keys with exact FA/EN text; `onb_*`, `checklist_*`, wizard-local
   and inline-literal state strings are migrated onto those keys or,
   where a genuinely new string is unavoidable, proposed to UI/UX as
@@ -201,7 +201,7 @@ Reading of the tally:
 
 | ID | Item | Owner |
 |---|---|---|
-| OB1 | Wire the 62 `state.*` keys into all first-run/empty surfaces; retire `onb_*`/`checklist_*`/inline state literals per SC9 | Frontend #1 (shell/dashboard), Frontend #2 (sections), UI/UX text |
+| OB1 | Wire the 69 `state.*` keys (0/69 wired; form 0/16) into all first-run/empty surfaces; retire `onb_*`/`checklist_*`/inline state literals per SC9 | Frontend #1 (shell/dashboard), Frontend #2 (sections), UI/UX text |
 | OB2 | One setup entry: dashboard card, mesh checklist, wizard and section CTAs converge on a single resumable flow | Frontend #1 |
 | OB3 | Section empties render only from proven-empty reads; loading/error/unknown/search-miss stay distinct in all six sections | Frontend #1/#2, QA verify |
 | OB4 | Dashboard/tunnels: no zero-valued metric beside empty state; no-data rendering per §4.2 | Frontend #1 |
@@ -210,7 +210,7 @@ Reading of the tally:
 | OB7 | Shared `.ent-empty` shell everywhere (incl. `meshtabs.js:433`, `topology.js:1486`) with `role="status"` | Frontend #1/#2 |
 | OB8 | Resume restores step/inputs and re-derives completion from live state | Frontend #1, Backend state |
 | OB9 | FA/EN parity, RTL, theme, 375/768/1024/1440 and keyboard pass for every first-run surface | Frontend #1/#2, QA verify |
-| OB10 | Screenshot evidence for first-run/empty states inside the 108-shot pack; no sign-off before it | QA execute, UI/UX accept |
+| OB10 | Screenshot evidence for first-run/empty states inside the 109-shot pack; no sign-off before it | QA execute, UI/UX accept |
 
 ## 6. Acceptance
 
@@ -220,9 +220,27 @@ Reading of the tally:
 - A fresh install walkthrough (FA and EN, keyboard only, 375px and
   1440px, both themes) reaches a live tunnel without fake data,
   dead CTA or raw backend text at any step.
-- Screenshots: the first-run/empty shots inside the 108 pack are
+- Screenshots: the first-run/empty shots inside the 109 pack are
   taken and accepted by UI/UX. Until then screenshots stay
-  **0/108** and there is **no visual sign-off**.
+  **0/109 (94 shootable / 15 blocked, 0 taken)** and there is **no visual sign-off**.
 - No new threshold, timing or completion rule is invented here;
   any Backend-owned signal (OB6, OB8) needs Backend/QA evidence
   before UI copy promises it.
+
+
+## Approved disposition (manager verdict, recorded for QA)
+
+- Global onboarding inside the **agent detail drawer** is explicitly **N/A**:
+  the drawer opens only for an existing agent, so a global first run cannot
+  occur inside it. Empty sub-entities inside the drawer are measured by the
+  existing error/partial submatrix in #278 and loading/feedback submatrix in
+  #262, with explicit overlap and no recount. No separate onboarding drawer
+  submatrix is added; denominator 48 and queue OB1-OB10 are not summed.
+- The mobile navigation surface is the **nav drawer**; the DD1 surface is the
+  **agent detail drawer**. Bare "drawer" is not used where ambiguous.
+- Both P0s gate this journey: `entConfirm` initial focus on the danger button
+  and shadowed `setBtnLoading` with dead `aria-busy`. Neither closes by text
+  or green CI; merged Frontend #1 execution plus QA evidence is required.
+- Screenshots remain **0/109** (94 shootable / 15 blocked, item 109 is the
+  defined agent-detail-drawer shot, blocked until Frontend #1 implements
+  DD1). No visual sign-off. Prepared for QA verdict by UI/UX Lead, UI/UX.
