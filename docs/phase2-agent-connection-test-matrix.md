@@ -25,11 +25,11 @@ Acceptance for every row: the observed status sequence matches the expected sequ
 | A2 | Registration with invalid or expired credential | stays `unknown`, no entity created | Rejection logged with `failure_cause` taxonomy label or `unknown`; no partial agent, no secret in logs | Backend #1 |
 | A3 | Duplicate registration (same agent identity twice) | single entity, `up` | No duplicate rows; second registration is idempotent or explicitly rejected with reason | Backend #1 |
 | A4 | Clean agent disconnect (graceful stop) | `up` -> `down` | `down` within 30 s (no successful probe rule); last metrics marked stale past `stale_after_s`, never shown fresh | Network & Lab Engineer |
-| A5 | Ungraceful disconnect (process kill / network cut) | `up` -> `degraded` or `down` -> `down` | Same 30 s bound; `failure_cause` is a taxonomy label or `unknown`, never a guessed narrower cause | Network & Lab Engineer |
+| A5 | Ungraceful disconnect (process kill / network cut) | `up` -> `down` at the 30 s silence bound (intermediate `degraded` only if probe/traffic data proves a degraded threshold sustained 30 s first; TW-NETWORK-30) | Same 30 s bound; `failure_cause` is a taxonomy label or `unknown`, never a guessed narrower cause | Network & Lab Engineer |
 | A6 | Reconnect after disconnect, same identity | `down` -> `recovering` -> `up` | `up` only after 15 s below degraded thresholds; history shows the gap, not a silent join | Network & Lab Engineer |
 | A7 | Reconnect with changed version/commit | `down` -> `recovering` -> `up` | Manifest updated to the new exact commit; version change visible in status payload | DevOps |
 | A8 | Flapping connection (repeated connect/disconnect) | transitions recorded, no stuck state | Every transition timestamped; no status outside the shared vocabulary; alert/state does not latch wrongly | Backend #1 |
-| A9 | Status staleness: agent stops reporting but stays connected | `up` -> stale marking -> `down` | Past `stale_after_s` (30 s) last value shown stale with age; never silently fresh | Backend #2 |
+| A9 | Status staleness: agent stops reporting but stays connected | `up` -> stale marking (a marking, not a status) and `down` at 30 s without a report; the two may coincide (TW-NETWORK-30) | Past `stale_after_s` (30 s; age equal to 30 s still fresh) last value shown stale with age while displayed, never silently fresh; both timestamps recorded, no minimum stale interval required | Backend #2 |
 | A10 | Degraded link (loss >= 3%, RTT >= 2x baseline, or jitter >= 30 ms, sustained 30 s) | `up` -> `degraded` -> `up` | Thresholds trigger at the approved boundaries; recovery only after 15 s below thresholds | Network & Lab Engineer |
 | A11 | Clock skew between agent and panel | status still ordered and honest | Skew detected and recorded; `observed_at` never from an unsynchronised clock presented as exact | Backend #1 |
 | A12 | Panel restart with agents connected | agents `recovering` -> `up`, or explicit `down` | No agent lost or duplicated after restart; re-registration follows A3/A6 rules | DevOps |
@@ -57,3 +57,7 @@ Stop at once, run cleanup/rollback, and report to the manager when: an effect co
 - Executed: 0/20. All remain `not_executed` until gates G1-G5 hold.
 - Evidence per executed scenario: exact panel/agent/core commit SHAs, status sequence with `observed_at` timestamps, pass/fail against the row's acceptance criterion, and cleanup verification. Green CI alone is not merge readiness; a separate QA ruling is required, and merging is by the CEO's Muse.
 - Tests for this document: documentation only, no code change; tests not run.
+
+## Reconciliation note (TW-NETWORK-30)
+
+- Author: Network & Lab Engineer, network/lab testing, 2026-12-30. Acceptance for A5/A9 timing, `failover` (tunnel entity in L2, recorded separately from agent status), the two `failure_cause` vocabularies, the S1-S11 sub-denominator inside L1, Core inputs S2/S5/S6, and the corrected Backend dependency mapping per scenario are fixed in PR #856 (TW-NETWORK-30 section) against PR #853 and PR #854; where this matrix reads looser, that section governs. Documentation only; executed 0/20, all `not_executed`.
