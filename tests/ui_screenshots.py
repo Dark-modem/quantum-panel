@@ -252,6 +252,9 @@ STATE_SELECTORS = {
     ("agents", "empty"): "#tab-magt .ent-empty",
     ("agents", "agent-detail-drawer"): "#mtbAgtDrawer:not([hidden]) .ent-drawer",
     ("agents", "wizard"): "#mtbAgentModal .mtb-modal",
+    ("tunnels", "error"): ".ent-error",
+    ("cores", "error"): ".ent-error",
+    ("benchmark", "error"): ".ent-error",
 }
 
 
@@ -321,7 +324,8 @@ def take_shot(browser, state, shot, errors, intercept=None):
                 extra_action(p, shot)
             elif shot["state"] in ("empty", "error"):
                 wait_for_state(p, shot)
-            p.wait_for_load_state("networkidle", timeout=15000)
+            if intercept != "error":
+                p.wait_for_load_state("networkidle", timeout=15000)
             p.wait_for_timeout(300)  # pack §3 settle
         checks = shot_checks(p, shot["lang"])
         p.screenshot(path=os.path.join(SHOTS_DIR, shot["file"]))
@@ -421,9 +425,13 @@ def run(tiers):
     }
     with open(os.path.join(SHOTS_DIR, "screenshots-report.json"), "w") as fh:
         json.dump(report, fh, indent=2)
-    print(json.dumps({k: report[k] for k in
-                      ("tiers", "matrix_defined", "taken", "passed",
-                       "failed", "blocked")}, indent=2))
+    summary = {k: report[k] for k in
+               ("tiers", "matrix_defined", "taken", "passed",
+                "failed", "blocked")}
+    summary["failed_reasons"] = {
+        r["file"]: r.get("error", "")[:200]
+        for r in results if r["status"] == "failed"}
+    print(json.dumps(summary, indent=2))
     return 0 if not report["failed"] else 1
 
 
