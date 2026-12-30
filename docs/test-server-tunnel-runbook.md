@@ -227,3 +227,12 @@ Silence is not an option: the stop, reason, and verification result are recorded
 - Core / panel-agent owner: supply S2 per-method bring-up/teardown, S5 probe endpoint and authoritative result field, and S6 relay entry points (secure record only), or confirm they stay out of the first window.
 - QA: supply the G2 verification note against the DevOps manifest (G1) and rule on the pending quality thresholds behind `measured_threshold_pending` (S3/S4); until then no quality pass is claimed.
 - Senior manager: issue or withhold G3/G4 explicitly; silence is treated as no permission and no execution.
+
+## 9. Phase-1 lab closure checklist (TW-NETWORK-17)
+
+- Author: Network & Lab Engineer, network/lab testing.
+- Scope of this closure: the network/lab preparation package only. It does not close phase 1 as a whole, does not merge anything, and does not execute any scenario. Merge remains only with a QA ruling, by the CEO's Muse, base `dev` only.
+- Denominators, stated exactly and not blended: tunnel matrix 11 scenarios (executed 0, executable once §8.1 gates hold 1, procedure-complete 6, blocked 5 with owners in §0); status-contract gaps 7 rows in PR #854 (1 closed scoped, 2 partially closed, 4 open, Backend #1/#2 owners). Phase-1 items outside network/lab ownership (official screenshots, visual verification, Iran test-server update/verification) are not counted here and remain with their owners.
+- Lab preparation is closed when all of the following hold, and each is checked in this package: matrix and runbook on a single branch to `dev` (PR #853), status-contract handover on its branch to `dev` (PR #854), readiness gates G1-G8 written with owners, limited first-window order fixed, stop/rollback and cleanup-verification criteria fixed, evidence/log schema fixed, and every unexecuted item labelled `not_executed` with its blocking input and owner.
+- Remaining blockers to any execution, unchanged: DevOps update confirmation and manifest, QA verification and ruling, separate execution permission naming window/server/peer/methods, secure-access route, Core inputs for S2/S5/S6, and Backend code for status-contract rows 1-6. Until each lands, its scenarios stay `not_executed`; silence is not permission.
+- Handover: the next action is the QA ruling on PR #853/#854. Defects from that ruling are closed on the same branches; no new PR is opened without manager notice.
