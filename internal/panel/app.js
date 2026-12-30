@@ -100,17 +100,104 @@ function makePoller(fn, baseMs) {
 const ST_ICO_EMPTY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></svg>';
 const ST_ICO_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
 // o: {title, msg, icon(svg html), actionKey, actionLabel, compact}
+// SC9 single copy registry (docs/design/state-copy-fa-en.md): 69 state.* keys,
+// fa/en verbatim from the registry doc. One system only: sections reference
+// keys through stateCopy(), never hardcode a parallel string. Frontend #1
+// wires shared/dashboard/agents; Frontend #2 wires its own sections here.
+const STATE_COPY = {
+  "state.agents.disabled.description": ["ایجنت آفلاین است؛ پس از اتصال دوباره تلاش کنید.", "The agent is offline; try again once it reconnects."],
+  "state.agents.empty.description": ["اولین ایجنت را اضافه کنید تا اتصال و ترافیک آن را ببینید.", "Add your first agent to see its connection and traffic."],
+  "state.agents.empty.title": ["هنوز ایجنتی نیست", "No agents yet"],
+  "state.agents.error.description": ["فهرست ایجنت‌ها دریافت نشد.", "The agent list could not be loaded."],
+  "state.agents.error.title": ["بارگذاری ایجنت‌ها ناموفق بود", "Could not load agents"],
+  "state.agents.loading.description": ["در حال دریافت وضعیت ایجنت‌ها.", "Fetching agent status."],
+  "state.agents.loading.title": ["در حال بارگذاری ایجنت‌ها…", "Loading agents…"],
+  "state.agents.pending.description": ["ایجنت ساخته شده و منتظر اولین اتصال است.", "The agent is created and waiting for its first connection."],
+  "state.agents.pending.title": ["در حال آماده‌سازی ایجنت…", "Provisioning agent…"],
+  "state.benchmark.disabled.description": ["تا وقتی ایجنت متصلی نباشد، بنچمارک اجرا نمی‌شود.", "A benchmark needs at least one connected agent."],
+  "state.benchmark.disabled.title": ["اجرای بنچمارک در دسترس نیست", "Benchmark unavailable"],
+  "state.benchmark.empty.action": ["اجرای بنچمارک", "Run benchmark"],
+  "state.benchmark.empty.description": ["بنچمارک را اجرا کنید تا پروتکل‌ها مقایسه شوند.", "Run a benchmark to compare protocols."],
+  "state.benchmark.empty.title": ["هنوز نتیجهٔ بنچمارکی نیست", "No benchmark results yet"],
+  "state.benchmark.error.description": ["نتایج بنچمارک دریافت نشد.", "Benchmark results could not be loaded."],
+  "state.benchmark.error.title": ["بارگذاری بنچمارک ناموفق بود", "Could not load benchmark results"],
+  "state.benchmark.loading.description": ["در حال دریافت آخرین نتایج بنچمارک.", "Fetching the latest benchmark results."],
+  "state.benchmark.loading.title": ["در حال بارگذاری نتایج…", "Loading results…"],
+  "state.benchmark.pending.description": ["سنجش در جریان است؛ نتایج پس از پایان نمایش داده می‌شوند.", "Measurement is in progress; results will appear when it finishes."],
+  "state.benchmark.pending.title": ["در حال اجرای بنچمارک…", "Benchmark running…"],
+  "state.cores.disabled.description": ["نسخهٔ قابل نصبی برای این پلتفرم پیدا نشد.", "No installable release was found for this platform."],
+  "state.cores.disabled.title": ["نصب در دسترس نیست", "Install unavailable"],
+  "state.cores.empty.action": ["نصب کور", "Install core"],
+  "state.cores.empty.description": ["یک کور نصب کنید تا تانل‌ها بتوانند اجرا شوند.", "Install a core so tunnels can run."],
+  "state.cores.empty.title": ["هنوز کوری نصب نشده است", "No cores installed yet"],
+  "state.cores.error.description": ["وضعیت کورها دریافت نشد.", "Core status could not be loaded."],
+  "state.cores.error.title": ["بارگذاری کورها ناموفق بود", "Could not load cores"],
+  "state.cores.loading.description": ["در حال دریافت نسخه و وضعیت کورها.", "Fetching core versions and status."],
+  "state.cores.loading.title": ["در حال بارگذاری کورها…", "Loading cores…"],
+  "state.cores.pending.description": ["نصب در جریان است؛ تا پایان، اقدام‌های این کارت غیرفعال‌اند.", "Installation is in progress; this card's actions are disabled until it finishes."],
+  "state.cores.pending.title": ["در حال نصب کور…", "Installing core…"],
+  "state.dashboard.empty.description": ["پس از اتصال اولین ایجنت، ترافیک و وضعیت اینجا نمایش داده می‌شود.", "Traffic and status will appear here once the first agent connects."],
+  "state.dashboard.empty.title": ["هنوز داده‌ای نیست", "No data yet"],
+  "state.dashboard.error.description": ["داده‌های تازه دریافت نشد؛ مقادیر قبلی ممکن است قدیمی باشند.", "Fresh data could not be loaded; shown values may be stale."],
+  "state.dashboard.error.title": ["بارگذاری داشبورد ناموفق بود", "Could not load the dashboard"],
+  "state.dashboard.loading.description": ["در حال دریافت آخرین وضعیت سرور و ایجنت‌ها.", "Fetching the latest server and agent status."],
+  "state.dashboard.loading.title": ["در حال بارگذاری داشبورد…", "Loading dashboard…"],
+  "state.dashboard.pending.description": ["مقادیر فعلی تا رسیدن دادهٔ تازه باقی می‌مانند.", "Current values stay until fresh data arrives."],
+  "state.dashboard.pending.title": ["در حال به‌روزرسانی…", "Refreshing…"],
+  "state.shared.action_unavailable": ["این اقدام در دسترس نیست", "Action unavailable"],
+  "state.shared.add_agent": ["افزودن ایجنت", "Add agent"],
+  "state.shared.clear_filters": ["پاک‌کردن فیلترها", "Clear filters"],
+  "state.shared.no_results.description": ["جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید.", "Try a different search or clear the filters to see more."],
+  "state.shared.no_results.title": ["نتیجه‌ای پیدا نشد", "No results found"],
+  "state.shared.offline.description": ["پنل در دسترس نیست — اتصال را بررسی کنید و دوباره تلاش کنید.", "The panel is unreachable — check your connection and retry."],
+  "state.shared.offline.title": ["اتصال برقرار نیست", "You're offline"],
+  "state.shared.partial.description": ["موارد نمایش‌داده‌شده ممکن است کامل یا به‌روز نباشند.", "What's shown may be incomplete or out of date."],
+  "state.shared.partial.title": ["بخشی از داده‌ها بارگیری نشد", "Some data could not be loaded"],
+  "state.shared.retry": ["تلاش دوباره", "Retry"],
+  "state.topologies.disabled.description": ["تا وقتی گره‌ای نباشد، بزرگ‌نمایی و جابه‌جایی در دسترس نیست.", "Zoom and pan are unavailable until there is a node."],
+  "state.topologies.disabled.title": ["کنترل‌های نقشه غیرفعال‌اند", "Map controls disabled"],
+  "state.topologies.empty.description": ["با افزودن ایجنت‌ها، نقشهٔ اتصال‌ها اینجا ساخته می‌شود.", "The connection map will be built here once agents are added."],
+  "state.topologies.empty.title": ["هنوز توپولوژی‌ای نیست", "No topologies yet"],
+  "state.topologies.error.description": ["نقشهٔ اتصال‌ها دریافت نشد.", "The connection map could not be loaded."],
+  "state.topologies.error.title": ["بارگذاری توپولوژی ناموفق بود", "Could not load the topology"],
+  "state.topologies.loading.description": ["در حال دریافت گره‌ها و لینک‌ها.", "Fetching nodes and links."],
+  "state.topologies.loading.title": ["در حال بارگذاری توپولوژی…", "Loading topology…"],
+  "state.topologies.pending.description": ["وضعیت لینک‌ها در حال سنجش است؛ نتیجه به‌زودی به‌روز می‌شود.", "Link status is being measured; results will update shortly."],
+  "state.topologies.pending.title": ["در حال بررسی لینک‌ها…", "Probing links…"],
+  "state.tunnels.disabled.description": ["تانل متوقف است؛ ابتدا آن را شروع کنید.", "The tunnel is stopped; start it first."],
+  "state.tunnels.empty.action": ["ساخت تانل", "Create tunnel"],
+  "state.tunnels.empty.description": ["اولین تانل را بسازید تا مسیر ترافیک مشخص شود.", "Create your first tunnel to route traffic."],
+  "state.tunnels.empty.title": ["هنوز تانلی نیست", "No tunnels yet"],
+  "state.tunnels.error.description": ["فهرست تانل‌ها دریافت نشد.", "The tunnel list could not be loaded."],
+  "state.tunnels.error.title": ["بارگذاری تانل‌ها ناموفق بود", "Could not load tunnels"],
+  "state.tunnels.loading.description": ["در حال دریافت وضعیت تانل‌ها.", "Fetching tunnel status."],
+  "state.tunnels.loading.title": ["در حال بارگذاری تانل‌ها…", "Loading tunnels…"],
+  "state.tunnels.pending.description": ["تانل در حال برقراری است؛ این کار ممکن است چند لحظه طول بکشد.", "The tunnel is being established; this may take a moment."],
+  "state.tunnels.pending.title": ["در حال اتصال تانل…", "Connecting tunnel…"],
+};
+function stateCopy(key) {
+  const pair = STATE_COPY[key];
+  if (!pair) return key;
+  return document.documentElement.lang === 'fa' ? pair[0] : pair[1];
+}
+window.STATE_COPY = STATE_COPY;
+window.stateCopy = stateCopy;
 function stateEmpty(o) {
+  const title = o.copyKey ? stateCopy(o.copyKey + '.title') : o.title;
+  const msg = o.copyKey ? stateCopy(o.copyKey + '.description') : o.msg;
   return '<div class="ent-empty' + (o.compact ? ' ent-empty-sm' : '') + '" role="status"><span class="ent-empty-ic" aria-hidden="true">' + (o.icon || ST_ICO_EMPTY) + '</span>'
-    + '<b>' + esc(o.title) + '</b>' + (o.msg ? '<span>' + esc(o.msg) + '</span>' : '')
-    + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || tr('state_retry', 'Retry')) + '</button>' : '')
+    + '<b>' + esc(title) + '</b>' + (msg ? '<span>' + esc(msg) + '</span>' : '')
+    + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || stateCopy('state.shared.retry')) + '</button>' : '')
     + '</div>';
 }
-function stateError(msg, actionKey, compact) {
+function stateError(msg, actionKey, compact, copyKey) {
+  const title = copyKey ? stateCopy(copyKey + '.title') : tr('state_error_title', 'Could not load data');
+  const desc = copyKey ? stateCopy(copyKey + '.description') : '';
   return '<div class="ent-empty ent-error' + (compact ? ' ent-empty-sm' : '') + '" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>'
-    + '<b>' + esc(tr('state_error_title', 'Could not load data')) + '</b>'
+    + '<b>' + esc(title) + '</b>'
+    + (desc ? '<span>' + esc(desc) + '</span>' : '')
     + (msg ? '<span class="ent-err-text">' + esc(String(msg).split('\n')[0].slice(0, 200)) + '</span>' : '')
-    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
+    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(stateCopy('state.shared.retry')) + '</button>' : '')
     + '</div>';
 }
 // Shared button loading + form error wiring (gap review G9/G11).
@@ -140,6 +227,7 @@ const STATE_ACTIONS = {
   cores: () => loadCores(true),
   topologies: () => topologyReload(),
   dashboard: () => refreshDash(),
+  addagent: () => goTab('magt'),
   chart: () => { if (window.__dashChartRetry) window.__dashChartRetry(); },
 };
 // Command output of a tunnel action, in a closable panel under the actions.
@@ -3179,7 +3267,7 @@ async function refreshDash() {
       if (_tunnelDetail === 'matrix') renderMatrixDetail();
     }
     if (mx.enabled) { window._quantumEmpty = false; const c = $('onbCard'); if (c) c.hidden = true; }
-    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ title: tr('', 'No tunnel on this server yet'), msg: tr('', 'Set one up from the Setup tab. It takes about a minute on each server.'), actionKey: 'setup', actionLabel: tr('onb_go', 'Open Setup'), compact: true }); } }
+    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ copyKey: 'state.dashboard.empty', actionKey: 'addagent', actionLabel: stateCopy('state.shared.add_agent'), compact: true }); } }
     const g = d.gre || {}, f = d.frp || {};
     const iran = /iran|master/.test(role), foreign = /foreign/.test(role);
     const engine = engLabel(d.active_engine);
@@ -3536,7 +3624,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true); } } /* keep old values, labelled by the error banner above */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true, 'state.dashboard.error'); } } /* keep old values, labelled by the error banner above */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
