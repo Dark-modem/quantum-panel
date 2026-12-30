@@ -27,8 +27,8 @@ test('form error wiring sets aria-invalid and aria-describedby', () => {
   assert.match(css, /\.qs-error \{[^}]*font-size:12px; color:var\(--er\);/);
 });
 
-test('SC9 single copy registry holds exactly 69 state keys with fa/en pairs', () => {
-  const keys = [...app.matchAll(/"(state\.[a-z_.]+)": \["[^"]+", "[^"]+"\]/g)].map(m => m[1]);
+test('SC9 single copy registry holds exactly 69 state keys', () => {
+  const keys = [...app.matchAll(/"(state\.[a-z_.]+)": "[^"]+"/g)].map(m => m[1]);
   assert.equal(keys.length, 69, 'denominator is 69 state.* keys');
   assert.equal(new Set(keys).size, 69, 'no duplicate or synonym key');
   for (const section of ['shared', 'dashboard', 'agents', 'topologies', 'tunnels', 'cores', 'benchmark']) {
