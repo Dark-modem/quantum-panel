@@ -44,3 +44,54 @@ state is produced endpoint-only.
 - Runtime/browser test: not run; CI + node tests are the evidence.
 - CI green alone is not merge-ready: QA verdict and UI/UX visual
   sign-off are still required.
+
+## Exact coverage list — my share of the 109 (TW-FRONTEND2-11)
+
+Sign-off set A+B+C = 16 shots × 4 sections = **64/109**. Tier D sampled (populated × {1024, 768} × dark × fa) adds 2 × 4 = 8, so 72/109 shots touch my sections; D is shot once per release, not per PR. Filenames follow `<section>-<state>-<width>-<theme>-<lang>.png`. Every state below is produced endpoint-only (seeded data, route interception 5xx/offline, or delayed response); no DOM-edited fixtures. Loading is bounded (meshtabs `fetchBounded` 20s; app.js `api()` 20s GET / 180s mutation; benchmark polls stop after 15 consecutive failures), so a delayed endpoint lands in error + Retry, never an endless skeleton.
+
+### topologies — 16 sign-off shots
+
+A populated (8): `topologies-populated-1440-dark-fa.png`, `topologies-populated-1440-dark-en.png`, `topologies-populated-1440-light-fa.png`, `topologies-populated-1440-light-en.png`, `topologies-populated-375-dark-fa.png`, `topologies-populated-375-dark-en.png`, `topologies-populated-375-light-fa.png`, `topologies-populated-375-light-en.png`.
+
+B states (6): `topologies-empty-1440-dark-fa.png`, `topologies-empty-375-light-en.png`, `topologies-error-1440-dark-fa.png`, `topologies-error-375-light-en.png`, `topologies-loading-1440-dark-fa.png`, `topologies-loading-375-light-en.png`.
+
+C extras (2): `topologies-graph-selected-1440-dark-fa.png`, `topologies-wizard-1440-dark-fa.png`.
+
+D sampled (2, per release): `topologies-populated-1024-dark-fa.png`, `topologies-populated-768-dark-fa.png`.
+
+### tunnels — 16 sign-off shots
+
+A populated (8): `tunnels-populated-1440-dark-fa.png`, `tunnels-populated-1440-dark-en.png`, `tunnels-populated-1440-light-fa.png`, `tunnels-populated-1440-light-en.png`, `tunnels-populated-375-dark-fa.png`, `tunnels-populated-375-dark-en.png`, `tunnels-populated-375-light-fa.png`, `tunnels-populated-375-light-en.png`.
+
+B states (6): `tunnels-empty-1440-dark-fa.png`, `tunnels-empty-375-light-en.png`, `tunnels-error-1440-dark-fa.png`, `tunnels-error-375-light-en.png`, `tunnels-loading-1440-dark-fa.png`, `tunnels-loading-375-light-en.png`.
+
+C extras (2): `tunnels-disabled-reason-1440-dark-fa.png`, `tunnels-row-spinner-1440-dark-fa.png`.
+
+D sampled (2, per release): `tunnels-populated-1024-dark-fa.png`, `tunnels-populated-768-dark-fa.png`.
+
+### cores — 16 sign-off shots
+
+A populated (8): `cores-populated-1440-dark-fa.png`, `cores-populated-1440-dark-en.png`, `cores-populated-1440-light-fa.png`, `cores-populated-1440-light-en.png`, `cores-populated-375-dark-fa.png`, `cores-populated-375-dark-en.png`, `cores-populated-375-light-fa.png`, `cores-populated-375-light-en.png`.
+
+B states (6): `cores-empty-1440-dark-fa.png`, `cores-empty-375-light-en.png`, `cores-error-1440-dark-fa.png`, `cores-error-375-light-en.png`, `cores-loading-1440-dark-fa.png`, `cores-loading-375-light-en.png`.
+
+C extras (2): `cores-installing-1440-dark-fa.png`, `cores-checker-fail-1440-dark-fa.png`.
+
+D sampled (2, per release): `cores-populated-1024-dark-fa.png`, `cores-populated-768-dark-fa.png`.
+
+### benchmark — 16 sign-off shots
+
+A populated (8): `benchmark-populated-1440-dark-fa.png`, `benchmark-populated-1440-dark-en.png`, `benchmark-populated-1440-light-fa.png`, `benchmark-populated-1440-light-en.png`, `benchmark-populated-375-dark-fa.png`, `benchmark-populated-375-dark-en.png`, `benchmark-populated-375-light-fa.png`, `benchmark-populated-375-light-en.png`.
+
+B states (6): `benchmark-empty-1440-dark-fa.png`, `benchmark-empty-375-light-en.png`, `benchmark-error-1440-dark-fa.png`, `benchmark-error-375-light-en.png`, `benchmark-loading-1440-dark-fa.png`, `benchmark-loading-375-light-en.png`.
+
+C extras (2): `benchmark-results-1440-dark-fa.png`, `benchmark-summary-1440-dark-fa.png`.
+
+D sampled (2, per release): `benchmark-populated-1024-dark-fa.png`, `benchmark-populated-768-dark-fa.png`.
+
+State production, per section:
+
+- topologies: empty = 200 with zero topologies (hero + add-agent copy); error = list/detail/graph endpoint 5xx (banner + Retry); loading = delayed list endpoint (skeleton rows, bounded abort into error).
+- tunnels: empty = 200 with zero tunnels (filtered-empty variant via search, clear-filters action); error = list endpoint 5xx/offline (error block + Retry); loading = delayed list/detail endpoint (skeleton); row-spinner = delayed start/stop/delete response, pending keyed by tunnel and persistent across re-renders, edit/delete disabled with `aria-busy`; disabled-reason = stopped tunnel detail shows the SC9 disabled reason.
+- cores: empty = 200 with no artifacts (SC9 empty + install action); error = feed/load 5xx (error + Retry from the registry); loading = delayed cores endpoint (card skeletons with SC9 loading label); installing = delayed install POST (pending copy, card actions disabled); checker-fail = checker endpoint error state.
+- benchmark: empty = no history (SC9 empty + run action); error = run/poll endpoint 5xx (error kept with partial results, bounded poll failures end in error); loading/pending = delayed pair endpoint (pending copy + skeleton, poll every 2s, stops after 15 failures); results = measured/unmeasured/pending/error rows seeded; summary = fa+en pair.
