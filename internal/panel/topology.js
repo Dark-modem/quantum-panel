@@ -1,3 +1,5 @@
+// SC9 single registry accessor (defined in app.js; fallback for isolated loads)
+function sc9(k) { return window.sc9Text ? window.sc9Text(k) : ''; }
 // A topology groups existing tunnels between a pair of servers. Only an empty
 // grouping can be deleted; tunnels and engines are never removed automatically.
 let topologyData = { topologies: [], tunnels: [] };
