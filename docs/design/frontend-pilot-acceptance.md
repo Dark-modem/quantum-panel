@@ -6,7 +6,7 @@ by itself. Evidence base: merged `dev` `97f84ab` (verified live
 2026-12-28). Open PRs #176, #177, #184, #188, #190, #193, #196, #198
 and #200 are pending inputs only and earn no credit here.
 
-Real screenshots today: **0/108**. There is no visual sign-off until
+Real screenshots today: **0/109** (94 shootable / 15 blocked). There is no visual sign-off until
 the pilot exit evidence below exists and UI/UX reviews real shots.
 
 ## 1. Pilot scope and ownership
@@ -24,8 +24,13 @@ remaining five adopt it:
   pending transitions and every threshold named below. **DevOps** owns
   the Docker host for the screenshot run.
 - Out of scope for the pilot: bulk actions (D1, none in phase 2),
-  agents sorting (D4, fixed order), agent detail page (D5, dialog
-  only), new metrics, new thresholds, workflow changes.
+  agents sorting (D4, fixed order), a separate agent detail page
+  (removed by DD1, 2026-12-28), new metrics, new thresholds,
+  workflow changes. **In scope:** the DD1 inline-end agent-detail
+  drawer and its acceptance criterion X41 below; dialog is only
+  for confirmation and limited forms. DD1 is a decision, not an
+  implementation claim: X41 passes only after Frontend #1
+  implementation, QA verification and real screenshots.
 
 Normative sources (merged): [design standard](./design-standard.md),
 [phase 1 acceptance](./phase1-acceptance.md),
@@ -53,11 +58,11 @@ records the conflict for the manager; no silent precedence invention.
 
 ## 2. Denominator
 
-**48 checklist items: 8 entry (E1–E8) + 40 exit (X1–X40).** Every
+**49 checklist items: 8 entry (E1–E8) + 41 exit (X1–X41).** Every
 item names its evidence type: `screenshot`, `grep`, `keyboard` or
 `QA` (real device/screen-reader/manual test by QA). An item passes
 only with that evidence attached to the pilot PR; code reading alone
-passes nothing. Current score at pack publication: **0/48 passed**,
+passes nothing. Current score at pack publication: **0/49 passed**,
 because no pilot PR or screenshot exists yet.
 
 ## 3. Entry criteria (all 8 required before pilot code starts)
@@ -73,7 +78,7 @@ because no pilot PR or screenshot exists yet.
 | E7 | Backend conditions listed: pending transition ownership (D2), stale limits only from Backend/QA evidence (D3/D12); no UI-invented threshold in the pilot | Backend | QA |
 | E8 | Rollback path named: pilot is revertible as one PR without data migration; stop criteria in §6 acknowledged | Frontend #1 | QA |
 
-## 4. Exit criteria (40)
+## 4. Exit criteria (41)
 
 ### 4.1 Shared shells and components (X1–X12)
 
@@ -126,7 +131,7 @@ because no pilot PR or screenshot exists yet.
 
 | ID | Criterion | Owner | Evidence |
 |---|---|---|---|
-| X33 | Pilot screenshot subset taken: agents A+B+C 16 shots from the 108 matrix | QA | screenshot |
+| X33 | Pilot screenshot subset taken: agents A+B+C 16 shots from the 109 matrix | QA | screenshot |
 | X34 | Pilot sampled shots taken: agents D-matrix 2 shots (1024/768 sampling) | QA | screenshot |
 | X35 | FA and EN, light and dark represented inside the 18-shot subset; naming follows the screenshot pack | QA | screenshot |
 | X36 | Blocked shots reported with blocker and owner, never silently skipped | QA | QA |
@@ -134,19 +139,22 @@ because no pilot PR or screenshot exists yet.
 | X38 | Relevant automated tests run and reported honestly; unrun tests are named unrun | Frontend #1 | QA |
 | X39 | Adoption notes for the remaining five sections: what transfers unchanged, what is section-specific | Frontend #2 | QA |
 | X40 | Cleanup: pilot-only branches and fixtures removed or explicitly kept by manager verdict | Frontend #1 | QA |
+| X41 | Agent detail opens in the DD1 inline-end detail drawer (no separate detail page, no dialog-only detail); drawer shell and agent-detail connection by Frontend #1, text/acceptance by UI/UX; passes only with Frontend #1 implementation, QA verification and the defined real drawer shot `agents-agent-detail-drawer-1440-dark-fa.png` from the 109 matrix | Frontend #1 | screenshot |
 
-Pilot screenshot subset denominator: **18 of the 108 matrix**
-(agents 16 A+B+C plus 2 D samples). The full 108 remain the phase
+Pilot screenshot subset denominator: **19 of the 109 matrix**
+(agents 16 A+B+C plus 2 D samples plus the defined drawer shot).
+The full 109 remain the phase
 sign-off denominator; the pilot subset does not replace it.
 
 ## 5. Order of work
 
 1. Frontend #1: E3 and E4 gates first (danger focus, button pending),
-   then shared shells X1, X4, X6–X8, X12, X16–X17, X26–X28, X30–X32.
+   then shared shells X1, X4, X6–X8, X12, X16–X17, X26–X28, X30–X32
+   and the DD1 agent-detail drawer X41.
 2. Frontend #2: agents adoption X3, X5, X9–X11, X13–X15, X18–X23,
    X29, X39 on top of the shells.
 3. QA: E5–E6 fixtures and host, then X7, X11, X16, X18–X19, X24–X25,
-   X30, X32–X36, X38 evidence.
+   X30, X32–X36, X38 and X41 drawer evidence.
 4. UI/UX: X37 review of real shots; sign-off only for the pilot scope,
    explicitly not for the six sections.
 5. Manager: merge verdict and order; employer's Muse merges.
@@ -165,6 +173,6 @@ previous agents surface and shells.
 ## 7. What this pack does not claim
 
 No pilot code exists yet, no checklist item is passed, screenshots are
-0/108, and there is no visual sign-off for agents or any section.
+0/109, and there is no visual sign-off for agents or any section.
 Pending PRs #176–#200 may change queues, wording and reviews once
 merged; this pack is updated after those merges, not before.

@@ -34,6 +34,12 @@ type cpuSample struct {
 	when  time.Time
 }
 
+// dashboardCheckedStamp formats the dashboard checked stamp as
+// UTC RFC3339.
+func dashboardCheckedStamp(now time.Time) string {
+	return now.UTC().Format(time.RFC3339)
+}
+
 func handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if !dashboardRangeValid(r.URL.Query().Get("range")) {
 		writeAPIError(w, r, "E-IN-06", "range must be one of 1h, 24h, 7d, 30d, 90d")
@@ -57,12 +63,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if bagherStatus == nil {
 		bagherStatus = map[string]any{}
 	}
-	bagherActive := false
-	if bAct, ok := bagherStatus["is_active"].(bool); ok && bAct {
-		bagherActive = true
-	} else if bConn, ok := bagherStatus["connected"].(bool); ok && bConn {
-		bagherActive = true
-	}
+	bagherActive := dashboardBagherActive(bagherStatus)
 
 	// Rollup uses the same per-tunnel verdict as the fleet graph (fleetHealth):
 	// a live FRP session is healthy even when the GRE inner address has no ping.
@@ -116,12 +117,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 			up++
 			total++
 		}
-		switch {
-		case healthy == total:
-			health = "HEALTHY"
-		case up > 0:
-			health = "DEGRADED"
-		}
+		health = dashboardFleetHealth(healthy, up, total)
 	} else {
 		pingMs := parsePingMs(st.PingMs)
 		greConfigured := st.Gre.Exists || st.FrpUp
@@ -215,7 +211,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"bagher":      bagherStatus,
 		"matrix":      st.Matrix,
 		"xray":        xrayDashLinks(snap),
-		"checked":     time.Now().UTC().Format(time.RFC3339),
+		"checked":     dashboardCheckedStamp(time.Now()),
 	}
 	dashboardContractFields(d, len(all), bagherActive)
 	writeJSON(w, d)
@@ -1122,31 +1118,9 @@ func recordTrafficSampleAt(traffic map[string]any, at time.Time) {
 }
 
 // trafficHistory returns downsampled points for range=1h|24h|7d|30d|90d.
-// Default 24h. Missing interface (tunnel down) yields gaps: null values.
-func trafficHistory(rng string) []trafficPoint {
-	histMu.Lock()
-	defer histMu.Unlock()
-	hist := loadHistory()
-	now := time.Now().Unix()
-	span := int64(24 * 3600)
-	switch rng {
-	case "1h":
-		span = 3600
-	case "7d":
-		span = 7 * 86400
-	case "30d":
-		span = 30 * 86400
-	case "90d":
-		span = 90 * 86400
-	}
-	cutoff := now - span
-	var in []trafficPoint
-	for _, p := range hist {
-		if p.T >= cutoff {
-			in = append(in, p)
-		}
-	}
-	maxPts := 240
+// dashboardDownsampleHistory caps history at maxPts points,
+// always keeping the first and last point; empty stays [].
+func dashboardDownsampleHistory(in []trafficPoint, maxPts int) []trafficPoint {
 	if len(in) <= maxPts {
 		if in == nil {
 			return []trafficPoint{}
@@ -1164,4 +1138,59 @@ func trafficHistory(rng string) []trafficPoint {
 	}
 	out = append(out, in[len(in)-1])
 	return out
+}
+
+// Default 24h. Missing interface (tunnel down) yields gaps: null values.
+// dashboardRangeSpanSeconds maps a dashboard range to its span;
+// "" and "24h" (and anything else) mean one day.
+func dashboardRangeSpanSeconds(rng string) int64 {
+	switch rng {
+	case "1h":
+		return 3600
+	case "7d":
+		return 7 * 86400
+	case "30d":
+		return 30 * 86400
+	case "90d":
+		return 90 * 86400
+	}
+	return 24 * 3600
+}
+
+func trafficHistory(rng string) []trafficPoint {
+	histMu.Lock()
+	defer histMu.Unlock()
+	hist := loadHistory()
+	now := time.Now().Unix()
+	span := dashboardRangeSpanSeconds(rng)
+	cutoff := now - span
+	var in []trafficPoint
+	for _, p := range hist {
+		if p.T >= cutoff {
+			in = append(in, p)
+		}
+	}
+	return dashboardDownsampleHistory(in, 240)
+}
+
+// dashboardBagherActive: active when is_active or connected is true.
+func dashboardBagherActive(status map[string]any) bool {
+	if bAct, ok := status["is_active"].(bool); ok && bAct {
+		return true
+	}
+	bConn, ok := status["connected"].(bool)
+	return ok && bConn
+}
+
+// dashboardFleetHealth: HEALTHY when all healthy, DEGRADED when
+// any up, else DOWN.
+func dashboardFleetHealth(healthy, up, total int) string {
+	switch {
+	case healthy == total:
+		return "HEALTHY"
+	case up > 0:
+		return "DEGRADED"
+	default:
+		return "DOWN"
+	}
 }
