@@ -59,3 +59,36 @@ Depends on the status/data contract, thresholds, failure-cause taxonomy map, sta
 | 7 | `contract_version` / `data_state` envelope | Closed for overview/dashboard scope | Both fields emitted by overview and dashboard on `dev`, pinned by merged contract tests #850/#849 | Backend #2 | Already met for overview/dashboard; extending the envelope to any new status surface reopens this row for that surface |
 
 Count: 7 rows — 1 closed (scoped), 2 partially closed, 4 open. The contract therefore remains a proposal for the open rows; document status changes to implemented only when the acceptance criteria above pass in CI and the manager rules.
+
+## Gap closure pass (TW-NETWORK-14)
+
+- Author: Network & Lab Engineer, network/lab testing.
+- Re-verified 2026-12-30 on the same branch of PR #854 (no new PR): panel `dev` is still `16b5fcdb07cc4881efd403cacec22904ec1dd251` and agent `dev` is still `ed86538e0d672c88f37c69557b152bd9f8d6e598`, so no Backend code landed since TW-NETWORK-13. Backend PRs #221, #485, and #497 are still open and `dirty`, so their age/`generated_at` naming is still not counted as closed. Counts are therefore unchanged and are not restated as progress: 1 closed (scoped), 2 partially closed, 4 open.
+- What this pass closes is only the network/lab-owned part: there is no pending network decision left for any row. The vocabulary, thresholds, sustain times, staleness values (30 s status, 120 s benchmark summary), null-versus-zero rule, and `not_executed` rule above are final until recalibration after a real Iran/outside baseline. Every remaining gap is code implementation by the named Backend owner; none is closed by this document, and no scenario was executed (all remain `not_executed`).
+
+### Boundary semantics the implementation tests must pin
+
+| Rule | Just below (no transition) | At/above (transition after sustain) |
+|---|---|---|
+| `degraded` by loss | 2.99% loss, or 3% for 29 s | 3% loss sustained 30 s |
+| `degraded` by RTT | 1.99x baseline, or 2x for 29 s | 2x baseline sustained 30 s |
+| `degraded` by jitter | 29.9 ms, or 30 ms for 29 s | 30 ms sustained 30 s |
+| `down` by loss | 49.9% loss, or 50% for 29 s | 50% loss sustained 30 s |
+| `down` by silence | last successful probe/traffic 29 s ago | no successful probe/traffic for 30 s |
+| Recovery to `up` | 14 s below all degraded thresholds | 15 s below all degraded thresholds |
+| Stale marking | age equal to `stale_after_s` is still fresh | age greater than `stale_after_s` is marked stale with age, never shown fresh |
+| Null versus zero | unmeasured metric is `null` with a reason | measured zero is `0` and carries no unmeasured reason |
+
+### Exact next action per open or partial row
+
+| # | Owner | Exact next action | Evidence required for QA |
+|---|---|---|---|
+| 1 | Backend #1, Backend #2 for dashboard | Add per-entity `observed_at` (RFC 3339 UTC, millisecond precision, synchronised clock) to agent health/state reporting (`internal/agent/agent_health.go`, `internal/agent/agent_state.go` in quantum-agent) and to every panel status entity; keep response-level `generated_at` only as envelope metadata | Contract test on `dev` asserting format and per-entity presence on every status surface |
+| 2 | Backend #1, Backend #2 for dashboard/benchmark | Emit `stale_after_s` (30 status, 120 benchmark summary) beside each status/summary payload and mark values stale with age once age exceeds it, in both paths; land or supersede the naming in open #221/#485/#497 instead of leaving three dirty variants | Stale test passing in status and benchmark-summary paths at the boundary above |
+| 3 | Backend #1 | Record `failure_cause` on every non-`up` transition from the shared taxonomy, falling back to `unknown` when no source proves a narrower cause | Failure-cause test: each label has a data source or serializes as `unknown` |
+| 4 | Backend #1, coverage Backend #2 | Emit only the shared vocabulary (`unknown`, `provisioning`, `up`, `degraded`, `failover`, `down`, `recovering`, `disabled`) as entity status, map unknown input to `unknown`, and implement the degraded/down/recovery thresholds exactly as tabled above (today only tunnel counts use `up`/`degraded`/`down`/`disabled`) | Vocabulary test plus threshold tests at every boundary in the table above |
+| 5 | Backend #2, coverage Backend #1 | Serialize unexecuted scenarios as `not_executed` with a reason in code, and ensure no rendering path can show them as `passed` | Contract test pinning both the serialization and the never-`passed` rendering |
+| 6 | Backend #1 (masking), Backend #2 (null contracts) | Extend honest-null beyond connections (#211) to every status/benchmark metric, land the unknown-`generated_at`-null contract from open #485, and scrub secrets and unmasked IPs from every browser payload | Null-versus-zero test in every path plus a scrubbing test over browser payloads |
+| 7 | Backend #2 | No action for overview/dashboard (closed, scoped, #850/#849); any new status surface must carry `contract_version`/`data_state` from its first commit or this row reopens for that surface | Existing merged contract tests; new-surface test when a surface is added |
+
+QA note: green CI on this PR is documentation evidence only and is not merge readiness; a separate QA ruling is required, base `dev` only, never `main`.
