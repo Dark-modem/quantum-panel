@@ -9,6 +9,7 @@ package panel
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -374,7 +375,11 @@ func (h uiStoreHandle) uiTrafficTotals(tunnelIDs []int64, now int64) map[string]
 	mk := func(from, to int64) map[string]any {
 		all, iran, err := h.RangeUsageDetailed(tunnelIDs, from, to)
 		if err != nil {
-			return map[string]any{"error": err.Error()}
+			// Same L1 masking as E-STORE: the raw store text (table
+			// names, driver markers) stays in the durable log only.
+			log.Printf("[ui] traffic totals store error (masked in the API response): %s",
+				capReportString(err.Error(), maxReportString))
+			return map[string]any{"error": uiStoreMaskedDetail}
 		}
 		return uiTrafficWindowBlock(all, iran)
 	}
