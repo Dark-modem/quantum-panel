@@ -180,13 +180,14 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 		"resources":             res,
 		"host":                  hostStats(),
 		"traffic":               overviewTrafficBlock(cachedBlock),
-		"alerts":                map[string]any{"open": alertsOpen},
+		"alerts":                overviewAlertsBlock(alertsOpen),
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
 	}
 	overviewContractFields(resp, len(dcs)+len(servers)+len(agents)+len(topos)+len(tunnels), len(sectionErrors))
 	resp["errors"] = sectionErrors
 	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
+	resp["connections"] = overviewConnections(now)
 	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
 	writeJSON(w, resp)
 }
@@ -261,6 +262,11 @@ func overviewTrafficBlock(cached map[string]any) map[string]any {
 		"30d":            cached["30d"],
 		"per_datacenter": cached["per_datacenter"],
 	}
+}
+
+// overviewAlertsBlock is the alerts summary: open count only.
+func overviewAlertsBlock(open int) map[string]any {
+	return map[string]any{"open": open}
 }
 
 // overviewSumOrNil follows the same rule as the resources avg/max
@@ -352,5 +358,32 @@ func overviewSources(now int64, failed map[string]bool, trafficComputedAt int64)
 			"computed_at_rfc3339": time.Unix(trafficComputedAt, 0).UTC().Format(time.RFC3339),
 			"cache_age_seconds":   age,
 		},
+	}
+}
+
+// overviewConnections is the dashboard spec Q2 contract. Definition
+// (manager-approved): established TCP (ESTABLISHED) on tunnel service
+// ports at sampling time, split Iran/foreign — never all connections
+// and never UDP sessions. No agent reports this datum yet (the agent
+// protocol carries listening ports only, and the panel host carries
+// no tunnels), so counts are null with an honest error instead of a
+// fabricated number or the online-agent count under a connections
+// label. When agent sampling lands, this block fills with the real
+// per-side counts, sampling timestamp, and included ports.
+func overviewConnections(now int64) map[string]any {
+	side := func() map[string]any {
+		return map[string]any{
+			"established_tcp": nil,
+			"included_ports":  []int{},
+			"sampled_at":      nil,
+		}
+	}
+	return map[string]any{
+		"definition": "established TCP (ESTABLISHED) on tunnel service ports at sampling time",
+		"data_state": "error",
+		"error":      "agent connection sampling not reported yet",
+		"hint":       "Counts appear once agents report established TCP on tunnel service ports; online agents are not connections.",
+		"iran":       side(),
+		"foreign":    side(),
 	}
 }
