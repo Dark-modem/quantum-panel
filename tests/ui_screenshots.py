@@ -48,7 +48,7 @@ USER = os.environ.get("PANEL_USER", "admin")
 PASS = os.environ.get("PANEL_PASS", "ui-secret-123")
 SHOTS_DIR = os.environ.get("SHOTS_DIR", "/shots")
 API_PATH = urlparse(BASE).path.rstrip("/") + "/api"
-BOOTSTRAP = ("/auth", "/health", "/session", "/me")
+BOOTSTRAP = ("/auth", "/health", "/session", "/me", "/status")
 
 SECTIONS = {
     "dashboard": "dashboard",
