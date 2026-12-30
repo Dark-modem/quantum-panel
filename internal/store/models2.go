@@ -761,10 +761,11 @@ func requireRow(res sql.Result) error {
 }
 
 // wrapFK turns FOREIGN KEY constraint failures into a user-actionable
-// error (the REST layer maps it to 409).
+// error (the REST layer maps it to 409). The raw sqlite text is not
+// appended: it would ride into the API response detail (L1 masking).
 func wrapFK(err error) error {
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "foreign key") {
-		return fmt.Errorf("referenced by other records (delete or re-link them first): %v", err)
+		return fmt.Errorf("referenced by other records (delete or re-link them first)")
 	}
 	return err
 }
