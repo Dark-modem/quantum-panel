@@ -158,3 +158,86 @@ no shot contains a real hostname, token or credential. Section
 sign-off still needs its A+B+C 16 shots passing pack §4 — seed
 acceptance alone signs nothing off. Today: **0/108 taken, seed
 partial (S1–S8 open), no sign-off.**
+
+## 9. TW-UIUX-06 endpoint/selector closure list (2026-12-30, UI/UX Lead, UI/UX)
+
+This section supersedes the 108/14 counts above for runner closure.
+Official denominator is **109 = taken 73 + failed 9 + blocked 15 +
+loading missing 12** (DevOps run 52657351164 completed/failure;
+rerun 52675226694 also completed/failure). No visual sign-off is
+claimed. The 9 failed are the 8 non-blocked B error shots for
+agents/tunnels/cores/benchmark plus `tunnels-row-spinner`; the 12
+loading are B loading for all six sections × {1440-dark-fa,
+375-light-en}. Count for this list: **9 + 12 = 21**.
+
+Common contract for every row: `{base}` is read at runtime from
+`document.documentElement.dataset.base` (fallback: current pathname
+without trailing slash), never hardcoded `/ui`. Register the route
+before opening the section; intercept **only** the exact endpoint in
+the row — bootstrap/auth/session/health and every other API continue
+normally (delaying or cutting all API was the failure cause). Error
+rows fulfill that one GET with HTTP 500 JSON
+`{"error":"screenshot fixture: backend cut"}`, wait for the selector,
+settle 300 ms, shoot, then remove the route and click Retry to prove
+recovery. Loading rows hold that one GET until the selector is
+visible + 300 ms, shoot, then release it and verify the populated
+surface replaces the skeleton. At 375, non-dashboard sections open
+only via `#menuBtn` → wait `#drawer.open` →
+`#drawerNav button[data-tab="<tab>"]` → wait nav drawer closed.
+Seed assertions (§3) run before interception; a missing seed is a
+failed shot with owner, never a DOM edit or forced click.
+
+### 9.1 Failed 9 — exact intercept, selector, expected state, seed
+
+| # | Shot | Intercept only | Stable selector | Expected state | Seed required |
+|---|---|---|---|---|---|
+| F1 | `agents-error-1440-dark-fa.png` | `GET {base}/api/ui/agents` → 500 | `#tab-magt .ent-error[role="alert"] [data-mtb-retry]` | Whole-section error + Retry; no agent rows, no skeleton | 12 agents (§3) behind the cut |
+| F2 | `agents-error-375-light-en.png` | `GET {base}/api/ui/agents` → 500 | `#tab-magt .ent-error[role="alert"] [data-mtb-retry]` | Same at 375 via nav drawer (`data-tab="magt"`); no horizontal scroll | 12 agents |
+| F3 | `tunnels-error-1440-dark-fa.png` | `GET {base}/api/mesh/topologies` → 500 | `#tab-mtun .ent-error[role="alert"] [data-mtb-retry]` | Whole-section error + Retry; detail endpoints not called | 9 tunnels in seeded topologies |
+| F4 | `tunnels-error-375-light-en.png` | `GET {base}/api/mesh/topologies` → 500 | `#tab-mtun .ent-error[role="alert"] [data-mtb-retry]` | Same at 375 via nav drawer (`data-tab="mtun"`) | 9 tunnels |
+| F5 | `cores-error-1440-dark-fa.png` | `GET {base}/api/ui/engines` → 500 | `#engList .ent-error[role="alert"] [data-state-action="cores"]` | "Could not load engines" error + Retry; no cards, no skeleton | 4 core cards + agents (§3) |
+| F6 | `cores-error-375-light-en.png` | `GET {base}/api/ui/engines` → 500 | `#engList .ent-error[role="alert"] [data-state-action="cores"]` | Same at 375 via nav drawer (`data-tab="cores"`) | 4 core cards + agents |
+| F7 | `benchmark-error-1440-dark-fa.png` | `GET {base}/api/benchmark/pair` → 500; `GET {base}/api/mesh/topologies` must succeed | `#benchWizard .ent-error[role="alert"] [data-state-action="benchwiz"]` | Wizard error surface; partial topology data kept, no fake results. Retry recovery still needs the missing `benchwiz` handler (Frontend #1) — record honestly, do not fake | 1 topology with iran + foreign agents; benchmark history (§3) |
+| F8 | `benchmark-error-375-light-en.png` | `GET {base}/api/benchmark/pair` → 500; topologies succeed | `#benchWizard .ent-error[role="alert"] [data-state-action="benchwiz"]` | Same at 375 via nav drawer (`data-tab="benchmark"`) | Topology + agents + history |
+| F9 | `tunnels-row-spinner-1440-dark-fa.png` | Hold `POST {base}/api/ui/topologies/{id}/tunnels/{key}/weight` after same-weight edit (`button[data-tuweight="<id>\|<key>"]` → `#mtbTuWSave`) | `tr[data-tu-row="<key>"][aria-busy="true"] [data-tu-pending] .ent-spinner` | Real row pending: spinner + readable status, row actions disabled, row dimensions stable; release → exactly one POST, pending cleared, weight unchanged, modal closed. Current code has no `[data-tu-pending]`/row `aria-busy` (Save only disables), so until Frontend #1 lands it this stays an honest failed shot | Resolve a real actionable tunnel via `GET {base}/api/ui/topologies/{id}`: non-empty `tunnel_key`, valid `id`, numeric `weight`, `enabled !== false`, local/remote present; search filtered to its exact key |
+
+### 9.2 Loading missing 12 — exact delay, selector, expected state, seed
+
+| # | Shot | Delay only | Stable selector | Expected state | Seed required |
+|---|---|---|---|---|---|
+| L1 | `dashboard-loading-1440-dark-fa.png` | `GET {base}/api/dashboard?range=*` | `#dashGrid.dash-loading[aria-busy="true"]` | First-load skeleton/KPI placeholders, never `—` as data | 4 agents, 6 tunnels, 24h chart (§2) |
+| L2 | `dashboard-loading-375-light-en.png` | `GET {base}/api/dashboard?range=*` | `#dashGrid.dash-loading[aria-busy="true"]` | Same at 375, no horizontal scroll | 4 agents, 6 tunnels, 24h chart |
+| L3 | `agents-loading-1440-dark-fa.png` | `GET {base}/api/ui/agents` | `#tab-magt .ent-skel` | Skeleton rows only | 12 agents |
+| L4 | `agents-loading-375-light-en.png` | `GET {base}/api/ui/agents` | `#tab-magt .ent-skel` | Skeleton rows at 375 via nav drawer | 12 agents |
+| L5 | `topologies-loading-1440-dark-fa.png` | `GET {base}/api/topologies` (managed `GET {base}/api/ui/topologies` continues) | `#tab-tunnel .topo-list-skel .ent-skel` | Skeleton list rows on first load, no empty state flash | 3 topologies (§3) |
+| L6 | `topologies-loading-375-light-en.png` | `GET {base}/api/topologies` | `#tab-tunnel .topo-list-skel .ent-skel` | Same at 375 via nav drawer (`data-tab="tunnel"`) | 3 topologies |
+| L7 | `tunnels-loading-1440-dark-fa.png` | `GET {base}/api/mesh/topologies` (per-topology detail GETs continue after release) | `#tab-mtun .ent-skel` | Skeleton rows only | 9 tunnels |
+| L8 | `tunnels-loading-375-light-en.png` | `GET {base}/api/mesh/topologies` | `#tab-mtun .ent-skel` | Skeleton rows at 375 via nav drawer | 9 tunnels |
+| L9 | `cores-loading-1440-dark-fa.png` | `GET {base}/api/ui/engines` (per-agent detail GETs continue after release) | `#engList .eng-skel` | Card skeletons (`.eng-skel`, not `.ent-skel`) | 4 core cards + agents |
+| L10 | `cores-loading-375-light-en.png` | `GET {base}/api/ui/engines` | `#engList .eng-skel` | Card skeletons at 375 via nav drawer | 4 core cards + agents |
+| L11 | `benchmark-loading-1440-dark-fa.png` | `GET {base}/api/benchmark/pair` (`GET {base}/api/mesh/topologies` continues) | `#benchWizard .ent-skel` | Wizard skeleton, no results/history claimed | Topology + iran/foreign agents + history |
+| L12 | `benchmark-loading-375-light-en.png` | `GET {base}/api/benchmark/pair` | `#benchWizard .ent-skel` | Wizard skeleton at 375 via nav drawer | Topology + agents + history |
+
+### 9.3 Blocked 15 — kept with reason and owner (not shot, not dropped)
+
+Owner for all 15: Frontend #1. UI/UX owns acceptance only on real
+screenshots after the fixing PR merges; QA verifies.
+
+| Blocked shots | Count | Blocker |
+|---|---:|---|
+| dashboard `error` ×2 | 2 | G3 KPI error+Retry |
+| dashboard `chart-empty`, `chart-error` | 2 | G4 |
+| agents `wizard`, `delete-confirm` | 2 | A1 (A3 stacked 375) |
+| agents `agent-detail-drawer` (item 109) | 1 | DD1 drawer not implemented |
+| topologies `error` ×2 | 2 | T4 |
+| topologies `graph-selected` | 1 | T1 |
+| tunnels `disabled-reason` | 1 | U4 (no `[data-tu-disabled-reason]`) |
+| cores `installing`, `checker-fail` | 2 | C4 verification |
+| benchmark `results`, `summary` | 2 | B1 |
+| **Total** | **15** | |
+
+Delivery: DevOps/QA execute §9.1–§9.2 in the pinned runner and
+report taken/failed/blocked per shot; Frontend #1 owns F9 pending,
+F7/F8 Retry handler and all §9.3 blockers; UI/UX signs off only on
+real screenshots. Green CI alone is not merge-ready; QA verdict and
+manager order are still required for this PR.
