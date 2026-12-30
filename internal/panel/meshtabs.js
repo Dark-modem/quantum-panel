@@ -3032,6 +3032,9 @@
     var head = document.createElement('div'); head.className = 'ent-drawer-h';
     agtDrawerTitle = document.createElement('b');
     agtDrawerTitle.id = 'mtbAgtDrawerTitle';
+    // The dialog is named by this title from the first paint, before the
+    // agent detail loads and replaces it with the agent name.
+    agtDrawerTitle.textContent = L('agViewDtl');
     var x = document.createElement('button');
     x.type = 'button'; x.className = 'mtb-x';
     x.setAttribute('data-drawer-close', '');

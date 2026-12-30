@@ -415,6 +415,7 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.ok(source.includes("aside.setAttribute('aria-modal', 'true')"), 'drawer is modal');
   assert.ok(source.includes("aside.setAttribute('aria-labelledby', 'mtbAgtDrawerTitle')"), 'drawer is named by its title');
   assert.ok(source.includes("agtDrawerTitle.id = 'mtbAgtDrawerTitle'"), 'drawer title carries the referenced id');
+  assert.ok(source.includes("agtDrawerTitle.textContent = L('agViewDtl')"), 'drawer is named before detail loads');
   // Escape, overlay click and Tab trap live on the drawer shell.
   assert.ok(source.includes("if (e.key === 'Escape')"), 'Escape closes the drawer');
   assert.ok(source.includes('if (e.target === ov) closeAgtDrawer()'), 'overlay click closes the drawer');
