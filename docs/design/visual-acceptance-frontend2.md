@@ -65,7 +65,7 @@ A populated (8): `tunnels-populated-1440-dark-fa.png`, `tunnels-populated-1440-d
 
 B states (6): `tunnels-empty-1440-dark-fa.png`, `tunnels-empty-375-light-en.png`, `tunnels-error-1440-dark-fa.png`, `tunnels-error-375-light-en.png`, `tunnels-loading-1440-dark-fa.png`, `tunnels-loading-375-light-en.png`.
 
-C extras (2): `tunnels-disabled-reason-1440-dark-fa.png`, `tunnels-row-spinner-1440-dark-fa.png`.
+C extras (2): `tunnels-disabled-reason-375-dark-fa.png`, `tunnels-row-spinner-1440-dark-fa.png`.
 
 D sampled (2, per release): `tunnels-populated-1024-dark-fa.png`, `tunnels-populated-768-dark-fa.png`.
 
@@ -95,3 +95,48 @@ State production, per section:
 - tunnels: empty = 200 with zero tunnels (filtered-empty variant via search, clear-filters action); error = list endpoint 5xx/offline (error block + Retry); loading = delayed list/detail endpoint (skeleton); row-spinner = delayed start/stop/delete response, pending keyed by tunnel and persistent across re-renders, edit/delete disabled with `aria-busy`; disabled-reason = stopped tunnel detail shows the SC9 disabled reason.
 - cores: empty = 200 with no artifacts (SC9 empty + install action); error = feed/load 5xx (error + Retry from the registry); loading = delayed cores endpoint (card skeletons with SC9 loading label); installing = delayed install POST (pending copy, card actions disabled); checker-fail = checker endpoint error state.
 - benchmark: empty = no history (SC9 empty + run action); error = run/poll endpoint 5xx (error kept with partial results, bounded poll failures end in error); loading/pending = delayed pair endpoint (pending copy + skeleton, poll every 2s, stops after 15 failures); results = measured/unmeasured/pending/error rows seeded; summary = fa+en pair.
+
+
+## Final package — TW-FRONTEND2-12 (Frontend Developer #2)
+
+### Exact SC9 count (denominator 69 `state.*` keys)
+
+Recounted from `docs/design/state-copy-fa-en.md` on fresh `dev`
+(`16b5fcd`): 69 unique keys = shared 10 + topologies 10 + tunnels 10 +
+cores 11 + benchmark 11 + dashboard 8 + agents 9.
+
+- My own share, wired in this PR: **42/69** (topologies 10 + tunnels
+  10 + cores 11 + benchmark 11), plus `tuNoVitals` (approved #200
+  text, outside the 69).
+- The 10 shared keys are also registered/wired here because my
+  surfaces reference them (52 keys registered in this PR), but they are
+  counted once with Frontend Developer #1's design-system share, never
+  double-counted: 42 + 27 (shared 10 + dashboard 8 + agents 9) = 69.
+  The earlier "52/69" wording was withdrawn in TW-FRONTEND2-10.
+- Not mine, not claimed: dashboard 8 + agents 9 = 17 keys (Frontend
+  Developer #1); `form.*` (16 keys, separate namespace in the same
+  single registry) is not counted inside the 69.
+
+### Visual sign-off package (my four sections)
+
+64/109 sign-off shots (A+B+C = 16 x 4 sections: topologies, tunnels,
+cores, benchmark), plus 8 tier-D sampled shots (72/109 touch my
+sections). Exact filenames and endpoint-only production for every shot
+are listed above; corrected in this task: the tunnels
+`disabled-reason` extra is a 375 shot per
+screenshot-execution-pack.md section 2, so it is
+`tunnels-disabled-reason-375-dark-fa.png`, not 1440.
+
+### Rejected / partial items — owner and required fix
+
+| Item | Status | Owner | Required fix |
+|---|---|---|---|
+| Official screenshots | 0/109 taken; none claimed here | QA / screenshot runner + UI/UX sign-off | Run the official runner (Iran test server) against this package; UI/UX visual verdict per shot |
+| Parallel SC9 registry | PR #851 (meshtabs TXT, this PR) and PR #852 (Frontend Developer #1 `STATE_COPY` in app.js) both define a registry; both cannot merge | Manager / QA declare the canonical registry; the other owner rewires | Canonical decision, then rewire the losing PR to the single registry before merge |
+| Dashboard/agents SC9 keys (17/69) | Not in this PR | Frontend Developer #1 | Wire in their PRs; counted in their 27/69 share |
+| Benchmark summary extra | Spec says "summary fa+en pair counts as the 2" C extras, while this pack lists results + summary (fa) as the 2; an en summary shot is not listed | UI/UX / manager | Clarify whether `benchmark-summary-1440-dark-en.png` is required beyond C=2; add it to the matrix if yes |
+| Runtime/browser test | Not run here; CI + node tests are the evidence in this PR | QA | Browser/runtime verification with the official screenshots |
+| Merge readiness | CI green alone is not merge-ready | QA verdict + UI/UX review; merge by the CEO's Muse | QA verdict and UI/UX visual sign-off on this head before any merge |
+
+Ready for QA verdict and UI/UX review on fresh `dev`, mergeable
+clean, full CI green on the head. PRs only to `dev`, never `main`.
