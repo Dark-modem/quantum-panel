@@ -817,11 +817,11 @@ func handleMeshTunnelCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.GetServer(body.LocalServerID); err != nil {
-		meshErr(w, r, fmt.Errorf("local server %d: %v", body.LocalServerID, err))
+		meshErr(w, r, fmt.Errorf("local server %d: %w", body.LocalServerID, err))
 		return
 	}
 	if _, err := s.GetServer(body.RemoteServerID); err != nil {
-		meshErr(w, r, fmt.Errorf("remote server %d: %v", body.RemoteServerID, err))
+		meshErr(w, r, fmt.Errorf("remote server %d: %w", body.RemoteServerID, err))
 		return
 	}
 	key := strings.TrimSpace(body.TunnelKey)
@@ -1010,7 +1010,7 @@ func handleMeshForwardCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.GetServer(body.LocalServerID); err != nil {
-		meshErr(w, r, fmt.Errorf("local server %d: %v", body.LocalServerID, err))
+		meshErr(w, r, fmt.Errorf("local server %d: %w", body.LocalServerID, err))
 		return
 	}
 	// Phase 14: the listen port is validated BEFORE the rule row exists —
