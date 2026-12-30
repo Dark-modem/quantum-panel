@@ -252,14 +252,13 @@ STATE_SELECTORS = {
     ("agents", "empty"): "#tab-magt .ent-empty",
     ("agents", "agent-detail-drawer"): "#mtbAgtDrawer:not([hidden]) .ent-drawer",
     ("agents", "wizard"): "#mtbAgentModal .mtb-modal",
-    ("tunnels", "error"): ".ent-error",
-    ("cores", "error"): ".ent-error",
-    ("benchmark", "error"): ".ent-error",
 }
 
 
 def wait_for_state(page, shot, timeout=10000):
     selector = STATE_SELECTORS.get((shot["section"], shot["state"]))
+    if not selector and shot["state"] == "error":
+        selector = f"#tab-{SECTIONS[shot['section']]} .ent-error"
     if selector:
         page.wait_for_selector(selector, timeout=timeout)
 
@@ -269,7 +268,7 @@ def open_section(page, section, width=1440):
     if tab == "dashboard":
         return
     if width <= 480:
-        page.click("#menuBtn", timeout=10000)
+        page.click("#menuBtn", timeout=10000, force=True)
         page.wait_for_selector("#drawer.open", timeout=10000)
         page.click(f'#drawerNav button[data-tab="{tab}"]', timeout=10000)
     else:
