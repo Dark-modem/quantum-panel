@@ -106,11 +106,19 @@ function stateEmpty(o) {
     + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
-function stateError(msg, actionKey, compact) {
+// SC9 single registry lives in meshtabs.js (window.sc9Text); no parallel copy.
+function sc9(k) { return window.sc9Text ? window.sc9Text(k) : ''; }
+function sc9State(section, state, actionKey, actionLabelKey) {
+  const base = 'state.' + section + '.' + state;
+  return stateEmpty({ title: sc9(base + '.title'), msg: sc9(base + '.description'),
+    actionKey: actionKey || null, actionLabel: actionLabelKey ? sc9(actionLabelKey) : null });
+}
+function stateError(msg, actionKey, compact, section) {
   return '<div class="ent-empty ent-error' + (compact ? ' ent-empty-sm' : '') + '" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>'
-    + '<b>' + esc(tr('state_error_title', 'Could not load data')) + '</b>'
+    + '<b>' + esc(section ? sc9('state.' + section + '.error.title') : tr('state_error_title', 'Could not load data')) + '</b>'
+    + (section ? '<span>' + esc(sc9('state.' + section + '.error.description')) + '</span>' : '')
     + (msg ? '<span class="ent-err-text">' + esc(String(msg).split('\n')[0].slice(0, 200)) + '</span>' : '')
-    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
+    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(section ? sc9('state.shared.retry') : tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
 // Shared button loading + form error wiring (gap review G9/G11).
@@ -9781,7 +9789,7 @@ async function loadBenchWizard() {
   if (!host) return;
   if (bwState.running || bwState.boardRunning) { bwPoll(); return; }
   if ((bwState.view && (bwState.view.results || []).length) || (bwState.boardView && (bwState.boardView.rows || []).length)) { bwRenderRun(); return; }
-  host.innerHTML = '<div class="u-grid u-gap-8">' + skel(4) + '</div>';
+  host.innerHTML = '<div class="u-grid u-gap-8" role="status" aria-label="' + esc(sc9('state.benchmark.loading.title') + ' — ' + sc9('state.benchmark.loading.description')) + '">' + skel(4) + '</div>';
   bwState.loadErr = null;
   try {
     const [topos, st] = await Promise.all([
@@ -9915,9 +9923,9 @@ function benchHistoryRender(rows) {
   if (!card || !host) return;
   rows = (Array.isArray(rows) ? rows : []).slice(0, 10);
   bwState.history = rows;
-  card.hidden = rows.length === 0;
+  card.hidden = false;
   host.innerHTML = '';
-  if (!rows.length) return;
+  if (!rows.length) { host.innerHTML = sc9State('benchmark', 'empty', 'benchmark', 'state.benchmark.empty.action'); return; }
   const badge = $('benchHistN');
   if (badge) badge.textContent = String(rows.length);
   const when = sec => sec ? new Date(sec * 1000).toLocaleString(currentLang === 'fa' ? 'fa-IR' : undefined,
@@ -9942,7 +9950,7 @@ function benchHistoryRender(rows) {
 function bwRender() {
   const host = $('benchWizard');
   if (!host) return;
-  if (bwState.loadErr) { host.innerHTML = stateError(bwState.loadErr, 'benchwiz', true); return; }
+  if (bwState.loadErr) { host.innerHTML = stateError(bwState.loadErr, 'benchwiz', true, 'benchmark'); return; }
   const stepTitles = {
     1: ['Select topology', 'Choose one existing topology for this benchmark.'],
     2: ['Select Iran agent', 'Pick the Iran agent of this benchmark — only members of the selected topology.'],
@@ -9952,7 +9960,7 @@ function bwRender() {
   const t = stepTitles[bwState.step] || stepTitles[1];
   const nextLbl = bwState.step === 4 ? tr('', 'Start benchmark') : tr('', 'Next');
   host.innerHTML =
-    (bwState.activeSupported === true ? '' : '<p class="pbw-hint" role="status">' + esc(tr('', 'Active measurement unavailable: both endpoints must support opted-in probes and cleanup receipts.')) + '</p>') +
+    (bwState.activeSupported === true ? '' : '<p class="pbw-hint" role="status"><b>' + esc(sc9('state.benchmark.disabled.title')) + '</b> — ' + esc(sc9('state.benchmark.disabled.description')) + '</p>') +
     '<div class="pbw-stepper-wrap">' + bwStepperHTML() + '</div>' +
     '<div class="pbw-sum-wrap" id="pbwSumWrap">' + bwSummaryHTML() + '</div>' +
     '<div class="pbw-step-head"><span class="pbw-step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>' +
@@ -10230,7 +10238,7 @@ function bwRenderRun() {
     (cleanupLine ? '<span class="qs-hint pbw-cleanup">' + cleanupLine + '</span>' : '') +
     '</div>' +
     bwPhaseLine() +
-    (g.running || g.boardRunning ? '<div class="u-grid u-gap-8">' + skel(2) + '</div>' : '') +
+    (g.running || g.boardRunning ? sc9State('benchmark', 'pending') + '<div class="u-grid u-gap-8">' + skel(2) + '</div>' : '') +
     receipts + (v.ownership_error ? '<p role="alert">' + esc(v.ownership_error) + '</p>' : '') + (v.note ? '<p class="qs-hint">' + esc(v.note) + '</p>' : '') + pairTable +
     (g.boardNote ? '<p class="qs-hint">' + esc(g.boardNote) + '</p>' : '') +
     '<div class="mtb-acts">' +
@@ -12876,12 +12884,12 @@ function coresUnknownCount() {
 // one names what is missing
 function coresStateError() {
   return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>' +
-    '<b>' + esc(tr('', 'Could not load engines')) + '</b>' +
+    '<b>' + esc(sc9('state.cores.error.title')) + '</b><span>' + esc(sc9('state.cores.error.description')) + '</span>' +
     (coresError ? '<span class="ent-err-text">' + esc(String(coresError).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="cores">' + esc(tr('state_retry', 'Retry')) + '</button></div>';
+    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="cores">' + esc(sc9('state.shared.retry')) + '</button></div>';
 }
 function coresUnknownNote() {
-  return '<div class="ent-empty ent-error ent-empty-sm" role="alert"><b>' + esc(tr('', 'Could not load the installation status of some agents')) + '</b></div>';
+  return '<div class="ent-empty ent-error ent-empty-sm" role="alert"><b>' + esc(sc9('state.shared.partial.title')) + '</b><span>' + esc(sc9('state.shared.partial.description')) + '</span></div>';
 }
 // one agent's state for one engine: what its CURRENT report says. Desired
 // enablement is a wish and an offline agent's report is history — neither is
@@ -12904,7 +12912,7 @@ function coresRunState(d, agent) {
 }
 function coresSkeleton() {
   const one = '<div class="eng-card eng-skel"><div class="eng-skel-logo"></div><div class="eng-skel-main"><div class="eng-skel-line w60"></div><div class="eng-skel-line w40"></div><div class="eng-skel-bar"></div></div><div class="eng-skel-btn"></div></div>';
-  return '<div class="eng-grid">' + one.repeat(6) + '</div>';
+  return '<div class="eng-grid" role="status" aria-label="' + esc(sc9('state.cores.loading.title') + ' — ' + sc9('state.cores.loading.description')) + '">' + one.repeat(6) + '</div>';
 }
 function coresBadges(g) {
   const cats = CORES_CATS[g.engine];
@@ -12962,11 +12970,11 @@ function coresEngineCard(g) {
   const det0 = g.detail || {};
   const anyInstallable = Object.keys(det0).some(id => det0[id].can_enable !== false);
   const untestedTitle = tr('', 'Fresh installation is restricted');
-  if (!hasArt) act = '<button type="button" class="eng-act" disabled title="' + esc(tr('', 'No release available')) + '">' + esc(tr('', 'Unavailable')) + '</button>';
+  if (!hasArt) act = '<button type="button" class="eng-act" disabled title="' + esc(sc9('state.cores.disabled.title') + ' — ' + sc9('state.cores.disabled.description')) + '">' + esc(sc9('state.cores.disabled.title')) + '</button>';
   else if (stale > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Update')) + '</button>';
   else if (installed > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Manage')) + '</button>';
   else if (g.engine !== 'ctunnel' || (!anyInstallable && total > 0 && Object.keys(det0).length > 0)) act = '<button type="button" class="eng-act" disabled title="' + esc(untestedTitle) + '">' + esc(tr('', 'Install')) + '</button>';
-  else act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Install')) + '</button>';
+  else act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(sc9('state.cores.empty.action')) + '</button>';
   const ver = g.latest ? '<span class="eng-ver"><bdi dir="ltr">v' + esc(g.latest) + '</bdi></span>' : '';
   const outdatedNote = stale > 0 ? '<span class="eng-outdated">' + esc(tr('', '{n} outdated').replace('{n}', String(stale))) + '</span>' : '';
   const openBtn = '<button type="button" class="eng-act" data-cores-open="' + esc(g.engine) + '">' + esc(tr('', 'Details')) + '</button>';
@@ -13019,7 +13027,7 @@ function renderCores() {
   const body = grid
     || (coresLoading && !(coresCache && coresCache.length) ? coresSkeleton() : '')
     || (coresError && !coresCache ? coresStateError() : '')
-    || '<div class="eng-empty"><b>' + esc(tr('', all.length || q ? 'No engines match your search.' : 'No engines available')) + '</b></div>';
+    || (all.length || q ? stateEmpty({ title: sc9('state.shared.no_results.title'), msg: sc9('state.shared.no_results.description') }) : sc9State('cores', 'empty', 'cores', 'state.cores.empty.action'));
   // a refresh that failed over an older list keeps the list and says so
   list.innerHTML = (coresError && coresCache ? coresStateError() : '') +
     (unknown && grid ? coresUnknownNote() : '') + body;
@@ -13097,6 +13105,8 @@ async function coresPickInstall() {
   if (!ok) return;
   const go = ov.querySelector('[data-cores-pick-go]');
   go.disabled = true;
+  go.textContent = sc9('state.cores.pending.title');
+  go.title = sc9('state.cores.pending.description');
   const results = await Promise.allSettled(ids.map(id =>
     api('/api/ui/agents/' + encodeURIComponent(id) + '/engines/' + encodeURIComponent(coresPick.engine) + '/enable', {}, 'POST')));
   const bad = results.filter(r => r.status === 'rejected');
@@ -13404,7 +13414,7 @@ function renderCtunPage() {
     sel('port', tr('', 'Port required'), triOpts()) +
     sel('userspace', tr('', 'Userspace'), triOpts()) +
     sel('mikrotik', tr('', 'MikroTik'), triOpts()) +
-    '<button type="button" class="eng-act" data-ctun-clear>' + esc(tr('', 'Clear filters')) + '</button>' +
+    '<button type="button" class="eng-act" data-ctun-clear>' + esc(sc9('state.shared.clear_filters')) + '</button>' +
     '</div>';
   body.innerHTML = hero + ctunNoticeLine(repo) + ctunStatsCards(g, repo, methods) + chips + toolbar +
     '<div id="ctunTableWrap"></div>';
@@ -13428,7 +13438,7 @@ function renderCtunTable() {
   let rowHtml = '';
   if (!filtered.length) {
     rowHtml = '<tr><td colspan="11"><div class="ent-empty ent-empty-sm" role="status"><b>' + esc(tr('', 'No methods match your search.')) + '</b>' +
-      '<button type="button" class="eng-act" data-ctun-clear>' + esc(tr('', 'Clear filters')) + '</button></div></td></tr>';
+      '<button type="button" class="eng-act" data-ctun-clear>' + esc(sc9('state.shared.clear_filters')) + '</button></div></td></tr>';
   } else {
     rowHtml = filtered.slice((ctunPageNo - 1) * ctunPerPage, ctunPageNo * ctunPerPage).map(x => {
       const m = x.m;
