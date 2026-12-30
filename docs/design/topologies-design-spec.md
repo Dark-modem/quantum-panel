@@ -203,7 +203,9 @@ are data, not layout, and node labels stay readable in both
 directions with names/IPs in `<bdi>` LTR. No `direction:ltr`
 scroll hack remains (#60). Every label resolves through #77 /
 existing i18n keys, one name per concept per language; dates
-use the active locale with absolute value in `title`.
+follow Q4 explicitly: FA Jalali, EN Gregorian, always with
+explicit locale, absolute value in `title`; a stored calendar
+preference does not override Q4 in the current phase.
 
 - Acceptance: FA and EN screenshots at 1440/375 show mirrored
   chrome with zero clipped or reordered values and identical
