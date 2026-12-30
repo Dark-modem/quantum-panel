@@ -396,6 +396,8 @@
     hourAgo: ['ساعت پیش', 'h ago'], dayAgo: ['روز پیش', 'd ago']
   };
   function L(k) { var p = TXT[k] || [k, k]; return isFa() ? p[0] : p[1]; }
+  // SC9: the single registry accessor for app.js/topology.js surfaces.
+  window.sc9Text = L;
   // datacenter display name: prefer the backend-provided English name
   // (datacenter_en — requested in UI-API-REQUESTS §9) in EN mode; fa always
   // shows the primary name. Falls back cleanly while the field is missing.
@@ -477,17 +479,18 @@
       ? '<span class="badge warn" title="' + esc(bits.join(' · ')) + '">' + esc(bits[0]) + '</span>'
       : badge('ok', L('qualityClean'));
   }
-  function skel(n) {
+  function skel(n, stateKey) {
     var h = '';
     for (var i = 0; i < (n || 3); i++) h += '<div class="ent-skel u-h-14"></div>';
-    return '<div class="u-grid u-gap-8">' + h + '</div>';
+    var label = stateKey ? ' role="status" aria-label="' + esc(L(stateKey + '.title') + ' — ' + L(stateKey + '.description')) + '"' : '';
+    return '<div class="u-grid u-gap-8"' + label + '>' + h + '</div>';
   }
   var ICO_EMPTY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>';
   var ICO_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>';
-  function entEmpty(msg) {
-    return '<div class="ent-empty"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b></div>';
+  function entEmpty(msg, desc) {
+    return '<div class="ent-empty" role="status"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
   }
-  function entError(err, retryFn) {
+  function entError(err, retryFn, section) {
     var detail;
     if (err && err.status === 401) detail = L('expired');
     else if (err && err.net) detail = L('netDown');
@@ -496,9 +499,10 @@
     else if (err) detail = String(err);
     return {
       html: '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ICO_ERR + '</span>' +
-        '<b>' + esc(L('errTitle')) + '</b>' +
+        '<b>' + esc(err && err.net ? L('state.shared.offline.title') : section ? L('state.' + section + '.error.title') : L('errTitle')) + '</b>' +
+        (section ? '<span>' + esc(err && err.net ? L('state.shared.offline.description') : L('state.' + section + '.error.description')) + '</span>' : '') +
         (detail ? '<span class="ent-err-text">' + esc(String(detail).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-        (retryFn ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('retry')) + '</button>' : '') +
+        (retryFn ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(section ? L('state.shared.retry') : L('retry')) + '</button>' : '') +
         '</div>',
       wire: function (root) {
         if (!retryFn || !root) return;
@@ -970,7 +974,7 @@
 
   function loadTun() {
     var my = (seq.mtun = seq.mtun + 1);
-    setBody('mtun', skel(6));
+    setBody('mtun', skel(6, 'state.tunnels.loading'));
     apiGet('api/mesh/topologies').then(function (j) {
       if (seq.mtun !== my) return;
       var topos = (j && j.topologies) || [];
@@ -991,7 +995,7 @@
       });
     }).catch(function (e) {
       if (seq.mtun !== my) return;
-      var card = entError(e, loadTun);
+      var card = entError(e, loadTun, 'tunnels');
       setBody('mtun', card.html); wireRetry('mtun', card.wire);
     });
   }
@@ -1318,7 +1322,7 @@
     return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ICO_ERR + '</span>' +
       '<b>' + esc(title) + '</b>' +
       (detail ? '<span class="ent-err-text">' + esc(detail) + '</span>' : '') +
-      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('retry')) + '</button></div>';
+      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('state.shared.retry')) + '</button></div>';
   }
   function tuWireRetry(root) {
     var b = root && root.querySelector('[data-mtb-retry]');
@@ -1375,7 +1379,7 @@
     var head = '<div class="tunnel-card mtb-tunhead"><div class="mtb-agintro-row">' +
       '<div class="mtb-tunhead-id"><p class="tc-title dcard-title">' + MTB_ICO.tun + esc(L('mtun')) + '</p></div>' +
       tuStats(filtered, missing.length ? rows.length : null) +
-      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbNewTunnel">+ ' + esc(L('tuNew')).replace('+ ', '') + '</button>' +
+      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbNewTunnel">+ ' + esc(L('state.tunnels.empty.action')).replace('+ ', '') + '</button>' +
       '</div></div>';
 
     var tcbar = '<div class="tc-header mtb-tcbar">' +
@@ -1398,7 +1402,7 @@
           : (s === 'down' ? '<span class="mtb-optico er">' + MTB_ICO.alerc + '</span>' : '');
         return { v: s, lbl: L('st_' + s), ico: ico };
       })) +
-      (anyF ? '<button type="button" class="mtb-fclear" data-tuclear title="' + esc(L('engAll')) + '">\u00d7</button>' : '') +
+      (anyF ? '<button type="button" class="mtb-fclear" data-tuclear title="' + esc(L('state.shared.clear_filters')) + '">\u00d7</button>' : '') +
       '</div></div>';
 
     var trs = pageRows.map(function (r) {
@@ -1463,7 +1467,7 @@
     setBody('mtun',
       head +
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
-      (missing.length ? '<div class="tunnel-card">' + tuLoadError(L('tunnelsPartial'), L('tunnelsPartialWhy')) + '</div>' : '') +
+      (missing.length ? '<div class="tunnel-card">' + tuLoadError(L('state.shared.partial.title'), L('state.shared.partial.description')) + '</div>' : '') +
       '<div class="tunnel-card">' +
       '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(L('mtun')) + '" tabindex="0"><table class="ent-tbl mtb-tun-tbl"><thead><tr>' +
       '<th><span class="mtb-th">' + MTB_ICO.tag + esc(L('tuNameCol')) + '</span></th>' +
@@ -1476,7 +1480,7 @@
       '<th class="num"><span class="mtb-th">' + TU_CHTH + esc(L('tuD30')) + ' \u2193/\u2191</span></th>' +
       '<th><span class="mtb-th">' + MTB_ICO.sliders + esc(L('agActs')) + '</span></th>' +
       '</tr></thead><tbody>' +
-      (filtered.length ? trs : '<tr><td colspan="9">' + entEmpty(rows.length ? L('tuNoMatch') : L('tunnelsEmpty')) + '</td></tr>') +
+      (filtered.length ? trs : '<tr><td colspan="9">' + (rows.length ? entEmpty(L('state.shared.no_results.title'), L('state.shared.no_results.description')) : entEmpty(L('state.tunnels.empty.title'), L('state.tunnels.empty.description'))) + '</td></tr>') +
       '</tbody></table></div>' +
       pager +
       '</div>');
@@ -1522,7 +1526,7 @@
 
   function renderTuDetail() {
     var my = (seq.mtun = seq.mtun + 1);
-    setBody('mtun', skel(5));
+    setBody('mtun', skel(5, 'state.tunnels.loading'));
     Promise.all([
       apiGet('api/ui/tunnels/' + encodeURIComponent(tuView.key) + '?range=' + tuRange),
       apiGet('api/mesh/servers').catch(function () { return { servers: [] }; })
@@ -1531,7 +1535,7 @@
       renderTuDetailBody(rs[0], rs[1]);
     }).catch(function (e) {
       if (seq.mtun !== my) return;
-      var card = entError(e, function () { renderTuDetail(); });
+      var card = entError(e, function () { renderTuDetail(); }, 'tunnels');
       setBody('mtun', card.html); wireRetry('mtun', card.wire);
     });
   }
@@ -1677,6 +1681,11 @@
     // No engine is the default or the suggested one: the mark that used to
     // sit on Matrix (and «experimental» on every other engine) is gone.
     var stateB = stateBadge(state);
+    var stateNote = state === 'disabled' || state === 'down'
+      ? '<span class="qs-hint" role="status"><b>' + esc(L('state.shared.action_unavailable')) + '</b> — ' + esc(L('state.tunnels.disabled.description')) + '</span>'
+      : state === 'unknown'
+        ? '<span class="qs-hint" role="status"><b>' + esc(L('state.tunnels.pending.title')) + '</b> — ' + esc(L('state.tunnels.pending.description')) + '</span>'
+        : '';
 
     // header group 2: the two DIFFERENT concepts, clearly named —
     // weight (the configured share knob) vs the resolved weight share
@@ -1772,7 +1781,7 @@
       '<span class="tu-id-ico">' + MTB_ICO.chain + '</span>' +
       '<div class="tu-id-tx"><b class="mono tu-key" dir="ltr">' + esc(key) + '</b>' +
       '<button type="button" class="mtb-keycopy" data-copyval="' + esc(key) + '" title="' + esc(L('copy')) + '" aria-label="' + esc(L('copy')) + '">' + TU_COPY + '</button></div>' +
-      '<div class="tu-id-badges">' + stateB +
+      '<div class="tu-id-badges">' + stateB + stateNote +
       '<span class="badge info mtb-eng-badge">' + tuEngLogo(t.engine, engN) + ' ' + esc(engN) + '</span>' +
       '<button type="button" class="mtb-topobadge" data-tuview="' + esc(t.topology && t.topology.id) + '" data-tuname="' + esc(t.topology && t.topology.name) + '" title="' + esc(L('tuOpenTopo')) + '">' + MTB_ICO.mesh + esc((t.topology && t.topology.name) || '\u2014') + '</button>' +
       '</div></div>' +
