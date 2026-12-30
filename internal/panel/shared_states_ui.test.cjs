@@ -35,8 +35,29 @@ test('SC9 single copy registry holds exactly 69 state keys', () => {
     assert.ok(keys.some(k => k.startsWith('state.' + section + '.')), section + ' keys present');
   }
   assert.match(app, /function stateCopy\(key\)/);
-  assert.match(app, /stateError\(e\.message, 'dashboard', true, 'state\.dashboard\.error'\)/);
+  assert.match(app, /'state\.dashboard\.error'/);
   assert.match(app, /copyKey: 'state\.dashboard\.empty'/);
+});
+
+test('SC9 Frontend Developer #1 share: shared+dashboard+agents 27/69 wired', () => {
+  const mesh = read('meshtabs.js');
+  const registry = [...app.matchAll(/"(state\.[a-z_.]+)": "[^"]+"/g)].map(m => m[1]);
+  const mine = registry.filter(k => /^state\.(shared|dashboard|agents)\./.test(k));
+  assert.equal(registry.length, 69, 'denominator stays 69');
+  assert.equal(mine.length, 27, 'shared 10 + dashboard 8 + agents 9');
+  // A bare copyKey prefix (state.dashboard.empty) wires its .title and
+  // .description through stateEmpty/stateError/entError; a full key wires
+  // itself. Registry definitions themselves do not count as wiring.
+  const src = (app + '\n' + mesh).replace(/"state\.[a-z_.]+": "[^"]+"/g, '');
+  const wired = new Set();
+  for (const m of src.matchAll(/'(state\.[a-z_.]+)'/g)) {
+    wired.add(m[1]);
+    wired.add(m[1] + '.title');
+    wired.add(m[1] + '.description');
+  }
+  for (const key of mine) assert.ok(wired.has(key), key + ' wired in app.js/meshtabs.js');
+  const rest = registry.filter(k => !mine.includes(k));
+  assert.equal(rest.length, 42, 'topologies/tunnels/cores/benchmark remain Frontend #2 share');
 });
 
 test('token contract: hue 202 accent and semantic z/shadow/motion/drawer families', () => {

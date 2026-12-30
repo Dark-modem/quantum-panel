@@ -3245,6 +3245,9 @@ async function refreshDash() {
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   const setHTML = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
   const chip = (txt, cls) => '<span class="badge ' + (cls || '') + '"><span class="dot"></span>' + esc(txt) + '</span>';
+  // SC9: first load is dashboard.loading, a refresh over shown values is
+  // dashboard.pending; copy comes from the single STATE_COPY registry.
+  { const g0 = $('dashGrid'); if (g0) { const first = !window._lastDash; const key = first ? 'state.dashboard.loading' : 'state.dashboard.pending'; g0.setAttribute('aria-busy', 'true'); g0.setAttribute('aria-label', stateCopy(key + '.title') + ' ' + stateCopy(key + '.description')); g0.dataset.dashState = first ? 'loading' : 'pending'; } }
   try {
     const d = await api('/api/dashboard?range=' + dashRange);
     if (!d || typeof d !== 'object') return;
@@ -3254,7 +3257,7 @@ async function refreshDash() {
     const { matrix: mx, legacy: legacyConfigured, unset, state, role, on } = model;
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
-    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
+    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); g0.removeAttribute('aria-label'); delete g0.dataset.dashState; } }
     { const de = $('dashError'); if (de) { de.hidden = true; de.innerHTML = ''; } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
@@ -3625,7 +3628,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true, 'state.dashboard.error'); } } /* keep old values, labelled by the error banner above */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); g0.removeAttribute('aria-label'); delete g0.dataset.dashState; } const de = $('dashError'); if (de) { de.hidden = false; /* SC9: panel unreachable is shared.offline; a failed refresh over shown values is shared.partial; a failed first load is dashboard.error. */ const copyKey = (navigator.onLine === false || e instanceof TypeError) ? 'state.shared.offline' : (window._lastDash ? 'state.shared.partial' : 'state.dashboard.error'); de.innerHTML = stateError(e.message, 'dashboard', true, copyKey); } } /* keep old values, labelled by the error banner above */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
