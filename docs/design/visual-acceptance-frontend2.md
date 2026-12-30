@@ -134,7 +134,7 @@ screenshot-execution-pack.md section 2, so it is
 | Official screenshots | 0/109 taken; none claimed here | QA / screenshot runner + UI/UX sign-off | Run the official runner (Iran test server) against this package; UI/UX visual verdict per shot |
 | Parallel SC9 registry | PR #851 (meshtabs TXT, this PR) and PR #852 (Frontend Developer #1 `STATE_COPY` in app.js) both define a registry; both cannot merge | Manager / QA declare the canonical registry; the other owner rewires | Canonical decision, then rewire the losing PR to the single registry before merge |
 | Dashboard/agents SC9 keys (17/69) | Not in this PR | Frontend Developer #1 | Wire in their PRs; counted in their 27/69 share |
-| Benchmark summary extra | Spec says "summary fa+en pair counts as the 2" C extras, while this pack lists results + summary (fa) as the 2; an en summary shot is not listed | UI/UX / manager | Clarify whether `benchmark-summary-1440-dark-en.png` is required beyond C=2; add it to the matrix if yes |
+| Benchmark summary extra | Spec says "summary fa+en pair counts as the 2" C extras, while this pack lists results + summary (fa) as the 2; an en summary shot is not listed | UI/UX / manager | Clarify whether an en summary shot is required beyond C=2; if yes, add its filename to the exact list above (it is not in the current 64+8 set) |
 | Runtime/browser test | Not run here; CI + node tests are the evidence in this PR | QA | Browser/runtime verification with the official screenshots |
 | Merge readiness | CI green alone is not merge-ready | QA verdict + UI/UX review; merge by the CEO's Muse | QA verdict and UI/UX visual sign-off on this head before any merge |
 
