@@ -127,25 +127,33 @@ and pre-writes the `aria-sort` rules if sorting is added.
 - Owner: senior manager; default order confirmation is
   UI/UX's either way.
 
-## D5. Agent detail page vs dialog-only (agents)
+## D5. Agent detail surface (agents) — amended by DD1
 
-**Verdict (2026-12-28, senior manager): (a) — dialog-only; no agent detail page.**
+**Verdict (2026-12-28, senior manager, DD1 option B): D5 is
+formally amended from dialog-only to an inline-end detail
+drawer for agent detail; no separate agent detail page.**
+Dialogs remain only for confirmation and bounded forms.
+This is a decision, not an implementation claim: the shipped
+page drill-in does not yet conform.
 
-Source: agents §9.3 (#83). The spec is dialog-only (§1):
-row detail, if any, opens the unified modal; a detail
-surface is a new decision, not an implementation choice.
+Source: agents §9.3 (#83), detail drawer/dialog UX (#305),
+agents spec alignment (#309). The drawer preserves list
+context with pinned header/footer, focus entry, layered
+Escape, and return of focus to the opening row control.
 
-- Options: (a) dialog-only as specified; (b) dedicated
-  detail page/route per agent; (c) expandable row detail
-  inside the table card.
-- Recommendation: (a). Reason: one modal system was the P0
-  decision (#60); a detail page reopens routing, deep-link,
-  and back-navigation questions across all six sections, not
-  just agents.
-- Implementation impact: (b) new route, layout, and state
-  set mirroring the modal content; (c) row-height and
-  stacked-card (§2) rework; (a) none.
-- Owner: senior manager.
+- Superseded: the earlier D5(a) dialog-only verdict of
+  2026-12-28. Its intent — no separate page, one surface —
+  is preserved; the surface is now the drawer, not a dialog.
+- Options considered at DD1: (A) literal dialog-only;
+  (B) inline-end drawer, amending D5; (C) keep the page,
+  amending D5. Option B was approved.
+- Implementation impact: one drawer shell on the unified
+  modal tokens; agent detail connects to it; the page
+  drill-in is removed once the drawer ships.
+- Ownership: Frontend #1 owns both the drawer shell and
+  the agent-detail connection; UI/UX owns text and
+  acceptance; QA verifies; Frontend #2 owns drawer
+  connection only in its own sections.
 
 ## D6. Graph layout algorithm (topologies)
 
@@ -297,24 +305,22 @@ status mapping (C2) stands either way.
 
 | ID | Verdict | Date | Decided by | Specs updated |
 |---|---|---|---|---|
-| D1 | (a) no bulk actions in phase 2 | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D2 | (c) Backend owns pending transition, no UI threshold | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D3 | (c) stale style, limit from Backend/QA evidence | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D4 | (a) fixed order, no sorting | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D5 | (a) dialog-only | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D6 | (a) force-directed, cap via large-topology fixture | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D7 | (a) wizard-only weight editing | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D8 | (a) no topology templates | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D9 | (b) start/stop in overflow only if Backend semantics exist | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D10 | (a) fixed 7d/30d windows | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D11 | (b) uninstall non-ctunnel cores only, danger confirmation | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
-| D12 | (b) fixed cadence + stale style, values from Backend evidence | 2026-12-28 | senior manager | pending — on spec merge or follow-up |
+| D1 | (a) no bulk actions in phase 2 | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D2 | (c) Backend owns pending transition, no UI threshold | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D3 | (c) stale style, limit from Backend/QA evidence | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D4 | (a) fixed order, no sorting | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D5 | amended by DD1 (option B): inline-end detail drawer, no separate page; dialog only for confirmation/bounded forms | 2026-12-28 | senior manager | #305 detail drawer UX, #309 agents spec; this PR aligns this log |
+| D6 | (a) force-directed, cap via large-topology fixture | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D7 | (a) wizard-only weight editing | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D8 | (a) no topology templates | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D9 | (b) start/stop in overflow only if Backend semantics exist | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D10 | (a) fixed 7d/30d windows | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D11 | (b) uninstall non-ctunnel cores only, danger confirmation | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
+| D12 | (b) fixed cadence + stale style, values from Backend evidence | 2026-12-28 | senior manager | recorded in merged section specs (#150/#151) |
 
-The owning spec sections (#83, #84, #89, #93) still carry
-their "until decided" wording because those PRs are unmerged;
-they are updated when they merge or in a follow-up PR, so
-this list and the specs never disagree once landed. Until
-then, the verdicts above govern and the recommendations are
-superseded by them (all twelve verdicts adopt the
-recommendation, with the evidence conditions noted in D3,
-D9, D11, and D12).
+The owning section specs record these verdicts on merged
+`dev` (#150 agents/topologies, #151 tunnels/cores-benchmark);
+the verdicts above govern and the recommendations are
+superseded by them. D5 was later amended by DD1 (option B,
+inline-end drawer) as recorded in §D5 and the log above;
+the evidence conditions in D3, D9, D11, and D12 stand.

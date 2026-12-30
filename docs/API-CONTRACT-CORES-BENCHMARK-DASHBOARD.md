@@ -351,3 +351,63 @@ Still open from section 2: pair-benchmark measurement driver, legacy
 benchmark apply/autopilot approval gate, ctunnel in `uiKnownEngines`,
 cores feed-failure shape, typed `methods[]`, and converging the three
 dashboard snapshots.
+
+## 6. Phase 1 delivered after the skeleton (PRs to `dev`)
+
+Each item below is a small PR to `dev` with repository CI green;
+merge order is the employer's. Until a PR merges, its fields are not
+on `dev` yet.
+
+Cores:
+
+- `GET /api/cores/available` carries `contract_version: 1` in every
+  state. Healthy-empty: `data_state: "empty"`, `cores: []`,
+  success-only `checked_at` plus `checked_age_seconds`,
+  `checked_stale`, `stale_after_seconds: 600`. Feed failure:
+  `data_state: "error"`, `cores: []`, `error`/`error_code`/`hint`,
+  and none of the success-only fields. Both wire shapes are pinned
+  by contract tests (#167, #183).
+
+Benchmark:
+
+- `GET /api/benchmark` distinguishes missing report (`empty`) from
+  unreadable/corrupt report (`error`, `E-SYS-01`) (#126).
+- Run and GET stamp `contract_version: 1` and `data_state`
+  `ready`/`partial_error`; `partial_error` carries `error`,
+  `error_code: E-BENCH-01`, and a catalog `hint`, with per-carrier
+  `error_detail` staying in `metrics`. Already-running with no saved
+  report answers `E-BENCH-02` instead of `null` (#165).
+- Saved reports carry `report_age_seconds` and
+  `report_generated_at_rfc3339`; no staleness flag is invented
+  (#168).
+- `POST /api/benchmark/run` validates `target_role` as exactly
+  `iran` or `foreign` (`400 E-IN-06` otherwise; empty keeps
+  defaults) (#143), decodes strict fields with an 8192-byte bounded
+  body like the pair decoder (#174). Apply/autopilot are unchanged
+  and still need an employer decision.
+
+Dashboard overview (`GET /api/ui/overview`), from dashboard spec
+#188 rulings Q1–Q6:
+
+- Q3: `counts.tunnels` splits `{total, up, degraded, down,
+  disabled}`; `disabled` is only `Enabled=false`, and an enabled
+  tunnel with no report counts as `down`, so `total - up` is
+  `degraded + down + disabled` and must not be labelled "Disabled"
+  alone (#197).
+- Q1: `sources` gives a per-source last-success timestamp
+  (`datacenters`, `servers`, `agents`, `topologies`, `tunnels`,
+  `host`, `alerts`); a failed section is `ok: false` with
+  `last_success_at: null`. Traffic reports `computed_at` and
+  `cache_age_seconds`. No stale threshold is set in the payload;
+  the limit comes from QA evidence (#203).
+- Q6: `host.uptime_s` is the panel host's real uptime from
+  `/proc/uptime`, `null` when unavailable, separate from
+  `resources.max_uptime_s` (agents) (#205).
+- Q5: `traffic.today`/`7d`/`30d` are real cumulative byte totals;
+  billable/upload/payload figures are the Iran side, wire/payload
+  rx/tx are all sides, and no rate fields appear (#208).
+- Q2: `connections` defines the datum as established TCP
+  (ESTABLISHED) on tunnel service ports at sampling time, split
+  `iran`/`foreign`, never all connections or UDP sessions. Until
+  agents report it, counts are `null` with an honest error; the
+  online-agent count is not connections (#211).
