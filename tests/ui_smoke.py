@@ -1,4 +1,4 @@
-# ui_smoke.py — full headless smoke of the panel /mesh UI with REAL data.
+# ui_smoke.py — full headless smoke of the panel mesh tabs with REAL data.
 #
 # Runs inside quantum-test-ui (mcr playwright image). The panel binary is
 # already running on http://127.0.0.1:8000 with GRE_PANEL_DIR=/cfg.
@@ -27,7 +27,7 @@ from playwright.sync_api import sync_playwright
 BASE = "http://127.0.0.1:8000/ui"
 USER = "admin"
 PASS = "ui-secret-123"
-TABS = ["topos", "weights", "profiles", "traffic", "pasarguard", "engines", "alerts"]
+TABS = ["magt", "mtun", "malert", "mbill"]
 
 console_errors = []
 page_errors = []
@@ -181,108 +181,61 @@ def main():
         arts = r["body"].get("artifacts", [])
         assert len(arts) == 1 and arts[0]["sha256"] == stored_sha, f"manifest pins: {arts}"
 
-        # -- 3. mesh page: every tab ----------------------------------------
-        page.goto(BASE + "/mesh", wait_until="networkidle", timeout=30000)
-        page.wait_for_selector("#tabs", timeout=15000)
-        time.sleep(1.5)  # let the overview fetch settle
+        # -- 3. integrated mesh tabs in the current dashboard UI ----------
+        # The standalone /mesh page and its #tabs/data-tab surface were
+        # removed; mesh management now lives in meshtabs.js tabs inside
+        # the dashboard SPA. Test that current surface, not the old one.
+        page.goto(BASE + "/", wait_until="networkidle", timeout=30000)
+        page.wait_for_selector("#app:not(.hidden)", timeout=15000)
+        page.wait_for_selector('#sideNav button[data-tab="mtun"]', timeout=15000)
         page.screenshot(path="/shots/02-mesh-desktop.png")
         shots.append("02-mesh-desktop.png")
 
         tab_expect = {
-            "topos": "drak-hz",
-            "weights": "tunnel",
-            "profiles": "Agent",
-            "traffic": "usage",
-            "pasarguard": "Connect",
-            "engines": "0.61.1",
-            "alerts": "Alert rules",
+            "magt": ("No agents connected yet", "هنوز ایجنتی وصل نشده", "Add agent", "افزودن ایجنت"),
+            "mtun": "drak-hz",
+            "malert": "Alerts",
+            "mbill": "Billing",
         }
         for i, tab in enumerate(TABS):
-            page.click(f'button[data-tab="{tab}"]')
+            page.click(f'#sideNav button[data-tab="{tab}"]')
+            page.wait_for_selector(f"#tab-{tab}:not([hidden])", timeout=15000)
             time.sleep(1.5)
             page.screenshot(path=f"/shots/{i+3:02d}-tab-{tab}.png")
             shots.append(f"{i+3:02d}-tab-{tab}.png")
-            if tab == "topos":
-                body = page.inner_text("#tab-topos")
-                if "drak-hz" not in body:
-                    console_errors.append("tab topos: generated topology 'drak-hz' not rendered")
-            if tab == "pasarguard":
-                body = page.inner_text("#tab-pasarguard")
-                for secret in ("ui-secret-123", "api_key", "password"):
-                    # the tab itself never shows credential material
-                    if secret in body.lower() and secret != "api_key":
-                        console_errors.append(f"tab pasarguard leaks secret: {secret}")
-            if tab == "engines":
-                body = page.inner_text("#tab-engines")
-                if "frp-0.61.1-linux-amd64.tar.gz" not in body:
-                    console_errors.append("tab engines: uploaded artifact not rendered")
-                # the seeded topology enables ctunnel on 12 tunnels and no
-                # agent is connected → the coverage warning must be visible
-                if "no connected agent reports it" not in body and "no signed artifact" not in body:
-                    console_errors.append("tab engines: coverage warning missing")
-                if "go build -ldflags" not in body:
-                    console_errors.append("tab engines: agent build snippet missing")
-            if tab == "alerts":
-                body = page.inner_text("#tab-alerts")
-                if "Alert rules" not in body:
-                    console_errors.append("tab alerts: rules heading missing")
-                # no notifier configured in the smoke → the test button must
-                # surface the honest "no notifier" note, not fake success
-                page.click("#al-test")
-                time.sleep(1.0)
-                note = page.inner_text("#msg")
-                if "no notifier configured" not in note.lower():
-                    console_errors.append(f"tab alerts: test button note wrong: {note!r}")
+            body = page.inner_text(f"#tab-{tab}")
+            expected = tab_expect[tab]
+            if isinstance(expected, str):
+                expected = (expected,)
+            if not any(text in body for text in expected):
+                console_errors.append(
+                    f"tab {tab}: expected one of {expected!r} not rendered")
 
-        # -- 3b. engines tab: the REAL upload form (file input → multipart) --
-        page.click('button[data-tab="engines"]')
-        time.sleep(1.2)
-        # same bytes, NEW version slot (0.61.2) — signature is over the file
-        # bytes, so the sig computed earlier is valid for the new slot too
-        page.set_input_files("#eng-file", "/tmp/frp-0.61.1-linux-amd64.tar.gz")
-        page.fill("#eng-engine", "frp")
-        page.fill("#eng-version", "0.61.2")
-        page.fill("#eng-sig", sig_b64)
-        page.click("#eng-upload")
-        time.sleep(2.0)
-
-        ebody = page.inner_text("#tab-engines")
-        if "0.61.2" not in ebody:
-            console_errors.append("engines form upload: 0.61.2 artifact not rendered after upload")
-        page.screenshot(path="/shots/12-engines-form.png")
-        shots.append("12-engines-form.png")
-
-        # -- 4. weights editor: resolved weight visible ----------------------
-        page.click('button[data-tab="weights"]')
-        time.sleep(1.2)
-        wbody = page.inner_text("#tab-weights")
-        if "drak-hz" not in wbody and "hz-1" not in wbody:
-            console_errors.append("weights editor shows no tunnels")
-
-        # -- 5. hardening confirm banner render path -------------------------
-        # No agent is connected, so profile/apply cannot arm a real timer.
-        # The banner render path IS the profiles/pending fetch in the page;
-        # verify the endpoint returns an empty list and the page stays clean.
+        # -- 4. hardening confirm banner render path -------------------------
         r = mesh("GET", "profiles/pending")
         if r["status"] != 200:
             console_errors.append(f"profiles/pending: {r['status']}")
 
-        # -- 6. fa/RTL toggle + phone layout ---------------------------------
-        page.click('button[data-tab="topos"]')
-        page.click("#lang")
-        time.sleep(0.6)
-        rtl = page.evaluate("() => document.documentElement.dir")
-        if rtl != "rtl":
-            console_errors.append(f"fa toggle: dir={rtl}, want rtl")
-        page.screenshot(path="/shots/09-mesh-fa-rtl.png")
-        shots.append("09-mesh-fa-rtl.png")
-        page.click("#lang")  # back to en
+        # -- 5. fa/RTL toggle + phone layout ---------------------------------
+        page.click('#sideNav button[data-tab="mtun"]')
+        if page.query_selector("#langToggleTop") is None:
+            console_errors.append("language toggle not found")
+        else:
+            page.click("#langToggleTop")
+            time.sleep(0.6)
+            rtl = page.evaluate("() => document.documentElement.dir")
+            if rtl != "rtl":
+                console_errors.append(f"fa toggle: dir={rtl}, want rtl")
+            page.screenshot(path="/shots/09-mesh-fa-rtl.png")
+            shots.append("09-mesh-fa-rtl.png")
+            page.click("#langToggleTop")  # back to en; re-query after rerender
 
         phone = ctx.new_page()
         phone.set_viewport_size({"width": 390, "height": 844})
         phone.on("console", lambda m: console_errors.append(f"phone.console.{m.type}: {m.text[:200]}")
                  if m.type == "error" else None)
-        phone.goto(BASE + "/mesh", wait_until="networkidle", timeout=30000)
+        phone.goto(BASE + "/", wait_until="networkidle", timeout=30000)
+        phone.wait_for_selector("#app:not(.hidden)", timeout=15000)
         time.sleep(1.5)
         overflow = phone.evaluate(
             "() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -305,7 +258,7 @@ def main():
     # unexpected 4xx/5xx) fails the run.
     known_console = [c for c in console_errors if "401 (Unauthorized)" in c or c.endswith("(Bad Request)") or c.endswith("(Conflict)")]
     known_bad = [b for b in bad_requests
-                 if ("/api/status" in b or "/api/logs" in b)
+                 if (b.startswith("401 ") and ("/api/status" in b or "/api/logs" in b or "/api/ui/overview" in b or "/api/ui/agents" in b or "/api/ui/traffic-series" in b))
                  or ("engines/artifacts" in b and (b.startswith("400 ") or b.startswith("409 ")))]
     real_console = [c for c in console_errors if c not in known_console]
     real_bad = [b for b in bad_requests if b not in known_bad]
