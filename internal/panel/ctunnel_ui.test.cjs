@@ -48,6 +48,8 @@ const sandbox = {
   $: id => el(id), el,
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
   tr: (_k, fb) => fb,
+  sc9: k => ({'state.cores.disabled.title':'Install unavailable','state.cores.disabled.description':'No installable release was found for this platform.','state.cores.empty.action':'Install core','state.cores.empty.title':'No cores installed yet','state.cores.empty.description':'Install a core so tunnels can run.','state.cores.error.title':'Could not load cores','state.cores.error.description':'Core status could not be loaded.','state.cores.loading.title':'Loading cores…','state.cores.loading.description':'Fetching core versions and status.','state.shared.retry':'Retry','state.shared.partial.title':'Some data could not be loaded','state.shared.partial.description':"What's shown may be incomplete or out of date.",'state.shared.no_results.title':'No results found','state.shared.no_results.description':'Try a different search or clear the filters to see more.','state.shared.clear_filters':'Clear filters'}[k] || k),
+  sc9State: (sec, st) => '<div class="ent-empty" role="status"><b>' + sec + '.' + st + '</b></div>',
   currentLang: 'en',
   BASE: '', at: p => p,
   api: async (p, b, m) => { apiCalls.push({ path: p, body: b, method: m || 'GET' }); if (!apiHandler) throw new Error('no api handler'); return apiHandler(p, b, m); },
