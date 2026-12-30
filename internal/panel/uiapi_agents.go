@@ -75,6 +75,16 @@ func (h uiStoreHandle) onboardDisplayFacts() (map[string]agentOnboardFacts, erro
 }
 
 func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
+	page, bad := parseUIListQuery(r)
+	if bad != "" {
+		uiListBadParam(w, r, bad)
+		return
+	}
+	statusFilter, filtered, okFilter := uiListFilter(r, "status")
+	if filtered && (!okFilter || (statusFilter != "online" && statusFilter != "offline")) {
+		uiListBadParam(w, r, "status")
+		return
+	}
 	h, ok := uiOpen(w, r)
 	if !ok {
 		return
@@ -83,6 +93,15 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list agents"}, err.Error())
 		return
+	}
+	if filtered {
+		kept := make([]store.Agent, 0, len(agents))
+		for _, a := range agents {
+			if uiAgentStatus(a) == statusFilter {
+				kept = append(kept, a)
+			}
+		}
+		agents = kept
 	}
 	// Read public onboarding facts once; do not dump credential records or
 	// discover addresses while rendering a page.
@@ -150,7 +169,10 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	for i := range out {
 		out[i]["cpu"], out[i]["mem"], out[i]["disk"] = uiAgentResourceViews(agents[i])
 	}
-	writeJSON(w, map[string]any{"agents": out})
+	rows, total := uiListPage(out, page)
+	resp := map[string]any{"agents": rows}
+	uiListMeta(resp, page, total, filtered)
+	writeJSON(w, resp)
 }
 
 func uiAgentStatus(a store.Agent) string {

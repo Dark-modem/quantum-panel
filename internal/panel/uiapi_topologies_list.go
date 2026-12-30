@@ -15,6 +15,16 @@ import (
 )
 
 func handleUITopologiesList(w http.ResponseWriter, r *http.Request) {
+	page, bad := parseUIListQuery(r)
+	if bad != "" {
+		uiListBadParam(w, r, bad)
+		return
+	}
+	enabledFilter, filtered, okFilter := uiListFilter(r, "enabled")
+	if filtered && (!okFilter || (enabledFilter != "true" && enabledFilter != "false")) {
+		uiListBadParam(w, r, "enabled")
+		return
+	}
 	h, ok := uiOpen(w, r)
 	if !ok {
 		return
@@ -30,6 +40,9 @@ func handleUITopologiesList(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]topoListView, 0, len(topos))
 	for _, tp := range topos {
+		if filtered && tp.Enabled != (enabledFilter == "true") {
+			continue
+		}
 		tunnels, err := h.ListTunnels(tp.ID)
 		if err != nil {
 			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list tunnels"}, err.Error())
@@ -37,5 +50,8 @@ func handleUITopologiesList(w http.ResponseWriter, r *http.Request) {
 		}
 		views = append(views, topoListView{Topology: tp, TunnelCount: len(tunnels)})
 	}
-	writeJSON(w, map[string]any{"topologies": nonNil(views)})
+	rows, total := uiListPage(views, page)
+	resp := map[string]any{"topologies": nonNil(rows)}
+	uiListMeta(resp, page, total, filtered)
+	writeJSON(w, resp)
 }

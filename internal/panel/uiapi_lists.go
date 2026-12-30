@@ -22,13 +22,31 @@ package panel
 // same builder as the topology detail, so list and detail cannot
 // drift apart.
 
-import "net/http"
+import (
+	"net/http"
+	"strconv"
+)
 
 // handleUITunnelsList serves GET /api/ui/tunnels: every tunnel across
 // all topologies as the shared uiTunnelRow shape, plus a topology
 // reference so the skeleton can group or deep-link without a second
 // request per row.
 func handleUITunnelsList(w http.ResponseWriter, r *http.Request) {
+	page, bad := parseUIListQuery(r)
+	if bad != "" {
+		uiListBadParam(w, r, bad)
+		return
+	}
+	topoFilter, filtered, okFilter := uiListFilter(r, "topology_id")
+	var topoID int64
+	if filtered {
+		id, err := strconv.ParseInt(topoFilter, 10, 64)
+		if !okFilter || err != nil || id < 1 {
+			uiListBadParam(w, r, "topology_id")
+			return
+		}
+		topoID = id
+	}
 	h, ok := uiOpen(w, r)
 	if !ok {
 		return
@@ -43,6 +61,9 @@ func handleUITunnelsList(w http.ResponseWriter, r *http.Request) {
 	lat := uiLatencyMap()
 	out := []map[string]any{}
 	for _, topo := range topos {
+		if filtered && topo.ID != topoID {
+			continue
+		}
 		tunnels := mustListTunnels(h.Store, topo.ID)
 		pcts := h.uiResolvedPercents(topo.ID, tunnels, verdicts)
 		for _, t := range tunnels {
@@ -51,5 +72,8 @@ func handleUITunnelsList(w http.ResponseWriter, r *http.Request) {
 			out = append(out, row)
 		}
 	}
-	writeJSON(w, map[string]any{"tunnels": out})
+	rows, total := uiListPage(out, page)
+	resp := map[string]any{"tunnels": rows}
+	uiListMeta(resp, page, total, filtered)
+	writeJSON(w, resp)
 }
