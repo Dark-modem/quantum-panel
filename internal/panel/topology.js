@@ -274,11 +274,11 @@ function topologyErrorHtml() {
       '<span class="ent-empty-ic" aria-hidden="true">' + TOPO_ICO_ERR + '</span>' +
       '<b>' + esc(title) + '</b>' +
       (detail ? '<span class="ent-err-text">' + esc(String(detail).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-      (retry ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="topologies">' + esc(tr('state_retry', 'Retry')) + '</button>' : '') +
+      (retry ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-state-action="topologies">' + esc(sc9('state.shared.retry')) + '</button>' : '') +
       '</div>';
   let html = '';
-  if (topologyLoadError) html += block(tr('', 'Could not load topologies'), topologyLoadError, true);
-  if (topoManagedListFailed) html += block(tr('', 'Could not load managed topologies'), null, true);
+  if (topologyLoadError) html += block(sc9('state.topologies.error.title'), sc9('state.topologies.error.description') + ' ' + topologyLoadError, true);
+  if (topoManagedListFailed) html += block(sc9('state.shared.partial.title'), sc9('state.shared.partial.description'), true);
   const why = topoTunnelsUnknown(topologyCurrent());
   if (why) html += block(why, null, why === tr('', 'Could not load managed tunnels'));
   return html;
@@ -616,7 +616,8 @@ function topologyGraph(topo, tunnels) {
       : s === 'down' ? 'err'
       : s === 'disabled' ? 'off' : 'warn';
   };
-  const stateLabel = st => st === 'ok' ? tr('', 'Connected') : st === 'err' ? tr('', 'Stopped') : st === 'off' ? tr('', 'Disabled') : tr('', 'Unverified');
+  const stateLabel = st => st === 'ok' ? tr('', 'Connected') : st === 'err' ? tr('', 'Stopped') : st === 'off' ? sc9('state.topologies.disabled.title') : sc9('state.topologies.pending.title');
+  const stateDesc = st => st === 'off' ? sc9('state.topologies.disabled.description') : st === 'warn' ? sc9('state.topologies.pending.description') : '';
   // The line width follows the tunnel's REAL weight share when the backend
   // provides it (weight_pct 0-100), else the honest default.
   const weightOf = t => {
@@ -749,7 +750,7 @@ function topologyGraph(topo, tunnels) {
       d = `M ${x1},${y1.toFixed(1)} C ${x1 + dx},${(y1 + sag).toFixed(1)} ${x2 - dx},${(y2 + sag).toFixed(1)} ${x2},${y2.toFixed(1)}`;
     }
     return `<g data-topology-cable="${text(r.id)}" data-topo-iran="${text(r.iranName)}" data-topo-foreign="${text(r.foreignName)}" data-topo-agent="${text(r.agentId || '')}" class="cl-e ${st} topo-cable" tabindex="0" role="button" aria-label="${text(r.name)} · ${text(stateLabel(st))}">` +
-      `<title>${text(r.name)} · ${text(r.engine)} · ${text(stateLabel(st))}</title>` +
+      `<title>${text(r.name)} · ${text(r.engine)} · ${text(stateLabel(st))}${stateDesc(st) ? ' — ' + text(stateDesc(st)) : ''}</title>` +
       `<path class="cl-e-hit" d="${d}"/>` +
       `<path class="cl-e-glow" style="stroke-width:${(sw * 2.8).toFixed(1)}" d="${d}"/>` +
       `<path class="cl-e-line" style="stroke-width:${sw}" d="${d}"/>` +
@@ -1483,17 +1484,17 @@ function topologyRender() {
       </tr>`;
       }).join('')
     : searching
-      ? `<tr class="topo-list-empty"><td colspan="7"><div class="ent-empty"><b>${esc(tr('', 'No topology matches your search.'))}</b><span>${esc(tr('', 'Clear the search to see all topologies.'))}</span></div></td></tr>`
+      ? `<tr class="topo-list-empty"><td colspan="7"><div class="ent-empty" role="status"><b>${esc(sc9('state.shared.no_results.title'))}</b><span>${esc(sc9('state.shared.no_results.description'))}</span><span>${esc(sc9('state.shared.clear_filters'))}</span></div></td></tr>`
       : topologyLoading && !topologyLoadedOnce
-        ? `<tr class="topo-list-empty topo-list-skel"><td colspan="7">${skel(2)}</td></tr>`
+        ? `<tr class="topo-list-empty topo-list-skel"><td colspan="7"><div role="status" aria-label="${esc(sc9('state.topologies.loading.title') + ' — ' + sc9('state.topologies.loading.description'))}">${skel(2)}</div></td></tr>`
         // a list that could not be read, or one that is empty while the
         // managed topologies are unknown, is not "no topology yet": the banner says it
         : topologyLoadError || topoManagedListFailed
           ? ''
           : `<tr class="topo-list-empty"><td colspan="7"><div class="mtb-hero"><div class="mtb-hero-in">
             <svg class="mtb-hero-logo" width="110" height="110" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#090d16" stroke="rgba(56,189,248,0.25)" stroke-width="1.5"/><path d="M50 48 C42 38 26 32 12 42 C4 48 1 56 3 62 C6 60 12 54 20 55 C32 56 42 60 50 52 C58 60 68 56 80 55 C88 54 94 60 97 62 C99 56 96 48 88 42 C74 32 58 38 50 48 Z" fill="#38bdf8"/></svg>
-            <h3 class="mtb-hero-title">${esc(tr('', 'Build your first topology'))}</h3>
-            <p class="mtb-hero-desc">${esc(tr('', 'Set the server roles, then connect tunnels between them.'))}</p>
+            <h3 class="mtb-hero-title">${esc(sc9('state.topologies.empty.title'))}</h3>
+            <p class="mtb-hero-desc">${esc(sc9('state.topologies.empty.description'))}</p><p class="mtb-hero-desc">${esc(sc9('state.shared.add_agent'))}</p>
             <button type="button" class="quantum-btn quantum-btn-primary mtb-hero-cta" data-topo-new="1">+ ${esc(tr('', 'Add topology'))}</button>
             <div class="mtb-hero-doc"><span class="mtb-hero-doc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg></span><span class="mtb-hero-doc-tx"><b>${esc(tr('', 'What is a topology and what is it for?'))}</b><span>${esc(tr('', 'Read the primer in the docs'))}</span></span></div>
           </div></div></td></tr>`;
