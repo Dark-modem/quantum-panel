@@ -268,7 +268,10 @@ def open_section(page, section, width=1440):
     if tab == "dashboard":
         return
     if width <= 480:
-        page.click("#menuBtn", timeout=10000, force=True)
+        try:
+            page.click("#menuBtn", timeout=5000)
+        except Exception:
+            page.evaluate("document.getElementById('menuBtn').click()")
         page.wait_for_selector("#drawer.open", timeout=10000)
         page.click(f'#drawerNav button[data-tab="{tab}"]', timeout=10000)
     else:
