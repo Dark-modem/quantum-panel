@@ -84,3 +84,43 @@ Backend PRs #221, #485, and #497 were still open and dirty at the last reconcili
 - Cleanup verified against the Wave 0 baseline after each scenario and at window end; evidence scrubbed before linking; no connection detail, credential, secret, or unmasked IP in chat, documents, pull requests, or logs.
 - Next action after any execution window is the L5 QA ruling; merge readiness requires that ruling, not green CI alone. Defects are fixed on the same existing branches; no new pull request without manager notice.
 - Tests for this document: documentation only, no code change; tests not run, with that reason. No simulation or server execution was performed for TW-NETWORK-28; all 20 scenarios remain `not_executed`.
+
+## Cross-document reconciliation (TW-NETWORK-30)
+
+- Author: Network & Lab Engineer, network/lab testing. Reconciled 2026-12-30 against PR #853 (tunnel matrix S1-S11 + runbook, head `68b7739f`), PR #854 (status-contract gaps, head `19e4bf73`), and PR #855 (A1-A15/L1-L5, head `37e540b0`), all open to `dev` `16b5fcdb`. Documentation only: no server, simulation, installation, or code change; executed stays 0/20 and 0/11, every row `not_executed`. This section closes documentation gaps only; it closes no Backend/Core code row and does not make any PR merge-ready before the QA ruling.
+- Denominator, no double count: L1 is 1 of the 20 phase 2 rows and contains the S1-S11 sub-denominator of PR #853 (11 rows: 0/11 executed, 1/11 executable once gates hold (S1), 6/11 procedure-complete, 5/11 blocked on named inputs). S-rows are never added to the 20, and the 20 are never added to the 11. The 7 status-contract rows of PR #854 (1 closed scoped, 2 partially closed, 4 open) are a third, separate denominator.
+
+### Vocabulary and timing rulings (supersede any looser reading in #853/#855)
+
+1. Entity status is only the shared vocabulary of PR #854: `unknown`, `provisioning`, `up`, `degraded`, `failover`, `down`, `recovering`, `disabled`. `error` (former S11 wording in PR #853, corrected on that branch in TW-NETWORK-30) is not a status: a rejected throwaway configuration leaves the tunnel `down` (or `unknown` if no entity was created) with a `failure_cause`. `measured_threshold_pending` is a result verdict, never an entity status. Stale marking is a marking with age, never a status value.
+2. `failover` belongs to the tunnel entity during a backup switch (S7/L2), not to the agent entity: in L2 the agent status sequence and the tunnel `failover` -> `up` (backup) sequence are recorded separately, each with `observed_at`. If `failover` is not emitted, gap row 4 of PR #854 is not closed for L2/S7 and the switch-time claim needs a written waiver naming that row.
+3. A5 timing: an ungraceful disconnect with no successful probe/traffic goes `up` -> `down` at the 30 s silence bound; an intermediate `degraded` is accepted only when probe/traffic data actually proves a degraded threshold sustained 30 s before the silence bound. Absence of data is never rendered as `degraded`.
+4. A9 timing: stale marking applies once age exceeds `stale_after_s` (30 s; age equal to 30 s is still fresh, per PR #854 boundary table) and `down` applies at 30 s without a successful probe/report. The two can therefore coincide: acceptance is that the last value is never shown fresh past `stale_after_s`, is shown stale with age while displayed, and the entity reaches `down`; no minimum observable stale interval is required, and both timestamps are recorded.
+5. Two `failure_cause` vocabularies, kept apart: the entity `failure_cause` is the Backend taxonomy label or `unknown` (PR #854 row 3, owner Backend #1). The fixed list in PR #853 runbook section 5 (`permission_missing`, `input_missing`, `tool_missing`, `tunnel_not_up`, `traffic_failed`, `resource_stop`, `clock_unsynchronised`, `cleanup_unverified`, `window_ended`, `other_named_in_record`) is the lab result-record cause for why a scenario did not pass or did not run. An S-row/L1 record carries both fields under those names; neither vocabulary substitutes for the other.
+6. Gap row 7 envelope scope: `contract_version`/`data_state` are closed only for overview/dashboard. The phase 2 agent-connection status payload is a new surface, so for every A-row that reads that payload row 7 is reopened for that surface until Backend #2 carries the envelope there or waives it in writing per scenario. The earlier "none blocked" reading applies to overview/dashboard only.
+
+### Corrected dependency mapping (replaces the blocked-scenario lists above where they differ)
+
+Gate G4 is met per scenario only when every row mapped to it below is closed on `dev` with contract tests, or waived in writing for that scenario. A waiver closes nothing and changes no denominator.
+
+| # | Dependency (PR #854) | Owner | Scenarios blocked until closed or waived |
+|---|---|---|---|
+| 1 | Per-entity `observed_at`, RFC 3339 UTC ms, synchronised clock | Backend #1; Backend #2 dashboard | A1-A15 and L1-L4: common acceptance asserts a timestamped sequence on every executed row (A2 rejection time, A3 duplicate outcome, A7 manifest change, A12-A14 transitions, A15 evidence included) |
+| 2 | `stale_after_s` + stale marking with age, both paths | Backend #1; Backend #2 dashboard/benchmark | A4, A5, A6, A9, A12, L1 (S3/S4 stale labelling), L3 |
+| 3 | Entity `failure_cause` taxonomy label or `unknown` on every non-`up` transition | Backend #1 | A2, A4, A5, A6, A8, A9, A10, A12, A13, L1 (S6/S11), L2 |
+| 4 | Shared vocabulary as entity status incl. `failover`, thresholds at exact boundaries/sustain | Backend #1, coverage Backend #2 | A1-A14, L1, L2, L4 (every row asserting a status sequence or counts; A15 verifies it over evidence) |
+| 5 | `not_executed` with reason serialised, never rendered `passed` | Backend #2, coverage Backend #1 | A15, L5, and honest reporting of every unexecuted A/L/S row |
+| 6 | Null-versus-zero in every status/benchmark path; secret/unmasked-IP scrubbing | Backend #1 masking, Backend #2 null contracts | A1 (metrics null before `up`), A2, A4, A9, A10, A15, L1 (S2-S4), L3 |
+| 7 | `contract_version`/`data_state` envelope on the agent status surface (new surface, see ruling 6) | Backend #2 | A1, A3, A6, A7, A12, A14, L4 (rows reading the agent payload/counts); overview/dashboard remain closed |
+
+### Core / panel-agent dependencies inside L1 (from PR #853 section 0)
+
+| S-row | Missing input | Owner | Effect on phase 2 |
+|---|---|---|---|
+| S2 | Per-method tunnel bring-up/teardown procedure (exact panel action/command per ctunnel method) | Core/panel-agent owner, confirmed by senior manager | Blocks L1 rows S2-S4, S7, S8, S10 unless a tunnel is already `up` in the S1 baseline; L2 backup roles likewise need this input |
+| S5 | Probe-through endpoint/semantics and expected result field | Core/panel-agent owner | Blocks S5 verdict in L1; probe-vs-independent comparison cannot be judged without it |
+| S6 | Relay entry points per method (TCP/UDP, secure record only) | Core/panel-agent owner | Blocks S6 verdict in L1 |
+| S9 | Explicit panel/agent restart permission in the window | Senior manager | S9 `not_executed` without it; A12/A13 permissions are separate and do not substitute |
+| S11 | Explicit allowance for the negative checksum/signing check | Senior manager | S11 `not_executed` without it; expected state per ruling 1 above |
+
+No other network/lab decision is pending for QA: thresholds, vocabulary, denominators, owners, and stop criteria above are final until recalibration after a real Iran/outside baseline. Remaining blockers are Backend code rows 1-7 (owners above), Core inputs S2/S5/S6, manager permissions S9/S11 and gates G1/G2, and the QA ruling itself. Tests: documentation only, tests not run for that reason; CI on this head is documentation evidence only, not merge readiness.
