@@ -1,6 +1,6 @@
-# Test-server tunnel execution runbook (TW-NETWORK-10)
+# Test-server tunnel execution runbook (TW-NETWORK-10, finalised TW-NETWORK-12)
 
-- Author: Quantum Network Lab, network/lab testing.
+- Author: Network & Lab Engineer, network/lab testing.
 - Status: **preparation only. No server was activated and no live test was executed for this document.** Every scenario below is `not_executed` until a separate manager execution permission names the window, the Iran test server, and the outside peer, and access is through the registered secure-access route.
 - Source matrix: `docs/test-server-tunnel-test-matrix.md` (TW-NETWORK-08, PR #853), scenarios S1-S11 and prerequisites P1-P8. This runbook turns that matrix into step-by-step execution instructions; it does not widen the scope.
 - Approved defaults until recalibrated after a real Iran/outside baseline: 60-second backup-switch target, 120-second failback stability, 15% benchmark tolerance, three repetitions.
@@ -10,6 +10,8 @@
 - Runbook-complete scenarios, executable as written once P1-P8 hold and the §1 variables are filled in the secure window record: **6 of 11** (S1, S3, S4, S7, S8, S10).
 - Incomplete scenarios, blocked on a named input below: **5 of 11** (S2, S5, S6, S9, S11). They stay `not_executed` until their input arrives; do not improvise the missing detail inside the window.
 - Executed scenarios: **0 of 11**. All remain `not_executed`.
+- **Executable today, once P1-P8 hold: 1 of 11 (S1 only).** "Runbook-complete" above means the procedure is written, not that it can run today: S3, S4, S7, S8 and S10 additionally need a tunnel already `up` in the S1 baseline or the S2 bring-up input, and S7/S8 additionally need the impairment method named in the permission (§1). Without those, they stay `not_executed` with that reason; do not improvise inside the window.
+- Limited scope of a first window: S1 plus only those further scenarios whose every §0/§1 input is filled before the window opens. No scenario is added mid-window.
 
 | ID | Missing input | Owner of the missing item |
 |---|---|---|
@@ -32,6 +34,12 @@ TUNNEL_LIST_CMD                           tunnel list with roles (S1, S7, S8)
 LOG_CMD                                   bounded log read per end (journal or file)
 BASELINE_RECORD                           P5 snapshot location (scrubbed)
 ROLLBACK_OWNER / TESTER / QA_VERIFIER     named people (P6, P8, P1)
+PEER_TEST_ADDRESS                         test-only address per end (S2-S8)
+IPERF3_BIND / IPERF3_PORT                 test-only bind address and port (S4)
+IMPAIRMENT_METHOD                         exact permitted cut method (S7/S8), or "none"
+VERSION_MANIFEST                          P1 manifest location (S1)
+LOG_DIR / RESULT_RECORD                   per-window log directory and result record (§5)
+CLEANUP_RESERVE_MIN                       minutes reserved before window end; default 15
 ```
 
 ## 2. Global preflight (P1-P8, in order, before any scenario)
@@ -49,7 +57,9 @@ ROLLBACK_OWNER / TESTER / QA_VERIFIER     named people (P6, P8, P1)
    - Expected log: timestamped baseline record; tunnel roles match the permission's topology.
    - Stop if the baseline shows tunnels, routes, or listeners outside the permitted topology.
 7. P6: rollback owner restates the return-to-baseline steps (§6) and confirms they can execute them. P7: log capture started on both ends, empty result record opened per scenario. P8: tester confirms stop authority without waiting for approval.
-8. Dry-run the stop order once with no impairment (§6 steps 1-5 read-only verification). Stop the window if absence verification cannot be performed.
+8. Tool check (read-only): `iperf3 --version`, `nc -h`, `ping -V` on both ends where S4/S6 are in scope; record versions. A missing tool blocks only its scenarios (`not_executed`, owner: test-server owner); do not install inside the window.
+9. Confirm `CLEANUP_RESERVE_MIN` (default 15): no new scenario starts inside the reserve, and §6 starts no later than window end minus the reserve.
+10. Dry-run the stop order once with no impairment (§6 steps 1-5 read-only verification). Stop the window if absence verification cannot be performed.
 
 ## 3. Scenario steps
 
@@ -72,16 +82,16 @@ Run in order. A failed or stopped scenario blocks later scenarios until the mana
 
 ### S3 Idle metrics (runbook-complete)
 
-- Steps, per method with tunnel `up` and no generated load: `ping -c 50 -i 0.2 <peer-test-address>` each direction; record RTT avg/min/max, jitter, loss from the summary line; capture panel-reported metrics at the same minute.
+- Steps, per method with tunnel `up` (pre-existing in S1 or via S2) and no generated load: `ping -D -c 50 -i 0.2 <peer-test-address>` each direction, raw output saved to `LOG_DIR`; record RTT avg/min/max and loss from the summary line; jitter is computed from the raw per-reply RTTs as the mean absolute difference between successive replies (state the sample count; with fewer than 2 replies jitter is null with reason, never 0). Capture panel-reported metrics at the same minute.
 - Expected log: one summary line per direction per method, timestamps, clock offsets.
-- Pass: complete metric set, or explicit null with reason per metric. Stop: loss on an idle path that also affects anything outside the test pair, or clock sync lost.
+- Pass (measurement): complete metric set, or explicit null with reason per metric. There is no approved RTT/loss/jitter acceptance threshold yet, so the quality verdict is recorded as `measured_threshold_pending` (owner: QA/senior manager) and is never reported as a quality pass. Stop: loss on an idle path that also affects anything outside the test pair, or clock sync lost.
 - Cleanup: none. Owner of a missing panel metric field: panel/agent owner.
 
 ### S4 Loaded metrics (runbook-complete)
 
-- Steps, per method, three repetitions: start `iperf3 -s` on the receiving end (test port from the secure record), run `iperf3 -c <peer-test-address> -t 30` and the reverse `-R` run; during load repeat the S3 ping set; record `uptime` and `free -m` before/during/after.
+- Steps, per method, three repetitions: start a one-off server bound only to the test address on the receiving end (`iperf3 -s -1 -B $IPERF3_BIND -p $IPERF3_PORT`, never a wildcard bind), run `iperf3 -c <peer-test-address> -p $IPERF3_PORT -t 30` and the reverse `-R` run; during load repeat the S3 ping set; record `uptime`, `free -m` and `vmstat 1 3` before/during/after (CPU from the `vmstat` user+system columns, not load average alone).
 - Expected log: iperf3 sender/receiver summaries per repetition, RTT/jitter/loss under load, CPU/RAM snapshots.
-- Pass: complete set; spread across repetitions within 15% or variance explained in writing. Stop immediately: resource exhaustion threatening the server or anything sharing it; kill the load generator first (§6).
+- Pass (measurement): complete set; spread per direction is `(max-min)/median*100` across the three repetitions and is within 15%, or the variance is explained in writing with the raw values. Quality verdict stays `measured_threshold_pending` as in S3. Stop immediately: resource exhaustion threatening the server or anything sharing it; kill the load generator first (§6).
 - Cleanup/rollback: stop `iperf3` server and client on both ends; verify with `ss -tulnp` that the test port is closed and no generator process remains.
 
 ### S5 Probe-through correctness (incomplete: probe semantics)
@@ -102,8 +112,8 @@ Run in order. A failed or stopped scenario blocks later scenarios until the mana
 
 ### S7 Main-path outage and backup switch (runbook-complete)
 
-- Preconditions: primary and backup roles confirmed in S1; impairment method named in the permission (panel action preferred; host impairment only if explicitly permitted); observer logging on both ends.
-- Steps: start a continuous timestamped probe (`ping -D -i 1 <peer-test-address>` logged to file) through the primary; record T0; cut the primary path by the permitted method; record when backup carries traffic (first successful probe plus `$TUNNEL_LIST_CMD` role change); record switch duration and loss window from the probe log.
+- Preconditions: primary and backup roles confirmed in S1; `IMPAIRMENT_METHOD` named in the permission and not `none` (panel action preferred; host impairment only if explicitly permitted, with the exact command in the secure record); observer logging on both ends. If the method is `none` or unnamed, S7 and S8 are `not_executed` (owner: senior manager) and the window proceeds no further down this chain.
+- Steps: start a continuous timestamped probe (`ping -D -i 1 <peer-test-address>` logged to file) through the primary; record T0; cut the primary path by the permitted method; record when backup carries traffic (first successful probe plus `$TUNNEL_LIST_CMD` role change); switch duration is first-backup-success timestamp minus T0, and the loss window is first-backup-success minus last-primary-success, both computed from the probe log with clock offsets applied and the raw timestamps kept beside the result.
 - Expected log: T0, last primary success, first backup success, role-change timestamps on both ends, clock offsets.
 - Pass: backup carries traffic within the 60-second target. Stop immediately: any effect outside the named server/peer, or backup not carrying traffic after 3 attempts: restore the primary (§6) and report.
 - Cleanup/rollback: remove the cut/impairment, verify removal (`tc qdisc show` / firewall listing scrubbed, or panel state), confirm roles before S8.
@@ -112,7 +122,7 @@ Run in order. A failed or stopped scenario blocks later scenarios until the mana
 
 - Steps: restore the primary path; timestamp recovery; observe 120 seconds with the S7 probe log running and `$TUNNEL_LIST_CMD` sampled every 15 s; record return time and any role flapping.
 - Expected log: recovery timestamp, failback timestamp, 120 s stability trace with no role change after failback.
-- Pass: no flapping in the 120 s window; return time recorded. Stop: repeated flapping (3 role changes) - pin to the stable path per rollback owner and report; do not keep cycling.
+- Pass: no flapping in the 120 s window; return time recorded. Stop: flapping, defined as 3 or more role changes in total during the 120 s window (the initial failback counts as the first) - pin to the stable path per rollback owner and report; do not keep cycling.
 - Cleanup: stop the probe logger; archive the scrubbed log; roles equal to S1 baseline or deviation recorded.
 
 ### S9 Restart recovery (incomplete: restart permission)
@@ -140,7 +150,15 @@ Run in order. A failed or stopped scenario blocks later scenarios until the mana
 
 ## 4. Immediate stop conditions (any scenario)
 
-Stop at once, run §6, and report to the manager when: an effect could reach outside the named test server/peer; resource exhaustion threatens the server; a secret, credential, or real user data appears in traffic or logs; cleanup from a previous scenario cannot be verified; the same step fails three times; clock synchronisation is lost; or the execution window ends. Silence is not an option: the stop, reason, and verification result are recorded the same window.
+Stop at once, run §6, and report to the manager when any of these holds:
+- An effect could reach outside the named test server/peer, or a test listener is reachable from outside the test pair.
+- Resource stop triggers (safety triggers, not acceptance thresholds): load average above the CPU count for 2 consecutive minutes, free memory below 10% of total, or log disk above 90% full, on either end.
+- A secret, credential, or real user data appears in traffic or logs.
+- Cleanup from a previous scenario cannot be verified.
+- The same step fails three times. An attempt is one execution of the step as written; changing a variable starts a new step only with manager ruling, otherwise it counts toward the three.
+- Clock synchronisation is lost on either end.
+- The cleanup reserve begins (window end minus `CLEANUP_RESERVE_MIN`, default 15 minutes): start §6, start nothing new.
+Silence is not an option: the stop, reason, and verification result are recorded the same window.
 
 ## 5. Evidence rules
 
@@ -148,6 +166,8 @@ Stop at once, run §6, and report to the manager when: an effect could reach out
 - Logs are scrubbed before sharing; an unscrubbable log is quarantined and reported, never shared.
 - Every number traces to a log line or named measurement; no fabricated percentages or times.
 - Unexecuted scenarios stay `not_executed` with the blocking input and its owner from §0.
+- One result record per scenario with exactly these fields: scenario ID, method, repetitions, start/end in Tehran and UTC, `observed_at` per measurement, versions, raw values (null never written as 0), verdict (`passed` / `failed` / `measured_threshold_pending` / `not_executed`), `failure_cause` from a fixed vocabulary (`permission_missing`, `input_missing`, `tool_missing`, `tunnel_not_up`, `traffic_failed`, `resource_stop`, `clock_unsynchronised`, `cleanup_unverified`, `window_ended`, `other_named_in_record`), and scrubbed log links. Stale data is labelled with its `observed_at` and never presented as current.
+- Log files are named `<scenario>-<method>-<end>-<UTC timestamp>.log` in `LOG_DIR`; after scrubbing, record each file's SHA-256 in the result record. Scrub check before sharing: search the file for credential/key/token patterns, real user data, and addresses outside the test pair; any hit quarantines the file (not shared, reported by name) until the manager rules.
 
 ## 6. Cleanup and rollback (end of window or any stop)
 
@@ -156,11 +176,12 @@ Stop at once, run §6, and report to the manager when: an effect could reach out
 3. Return tunnels to the P5 baseline roles, or tear down test tunnels created for the run (S2 procedure); delete throwaway entries (S11).
 4. Remove test-only routes/firewall rules; restore originals from the P5 baseline record.
 5. Verify absence item by item: no impairment rule, test process, test route, test firewall rule, or throwaway entry remains; `$PANEL_STATUS_CMD` and `$TUNNEL_LIST_CMD` match the S1 baseline.
-6. Record cleanup verification per item. Any unverified element keeps the server out of further test use and is reported to the manager by name, with the rollback owner responsible for closure.
+6. Record cleanup verification per item: item, verification command, result, timestamp. Compare routes, listeners and tunnel roles against the P5 baseline record item by item; a difference is a failed verification, not a note.
+7. Time-box: §6 steps 1-5 complete within the cleanup reserve. If any item is still unverified 10 minutes after §6 starts, or rollback itself fails, escalate at once to the rollback owner and senior manager with the named item; do not retry a failed rollback step more than three times, and do not start any further scenario. Any unverified element keeps the server out of further test use until the manager rules, with the rollback owner responsible for closure.
 
 ## 7. Exit criteria
 
 - Every scenario is `passed`, `failed` with cause, or `not_executed` with reason and owner; none silently skipped.
 - Cleanup verification (§6) complete, or unverified elements named and escalated.
-- Report links scrubbed evidence and states what was not run and why.
+- Report links scrubbed evidence (with SHA-256 per §5), states the exact denominator (executed / procedure-complete / blocked, of 11), and states what was not run and why.
 - Execution of this runbook still waits for the separate permission (P2); merge of this document waits for the QA ruling. Green CI alone is not merge readiness.
