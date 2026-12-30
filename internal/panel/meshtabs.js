@@ -429,10 +429,13 @@
   }
   var ICO_EMPTY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>';
   var ICO_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>';
+  function stateCopy(key, fallback) {
+    return (typeof window.stateCopy === 'function') ? window.stateCopy(key) : (fallback || key);
+  }
   function entEmpty(msg) {
     return '<div class="ent-empty"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b></div>';
   }
-  function entError(err, retryFn) {
+  function entError(err, retryFn, copyKey) {
     var detail;
     if (err && err.status === 401) detail = L('expired');
     else if (err && err.net) detail = L('netDown');
@@ -441,9 +444,10 @@
     else if (err) detail = String(err);
     return {
       html: '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ICO_ERR + '</span>' +
-        '<b>' + esc(L('errTitle')) + '</b>' +
+        '<b>' + esc(copyKey ? stateCopy(copyKey + '.title', L('errTitle')) : L('errTitle')) + '</b>' +
+        (copyKey ? '<span>' + esc(stateCopy(copyKey + '.description', '')) + '</span>' : '') +
         (detail ? '<span class="ent-err-text">' + esc(String(detail).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-        (retryFn ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('retry')) + '</button>' : '') +
+        (retryFn ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(stateCopy('state.shared.retry', L('retry'))) + '</button>' : '') +
         '</div>',
       wire: function (root) {
         if (!retryFn || !root) return;
@@ -2278,7 +2282,7 @@
     // state but no rendered body, so render it (the list never runs here).
     if (agtView.view === 'detail') { if (agtView.id) renderAgtDetail(agtView.id); return; }
     var my = (seq.magt = seq.magt + 1);
-    setBody('magt', skel(3));
+    setBody('magt', '<div role="status" aria-label="' + esc(stateCopy('state.agents.loading.title', '')) + '">' + skel(3) + '</div>');
     apiGet('api/ui/agents').then(function (j) {
       if (seq.magt !== my) return;
       agtListLoaded = true;
@@ -2286,7 +2290,7 @@
       renderAgt();
     }).catch(function (e) {
       if (seq.magt !== my) return;
-      var card = entError(e, loadAgt);
+      var card = entError(e, loadAgt, 'state.agents.error');
       setBody('magt', card.html); wireRetry('magt', card.wire);
     });
   }
@@ -2826,7 +2830,7 @@
       '</div>' +
       '<div class="mtb-filters">' +
       agtFilterCdd('role', ags) + agtFilterCdd('status', ags) + agtFilterCdd('arch', ags) + agtFilterCdd('topo', ags) +
-      (anyF ? '<button type="button" class="mtb-fclear" data-cdd-clear title="' + esc(L('agAllF')) + '">\u00d7</button>' : '') +
+      (anyF ? '<button type="button" class="mtb-fclear" data-cdd-clear title="' + esc(stateCopy('state.shared.clear_filters', L('agAllF'))) + '" aria-label="' + esc(stateCopy('state.shared.clear_filters', L('agAllF'))) + '">\u00d7</button>' : '') +
       '</div></div>';
     var trs = pageAgs.map(function (a) {
       var dc = dcDisp(a.datacenter || (a.server && a.server.datacenter) || '', a.server && a.server.datacenter_en);
@@ -2852,7 +2856,7 @@
         '</div></td>';
       return row + '</tr>';
     }).join('');
-    var emptyRow = filtered.length ? '' : '<tr><td colspan="8">' + entEmpty(L('agNoMatch')) + '</td></tr>';
+    var emptyRow = filtered.length ? '' : '<tr><td colspan="8">' + entEmpty(stateCopy('state.shared.no_results.title', L('agNoMatch'))) + '</td></tr>';
     setBody('magt',
       header +
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
