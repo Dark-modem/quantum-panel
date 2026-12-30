@@ -26,3 +26,26 @@ test('form error wiring sets aria-invalid and aria-describedby', () => {
   assert.match(css, /\.quantum-input\[aria-invalid="true"\][^}]*border-color:var\(--er\);/);
   assert.match(css, /\.qs-error \{[^}]*font-size:12px; color:var\(--er\);/);
 });
+
+test('SC9 single copy registry holds exactly 69 state keys with fa/en pairs', () => {
+  const keys = [...app.matchAll(/"(state\.[a-z_.]+)": \["[^"]+", "[^"]+"\]/g)].map(m => m[1]);
+  assert.equal(keys.length, 69, 'denominator is 69 state.* keys');
+  assert.equal(new Set(keys).size, 69, 'no duplicate or synonym key');
+  for (const section of ['shared', 'dashboard', 'agents', 'topologies', 'tunnels', 'cores', 'benchmark']) {
+    assert.ok(keys.some(k => k.startsWith('state.' + section + '.')), section + ' keys present');
+  }
+  assert.match(app, /function stateCopy\(key\)/);
+  assert.match(app, /stateError\(e\.message, 'dashboard', true, 'state\.dashboard\.error'\)/);
+  assert.match(app, /copyKey: 'state\.dashboard\.empty'/);
+});
+
+test('token contract: hue 202 accent and semantic z/shadow/motion/drawer families', () => {
+  const tokens = read('tokens.css');
+  assert.match(tokens, /--accent-h: 202;/);
+  assert.match(tokens, /--ac-fill: hsl\(202 88% 38%\)/);
+  for (const name of ['--z-sticky', '--z-popover', '--z-menu', '--z-drawer', '--z-modal', '--z-toast',
+    '--drawer-overlay', '--drawer-w', '--shadow-sm', '--shadow-md', '--shadow-pop',
+    '--motion-fast', '--motion-base', '--motion-spring']) {
+    assert.ok(tokens.includes(name + ':'), name + ' defined');
+  }
+});
