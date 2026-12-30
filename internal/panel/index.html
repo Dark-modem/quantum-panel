@@ -1670,12 +1670,12 @@
               </section>
       <section id="tab-tunnel" class="topo-managed-only" role="tabpanel" hidden>
         <div class="xr-err" id="topologyError" role="alert" hidden></div>
-        <div class="tunnel-card topo-page" id="topologyListCard">
+        <div class="tunnel-card ent-card topo-page" id="topologyListCard" role="region" aria-labelledby="topologiesTitle">
           <header class="topo-hero">
             <div class="topo-hero-text">
               <div class="topo-title-row">
                 <span class="topo-title-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
-                <p class="tc-title card-title" data-i18n="topology_hero_title">Topologies</p>
+                <p class="tc-title card-title" id="topologiesTitle" data-i18n="topology_hero_title">Topologies</p>
               </div>
             </div>
             <div class="topo-hero-side">
@@ -1719,7 +1719,7 @@
           </table></div>
           <div class="topo-list-foot"><div id="topoPager" class="mtb-pager mtb-pager2"></div></div>
         </div>
-                <div class="tunnel-card topo-detail-head-card" id="topologyHeadCard" hidden>
+                <div class="tunnel-card ent-card topo-detail-head-card" id="topologyHeadCard" role="region" aria-labelledby="topologyHeadName" hidden>
           <div class="topo-head-row">
             <div class="topo-head-id">
               <span class="topo-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>
@@ -1745,14 +1745,14 @@
           </div>
           <div class="topo-head-stats" id="topologyHeadStats" role="group" aria-label="Topology stats"></div>
         </div>
-        <div class="tunnel-card" id="topologyDetailCard" hidden>
+        <div class="tunnel-card ent-card" id="topologyDetailCard" role="region" aria-labelledby="topologyMapTitle" hidden>
           
-          <div class="tc-header topo-map-head"><span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span><p class="tc-title" data-i18n="topology_map_t">Topology map</p><button type="button" id="topoMapAddAgentBtn" class="quantum-btn quantum-btn-primary" data-i18n="agents_add" style="margin-inline-start:auto">Add agent</button></div>
+          <div class="tc-header topo-map-head"><span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span><p class="tc-title" id="topologyMapTitle" data-i18n="topology_map_t">Topology map</p><button type="button" id="topoMapAddAgentBtn" class="quantum-btn quantum-btn-primary" data-i18n="agents_add" style="margin-inline-start:auto">Add agent</button></div>
           <div id="topologyGraph"></div>
         </div>
-        <div class="tunnel-card" id="topologyTunnelsCard" hidden>
+        <div class="tunnel-card ent-card" id="topologyTunnelsCard" role="region" aria-labelledby="topologyTunnelsTitle" hidden>
           <div class="tc-header u-flex-wrap-gap8">
-            <span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.1 0l2.1-2.1a5 5 0 00-7.1-7.1L10.9 5"/><path d="M14 11a5 5 0 00-7.1 0L4.8 13.1a5 5 0 007.1 7.1L13.1 19"/></svg></span><p class="tc-title" data-i18n="topo_tunnels_t">Established tunnels</p>
+            <span class="topo-map-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.1 0l2.1-2.1a5 5 0 00-7.1-7.1L10.9 5"/><path d="M14 11a5 5 0 00-7.1 0L4.8 13.1a5 5 0 007.1 7.1L13.1 19"/></svg></span><p class="tc-title" id="topologyTunnelsTitle" data-i18n="topo_tunnels_t">Established tunnels</p>
             <span class="badge dim" id="topologyTunnelsCount">—</span>
             <span class="u-flex-1"></span>
             <button type="button" class="quantum-btn quantum-btn-primary u-btn-30" id="topologyAddTunnelBtn2" hidden>+ <span data-i18n="tunnels_new">New Tunnel</span></button>
@@ -2075,12 +2075,12 @@
       <!-- ==================== CORES TAB ==================== -->
       <section id="tab-cores" role="tabpanel" hidden>
         <div id="coresList">
-        <div class="ent-card eng-headcard">
+        <div class="ent-card eng-headcard" role="region" aria-labelledby="coresTitle">
           <div class="eng-head">
             <span class="eng-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)"/></svg></span>
-            <p class="tc-title card-title" data-i18n="eng_title">Cores</p>
+            <p class="tc-title card-title" id="coresTitle" data-i18n="eng_title">Cores</p>
           </div>
-          <div class="eng-tools">
+          <div class="eng-tools ent-filter-bar">
             <div class="eng-search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
               <input id="engSearch" class="quantum-input" type="search" data-i18n-ph="eng_search_ph" placeholder="Search engines by name..." aria-label="Search engines by name">
@@ -2088,13 +2088,13 @@
             <div class="mtb-eng-filters" id="engFilters"></div>
           </div>
         </div>
-        <div class="ent-card eng-gridcard" id="engList"></div>
-        <div class="ent-card eng-artcard" id="engArtCard">
+        <div class="ent-card eng-gridcard" id="engList" role="region" aria-labelledby="coresTitle"></div>
+        <div class="ent-card eng-artcard" id="engArtCard" role="region" aria-labelledby="engArtTitle">
           <div class="eng-art-head">
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title card-title" data-i18n="eng_art_title">Artifact store</p>
+                <p class="tc-title card-title" id="engArtTitle" data-i18n="eng_art_title">Artifact store</p>
                 <p class="ent-help eng-art-sub" data-i18n="eng_art_sub">Signed core binaries the agents install — fetch from the quantum-cores repo or upload manually.</p>
               </div>
             </div>
@@ -2107,12 +2107,12 @@
           <div id="engArtList"></div>
         </div>
         <!-- Overnight methods checker (ui/ux-1): per source project, methods found vs added -->
-        <div class="ent-card eng-artcard" id="chkCard">
+        <div class="ent-card eng-artcard" id="chkCard" role="region" aria-labelledby="chkTitle">
           <div class="eng-art-head">
             <div class="eng-art-title">
               <span class="eng-art-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 15l3 3 4-5"/></svg></span>
               <div class="eng-art-titletxt">
-                <p class="tc-title card-title" data-i18n="chk_title">Methods checker</p>
+                <p class="tc-title card-title" id="chkTitle" data-i18n="chk_title">Methods checker</p>
                 <p class="ent-help eng-art-sub" data-i18n="chk_sub">Per source project: tunnel methods found upstream vs added to the cores manifests — the overnight completeness program.</p>
               </div>
             </div>
