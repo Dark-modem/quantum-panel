@@ -36,7 +36,7 @@ Run in order; a failed or stopped scenario blocks later scenarios until the mana
 | S8 | Failback after primary recovery, stability observed | No flapping during the 120-second stability window; return time recorded |
 | S9 | Recovery after panel/agent restart on the test server (only if the window explicitly allows restart) | Tunnels return to the S1 baseline state without manual repair, or repair steps recorded |
 | S10 | Benchmark repeatability and recommendation check | Ranking stable across repetitions or variance explained; recommendation compared with independent measurement; nothing auto-applied |
-| S11 | Negative check: wrong checksum/signing material in a throwaway configuration (only if explicitly allowed) | Clean `error`, no tunnel `up`, no secret material in errors or logs |
+| S11 | Negative check: wrong checksum/signing material in a throwaway configuration (only if explicitly allowed) | Tunnel stays `down` (or `unknown` if no entity created) with `failure_cause` recorded — `error` is not a shared-vocabulary status (PR #854) — no tunnel `up`, no secret material in errors or logs |
 
 Out of scope for this bounded run: production traffic, user data, method changes on any live topology, applying a benchmark winner, and any tunnel method or peer not named in the execution permission.
 
@@ -73,3 +73,7 @@ Stop immediately, run §5 cleanup, and report to the manager when any of these i
 - Cleanup verification (§5) is complete, or unverified elements are named and escalated.
 - The report links the scrubbed evidence and states what was not run and why.
 - Merge of any follow-up document waits for the QA ruling; execution of this matrix waits for the separate permission in P2.
+
+## Reconciliation note (TW-NETWORK-30)
+
+- Author: Network & Lab Engineer, network/lab testing, 2026-12-30. This matrix is the S1-S11 sub-denominator inside L1 of the phase 2 package (PR #855/#856): 11 rows, 0/11 executed, never added to the A/L denominator of 20. Entity status follows the shared vocabulary of PR #854 only; `measured_threshold_pending` is a verdict and stale marking is a marking with age, neither is a status. During S7 the tunnel entity records `failover` -> `up` (backup) separately from agent status. The result-record cause list in the runbook section 5 is distinct from the entity `failure_cause` taxonomy (Backend #1); an S-row record carries both. Core/panel-agent inputs S2/S5/S6 and manager permissions S9/S11 keep their owners in runbook section 0. Documentation only; nothing executed.
