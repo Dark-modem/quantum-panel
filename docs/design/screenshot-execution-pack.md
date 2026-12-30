@@ -26,9 +26,13 @@ P2 = sampled.
 | B states | {empty, error, loading} × {1440-dark-fa, 375-light-en} | 6 | 36 | P0 |
 | C extras | section-specific states (§2), 1440-dark-fa unless noted | 2 | 12 | P1 |
 | D sampled | populated × {1024, 768} × dark × fa | 2 | 12 | P2 |
+| E drawer | agents agent-detail drawer (DD1), 1440-dark-fa | 1 (agents only) | 1 | P0 |
 
-**Total: 48 + 36 + 12 + 12 = 108 shots.** A section signs off when
-its A+B+C shots pass (16 shots); D is shot once per release, not
+**Total: 48 + 36 + 12 + 12 + 1 = 109 shots** (94 shootable /
+15 blocked / 0 taken; the drawer shot is blocked until Frontend #1
+implements the DD1 drawer). A section signs off when
+its A+B+C shots pass (16 shots; agents also needs the drawer shot,
+17); D is shot once per release, not
 per PR. Per implementation PR, only the touched section's A+B+C
 subset is required (§3.6/§4.6 unchanged).
 
@@ -61,7 +65,9 @@ Naming (unchanged from the plan):
 `tunnels-error-375-light-en.png`. State ∈ {populated, empty, error,
 loading} plus the §2 extra slugs (chart-empty, chart-error,
 wizard, delete-confirm, graph-selected, disabled-reason,
-row-spinner, installing, checker-fail, results, summary).
+row-spinner, installing, checker-fail, results, summary,
+agent-detail-drawer). The defined drawer shot is
+`agents-agent-detail-drawer-1440-dark-fa.png`.
 
 Capture rules: deviceScaleFactor 1; viewport height 900 (1440/1024),
 1024 (768), 812 (375); full-page off (above-the-fold is the
@@ -99,13 +105,17 @@ follow-up; silent skips fail acceptance (§3.6/§4.6).
 Shooting a blocked state now only re-proves a known fail. Owner =
 who unblocks; UI/UX owns execution and sign-off for all.
 
+P0 evidence (danger-button initial focus, `setBtnLoading` shadow /
+dead `aria-busy`) is keyboard, grep and screen-reader evidence,
+not a screenshot; no button-loading shot is defined.
+
 | Blocked shots | Blocker | Owner |
 |---|---|---|
 | dashboard chart-empty vs chart-error | G4 | Frontend #1 |
 | dashboard KPI error+Retry | G3 | Frontend #1 |
-| dashboard button-loading | G9 | Frontend #1 |
 | dashboard axis labels (populated chart) | G17 | Frontend #1 |
 | agents modal/wizard, stacked 375 | A1, A3 | Frontend #1 |
+| agents agent-detail drawer | DD1 drawer not implemented | Frontend #1 |
 | topologies graph (scroll/height/tokens) | T1 | Frontend #1 |
 | topologies error states | T4 | Frontend #1 |
 | tunnels stacked, single-surface | U1, U2 | Frontend #1 |
@@ -135,7 +145,7 @@ manager approval first. Options from official/reliable sources:
 | Option | Source | Access needed | Fit |
 |---|---|---|---|
 | Playwright (Python) in official MS container | Already in repo: `tests/ui_smoke.py` + `tests/ui_smoke_container_test.sh` pin `mcr.microsoft.com/playwright/python:v1.49.0-jammy`, `playwright==1.49.0`; seeds real data via REST, already screenshots desktop/phone fa/RTL | Docker on the runner; panel binary on localhost; no new accounts, no extra repo permissions | Exact fit: viewport/theme/locale emulation, route interception for error fixtures, reduced-motion, deterministic waits |
-| Built-in Muse browser | Muse platform, already available | User's browser session; manual per-shot work | Poor fit for 108 deterministic shots; no fixture seeding or interception; keep for spot checks only |
+| Built-in Muse browser | Muse platform, already available | User's browser session; manual per-shot work | Poor fit for 109 deterministic shots; no fixture seeding or interception; keep for spot checks only |
 | Headless Chrome / CDP directly | Google Chrome official builds | Local Chrome install; hand-rolled CDP client | Workable but re-implements Playwright; more code, more flake; no advantage here |
 
 **Recommendation: Playwright via the repo's existing pinned
