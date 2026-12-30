@@ -316,7 +316,7 @@ func handleMeshAgentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.GetServer(body.ServerID); err != nil {
-		meshErr(w, r, fmt.Errorf("server %d: %v", body.ServerID, err))
+		meshErr(w, r, fmt.Errorf("server %d: %w", body.ServerID, err))
 		return
 	}
 	if err := s.LinkAgentServer(agentID, body.ServerID); err != nil {
