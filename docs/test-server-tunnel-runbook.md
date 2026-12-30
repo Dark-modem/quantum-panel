@@ -185,3 +185,45 @@ Silence is not an option: the stop, reason, and verification result are recorded
 - Cleanup verification (§6) complete, or unverified elements named and escalated.
 - Report links scrubbed evidence (with SHA-256 per §5), states the exact denominator (executed / procedure-complete / blocked, of 11), and states what was not run and why.
 - Execution of this runbook still waits for the separate permission (P2); merge of this document waits for the QA ruling. Green CI alone is not merge readiness.
+
+## 8. Limited execution package (TW-NETWORK-15, preparation only)
+
+- Author: Network & Lab Engineer, network/lab testing.
+- Precondition state at finalisation (2026-12-30): no DevOps test-server update confirmation and no QA verification note for that update had been received in team-workspace messages up to that point, and no separate execution permission or secure-access grant for a window had been issued. This package therefore finalises preparation only. It does not authorise execution, no server was contacted, and every scenario remains `not_executed` (0 of 11 executed; 1 of 11 executable once gates below hold; 6 of 11 procedure-complete; 5 of 11 blocked on named inputs in §0).
+- Connection information is never written in chat, this repository, a PR, or a log. Access, if ever granted, is only through the registered secure team-workspace route named in the permission.
+
+### 8.1 Readiness checklist (all gates must hold before a window opens)
+
+| Gate | Check | Owner | State required |
+|---|---|---|---|
+| G1 | DevOps test-server update completed and version manifest recorded (P1) | DevOps, manifest to QA | Manifest linked in the secure window record |
+| G2 | QA verification of the updated server (versions observed, not assumed) | QA verifier | Written verification note; mismatch stops the window (S1) |
+| G3 | Separate execution permission naming window, Iran test server, outside peer, methods, restart allowance (S9), negative-check allowance (S11), impairment method (S7/S8) | Senior manager | Every element named; a missing element blocks its scenarios only |
+| G4 | Secure-access route confirmed by name, with no credential in chat/PR/log | Senior manager / access owner | Route name in the secure record |
+| G5 | Mandatory pre-server simulation results linked, or written waiver (P4) | Network/lab, waiver by senior manager | Link or waiver in the secure record |
+| G6 | Baseline snapshot plan, rollback owner, tester stop authority, log capture (P5-P8) | Rollback owner / tester | Named people and empty result records ready |
+| G7 | §1 window variables filled in the secure record; blank variable blocks its scenarios | Tester with panel/agent owner inputs | No blank for any scenario claimed in scope |
+| G8 | Core inputs for blocked scenarios in scope: S2 per-method bring-up/teardown, S5 probe semantics, S6 relay entry points | Core / panel-agent owner | Exact procedure or semantics supplied before the window, never improvised inside it |
+
+### 8.2 Limited first-window order (only scenarios whose gates hold)
+
+1. Preflight §2 in order (P1-P8, clock check, baseline, tool check, cleanup reserve). Any stop condition in §4 ends the window here.
+2. S1 baseline health. A failure here blocks everything after it.
+3. Only if a tunnel is already `up` in the S1 baseline (or S2 input G8 is supplied and S2 passes): S3 idle metrics, then S4 loaded metrics (three repetitions), per method, one method at a time.
+4. Only if the permission names an impairment method other than `none`: S7 main-path outage/backup switch (60-second target), then S8 failback with 120-second stability observation.
+5. S10 benchmark tabulation from S3/S4 data already collected; record recommendation agreement or disagreement, apply nothing.
+6. S5, S6, S9, S11 run only when their §0 input and, where required, explicit permission allowance are present before the window opens. Otherwise each is recorded `not_executed` with its owner; none is added mid-window.
+7. Cleanup/rollback §6 starts no later than window end minus `CLEANUP_RESERVE_MIN` (default 15), with item-by-item absence verification and escalation on any unverified item.
+
+### 8.3 Data and logs required per scenario
+
+- Result record with exactly the §5 fields (ID, method, repetitions, Tehran and UTC start/end, `observed_at`, versions, raw values with null never written as 0, verdict, `failure_cause`, scrubbed log links with SHA-256).
+- Clock offsets from both ends beside every timing claim; unsynchronised clocks make timings unmeasured, never estimated.
+- Raw probe/iperf3/status output in `LOG_DIR` under the §5 naming rule, scrubbed before sharing; a scrub hit quarantines the file and is reported by name.
+- Denominator stated in the window report: executed, procedure-complete, and blocked, each of 11, plus what was not run and why. Green CI is not execution evidence and is not merge readiness; merge still needs the separate QA ruling, base `dev` only.
+
+### 8.4 Alignment asks (Core and QA)
+
+- Core / panel-agent owner: supply S2 per-method bring-up/teardown, S5 probe endpoint and authoritative result field, and S6 relay entry points (secure record only), or confirm they stay out of the first window.
+- QA: supply the G2 verification note against the DevOps manifest (G1) and rule on the pending quality thresholds behind `measured_threshold_pending` (S3/S4); until then no quality pass is claimed.
+- Senior manager: issue or withhold G3/G4 explicitly; silence is treated as no permission and no execution.
