@@ -1,5 +1,19 @@
 # Design docs index
 
+> **TW-UIUX-07 final visual verdict (2026-12-30, UI/UX Lead, UI/UX): REJECTED / no sign-off.**
+> QA acceptance of a complete official 109 count has not been recorded;
+> latest official evidence remains taken=73, failed=9, blocked=15,
+> loading missing=12 (73+9+15+12=109), runner 52657351164 and rerun
+> 52675226694 both completed/failure. Phase 1 therefore cannot be
+> visually closed on this evidence. Rejected/incomplete owners:
+> failed 9 + loading missing 12 = DevOps/QA runner completion and QA
+> verdict (exact list in #271 §9); blocked 15 = Frontend #1
+> (dashboard G3/G4, agents A1/DD1 drawer item 109, topologies T1/T4,
+> tunnels U4, cores C4, benchmark B1); Iran test-server verification =
+> DevOps/QA. UI/UX acceptance remains conditional on real complete
+> screenshots + QA verdict. This index merges last; green CI alone is
+> not merge-ready.
+
 > **TW-UIUX-05 visual recount (2026-12-30, UI/UX Lead, UI/UX):**
 > Fresh merged `dev` `16b5fcd`; denominator **59** from merged
 > `docs/design/visual-review-delta-4.md` (#269) recounted at
