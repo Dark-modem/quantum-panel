@@ -75,4 +75,9 @@ test('token contract: hue 202 accent and semantic z/shadow/motion/drawer familie
     '--motion-fast', '--motion-base', '--motion-spring']) {
     assert.ok(tokens.includes(name + ':'), name + ' defined');
   }
+  // Defined is not done: the semantic families must be consumed by the
+  // real surfaces (sticky headers, popovers, menus, modal, toasts).
+  for (const name of ['--z-sticky', '--z-popover', '--z-menu', '--z-modal', '--z-toast', '--shadow-pop']) {
+    assert.ok(css.includes('var(' + name + ')'), name + ' consumed in enterprise.css');
+  }
 });
