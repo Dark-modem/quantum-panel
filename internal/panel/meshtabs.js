@@ -512,9 +512,28 @@
     };
   }
 
+  // Bounded loading: an intercepted/delayed endpoint must not leave a
+  // skeleton spinning forever (screenshot runner + real users). Every
+  // request aborts after API_TIMEOUT_MS and surfaces as the offline/error
+  // state with Retry, never as unbounded loading.
+  var API_TIMEOUT_MS = 20000;
+  function fetchBounded(url, opts) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, API_TIMEOUT_MS) : null;
+    var o = Object.assign({}, opts || {});
+    if (ctrl) o.signal = ctrl.signal;
+    return fetch(url, o).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r;
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      if (e && e.name === 'AbortError') { var ne = new Error('timeout'); ne.net = true; ne.timeout = true; throw ne; }
+      throw e;
+    });
+  }
   // ---- API (GET only; same-origin cookies; CSRF header like the legacy code)
   function apiSend(method, path, body) {
-    return fetch(at(path), {
+    return fetchBounded(at(path), {
       method: method, credentials: 'same-origin',
       headers: { 'X-CSRF-Token': csrfToken(), 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
@@ -531,10 +550,14 @@
         }
         return j;
       });
+    }).catch(function (e) {
+      if (e && e.timeout) throw e;
+      if (e instanceof TypeError) { var ne = new Error('network'); ne.net = true; throw ne; }
+      throw e;
     });
   }
   function apiGet(path) {
-    return fetch(at(path), { method: 'GET', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken() } })
+    return fetchBounded(at(path), { method: 'GET', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken() } })
       .then(function (r) {
         return r.text().then(function (txt) {
           var j = null;
@@ -1429,9 +1452,13 @@
         '<td class="num' + (d30 ? '' : ' mtb-pending') + '" data-l="' + esc(L('tuD30')) + '" data-tu-d30>' + tuBytesPair(d30) + '</td>' +
         '<td><div class="mtb-acts-row">' +
         '<div class="mtb-acts-pop">' +
-        '<button type="button" class="mtb-act mtb-act-view" data-tuopen="' + esc(r.key) + '" title="' + esc(L('tuOpen')) + '">' + MTB_ICO.eye + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-edit" data-tuweight="' + esc(r.topoId) + '|' + esc(r.key) + '" title="' + esc(L('tuWeightT')) + '">' + MTB_ICO.pen + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-del" data-tudel="' + esc(r.id) + '|' + esc(r.key) + '" title="' + esc(L('agActDel')) + '">' + MTB_ICO.trash + '</button>' +
+        (tuRowPending(r.key)
+          ? '<span class="ent-spinner" role="status" aria-label="' + esc(L('state.tunnels.pending.title')) + '"></span>' +
+            '<button type="button" class="mtb-act mtb-act-edit" disabled aria-busy="true" title="' + esc(L('state.tunnels.pending.title')) + '">' + MTB_ICO.pen + '</button>' +
+            '<button type="button" class="mtb-act mtb-act-del" disabled aria-busy="true" title="' + esc(L('state.tunnels.pending.title')) + '">' + MTB_ICO.trash + '</button>'
+          : '<button type="button" class="mtb-act mtb-act-view" data-tuopen="' + esc(r.key) + '" title="' + esc(L('tuOpen')) + '">' + MTB_ICO.eye + '</button>' +
+            '<button type="button" class="mtb-act mtb-act-edit" data-tuweight="' + esc(r.topoId) + '|' + esc(r.key) + '" title="' + esc(L('tuWeightT')) + '">' + MTB_ICO.pen + '</button>' +
+            '<button type="button" class="mtb-act mtb-act-del" data-tudel="' + esc(r.id) + '|' + esc(r.key) + '" title="' + esc(L('agActDel')) + '">' + MTB_ICO.trash + '</button>') +
         '</div>' +
         '<button type="button" class="mtb-act mtb-acts-kebab" data-actskebab title="' + esc(L('agActMore')) + '" aria-label="' + esc(L('agActMore')) + '"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>' +
         '</div></td>' +
@@ -1937,10 +1964,17 @@
     });
   }
 
+  // Persistent row pending: survives list re-renders (poll/filter) until the
+  // action settles, so the row-spinner shot and double-click guard hold.
+  var tuPending = {};
+  function tuRowPending(key) { return !!tuPending[key]; }
   function tuDel(id, key) {
+    if (tuPending[key]) return;
     entConfirm(L('tuDelT'), Lf('tuDelQ', { k: key }), L('agActDel')).then(function (ok) {
       if (!ok) return;
+      tuPending[key] = true; renderTun();
       apiSend('DELETE', 'api/mesh/tunnels/' + encodeURIComponent(id)).then(function () {
+        delete tuPending[key];
         delete topoTraffic[key];
         mtbToast(L('delDone'));
         // deleting the open tunnel must leave its detail page, not 404 inside it
@@ -1949,7 +1983,7 @@
           try { history.replaceState(null, '', '#t=mtun'); } catch (e3) {}
         }
         loadTun();
-      }).catch(tuFail);
+      }).catch(function (e) { delete tuPending[key]; renderTun(); tuFail(e); });
     });
   }
 

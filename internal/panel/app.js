@@ -222,11 +222,22 @@ async function api(path, body, method, extraHeaders) {
   // extraHeaders carries the destructive-call confirmation token
   // (X-Confirm-Token) the dependency report mints — see topologyDelete.
   if (extraHeaders) Object.keys(extraHeaders).forEach(k => { headers[k] = extraHeaders[k]; });
-  const r = await fetch(at(path), {
-    method: m,
-    headers: Object.keys(headers).length ? headers : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  // Bounded loading: a delayed/intercepted endpoint aborts instead of
+  // leaving skeletons up forever; the caller renders error + Retry.
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), m === 'GET' ? 20000 : 180000) : null;
+  let r;
+  try {
+    r = await fetch(at(path), {
+      method: m,
+      headers: Object.keys(headers).length ? headers : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') { const ne = new Error('timeout'); ne.net = true; ne.timeout = true; throw ne; }
+    throw e;
+  } finally { if (timer) clearTimeout(timer); }
   if (r.status === 401 && !path.endsWith('/api/login')) {
     showLogin();
     throw new Error('session expired');
