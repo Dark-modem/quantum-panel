@@ -41,11 +41,14 @@ import os
 import re
 import sys
 import time
+from urllib.parse import urlparse
 
 BASE = os.environ.get("PANEL_BASE", "http://127.0.0.1:8000/ui")
 USER = os.environ.get("PANEL_USER", "admin")
 PASS = os.environ.get("PANEL_PASS", "ui-secret-123")
 SHOTS_DIR = os.environ.get("SHOTS_DIR", "/shots")
+API_PATH = urlparse(BASE).path.rstrip("/") + "/api"
+BOOTSTRAP = ("/auth", "/health", "/session", "/me")
 
 SECTIONS = {
     "dashboard": "dashboard",
@@ -146,7 +149,7 @@ def seed(page):
         headers = {"X-CSRF-Token": tok} if tok else {}
         return page.evaluate(
             """async ([method, path, body, hdr]) => {
-                const r = await fetch('/ui/api/mesh/' + path, {
+                const r = await fetch((document.body.dataset.base || location.pathname.replace(/\\/$/,'')) + '/api' + '/mesh/' + path, {
                     method, headers: {...hdr, 'Content-Type': 'application/json'},
                     body: body === null ? undefined : JSON.stringify(body)});
                 return {status: r.status, body: await r.json().catch(() => ({}))};
@@ -258,9 +261,15 @@ def wait_for_state(page, shot, timeout=10000):
         page.wait_for_selector(selector, timeout=timeout)
 
 
-def open_section(page, section):
+def open_section(page, section, width=1440):
     tab = SECTIONS[section]
-    if tab != "dashboard":
+    if tab == "dashboard":
+        return
+    if width <= 480:
+        page.click("#menuBtn", timeout=10000)
+        page.wait_for_selector("#drawer.open", timeout=10000)
+        page.click(f'#drawerNav button[data-tab="{tab}"]', timeout=10000)
+    else:
         page.click(f'button[data-tab="{tab}"]', timeout=10000)
 
 
@@ -279,24 +288,35 @@ def take_shot(browser, state, shot, errors, intercept=None):
          lambda e, n=shot["file"]: errors.append(f"{n}: {e}"))
     try:
         if intercept == "error":
-            # backend cut: every panel API call fails with HTTP 500
-            p.route("**/ui/api/**", lambda r: r.fulfill(
-                status=500, content_type="application/json",
-                body='{"error":"screenshot fixture: backend cut"}'))
+            # backend cut for data APIs; shell bootstrap still loads so
+            # the section error surface can render (UI-002)
+            def cut(route):
+                if any(k in route.request.url for k in BOOTSTRAP):
+                    route.continue_()
+                else:
+                    route.fulfill(status=500,
+                        content_type="application/json",
+                        body='{"error":"screenshot fixture: backend cut"}')
+            p.route(f"**{API_PATH}/**", cut)
         elif intercept == "loading":
-            # delayed responses so the real skeleton renders (pack §2)
+            # bounded delay: first data request only, bootstrap and the
+            # rest pass, so handlers cannot queue to the shard timeout
+            delayed = {"done": False}
             def delay(route):
-                time.sleep(4)
+                if (not delayed["done"] and not any(
+                        k in route.request.url for k in BOOTSTRAP)):
+                    delayed["done"] = True
+                    time.sleep(4)
                 route.continue_()
-            p.route("**/ui/api/**", delay)
+            p.route(f"**{API_PATH}/**", delay)
         p.goto(BASE + "/", wait_until="commit", timeout=30000)
         if intercept == "loading":
             p.wait_for_timeout(1200)  # skeleton visible, API pending
-            open_section(p, shot["section"])
+            open_section(p, shot["section"], shot["width"])
             p.wait_for_timeout(800)
         else:
             p.wait_for_selector("#app:not(.hidden)", timeout=15000)
-            open_section(p, shot["section"])
+            open_section(p, shot["section"], shot["width"])
             if shot["tier"] in "CE":
                 extra_action(p, shot)
             elif shot["state"] in ("empty", "error"):
@@ -320,12 +340,41 @@ def run(tiers):
 
     os.makedirs(SHOTS_DIR, exist_ok=True)
     shots = matrix(tiers)
+    only = os.environ.get("SCREENSHOT_SECTION")
+    if only:
+        shots = [x for x in shots if x["section"] == only]
+    grp = os.environ.get("SCREENSHOT_WIDTH_GROUP")
+    if grp == "mobile":
+        shots = [x for x in shots if x["width"] <= 480]
+    elif grp == "wide":
+        shots = [x for x in shots if x["width"] > 480]
+    sg = os.environ.get("SCREENSHOT_STATE_GROUP")
+    if sg == "populated-empty":
+        shots = [x for x in shots if x["state"] in ("populated", "empty")]
+    elif sg == "loading":
+        shots = [x for x in shots if x["state"] == "loading"]
+    elif sg == "error-extra":
+        shots = [x for x in shots
+                 if x["state"] not in ("populated", "empty", "loading")]
     results, errors = [], []
+    def flush():
+        rep = {"matrix_defined": len(shots),
+               "taken": sum(1 for r in results if r["status"] == "taken"),
+               "passed": sum(1 for r in results if r.get("pass")),
+               "failed": [r["file"] for r in results
+                          if r["status"] == "failed"],
+               "blocked": [{"file": r["file"], **r["blocked"]}
+                           for r in results if r["status"] == "blocked"],
+               "page_errors": errors, "results": results}
+        with open(os.path.join(SHOTS_DIR, "screenshots-report.json"),
+                  "w") as fh:
+            json.dump(rep, fh, indent=2); fh.flush(); os.fsync(fh.fileno())
     # blocked first-class entries: reported with owner, not shot
     for s in shots:
         if s["blocked"]:
             results.append({**s, "status": "blocked", "pass": False})
     todo = [s for s in shots if not s["blocked"]]
+    flush()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
         ctx = browser.new_context(viewport={"width": 1440, "height": 900},
@@ -339,18 +388,20 @@ def run(tiers):
         state = ctx.storage_state()
         # B empty BEFORE seeding: real empty state on the fresh panel
         for s in [x for x in todo if x["state"] == "empty"]:
-            results.append(take_shot(browser, state, s, errors))
+            results.append(take_shot(browser, state, s, errors)); flush()
         fixture = seed(page)
+        assert fixture["datacenters"] == 3 and fixture["servers"] == 4 \
+            and fixture["tunnels"] > 0, f"seed assert: {fixture}"
         ctx.close()
         for s in [x for x in todo if x["fixture"] == "seeded"
                   or x["tier"] in "CE"]:
-            results.append(take_shot(browser, state, s, errors))
+            results.append(take_shot(browser, state, s, errors)); flush()
         for s in [x for x in todo if x["state"] == "error"]:
             results.append(take_shot(browser, state, s, errors,
-                                     intercept="error"))
+                                     intercept="error")); flush()
         for s in [x for x in todo if x["state"] == "loading"]:
             results.append(take_shot(browser, state, s, errors,
-                                     intercept="loading"))
+                                     intercept="loading")); flush()
         browser.close()
 
     order = {s["file"]: i for i, s in enumerate(shots)}
