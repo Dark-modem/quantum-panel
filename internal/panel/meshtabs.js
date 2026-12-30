@@ -85,6 +85,8 @@
     tuWeightTip: ['وزن پیکربندی‌شدهٔ این تانل در توپولوژی؛ توزیع ترافیک بر اساس نسبت وزن‌ها انجام می‌شود.', 'This tunnel’s configured weight in the topology — traffic is distributed by weight ratio.'],
     tuShareTip: ['سهم وزنی حل‌شده این تانل از مجموع وزن اعضای متصل توپولوژی.', 'The resolved weight share of this tunnel out of the connected members’ total weight.'],
     tuNoShareTip: ['تانل قطع یا غیرفعال است — سهمی توزیع نشده.', 'The tunnel is down or disabled — no share was resolved.'],
+    tuDisabledReason: ['غیرفعال است — ترافیکی از این تانل عبور نمی‌کند.', 'Disabled — no traffic passes through this tunnel.'],
+    tuPending: ['در حال انجام…', 'Working…'],
     tuShareTrafficTip: ['نسبت ترافیک wire امروز این تانل به کل ترافیک wire توپولوژی — با وزن متفاوت است.', 'This tunnel’s wire traffic today over the whole topology’s — distinct from weight.'],
     tuOverheadTip: ['نسبت بایت wire به بایت payload امروز — یک نسبت محاسبه‌شده، نه ضریب اعمال‌شده.', 'Wire-to-payload byte ratio today — a computed ratio, never a coefficient applied to bytes.'],
     tuOverheadNone: ['با payload صفر یا دادهٔ ناموجود، سربار نامشخص است.', 'With zero payload or missing data the overhead is undefined.'],
@@ -1365,7 +1367,8 @@
         '<td data-l="' + esc(L('tuPath')) + '"><div class="mtb-tupath">' + tuSideChip(r.local) + '<span class="mtb-tuarrow">' + MTB_ICO.tun + '</span>' + tuSideChip(r.remote) + '</div></td>' +
         '<td data-l="' + esc(L('engineCol')) + '"><div class="mtb-engpair">' + engBadge + '</div></td>' +
         '<td class="num" data-l="' + esc(L('weightCol')) + '"><span class="mtb-wtx" data-tu-w="' + esc(r.weight != null ? r.weight : '') + '" title="' + wTitle + '"><bdi dir="ltr">' + wt + '</bdi></span></td>' +
-        '<td data-l="' + esc(L('stateCol')) + '">' + stateBadge(r.state) + '</td>' +
+        '<td data-l="' + esc(L('stateCol')) + '">' + stateBadge(r.state) +
+        (r.state === 'disabled' ? '<span class="mtb-muted" data-tu-disabled-reason>' + esc(L('tuDisabledReason')) + '</span>' : '') + '</td>' +
         '<td class="num' + (d7 ? '' : ' mtb-pending') + '" data-l="' + esc(L('tuD7')) + '" data-tu-d7>' + tuBytesPair(d7) + '</td>' +
         '<td class="num' + (d30 ? '' : ' mtb-pending') + '" data-l="' + esc(L('tuD30')) + '" data-tu-d30>' + tuBytesPair(d30) + '</td>' +
         '<td><div class="mtb-acts-row">' +
@@ -1866,17 +1869,46 @@
       var v = parseInt(ov.querySelector('#mtbTuW').value, 10);
       if (isNaN(v) || v < 0 || v > 1000) { mtbToast(L('tuWRange'), 'err'); return; }
       var btn = this; btn.disabled = true;
+      tuRowPending(key, true);
       apiSend('POST', 'api/ui/topologies/' + encodeURIComponent(topoId) + '/tunnels/' + encodeURIComponent(key) + '/weight', { weight: v }).then(function () {
+        tuRowPending(key, false);
         ov.remove(); mtbToast(L('tuWSaved'));
         loadTun();
-      }).catch(function (e) { btn.disabled = false; tuFail(e); });
+      }).catch(function (e) { tuRowPending(key, false); btn.disabled = false; tuFail(e); });
     });
   }
 
+  // Real row pending (UI-002): while a tunnel row operation is in flight the
+  // row itself is aria-busy and carries a spinner stamp QA can select as
+  // tr[aria-busy="true"] [data-tu-pending]. Removed on settle, win or lose.
+  function tuRowPending(key, on) {
+    var rows = document.querySelectorAll('tr[data-tu-row]');
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute('data-tu-row') !== key) continue;
+      var row = rows[i];
+      var old = row.querySelector('[data-tu-pending]');
+      if (on) {
+        row.setAttribute('aria-busy', 'true');
+        if (!old) {
+          var cell = row.querySelector('td:last-child') || row;
+          var stamp = document.createElement('span');
+          stamp.setAttribute('data-tu-pending', '');
+          stamp.setAttribute('role', 'status');
+          stamp.innerHTML = '<span class="ent-spinner" aria-hidden="true"></span>' + esc(L('tuPending'));
+          cell.appendChild(stamp);
+        }
+      } else {
+        row.removeAttribute('aria-busy');
+        if (old) old.remove();
+      }
+    }
+  }
   function tuDel(id, key) {
     entConfirm(L('tuDelT'), Lf('tuDelQ', { k: key }), L('agActDel')).then(function (ok) {
       if (!ok) return;
+      tuRowPending(key, true);
       apiSend('DELETE', 'api/mesh/tunnels/' + encodeURIComponent(id)).then(function () {
+        tuRowPending(key, false);
         delete topoTraffic[key];
         mtbToast(L('delDone'));
         // deleting the open tunnel must leave its detail page, not 404 inside it
@@ -1885,7 +1917,7 @@
           try { history.replaceState(null, '', '#t=mtun'); } catch (e3) {}
         }
         loadTun();
-      }).catch(tuFail);
+      }).catch(function (e) { tuRowPending(key, false); tuFail(e); });
     });
   }
 
@@ -2794,6 +2826,7 @@
   }
   function renderAgt() {
     if (agtView.view === 'detail') { renderAgtDetail(agtView.id); return; }
+    hideAgtDrawer(false);
     window.mtbAgtDetail = null;
     if (window.topTitleSync) window.topTitleSync('magt');
     try { if (location.hash !== '#t=magt') history.replaceState(null, '', '#t=magt'); } catch (e) { /* non-fatal */ }
@@ -2982,6 +3015,75 @@
       '</div></div>';
   }
   window.openAgtDetail = openAgtDetail;
+  // DD1 details drawer: the agent detail lives in an inline-end drawer with
+  // pinned header/footer over the list (no separate page). openDrawer /
+  // closeDrawer (app.js) own focus save/return; this shell owns the content,
+  // Escape, overlay click and the Tab trap.
+  var agtDrawer = null, agtDrawerBody = null, agtDrawerTitle = null;
+  function ensureAgtDrawer() {
+    if (agtDrawer) return agtDrawer;
+    var ov = document.createElement('div');
+    ov.id = 'mtbAgtDrawer'; ov.className = 'ent-drawer-ov'; ov.hidden = true;
+    var aside = document.createElement('aside');
+    aside.className = 'ent-drawer';
+    aside.setAttribute('role', 'dialog');
+    aside.setAttribute('aria-modal', 'true');
+    aside.setAttribute('aria-label', L('agViewDtl'));
+    var head = document.createElement('div'); head.className = 'ent-drawer-h';
+    agtDrawerTitle = document.createElement('b');
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'mtb-x';
+    x.setAttribute('data-drawer-close', '');
+    x.setAttribute('aria-label', L('closeDialog'));
+    x.textContent = '\u00d7';
+    x.addEventListener('click', closeAgtDrawer);
+    head.appendChild(agtDrawerTitle); head.appendChild(x);
+    agtDrawerBody = document.createElement('div'); agtDrawerBody.className = 'ent-drawer-b';
+    var foot = document.createElement('div'); foot.className = 'ent-drawer-f';
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'quantum-btn quantum-btn-secondary';
+    back.textContent = L('agBackList');
+    back.addEventListener('click', closeAgtDrawer);
+    foot.appendChild(back);
+    aside.appendChild(head); aside.appendChild(agtDrawerBody); aside.appendChild(foot);
+    ov.appendChild(aside);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeAgtDrawer(); });
+    ov.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeAgtDrawer(); return; }
+      if (e.key !== 'Tab') return;
+      var items = Array.from(ov.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]'))
+        .filter(function (el) { return el.getClientRects && el.getClientRects().length > 0; });
+      if (!items.length) { e.preventDefault(); return; }
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    ov._drawerBody = agtDrawerBody;
+    document.body.appendChild(ov);
+    agtDrawer = ov;
+    return ov;
+  }
+  function openAgtDrawer() {
+    var ov = ensureAgtDrawer();
+    if (ov.hidden) {
+      if (typeof openDrawer === 'function') openDrawer(ov);
+      else ov.hidden = false;
+    }
+    return ov;
+  }
+  function hideAgtDrawer(restoreFocus) {
+    if (!agtDrawer || agtDrawer.hidden) return;
+    if (restoreFocus && typeof closeDrawer === 'function') closeDrawer(agtDrawer);
+    else agtDrawer.hidden = true;
+  }
+  function closeAgtDrawer() {
+    if (!agtDrawer || agtDrawer.hidden) return;
+    hideAgtDrawer(true);
+    agtView = { view: 'table' };
+    window.mtbAgtDetail = null;
+    try { history.replaceState(null, '', '#t=magt'); } catch (e) { /* best effort */ }
+    if (!(cache.magt || []).length) loadAgt();
+  }
   window.mtbTunOpen = function (key) { tuView = { key: key }; };
   function openAgtDetail(id) {
     agtView = { view: 'detail', id: id };
@@ -3010,7 +3112,8 @@
     var my = (seq.magt = seq.magt + 1);
     // A filter click re-renders the same page: the skeleton used to shrink the
     // page and throw the operator to the top, so that path keeps the body.
-    if (!(opts && opts.keepBody)) setBody('magt', skel(3));
+    openAgtDrawer();
+    if (!(opts && opts.keepBody)) agtDrawerBody.innerHTML = skel(3);
     return apiGet('api/ui/agents/' + encodeURIComponent(id)).then(function (d) {
       if (seq.magt !== my) return;
       var ag = d.agent || {};
@@ -3256,12 +3359,13 @@
         '<th><span class="mtb-th">' + CPUTH + esc(L('agMotor')) + '</span></th><th><span class="mtb-th">' + STTH + esc(L('stateCol')) + '</span></th><th><span class="mtb-th">' + WTH + esc(L('agWeight')) + '</span></th><th><span class="mtb-th">' + TODAYTH + esc(L('agToday')) + '</span></th><th><span class="mtb-th">' + LATTH + esc(L('agLatency')) + '</span></th><th><span class="mtb-th">' + ACTTH + esc(L('agActs')) + '</span></th>' +
         '</tr></thead><tbody>' + (tunRows || '<tr><td colspan="8">' + entEmpty(tunFilter === 'all' ? L('agNoTun') : L('engStateStop') + ' — ' + L('st_unknown')) + '</td></tr>') + '</tbody></table></div></div>';
 
-      setBody('magt', html); agtUpdProgress(id, my);
+      if (agtDrawerTitle) agtDrawerTitle.textContent = ag.name || id;
+      agtDrawerBody.innerHTML = html; agtUpdProgress(id, my);
       try { var nh = '#t=magt&ag=' + encodeURIComponent(id); if (location.hash !== nh) history.replaceState(null, '', nh); } catch (e) { /* non-fatal */ }
     }).catch(function (e) {
       if (seq.magt !== my) return;
       var c = entError(e, function () { renderAgtDetail(id); });
-      setBody('magt', c.html); wireRetry('magt', c.wire);
+      agtDrawerBody.innerHTML = c.html; c.wire(agtDrawerBody);
     });
   }
   // An in-place action (a filter chip, an engine install/stop) re-renders the
@@ -4005,6 +4109,7 @@
     if (ed) { openAgtEdit(ed.getAttribute('data-agedit')); return; }
     var bk = e.target && e.target.closest ? e.target.closest('[data-agback]') : null;
     if (bk) {
+      closeAgtDrawer();
       agtView = { view: 'table' };
       // Drop the open detail's &ag= from the hash too, or the next
       // activate('magt') (any tab switch back) would honour it and reopen
