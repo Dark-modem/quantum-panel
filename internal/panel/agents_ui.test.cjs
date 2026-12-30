@@ -406,3 +406,25 @@ test('UI-002 tunnel markers: disabled reason and real row pending', () => {
   assert.ok(source.includes('ent-spinner'), 'pending stamp carries the spinner');
   assert.ok(source.includes('ent-drawer-ov') && source.includes('data-drawer-close'), 'drawer shell is wired');
 });
+
+test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, 'enterprise.css'), 'utf8');
+  // Named modal dialog: title element names the drawer for assistive tech.
+  assert.ok(source.includes("aside.setAttribute('role', 'dialog')"), 'drawer is a dialog');
+  assert.ok(source.includes("aside.setAttribute('aria-modal', 'true')"), 'drawer is modal');
+  assert.ok(source.includes("aside.setAttribute('aria-labelledby', 'mtbAgtDrawerTitle')"), 'drawer is named by its title');
+  assert.ok(source.includes("agtDrawerTitle.id = 'mtbAgtDrawerTitle'"), 'drawer title carries the referenced id');
+  // Escape, overlay click and Tab trap live on the drawer shell.
+  assert.ok(source.includes("if (e.key === 'Escape')"), 'Escape closes the drawer');
+  assert.ok(source.includes('if (e.target === ov) closeAgtDrawer()'), 'overlay click closes the drawer');
+  assert.ok(source.includes("if (e.key !== 'Tab') return;"), 'Tab is trapped in the drawer');
+  // Focus moves to the close button on open and returns to the opener.
+  assert.match(app, /function openDrawer\(el\) \{ _drawerReturn = document\.activeElement; el\.hidden = false; const f = el\.querySelector\('\[data-drawer-close\]'\) \|\| el; f\.focus\(\); \}/);
+  assert.match(app, /function closeDrawer\(el\) \{ el\.hidden = true; if \(_drawerReturn\) _drawerReturn\.focus\(\); \}/);
+  // Inline-end, max 520px, pinned header/footer, full width on mobile.
+  assert.match(css, /\.ent-drawer\{[^}]*inset-inline-end:0;width:min\(520px,100vw\)/);
+  assert.match(css, /\.ent-drawer-h,\.ent-drawer-f\{flex:none;/);
+  assert.match(css, /\.ent-drawer-b\{flex:1;overflow:auto;/);
+  assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
+});

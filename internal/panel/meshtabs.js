@@ -3028,9 +3028,10 @@
     aside.className = 'ent-drawer';
     aside.setAttribute('role', 'dialog');
     aside.setAttribute('aria-modal', 'true');
-    aside.setAttribute('aria-label', L('agViewDtl'));
+    aside.setAttribute('aria-labelledby', 'mtbAgtDrawerTitle');
     var head = document.createElement('div'); head.className = 'ent-drawer-h';
     agtDrawerTitle = document.createElement('b');
+    agtDrawerTitle.id = 'mtbAgtDrawerTitle';
     var x = document.createElement('button');
     x.type = 'button'; x.className = 'mtb-x';
     x.setAttribute('data-drawer-close', '');
