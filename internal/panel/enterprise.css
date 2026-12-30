@@ -476,8 +476,8 @@ html[data-rs="0"] .right-sidebar { display:none; }
 .ent-tbl th[aria-sort="descending"]::after { content:"\2193"; opacity:1; color:var(--ac); }
 .ent-tbl th[data-sort]:focus-visible { outline:2px solid var(--ent-focus); outline-offset:-2px; }
 .ent-tbl-wrap { max-height:min(60dvh, 520px); }
-/* Wide comparable results scroll inside the same shell as the other inventories. */
-.ent-tbl.bench-results { min-width: 620px; }
+/* Benchmark results stack on narrow screens (ent-stack + data-label), no page h-scroll. */
+.ent-tbl.bench-results { min-width: 0; }
 @media (max-width:640px) {
   .ent-tbl.ent-stack thead { display:none; }
   .ent-tbl.ent-stack, .ent-tbl.ent-stack tbody, .ent-tbl.ent-stack tr, .ent-tbl.ent-stack td { display:block; width:100%; }
@@ -3410,3 +3410,25 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 /* G9 remainder: ghost label and danger hover follow design standard. */
 .quantum-btn-ghost{color:var(--tx2)}
 .quantum-btn-danger:hover:where(:not(:disabled,[aria-disabled="true"])){border-color:var(--er-b45)}
+
+/* Frontend Developer #2 visual pass: topologies/tunnels/cores/benchmark.
+   RTL/LTR-safe (logical properties only), state text never clips, row
+   actions wrap instead of overflowing, mono identifiers stay LTR-isolated. */
+#tab-tunnel .ent-empty, #tab-cores .ent-empty, #tab-benchmark .ent-empty {
+  font-family: inherit; overflow-wrap: anywhere; max-width: 100%;
+}
+#tab-tunnel .ent-empty b, #tab-cores .ent-empty b, #tab-benchmark .ent-empty b,
+#tab-tunnel .ent-empty p, #tab-cores .ent-empty p, #tab-benchmark .ent-empty p {
+  max-width: 56ch; text-wrap: balance;
+}
+#tab-tunnel .topo-actions, #tab-tunnel .topo-actions-inline { flex-wrap: wrap; }
+#tab-tunnel .ent-tbl td .quantum-btn, #tab-cores .ent-tbl td .quantum-btn,
+#tab-benchmark .ent-tbl td .quantum-btn { white-space: nowrap; }
+#tab-tunnel .mtb-tun-key, #tab-cores .chk-tw-src, #tab-benchmark .bench-results td:first-child {
+  direction: ltr; unicode-bidi: isolate; text-align: start;
+}
+#tab-tunnel .ent-skel, #tab-cores .ent-skel, #tab-benchmark .ent-skel { min-height: 14px; }
+@media (max-width: 640px) {
+  #tab-benchmark .bench-results td { overflow-wrap: anywhere; }
+  #tab-tunnel .topo-actions { justify-content: flex-start; }
+}
