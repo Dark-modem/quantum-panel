@@ -224,9 +224,11 @@ the confusion this removes.
 ## 4. Status vocabulary (the only words)
 
 Domain states map onto these display states. FA labels are the contract;
-EN is the source string. Copy keys follow the #77 state-copy pattern
-(`state.*`); new keys are listed in §9.3 and must be added to both locales
-in the same PR that first uses them.
+EN is the source string. Copy keys follow the SC9 single-registry rule: state copy uses the
+69 `state.*` keys, badge labels use the separate `badge.*`
+namespace in the same registry (§9.3); new keys must be added to
+both locales in the same PR that first uses them, with no parallel
+or synonym copy system.
 
 | Display state | EN | FA | Variant | Used for |
 |---|---|---|---|---|
@@ -378,15 +380,23 @@ card), the label does not truncate.
 
 ### 9.3 Copy keys
 
-Reuse #77 state keys where they exist. New keys this standard requires,
-added FA+EN together by the first adopting PR: `state.healthy`,
-`state.degraded`, `state.down`, `state.checking`, `state.pending`,
-`state.running`, `state.completed`, `state.stopped`, `state.unknown`,
-`state.unmeasured`, `state.not_installed`, `state.outdated`,
-`state.stale_age` ("Stale · {age}" / "کهنه · {age}"), `state.revoked`,
-`state.no_tunnels`. Existing section keys (`st_online` etc.,
+Reuse #77 state keys where they exist. Per the SC9 disposition
+(manager verdict, 2026-12-29; recorded in #272), badge label keys live
+in the same single copy registry as the #77 keys — one registry, no
+parallel system — but under a separate `badge.*` namespace, never in
+the `state.*` namespace, so the `state.*` denominator stays 69
+(62 original #77 keys plus the 7 approved shared keys, recorded in
+#817) and badge keys are never counted inside it.
+The 15 badge keys this standard requires, added FA+EN together by the
+first adopting PR with UI/UX owning the exact text: `badge.healthy`,
+`badge.degraded`, `badge.down`, `badge.checking`, `badge.pending`,
+`badge.running`, `badge.completed`, `badge.stopped`, `badge.unknown`,
+`badge.unmeasured`, `badge.not_installed`, `badge.outdated`,
+`badge.stale_age` ("Stale · {age}" / "کهنه · {age}"), `badge.revoked`,
+`badge.no_tunnels`. Existing section keys (`st_online` etc.,
 `meshtabs.js:212`) migrate onto these names during adoption; no key is
-renamed in a PR that does not also update both locales.
+renamed in a PR that does not also update both locales, and no badge
+key may be added under `state.*`.
 
 ## 10. Dependencies and open items (explicit)
 
@@ -406,7 +416,18 @@ renamed in a PR that does not also update both locales.
 
 ## 11. Real-test needs (not done here)
 
-- Screenshot pack (108-shot plan, #71/#74) once Frontend adoption lands:
+- Agent detail drawer header badge scoring (manager verdict
+  2026-12-29): scored in the separate submatrix in the status-badge
+  re-audit (#264 §3.1), denominator **7**, tally **0 pass /
+  6 partial / 1 fail of 7**, never summed with the status main 48
+  or the migration denominator 5. Header badge text comes only from
+  this SC9 single registry under `badge.*`; the stale word is only
+  «کهنه» (`badge.stale_age`), no parallel or synonym text. B5
+  category ≠ state is excluded there with reason. Agents may not
+  pass until all seven checks pass with merged Frontend #1
+  implementation, QA verification and the real defined agent detail
+  drawer screenshot (0/109, no sign-off).
+- Screenshot pack (109-shot plan, 0/109 taken, #71/#74) once Frontend adoption lands:
   every §4 state × dark/light × FA/EN at 1440/375, greyscale pass to prove
   principle 1.
 - Screen-reader pass (QA): badge text read in context, live-region
