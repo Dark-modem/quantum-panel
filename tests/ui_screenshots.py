@@ -173,7 +173,7 @@ def seed(page):
         "name": "drak-hz",
         "iran_servers": [servers["ir-1"], servers["ir-2"]],
         "foreign_servers": [servers["hz-1"], servers["hz-2"]],
-        "tunnels_per_pair": 3, "engines": ["matrix"] * 3, "enabled": True})
+        "tunnels_per_pair": 3, "engines": ["ctunnel"] * 3, "enabled": True})
     assert r["status"] < 300, f"generate: {r}"
     return {"datacenters": 3, "servers": 4,
             "tunnels": len(r["body"].get("tunnels", []))}
