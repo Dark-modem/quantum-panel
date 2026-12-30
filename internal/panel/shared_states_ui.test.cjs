@@ -58,6 +58,12 @@ test('SC9 Frontend Developer #1 share: shared+dashboard+agents 27/69 wired', () 
   for (const key of mine) assert.ok(wired.has(key), key + ' wired in app.js/meshtabs.js');
   const rest = registry.filter(k => !mine.includes(k));
   assert.equal(rest.length, 42, 'topologies/tunnels/cores/benchmark remain Frontend #2 share');
+  // Every registry string must have its Persian in the one FA system,
+  // otherwise stateCopy silently falls back to English in fa mode.
+  const fa = read('i18n-fa.js');
+  for (const m of app.matchAll(/"(state\.[a-z_.]+)": "([^"]+)"/g)) {
+    assert.ok(fa.includes(m[2]), m[1] + ' has Persian copy in i18n-fa.js');
+  }
 });
 
 test('token contract: hue 202 accent and semantic z/shadow/motion/drawer families', () => {
