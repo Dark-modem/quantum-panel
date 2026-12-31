@@ -193,6 +193,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	resp["errors"] = sectionErrors
 	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
 	resp["connections"] = overviewConnections(now)
+	resp["age_ms"] = overviewAgeMs(cacheAge)
 	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
 	writeJSON(w, resp)
 }
@@ -380,4 +381,15 @@ func overviewConnections(now int64) map[string]any {
 		"iran":       side(),
 		"foreign":    side(),
 	}
+}
+
+// overviewAgeMs is the contract section 3.4 age_ms for overview: the
+// age of the oldest cached block in the payload (traffic, cached at
+// the UI poll cadence). Everything else is read live in the handler,
+// so this is the honest payload age, clamped at zero.
+func overviewAgeMs(cacheAgeSeconds int64) int64 {
+	if cacheAgeSeconds < 0 {
+		return 0
+	}
+	return cacheAgeSeconds * 1000
 }
