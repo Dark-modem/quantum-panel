@@ -165,7 +165,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"peers":           nonNil(peers),
 		"ping_ok":         st.PingOK,
 		"ping":            nilIfEmpty(st.PingMs),
-		"health_state":    strings.ToLower(health),
+		"health_state":    dashboardHealthState(health),
 		"icmp_filtered":   icmpFiltered,
 		"reasons":         reasons,
 		"latency_ms":      dashboardLatencyValue(latMs),
@@ -1197,6 +1197,11 @@ func dashboardReasonsOrEmpty(reasons []string) []string {
 		return []string{}
 	}
 	return reasons
+}
+
+// dashboardHealthState: lowercase twin of health.
+func dashboardHealthState(health string) string {
+	return strings.ToLower(health)
 }
 
 // dashboardFleetHealth: HEALTHY when all healthy, DEGRADED when
