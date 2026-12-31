@@ -261,3 +261,86 @@ func TestPanelChainServesSecurityHeaders(t *testing.T) {
 		t.Fatal("security middleware must stay in the chain")
 	}
 }
+
+// The busy 503 is written by inflightLimiter itself and never reaches a
+// handler, so it used to bypass securityMiddleware entirely: an
+// agent/topology/tunnel API answer with no hardening headers at all.
+// panelChain must put the security headers on that answer too, and the
+// panel must keep answering cross-origin requests without any CORS
+// allowance (cookie-authenticated, same-origin only by design).
+func TestPanelChainBusy503CarriesSecurityHeadersNoCORS(t *testing.T) {
+	inflightNow.Store(maxInFlight)
+	defer inflightNow.Store(0)
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/ui/agents", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	panelChain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("handler must not run while the limiter is saturated")
+	})).ServeHTTP(rr, req)
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("busy code = %d, want 503", rr.Code)
+	}
+	want := map[string]string{
+		"X-Frame-Options":        "DENY",
+		"X-Content-Type-Options": "nosniff",
+		"Referrer-Policy":        "same-origin",
+		"Permissions-Policy":     "camera=(), microphone=(), geolocation=()",
+	}
+	for k, v := range want {
+		if got := rr.Header().Get(k); got != v {
+			t.Errorf("busy 503 %s = %q, want %q", k, got, v)
+		}
+	}
+	if rr.Header().Get("Content-Security-Policy") == "" {
+		t.Error("busy 503 missing Content-Security-Policy")
+	}
+	for _, k := range []string{
+		"Access-Control-Allow-Origin",
+		"Access-Control-Allow-Credentials",
+		"Access-Control-Allow-Methods",
+		"Access-Control-Allow-Headers",
+	} {
+		if got := rr.Header().Get(k); got != "" {
+			t.Errorf("busy 503 %s = %q, want unset (no CORS allowance)", k, got)
+		}
+	}
+}
+
+// CORS policy pin: a cross-origin request and a CORS preflight to the
+// agent/topology/tunnel APIs get no Access-Control-* allowance at all —
+// no wildcard, no reflected origin, no credentials — so browsers block
+// cross-origin reads and preflights fail closed. Same-origin UI calls
+// and non-browser agents are unaffected.
+func TestPanelChainNoCORSAllowance(t *testing.T) {
+	h := panelChain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/ui/agents"},
+		{"GET", "/api/ui/topologies"},
+		{"GET", "/api/ui/tunnels"},
+		{"OPTIONS", "/api/mesh/topologies"},
+	} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.Header.Set("Origin", "https://evil.example")
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		req.Header.Set("Access-Control-Request-Headers", "x-csrf-token")
+		h.ServeHTTP(rr, req)
+		for _, k := range []string{
+			"Access-Control-Allow-Origin",
+			"Access-Control-Allow-Credentials",
+			"Access-Control-Allow-Methods",
+			"Access-Control-Allow-Headers",
+			"Access-Control-Expose-Headers",
+			"Access-Control-Max-Age",
+		} {
+			if got := rr.Header().Get(k); got != "" {
+				t.Errorf("%s %s %s = %q, want unset (no CORS allowance)", tc.method, tc.path, k, got)
+			}
+		}
+		if rr.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s %s missing security headers", tc.method, tc.path)
+		}
+	}
+}
