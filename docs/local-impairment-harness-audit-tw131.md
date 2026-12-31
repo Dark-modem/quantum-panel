@@ -971,3 +971,92 @@ checklist before any server window. This commit moves the PR
 green CI alone is not merge readiness, QA ruling required,
 merge by CEO's Muse, PR to `dev` only. Merge-ready: 0/1
 pending QA ruling.
+
+## 17. Open Network PR queue re-read + packet corruption (TW-NETWORK-158)
+
+Queue re-read against fresh `dev`
+`1aefc0063c860e2dfa17f07df787b8e369e3ac77` (2026-12-31, before
+this commit). Only Network & Lab Engineer PRs are listed; the
+many other open PRs on `dev` are not ours. Green CI alone is
+not merge readiness for any row; QA ruling is separate and
+merge is by the CEO's Muse. Merge-ready: 0/3 pending QA.
+
+| PR | Head | Base | Mergeable | CI on head | Ahead/behind `dev` | Files | Dependency |
+|---|---|---|---|---|---|---|---|
+| #877 | `2c345171e22c3bf44b193feb2a7685d21809d3a3` | `dev` | true / clean | 6/6 success (govulncheck, build-vet-test, ui-smoke, each x2) | ahead 20, behind 55, diverged | `docs/local-impairment-harness-audit-tw131.md`, `docs/local_impairment_harness.py` | none on #861/#856 (disjoint files); this commit moves its head |
+| #861 | `66720388403a402791860a40a1d587de8be2ac95` | `dev` | true / clean | 6/6 success (same three checks x2) | ahead 20, behind 97, diverged | `docs/local-loopback-tunnel-matrix-execution-tw-network-82.md` | none on #877/#856 (disjoint files) |
+| #856 | `d509f118994cc278472a257ba296a7fbeaa67108` | `dev` | true / clean | 6/6 success (same three checks x2) | ahead 6, behind 112, diverged | `docs/local-lab-execution-tw-network-33.md`, `docs/phase1-network-evidence-index-tw-network-34.md`, `docs/phase2-agent-acceptance-and-backend-dependencies.md` | none on #877/#861 (disjoint files) |
+
+All three are clean against current `dev` despite being behind
+it, because their files are disjoint from each other and from
+the intervening `dev` changes; "behind" here is not dirty.
+No row is declared merge-ready.
+
+### Gaps found, with executed evidence (before the fix, seed 158, loopback)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| BA | No corruption injection at all | Source mentions of corrupt / checksum / crc32 / bit_flip are all 0; `measure_corruption` does not exist; `Profile` fields end at `bandwidth_kbps/queue_capacity_probes` | A bit-flipped packet (netem corrupt) is inexpressible, so receiver checksum-drop behaviour cannot be fixture-tested |
+| BB | No checksum model or detection accounting | Baseline report keys carry no corrupt/crc/checksum field; payload verification only compares the echo byte-identically | Detected-corrupt drop vs delivered-intact vs delivered-corrupt cannot be distinguished or counted |
+| BC | Re-checksummed corruption unrepresentable | Nothing recomputes a checksum after damage | The worst case -- a downstream device re-checksumming damaged data so the receiver accepts it -- reads identically to a clean path |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_corruption(payload_lens, corruptions, label)` is a
+deterministic discrete fixture (no sockets, no wall clock,
+`rng_used: false` recorded): frame = 4-byte big-endian seq
+header + deterministic payload + CRC-32 trailer over
+header+payload. Stated bit flips address exact frame byte/bit
+offsets (header, payload or CRC field, counted by region),
+optionally with `fix_crc` recomputing the trailer after
+corruption. Receiver rule: CRC mismatch is
+`detected_corrupt_dropped`, never delivered; CRC match with a
+frame differing from the original is
+`delivered_corrupt_undetected`, counted separately; cancelling
+flips are a recorded no-op delivered intact. The report records
+fixture identity, per-packet flips, net changed bits/bytes,
+original/received SHA-256, outcome, totals, net bit-error rate
+and a SHA-256 sample hash (label excluded). Invalid payload
+lengths, seq, byte/bit offsets and unknown spec keys raise
+`ValueError`. `main()` gains clean, payload/header/CRC-flip,
+fix-crc-undetected and cancelling-flip cases.
+
+Residual limits, explicit: no real NIC checksum offload,
+IP/TCP/UDP checksum, tunnel AEAD authentication failure,
+retransmission, FEC or error-correction behaviour is modelled;
+CRC-32 is a fixture detector, not a claim about any product
+checksum, and a single-bit flip is always CRC-detectable here
+by construction, so detection rates are fixture properties.
+
+### Executed locally after the fix (simulated, seed 158 unless stated)
+
+| Case | Result |
+|---|---|
+| Clean 3x64 B | 3/3 `delivered_ok`, 0 flips, BER 0.0 |
+| Payload flip (seq1 byte10 bit0), header flip (seq2 byte0 bit7), CRC-field flip (seq3 byte71 bit3), 4x64 B | 1 delivered_ok, 3 `detected_corrupt_dropped`; flips by region header/payload/crc_field 1/1/1; net changed 3 bits / 3 bytes; BER 0.001302 |
+| `fix_crc` payload flip, 2x64 B | 1 delivered_ok, 1 `delivered_corrupt_undetected` (CRC ok at receiver, frame differs; net 17 bits / 5 bytes = 1 payload bit + recomputed CRC trailer) |
+| Cancelling flips (same bit twice), 1x64 B | `delivered_ok`, flips_applied 2, net changed 0, no_op_packets 1 |
+| Multi-flip 3 payload bits + zero-length payload packet | Zero-length packet delivered_ok; multi-flip packet detected and dropped; net 3 bits |
+| Reproducibility | Renamed label gives identical sample hash |
+| Validation | 10 invalid inputs (empty payloads, seq out of range, byte out of frame, bit 8/-1/bool, negative/bool payload length, unknown spec key, non-int payload) each raise `ValueError` |
+| Full `main()` suite | Exit 0, including the four new corruption cases (clean 3/3, flips 1 ok + 3 detected, fix-crc 1 undetected, cancelling 1 ok); regression baseline 50/50 unchanged |
+
+### `not_executed` for TW-NETWORK-158 (explicit, with reason)
+
+Real packet corruption or checksum failure on any link, tunnel
+or provider path (no server authorisation; server execution
+explicitly prohibited in this task), ctunnel/panel/agent
+integrity-check transitions, AEAD authentication failure,
+retransmission/FEC recovery, and any Iran/abroad server
+scenario. The fixture does not calibrate the 60 s backup-switch
+/ 120 s failback defaults and supports no conclusion about
+real-path corruption rates. Real S1-S11 remain 0/11 executed,
+`not_executed`; Phase 1 remains 53/56. Owner: Network & Lab
+Engineer (network/lab testing), with the tunnel-cores
+specialist for method rows; prerequisite is a pinned lab
+topology with reviewed scripts, then the readiness checklist
+before any server window. This commit moves the PR #877 head,
+so QA packages pinned to `2c34517` are superseded; green CI
+alone is not merge readiness, QA ruling required, merge by
+CEO's Muse, PR to `dev` only. Merge-ready: 0/1 pending QA
+ruling (queue-wide 0/3 above).

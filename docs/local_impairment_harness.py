@@ -272,10 +272,36 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     policer, encapsulation marking propagation or endpoint ECN
     response is modelled; marks are fixture properties only.
 
+20. Packet corruption / checksum detection (TW-NETWORK-158): the
+    harness could inject loss, delay, duplication and reordering
+    but not corruption -- no corrupt/checksum/crc field or fixture
+    existed, payload verification only compared the echo, so a
+    bit-flipped packet that a real receiver drops on checksum
+    failure (netem corrupt) was inexpressible, and the worse case,
+    corruption with the checksum recomputed downstream so the
+    receiver accepts damaged data, had no representation at all.
+    measure_corruption() is a deterministic discrete fixture
+    (no sockets, no wall clock, rng_used=False): each packet is
+    a 4-byte sequence header plus a deterministic payload with a
+    CRC-32 trailer over header+payload; stated bit flips at exact
+    frame byte/bit offsets (header, payload or CRC field) are
+    applied, optionally with the CRC recomputed after corruption
+    (fix_crc). The receiver recomputes the CRC: a mismatch is a
+    detected-corrupt drop, never delivered; a match with a frame
+    that differs from the original is delivered-corrupt-undetected
+    and counted separately; flips that cancel (same bit twice)
+    are a recorded no-op delivered intact. The report records
+    per-packet flips by region, net changed bits/bytes, frame
+    hashes, outcome and totals with net bit-error rate. No real
+    NIC offload, IP/TCP/UDP checksum, tunnel AEAD authentication
+    failure, retransmission or error-correction behaviour is
+    modelled; CRC-32 here is a fixture detector, not a claim
+    about any product checksum.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
-import concurrent.futures, datetime, hashlib, json, math, random, shutil, socket, statistics, struct, threading, time
+import concurrent.futures, datetime, hashlib, json, math, random, shutil, socket, statistics, struct, threading, time, zlib
 from dataclasses import dataclass, replace
 
 HOST = "127.0.0.1"  # loopback only; do not parameterise to a server
@@ -2470,6 +2496,158 @@ class Harness:
                 canonical.encode()).hexdigest(),
         }
 
+    def measure_corruption(self, payload_lens, corruptions=None,
+                           label=None):
+        """Packet corruption / CRC detection fixture (TW-NETWORK-158).
+
+        Deterministic discrete fixture, no sockets, no wall clock,
+        no RNG. Frame = 4-byte big-endian seq header + deterministic
+        payload + 4-byte CRC-32 (zlib.crc32) over header+payload.
+        corruptions maps seq -> {"flips": [(byte_offset, bit), ...],
+        "fix_crc": bool}; offsets address the whole frame, so header
+        (0-3), payload and CRC-trailer flips are all expressible.
+        fix_crc recomputes the trailer after flipping (a downstream
+        device re-checksumming damaged data). Receiver rule: CRC
+        mismatch -> detected_corrupt_dropped, never delivered; CRC
+        match but frame != original -> delivered_corrupt_undetected;
+        otherwise delivered_ok (including cancelling flips, recorded
+        as net_changed=False). No IP/TCP/UDP checksum, AEAD,
+        retransmission or FEC behaviour is modelled.
+        """
+        corruptions = {} if corruptions is None else corruptions
+        if not payload_lens:
+            raise ValueError("payload_lens must be non-empty")
+        if not isinstance(corruptions, dict):
+            raise ValueError("corruptions must be a dict by seq")
+        lens = []
+        for i, n in enumerate(payload_lens):
+            if isinstance(n, bool) or not isinstance(n, int) \
+                    or not 0 <= n <= 65535:
+                raise ValueError(f"payload_lens[{i}] must be int 0..65535")
+            lens.append(n)
+        norm = {}
+        for seq, spec in corruptions.items():
+            if isinstance(seq, bool) or not isinstance(seq, int) \
+                    or not 0 <= seq < len(lens):
+                raise ValueError(f"corruption seq {seq!r} out of range")
+            if not isinstance(spec, dict) \
+                    or set(spec) - {"flips", "fix_crc"}:
+                raise ValueError(f"corruption {seq} must be a dict "
+                                 "with flips/fix_crc only")
+            flips = spec.get("flips", [])
+            if not isinstance(flips, (list, tuple)):
+                raise ValueError(f"corruption {seq} flips must be a list")
+            frame_len = 4 + lens[seq] + 4
+            norm_flips = []
+            for j, flip in enumerate(flips):
+                if not isinstance(flip, (list, tuple)) or len(flip) != 2:
+                    raise ValueError(
+                        f"corruption {seq} flip {j} must be (byte, bit)")
+                byte, bit = flip
+                if isinstance(byte, bool) or not isinstance(byte, int) \
+                        or not 0 <= byte < frame_len:
+                    raise ValueError(
+                        f"corruption {seq} flip {j} byte out of frame")
+                if isinstance(bit, bool) or not isinstance(bit, int) \
+                        or not 0 <= bit <= 7:
+                    raise ValueError(
+                        f"corruption {seq} flip {j} bit must be 0..7")
+                norm_flips.append((byte, bit))
+            norm[seq] = {"flips": norm_flips,
+                         "fix_crc": bool(spec.get("fix_crc", False))}
+        records = []
+        totals = {"flips_applied": 0, "flips_header": 0,
+                  "flips_payload": 0, "flips_crc_field": 0,
+                  "net_changed_bits": 0, "net_changed_bytes": 0,
+                  "packets_with_flips": 0, "no_op_packets": 0,
+                  "fix_crc_packets": 0}
+        total_bits = 0
+        for seq, plen in enumerate(lens):
+            payload = bytes((seq * 31 + i) % 256 for i in range(plen))
+            header = struct.pack(">I", seq)
+            crc = zlib.crc32(header + payload) & 0xFFFFFFFF
+            original = header + payload + struct.pack(">I", crc)
+            frame = bytearray(original)
+            spec = norm.get(seq, {"flips": [], "fix_crc": False})
+            for byte, bit in spec["flips"]:
+                frame[byte] ^= (1 << bit)
+                totals["flips_applied"] += 1
+                region = ("header" if byte < 4 else
+                          "payload" if byte < 4 + plen else "crc_field")
+                totals[f"flips_{region}"] += 1
+            if spec["flips"]:
+                totals["packets_with_flips"] += 1
+            if spec["fix_crc"]:
+                totals["fix_crc_packets"] += 1
+                fixed = zlib.crc32(bytes(frame[:-4])) & 0xFFFFFFFF
+                frame[-4:] = struct.pack(">I", fixed)
+            received = bytes(frame)
+            recv_crc = struct.unpack(">I", received[-4:])[0]
+            computed = zlib.crc32(received[:-4]) & 0xFFFFFFFF
+            crc_ok = recv_crc == computed
+            changed_bits = sum(bin(a ^ b).count("1")
+                               for a, b in zip(original, received))
+            changed_bytes = sum(1 for a, b in zip(original, received)
+                                if a != b)
+            totals["net_changed_bits"] += changed_bits
+            totals["net_changed_bytes"] += changed_bytes
+            total_bits += len(original) * 8
+            if spec["flips"] and received == original:
+                totals["no_op_packets"] += 1
+            if not crc_ok:
+                outcome = "detected_corrupt_dropped"
+            elif received != original:
+                outcome = "delivered_corrupt_undetected"
+            else:
+                outcome = "delivered_ok"
+            records.append({
+                "seq": seq, "payload_len": plen,
+                "frame_len": len(original),
+                "flips": [list(f) for f in spec["flips"]],
+                "fix_crc": spec["fix_crc"],
+                "net_changed": received != original,
+                "net_changed_bits": changed_bits,
+                "net_changed_bytes": changed_bytes,
+                "crc_ok_at_receiver": crc_ok,
+                "outcome": outcome,
+                "original_sha256": hashlib.sha256(original).hexdigest(),
+                "received_sha256": hashlib.sha256(received).hexdigest()})
+        outcomes = {}
+        for r in records:
+            outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
+        canonical = json.dumps(
+            [[r["seq"], r["flips"], r["fix_crc"], r["outcome"],
+              r["net_changed_bits"]] for r in records],
+            separators=(",", ":"))
+        return {
+            "fixture": {
+                "label": label, "packets": len(records),
+                "payload_lens": lens,
+                "corruptions": {str(k): {"flips": [list(f) for f in
+                                                   v["flips"]],
+                                         "fix_crc": v["fix_crc"]}
+                                for k, v in sorted(norm.items())},
+                "seed": self.seed, "rng_used": False,
+                "model": "discrete fixture, no sockets/wall clock; "
+                         "frame=seq header+payload+CRC-32 trailer, "
+                         "stated bit flips, CRC mismatch dropped, "
+                         "fix_crc models re-checksummed corruption"},
+            "packets_detail": records,
+            "offered": len(records),
+            "outcomes": outcomes,
+            "delivered_ok": outcomes.get("delivered_ok", 0),
+            "detected_corrupt_dropped": outcomes.get(
+                "detected_corrupt_dropped", 0),
+            "delivered_corrupt_undetected": outcomes.get(
+                "delivered_corrupt_undetected", 0),
+            "totals": totals,
+            "total_frame_bits": total_bits,
+            "net_bit_error_rate": (totals["net_changed_bits"] / total_bits
+                                   if total_bits else None),
+            "sample_hash_sha256": hashlib.sha256(
+                canonical.encode()).hexdigest(),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -2652,6 +2830,19 @@ def main():
             [{"name": "aqm", "ecn_mark_threshold": 10},
              {"name": "remark-zero", "dscp_set": 0}],
             label="ce-survives-dscp-clear")
+    res["corruption_clean_3x64B"] = h.measure_corruption(
+        [64, 64, 64], label="corrupt-clean")
+    res["corruption_payload_header_crc_flips"] = h.measure_corruption(
+        [64, 64, 64, 64],
+        {1: {"flips": [(10, 0)]}, 2: {"flips": [(0, 7)]},
+         3: {"flips": [(71, 3)]}},
+        label="corrupt-flips")
+    res["corruption_fix_crc_undetected"] = h.measure_corruption(
+        [64, 64], {1: {"flips": [(10, 0)], "fix_crc": True}},
+        label="corrupt-fix-crc")
+    res["corruption_cancelling_flips_noop"] = h.measure_corruption(
+        [64], {0: {"flips": [(10, 0), (10, 0)]}},
+        label="corrupt-cancel")
     h.close()
     print(json.dumps(res, indent=2))
     return res
