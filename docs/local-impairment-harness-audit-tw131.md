@@ -194,3 +194,75 @@ testing / lab; prerequisite is a pinned lab topology with reviewed
 per-direction impairment scripts, then the readiness checklist before
 any server window. Green CI alone is not merge readiness; QA ruling
 required, merge by CEO's Muse, PR to `dev` only.
+
+## 8. Bandwidth limit and queue congestion (TW-NETWORK-139)
+
+Local loopback only; no server was executed. Audited on PR #877 head
+`d8aed3a616b6807e7c8c52d196b7cbd2606a0533`, fresh `dev`
+`875bed23183fbf3aaa0101f71d5968699af8bfce` (zero file overlap; the
+harness is not on `dev` yet, so the fix lands on the existing PR #877
+path, not a new feature branch).
+
+### Gaps found, with executed evidence (seed 139, before the fix)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| Q | No bandwidth field; payload size did not affect RTT | 64 B / 5000 B / 50000 B payloads, n=5 each: RTT avg 1.35 / 0.95 / 0.98 ms | Serialization delay inexpressible; a constrained Iran/outside link could not be simulated, and benchmark throughput conclusions from this harness would be fabricated |
+| R | No shared queue: each connection slept its delay in its own thread | 100 ms delay, concurrency 20, n=20: RTT avg 205.09 ms, max 208.69 ms, total elapsed 0.221 s (vs 1.013 s for 5 sequential) | Queueing delay growth / bufferbloat under concurrency inexpressible; every probe got full rate simultaneously |
+| S | No tail-drop accounting; harness's own accept backlog masqueraded as loss | Baseline concurrency 100, n=100: 80/100, 20 client `timeout`s, 0 injected loss (listen backlog was 50) | Harness capacity overflow was counted as measured loss, indistinguishable from injected loss or a down path |
+| T | No throughput/goodput or queue metrics in the report | Report keys had no bandwidth/queue/goodput field (code read + probe output) | Congestion could neither be injected nor read back; loss could not be split into queue drop vs random loss |
+
+### Fix applied in `docs/local_impairment_harness.py` (existing path only)
+
+1. `Profile.bandwidth_kbps` (per direction, `None` = unlimited, existing
+   profiles unchanged) and `queue_capacity_probes` (default 32). Each
+   direction is a shared FIFO bottleneck: a probe reserves a
+   serialization slot of `(payload+8)*8/bandwidth`, waits behind earlier
+   probes, and is tail-dropped at capacity.
+2. Queue tail drops are counted in the queue stats, separately from
+   injected random loss; the report also gives measured loss excluding
+   queue drops. Order per leg: queue admission/serialization, then
+   random loss, then propagation delay/jitter.
+3. Report: per-direction queue capacity/max depth/tail drops/admitted/
+   queue-wait avg+max, serialization ms per leg, payload length, and
+   achieved goodput (`rx*payload*8/elapsed`; for sequential echo this
+   is about half the link rate because both directions serialize).
+4. Client timeout includes worst-case queueing
+   (`2*(capacity+1)*serialization`), so queueing is not read as loss.
+5. Listen backlog raised 50 -> 256 so harness accept capacity is not
+   mistaken for simulated congestion (gap S).
+
+Residual limits, explicit: this is a FIFO drop-tail model only — no
+AQM (CoDel/RED), no ECN marking, no per-flow fairness, no TCP
+congestion-window dynamics (the harness drops whole probes, it does
+not run a congestion controller), and bandwidth is symmetric unless
+future per-leg fields are added by a later task.
+
+### Executed locally after the fix (loopback, seed 139)
+
+| Profile | Result |
+|---|---|
+| Baseline n=20 | 20/20, RTT avg 0.66 ms, queue model explicitly unlimited |
+| Bandwidth 256 kbps, 8000 B payload, sequential n=5 | 5/5, serialization 250.25 ms/leg, RTT avg 502.78 ms (tracks 2x serialization), goodput 127.26 kbps |
+| Bandwidth 1024 kbps, 8000 B, sequential n=5 | 5/5, serialization 62.562 ms/leg, RTT avg 127.12 ms |
+| Queue congestion 256 kbps, capacity 4, concurrency 10, 8000 B | 4/10, 6 forward tail drops counted as queue drops (loss excluding queue drops 0.0%), max depth 4, queue wait avg 374.51 ms / max 748.87 ms, RTT avg 878.05 ms, echo executions 4 (dropped probes never reached upstream) |
+| Queue 256 kbps, capacity 32, concurrency 10, 8000 B | 10/10, 0 drops, max depth 10, queue wait avg 1124.55 ms / max 2249.81 ms, RTT avg 1628.67 ms, goodput 232.02 kbps (forward bottleneck saturated, near the 256 kbps limit) |
+| Regression: baseline concurrency 100, n=100 | 100/100, 0 timeouts (before fix: 80/100, 20 false timeouts) |
+| Regression: 10% loss n=200 / asymmetric delay fwd10/rev190 n=10 / duplication 50% n=50 | 176/200 (12.0%, binomial noise at n=200) / 10/10 RTT avg 201.76 ms / 50/50 |
+
+### `not_executed` for TW-NETWORK-139 (explicit, with reason)
+
+Real bandwidth-constrained ctunnel throughput, tc/netem rate limiting
+(`tbf`/`htb`), AQM/ECN behaviour, TCP congestion control under a real
+bottleneck, bufferbloat on panel/agent paths, per-method throughput
+ranking (B1–B7), and any Iran/abroad server scenario: no pinned lab
+topology or server authorisation in this task, namespace/netem
+execution blocked in this environment, iperf3 absent, and server
+execution was explicitly prohibited. Owner: Network & Lab Engineer
+(network/lab testing), with the tunnel-cores specialist for method
+rows; prerequisite is a pinned lab topology with reviewed rate-limit
+scripts, then the readiness checklist before any server window.
+Green CI alone is not merge readiness; QA ruling required, merge by
+CEO's Muse, PR to `dev` only. Note: this commit changes the PR #877
+head, so the TW-NETWORK-138 QA package pinned to `d8aed3a` is
+superseded and a fresh QA package on the new head is required.
