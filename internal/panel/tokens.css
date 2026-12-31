@@ -482,3 +482,26 @@ body[data-t="dark"], body {
 }
 /* Density changes cell insets, not the size of a button embedded in a row. */
 html[data-dens="compact"] { --ent-tbl-py: var(--sp-1); }
+
+/* Semantic token families (SC9/token contract): values are mapped from the
+   literals already in enterprise.css/meshtabs.js, no new arbitrary values.
+   z audit: sticky 1, popover 8-40, menu 80, modal 120-125, toast 130-400. */
+:root {
+  --z-sticky: 1;
+  --z-popover: 40;
+  --z-menu: 80;
+  --z-drawer: 110;
+  --z-modal: 125;
+  --z-toast: 400;
+  --drawer-overlay: color-mix(in srgb, var(--tx) 45%, transparent);
+  --drawer-w: min(520px, 100vw);
+  --shadow-sm: var(--lift-sm);
+  --shadow-md: var(--lift);
+  --shadow-pop: 0 12px 40px rgba(0,0,0,.5);
+  --motion-fast: var(--dur-fast);
+  --motion-base: var(--dur);
+  --motion-spring: var(--spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0s; --motion-base: 0s; }
+}
