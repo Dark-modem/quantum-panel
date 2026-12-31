@@ -674,6 +674,14 @@ func handleMeshTopoPatch(w http.ResponseWriter, r *http.Request) {
 	if !meshReadBody(w, r, &body) {
 		return
 	}
+	if body.Enabled == nil && body.HealthCheck == nil && body.Failover == nil {
+		// TW-BACKEND1-64: a body with no recognised field ({}, null, a
+		// typo such as {"enable":false}, or a field this endpoint does
+		// not edit) must not answer ok:true while changing nothing.
+		// Unknown extra fields beside a recognised one stay accepted.
+		writeAPIError(w, r, "E-IN-02", "at least one of enabled, health_check, failover is required")
+		return
+	}
 	_ = tp // existence checked above; the patch itself is one atomic
 	// update of only the provided fields, so a concurrent PATCH of a
 	// different field is never overwritten with a stale read and a
@@ -907,6 +915,14 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		TunnelKey      *string          `json:"tunnel_key"`
 	}
 	if !meshReadBody(w, r, &body) {
+		return
+	}
+	if body.Engine == nil && body.EngineParams == nil && body.Enabled == nil &&
+		body.TopologyID == nil && body.LocalServerID == nil &&
+		body.RemoteServerID == nil && body.TunnelKey == nil {
+		// TW-BACKEND1-64: same no-recognised-field rule as the topology
+		// PATCH above — never ok:true for a typo-only or null body.
+		writeAPIError(w, r, "E-IN-02", "at least one recognised tunnel field is required")
 		return
 	}
 	if (body.TopologyID != nil && *body.TopologyID != t.TopologyID) || (body.LocalServerID != nil && *body.LocalServerID != t.LocalServerID) || (body.RemoteServerID != nil && *body.RemoteServerID != t.RemoteServerID) || (body.TunnelKey != nil && *body.TunnelKey != t.TunnelKey) {
