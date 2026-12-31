@@ -103,7 +103,7 @@ var unroutedHandlerExceptions = map[string]string{
 	"termGuard":        "terminal session guard, invoked by the routed terminal handlers before every terminal action",
 	"sshFwdActDisable": "sshfwd action sub-handler, invoked by the routed POST /api/sshfwd handler",
 	"uiOverviewServe":  "S4 extraction body of handleUIOverview — the thin registered wrapper delegates to it",
-	"conditionalWriteOK": "write-precondition gate invoked by requireCSRF before every mesh/UI mutation handler (TW-BACKEND1-94), never registered as a route itself",
+	"precondOK":        "write-precondition gate invoked by requireCSRF before every mesh/UI mutation handler (TW-BACKEND1-94), never registered as a route itself",
 }
 
 // goldenRouteManifest is the frozen route → wrapper-class parity table,
