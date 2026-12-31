@@ -27,10 +27,19 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
 7. Error taxonomy: timeout / empty_or_reset / payload_mismatch counted
    separately; RTT reported as avg/min/p50/p95/max + sample stdev.
 
+8. Timestamps (TW-NETWORK-133, per docs/clock-sync-timestamp-design.md):
+   durations use time.monotonic_ns(), never wall-clock subtraction, so an
+   NTP step cannot fabricate or erase RTT/recovery time. Each profile
+   records observed_at UTC (millisecond precision, Z) at start/end, a
+   per-probe sequence with monotonic offset, wall-vs-monotonic drift over
+   the profile, and a wall-step flag per probe (|wall delta - monotonic
+   delta| > 50 ms). NTP sync state/offset are recorded as null with a
+   reason when they cannot be read locally, never as 0.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
-import json, math, random, socket, statistics, struct, threading, time
+import datetime, json, math, random, shutil, socket, statistics, struct, threading, time
 from dataclasses import dataclass
 
 HOST = "127.0.0.1"  # loopback only; do not parameterise to a server
@@ -73,6 +82,33 @@ def _recv_framed(conn):
         return None
     (n,) = struct.unpack(">I", head)
     return _recv_exactly(conn, n)
+
+
+def _utc_now_ms():
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
+
+
+def _clock_block():
+    """Clock sources for the report; unknown sync state is null + reason."""
+    sync_reason = None
+    if shutil.which("chronyc") or shutil.which("ntpq"):
+        sync_reason = "sync tool present but offset not queried by harness"
+    elif shutil.which("timedatectl"):
+        sync_reason = ("timedatectl present; NTP state not readable in this "
+                       "environment (no system bus) or not queried")
+    else:
+        sync_reason = "no timedatectl/chronyc/ntpq available locally"
+    return {
+        "duration_clock": "time.monotonic_ns (CLOCK_MONOTONIC)",
+        "observed_at_clock": "wall clock, UTC, millisecond precision",
+        "monotonic_resolution_s": time.clock_getres(time.CLOCK_MONOTONIC),
+        "realtime_resolution_s": time.clock_getres(time.CLOCK_REALTIME),
+        "ntp_synchronized": None,
+        "estimated_clock_offset_ms": None,
+        "sync_state_reason": sync_reason,
+        "wall_step_flag_threshold_ms": 50,
+    }
 
 
 class Harness:
@@ -158,10 +194,15 @@ class Harness:
             self.applied = []
         rtts, errors = [], {"timeout": 0, "empty_or_reset": 0,
                             "payload_mismatch": 0}
+        probes = []
+        started_at = _utc_now_ms()
+        run_wall0, run_mono0 = time.time(), time.monotonic()
         for i in range(n):
             payload = (f"probe-{i}-".encode() * 16)[:payload_len].ljust(
                 payload_len, b".")
-            t0 = time.time()
+            t0_mono_ns = time.monotonic_ns()
+            t0_wall = time.time()
+            outcome = None
             try:
                 c = socket.create_connection((HOST, self.proxy_port),
                                              timeout=profile.timeout_s)
@@ -170,15 +211,29 @@ class Harness:
                 reply = _recv_framed(c)
                 c.close()
                 if reply is None:
-                    errors["empty_or_reset"] += 1
+                    outcome = "empty_or_reset"
                 elif reply != payload:
-                    errors["payload_mismatch"] += 1
+                    outcome = "payload_mismatch"
                 else:
-                    rtts.append((time.time() - t0) * 1000.0)
+                    outcome = "ok"
             except (socket.timeout, TimeoutError):
-                errors["timeout"] += 1
+                outcome = "timeout"
             except OSError:
-                errors["empty_or_reset"] += 1
+                outcome = "empty_or_reset"
+            mono_ms = (time.monotonic_ns() - t0_mono_ns) / 1e6
+            wall_ms = (time.time() - t0_wall) * 1000.0
+            if outcome == "ok":
+                rtts.append(mono_ms)
+            else:
+                errors[outcome] += 1
+            probes.append({
+                "seq": i,
+                "monotonic_offset_ms": round(
+                    (t0_mono_ns / 1e9 - run_mono0) * 1000.0, 3),
+                "outcome": outcome,
+                "rtt_ms": round(mono_ms, 3) if outcome == "ok" else None,
+                "wall_step_suspected": abs(wall_ms - mono_ms) > 50.0,
+            })
         with self._lock:
             applied = list(self.applied)
         rx = len(rtts)
@@ -187,8 +242,23 @@ class Harness:
                 return None
             s = sorted(vals)
             return round(s[min(len(s) - 1, int(q * len(s)))], 2)
+        wall_d = time.time() - run_wall0
+        mono_d = time.monotonic() - run_mono0
         return {
             "profile": profile.name,
+            "observed_at_start_utc": started_at,
+            "observed_at_end_utc": _utc_now_ms(),
+            "clock": {
+                **_clock_block(),
+                "wall_vs_monotonic_drift_ms": round((wall_d - mono_d) * 1000, 3),
+                "wall_steps_suspected": sum(
+                    1 for pr in probes if pr["wall_step_suspected"]),
+                "probe_seq_non_decreasing": all(
+                    probes[k]["monotonic_offset_ms"]
+                    <= probes[k + 1]["monotonic_offset_ms"]
+                    for k in range(len(probes) - 1)),
+            },
+            "probes": probes,
             "injected": {
                 "loss_end_to_end_pct": round(100 * profile.loss_end_to_end, 2),
                 "loss_per_leg_pct": round(100 * profile.loss_per_leg, 3),
