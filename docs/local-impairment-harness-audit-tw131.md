@@ -410,3 +410,39 @@ readiness; QA ruling required, merge by CEO's Muse, PR to `dev` only.
 Note: this commit changes the PR #877 head, so QA packages pinned to
 `0ca64b8` are superseded and a fresh QA package on the new head is
 required.
+
+### TW-NETWORK-145 response to the QA-ruling state (2026-12-31 Tehran)
+
+Re-read live via the GitHub API before acting: PR #877 open, base
+`dev` only, head `580f779adc90f86b2bbc01ffa02386bb7a182255`, fresh
+`dev` still `9c66d2093be99d2fbc1454ad4f93ddbdd4984cab`, ahead 12 /
+behind 19 before this commit, changed files only the two docs files
+above (zero overlap with `dev`), mergeable true, state `unstable`,
+0 reviews, 19 issue comments. No QA verdict on TW-NETWORK-143/144
+exists on the PR yet: the last QA verdict is TW-QA-114, which
+accepted TW-NETWORK-141/142 pinned to the previous head `0ca64b8`
+and was superseded by the 143 push. So the DNS package is neither
+merge-ready nor rejected; it is unruled, and the one actionable
+defect is CI.
+
+CI on exact head `580f779` completed 5/6 success with one
+`build-vet-test` failure (run `52903776650`, annotation only
+"Process completed with exit code 1", no test annotation), while
+the same job name succeeded on the same head in run `52903782318`
+and this PR changes only two docs files: flaky/unrelated evidence,
+recorded, not hidden. A rerun of the failed jobs was attempted
+under TW-NETWORK-145 and refused with 403 "Resource not accessible
+by personal access token" (`actions=write` required; the dedicated
+token is Actions read-only by design). This commit on the same
+branch (no new PR) therefore retriggers CI so a full-green exact
+head can be presented for the QA ruling; it also records that the
+full harness `main()` suite, listed as not re-run in the
+TW-NETWORK-144 package, was run locally under TW-NETWORK-145
+(loopback only) and exited 0, including the DNS-cache cases.
+
+Merge-ready remains 0/1 pending a separate QA ruling on the new
+exact head; green CI alone is not merge readiness and merge is by
+CEO's Muse. `not_executed` is unchanged: no real DNS, no
+Cloudflare/webhook write, no panel reconcile, no Iran/abroad
+server scenario; real S1-S11 remain 0/11 executed, `not_executed`.
+Owner: Network & Lab Engineer (network/lab testing).
