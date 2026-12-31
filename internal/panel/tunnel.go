@@ -106,7 +106,7 @@ func handleLogs(w http.ResponseWriter, r *http.Request) {
 		}
 		args = append(args, "-n", strconv.Itoa(lines), "--no-pager")
 		if _, err := exec.LookPath("journalctl"); err == nil {
-			out, err := exec.Command("journalctl", args...).CombinedOutput()
+			out, err := runCmdTimeout(10*time.Second, "journalctl", args...)
 			if err == nil && len(bytes.TrimSpace(out)) > 0 {
 				raw := redactLogSecrets(string(out))
 				writeJSON(w, map[string]any{"logs": raw, "lines": splitLogLines(raw), "svc": "stream", "findings": summarizeLogs(raw)})
@@ -138,7 +138,7 @@ func handleLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	unit := svc
 	if _, err := exec.LookPath("journalctl"); err == nil {
-		out, err := exec.Command("journalctl", "-u", unit, "-n", strconv.Itoa(lines), "--no-pager").CombinedOutput()
+		out, err := runCmdTimeout(10*time.Second, "journalctl", "-u", unit, "-n", strconv.Itoa(lines), "--no-pager")
 		if err == nil {
 			raw := redactLogSecrets(string(out))
 			writeJSON(w, map[string]any{"logs": raw, "lines": splitLogLines(raw), "svc": svc, "findings": summarizeLogs(raw)})
@@ -224,6 +224,9 @@ func handleAction(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// runAction shells out only through runCmdTimeout (TW-BACKEND1-87): a hung
+// systemctl must not pin the request (non-GET routes and /api/logs are
+// exempt from the server write deadline).
 func runAction(action string, peerID int) (string, error) {
 	switch action {
 	case "restart-frps", "restart-engine":
@@ -231,26 +234,26 @@ func runAction(action string, peerID int) (string, error) {
 		// Backhaul unit); "frps" on a Backhaul server failed.
 		if peerID <= 0 {
 			if svc := localStatus().FrpSvc; svc != "" {
-				out, err := exec.Command("systemctl", "restart", svc).CombinedOutput()
+				out, err := runCmdTimeout(60*time.Second, "systemctl", "restart", svc)
 				return string(out), err
 			}
 		}
 		svc := peerFrpsSvc(peerID)
-		out, err := exec.Command("systemctl", "restart", svc).CombinedOutput()
+		out, err := runCmdTimeout(60*time.Second, "systemctl", "restart", svc)
 		return string(out), err
 	case "restart-frpc":
-		out, err := exec.Command("systemctl", "restart", "frpc").CombinedOutput()
+		out, err := runCmdTimeout(60*time.Second, "systemctl", "restart", "frpc")
 		return string(out), err
 	case "restart-gre":
 		svc := peerGreSvc(peerID)
-		out, err := exec.Command("systemctl", "restart", svc).CombinedOutput()
+		out, err := runCmdTimeout(60*time.Second, "systemctl", "restart", svc)
 		return string(out), err
 	case "ping":
 		target := peerPingTarget(peerID)
 		if target == "" {
 			return "", fmt.Errorf("no GRE peer known")
 		}
-		out, err := exec.Command("ping", "-c", "3", "-W", "2", target).CombinedOutput()
+		out, err := runCmdTimeout(15*time.Second, "ping", "-c", "3", "-W", "2", target)
 		return string(out), err
 	case "remove-tunnel":
 		if peerID > 0 {
@@ -610,14 +613,14 @@ func removePeerDirect(p *peerRecord) (string, error) {
 	if frpsSvc == "" {
 		frpsSvc = fmt.Sprintf("frps-%d", p.ID)
 	}
-	exec.Command("systemctl", "stop", frpsSvc, greSvc+".service").CombinedOutput()
-	exec.Command("systemctl", "disable", frpsSvc, greSvc+".service").CombinedOutput()
+	_, _ = runCmdTimeout(30*time.Second, "systemctl", "stop", frpsSvc, greSvc+".service")
+	_, _ = runCmdTimeout(30*time.Second, "systemctl", "disable", frpsSvc, greSvc+".service")
 	os.Remove("/etc/systemd/system/" + frpsSvc + ".service")
 	os.Remove("/etc/systemd/system/" + greSvc + ".service")
 	os.Remove(filepath.Join(frpDir, fmt.Sprintf("frps-%d.toml", p.ID)))
-	exec.Command("systemctl", "daemon-reload").CombinedOutput()
-	exec.Command("systemctl", "reset-failed").CombinedOutput()
-	exec.Command("ip", "tunnel", "del", greSvc).CombinedOutput()
+	_, _ = runCmdTimeout(15*time.Second, "systemctl", "daemon-reload")
+	_, _ = runCmdTimeout(15*time.Second, "systemctl", "reset-failed")
+	_, _ = runCmdTimeout(15*time.Second, "ip", "tunnel", "del", greSvc)
 	peers := loadPeers()
 	keep := peers[:0]
 	for _, q := range peers {

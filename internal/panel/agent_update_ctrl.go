@@ -8,6 +8,7 @@ package panel
 // No shell execution anywhere in this flow.
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -20,7 +21,40 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
+
+// Bounded waits for the upstream artifact host (TW-BACKEND1-87): a slow or
+// hung dependency must not pin the request goroutine (non-GET routes are
+// exempt from the server write deadline) or the group-update queue forever.
+// Vars so tests can shrink them; production values mirror the panel
+// updater's 120s asset download.
+var (
+	agentUpdateArtifactTimeout  = 120 * time.Second
+	agentUpdateSignatureTimeout = 30 * time.Second
+	agentUpdateHTTPClient       = &http.Client{}
+)
+
+// agentUpdateGet fetches url under a hard deadline and returns a controlled
+// error: the raw transport error embeds the full URL and dial details, which
+// must not leak into API responses, group-update reports or audit logs.
+func agentUpdateGet(url string, timeout time.Duration, what string) (*http.Response, context.CancelFunc, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		cancel()
+		return nil, nil, errors.New(what + " request is invalid")
+	}
+	resp, err := agentUpdateHTTPClient.Do(req)
+	if err != nil {
+		cancel()
+		if ctx.Err() == context.DeadlineExceeded {
+			return nil, nil, errors.New(what + " timed out")
+		}
+		return nil, nil, errors.New(what + " unreachable")
+	}
+	return resp, cancel, nil
+}
 
 // agentArtifactDir holds approved agent artifacts (uploaded by the operator,
 // e.g. scp). Files are served to agents over the panel's HTTPS; integrity
@@ -31,17 +65,18 @@ var agentArtifactNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,128}$
 
 // agentUpdateSignature fetches url+".sig" (base64 ed25519 over the artifact).
 func agentUpdateSignature(url string) (string, error) {
-	resp, err := http.Get(url + ".sig") //nolint — url is https-validated by the caller
+	resp, cancel, err := agentUpdateGet(url+".sig", agentUpdateSignatureTimeout, "signature fetch")
 	if err != nil {
 		return "", err
 	}
+	defer cancel()
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return "", errors.New("signature file unavailable (HTTP " + itoaFast(resp.StatusCode) + ")")
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if err != nil {
-		return "", err
+		return "", errors.New("signature fetch timed out or was interrupted")
 	}
 	sig := strings.TrimSpace(string(b))
 	// Accept both the documented base64 form and a raw 64-byte ed25519
@@ -57,17 +92,18 @@ func agentUpdateSignature(url string) (string, error) {
 
 // agentUpdateFetch downloads the artifact with a size cap.
 func agentUpdateFetch(url string) ([]byte, error) {
-	resp, err := http.Get(url) //nolint — https enforced by the caller
+	resp, cancel, err := agentUpdateGet(url, agentUpdateArtifactTimeout, "artifact download")
 	if err != nil {
 		return nil, err
 	}
+	defer cancel()
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, errors.New("artifact download returned HTTP " + itoaFast(resp.StatusCode))
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, agentUpdateMaxArtifact+1))
 	if err != nil {
-		return nil, err
+		return nil, errors.New("artifact download timed out or was interrupted")
 	}
 	if len(data) > agentUpdateMaxArtifact {
 		return nil, errors.New("artifact exceeds the size cap")
