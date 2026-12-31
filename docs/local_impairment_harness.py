@@ -36,10 +36,25 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
    delta| > 50 ms). NTP sync state/offset are recorded as null with a
    reason when they cannot be read locally, never as 0.
 
+9. Duplication / reordering (TW-NETWORK-135): the old harness could neither
+   inject nor observe either -- probes were strictly sequential (max one in
+   flight, so arrival order equalled send order trivially) and the client
+   read exactly one framed reply then closed, silently discarding a
+   duplicate copy as "ok". Profiles now carry duplicate_probability (extra
+   copy of the reply on the same connection, deterministic per probe) and
+   reorder_probability + reorder_extra_delay_ms (reply held back, so later
+   probes overtake it when concurrency > 1). measure() records arrival
+   order, out-of-order arrivals, inversions, max displacement, and
+   duplicates injected vs observed. Duplicate observation uses an explicit
+   post-reply drain window, enabled only when the profile injects
+   duplicates, and the report states whether the check was enabled; with
+   it disabled a duplicate is still invisible, now explicitly rather than
+   silently. RTT is measured to the first reply, before the drain.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
-import datetime, json, math, random, shutil, socket, statistics, struct, threading, time
+import concurrent.futures, datetime, json, math, random, shutil, socket, statistics, struct, threading, time
 from dataclasses import dataclass
 
 HOST = "127.0.0.1"  # loopback only; do not parameterise to a server
@@ -52,6 +67,9 @@ class Profile:
     delay_ms: float = 0.0          # one-way base delay
     jitter_ms: float = 0.0         # one-way gaussian jitter stdev
     down: bool = False
+    duplicate_probability: float = 0.0  # extra copy of reply, per probe
+    reorder_probability: float = 0.0    # reply held back, per probe
+    reorder_extra_delay_ms: float = 0.0
 
     @property
     def loss_per_leg(self) -> float:
@@ -59,7 +77,8 @@ class Profile:
 
     @property
     def timeout_s(self) -> float:
-        return 2.0 * (self.delay_ms + 5.0 * self.jitter_ms) / 1000.0 + 1.0
+        return (2.0 * (self.delay_ms + 5.0 * self.jitter_ms)
+                + self.reorder_extra_delay_ms) / 1000.0 + 1.0
 
 
 def _recv_exactly(conn, n):
@@ -117,6 +136,8 @@ class Harness:
         self.stop = threading.Event()
         self.profile = Profile("baseline")
         self.applied = []          # (leg, applied_delay_ms, clamped)
+        self.injected_duplicates = 0
+        self.held_for_reorder = 0
         self._lock = threading.Lock()
         self.echo_port = self._serve(self._echo)
         self.proxy_port = self._serve(self._proxy)
@@ -183,59 +204,105 @@ class Harness:
             dropped, _ = self._leg(rng_r, profile)
             if dropped:
                 c.close(); return
+            if profile.reorder_probability and random.Random(
+                    f"{self.seed}:{profile.name}:{probe_id}:reorder"
+                    ).random() < profile.reorder_probability:
+                with self._lock:
+                    self.held_for_reorder += 1
+                time.sleep(profile.reorder_extra_delay_ms / 1000.0)
             _send_framed(c, reply)
+            if profile.duplicate_probability and random.Random(
+                    f"{self.seed}:{profile.name}:{probe_id}:dup"
+                    ).random() < profile.duplicate_probability:
+                with self._lock:
+                    self.injected_duplicates += 1
+                _send_framed(c, reply)  # duplicate copy, same connection
         except OSError:
             pass
         c.close()
 
-    def measure(self, profile, n=50, payload_len=64):
+    def measure(self, profile, n=50, payload_len=64, concurrency=1):
         self.profile = profile
         with self._lock:
             self.applied = []
-        rtts, errors = [], {"timeout": 0, "empty_or_reset": 0,
-                            "payload_mismatch": 0}
-        probes = []
+            dup0, held0 = self.injected_duplicates, self.held_for_reorder
+        dup_check = profile.duplicate_probability > 0
         started_at = _utc_now_ms()
         run_wall0, run_mono0 = time.time(), time.monotonic()
-        for i in range(n):
+
+        def probe(i):
             payload = (f"probe-{i}-".encode() * 16)[:payload_len].ljust(
                 payload_len, b".")
             t0_mono_ns = time.monotonic_ns()
             t0_wall = time.time()
-            outcome = None
+            outcome, duplicates = None, 0
             try:
                 c = socket.create_connection((HOST, self.proxy_port),
                                              timeout=profile.timeout_s)
                 c.settimeout(profile.timeout_s)
                 c.sendall(struct.pack(">II", i, len(payload)) + payload)
                 reply = _recv_framed(c)
-                c.close()
+                mono_ms = (time.monotonic_ns() - t0_mono_ns) / 1e6
+                wall_at_reply_ms = (time.time() - t0_wall) * 1000.0
                 if reply is None:
                     outcome = "empty_or_reset"
                 elif reply != payload:
                     outcome = "payload_mismatch"
                 else:
                     outcome = "ok"
+                    if dup_check:
+                        # Explicit drain: a duplicate copy is counted, not
+                        # silently discarded on close. RTT above is to the
+                        # first reply and excludes this window.
+                        c.settimeout(0.05)
+                        try:
+                            extra = _recv_framed(c)
+                            if extra == payload:
+                                duplicates = 1
+                            elif extra is not None:
+                                outcome = "payload_mismatch"
+                        except (socket.timeout, TimeoutError):
+                            pass
+                c.close()
             except (socket.timeout, TimeoutError):
                 outcome = "timeout"
+                mono_ms = (time.monotonic_ns() - t0_mono_ns) / 1e6
             except OSError:
                 outcome = "empty_or_reset"
-            mono_ms = (time.monotonic_ns() - t0_mono_ns) / 1e6
-            wall_ms = (time.time() - t0_wall) * 1000.0
-            if outcome == "ok":
-                rtts.append(mono_ms)
-            else:
-                errors[outcome] += 1
-            probes.append({
+                mono_ms = (time.monotonic_ns() - t0_mono_ns) / 1e6
+            wall_ms = locals().get("wall_at_reply_ms",
+                                   (time.time() - t0_wall) * 1000.0)
+            return {
                 "seq": i,
                 "monotonic_offset_ms": round(
                     (t0_mono_ns / 1e9 - run_mono0) * 1000.0, 3),
                 "outcome": outcome,
                 "rtt_ms": round(mono_ms, 3) if outcome == "ok" else None,
+                "duplicates_observed": duplicates,
                 "wall_step_suspected": abs(wall_ms - mono_ms) > 50.0,
-            })
+            }
+
+        if concurrency <= 1:
+            probes = [probe(i) for i in range(n)]
+            arrival_order = [pr["seq"] for pr in probes
+                             if pr["outcome"] == "ok"]
+        else:
+            probes, arrival_order = [None] * n, []
+            with concurrent.futures.ThreadPoolExecutor(
+                    max_workers=concurrency) as ex:
+                futs = {ex.submit(probe, i): i for i in range(n)}
+                for fut in concurrent.futures.as_completed(futs):
+                    pr = fut.result()
+                    probes[pr["seq"]] = pr
+                    if pr["outcome"] == "ok":
+                        arrival_order.append(pr["seq"])
+        rtts = [pr["rtt_ms"] for pr in probes if pr["outcome"] == "ok"]
+        errors = {k: sum(1 for pr in probes if pr["outcome"] == k)
+                  for k in ("timeout", "empty_or_reset", "payload_mismatch")}
         with self._lock:
             applied = list(self.applied)
+            injected_dup = self.injected_duplicates - dup0
+            held = self.held_for_reorder - held0
         rx = len(rtts)
         def pct(vals, q):
             if not vals:
@@ -244,10 +311,21 @@ class Harness:
             return round(s[min(len(s) - 1, int(q * len(s)))], 2)
         wall_d = time.time() - run_wall0
         mono_d = time.monotonic() - run_mono0
+        # Reorder metrics over successful arrivals only; a lost probe is
+        # loss, not reordering, and must not inflate these counts.
+        inversions = sum(1 for a in range(len(arrival_order))
+                         for b in range(a + 1, len(arrival_order))
+                         if arrival_order[a] > arrival_order[b])
+        seen_max, out_of_order = -1, 0
+        for seq in arrival_order:
+            if seq < seen_max:
+                out_of_order += 1
+            seen_max = max(seen_max, seq)
         return {
             "profile": profile.name,
             "observed_at_start_utc": started_at,
             "observed_at_end_utc": _utc_now_ms(),
+            "concurrency": concurrency,
             "clock": {
                 **_clock_block(),
                 "wall_vs_monotonic_drift_ms": round((wall_d - mono_d) * 1000, 3),
@@ -265,6 +343,32 @@ class Harness:
                 "delay_one_way_ms": profile.delay_ms,
                 "jitter_one_way_stdev_ms": profile.jitter_ms,
                 "down": profile.down,
+                "duplicate_probability": profile.duplicate_probability,
+                "reorder_probability": profile.reorder_probability,
+                "reorder_extra_delay_ms": profile.reorder_extra_delay_ms,
+            },
+            "duplication": {
+                "check_enabled": dup_check,
+                "check_note": ("50 ms post-reply drain, RTT excludes it"
+                               if dup_check else
+                               "disabled: profile injects no duplicates; "
+                               "an unexpected duplicate would be invisible"),
+                "injected": injected_dup,
+                "observed": sum(pr["duplicates_observed"] for pr in probes),
+            },
+            "reordering": {
+                "held_for_reorder": held,
+                "arrival_order": arrival_order,
+                "out_of_order_arrivals": out_of_order,
+                "inversions": inversions,
+                "max_displacement": max(
+                    (abs(pos - seq) for pos, seq in
+                     enumerate(arrival_order)), default=0),
+                "observable": concurrency > 1,
+                "note": ("concurrency=1: arrival order equals send order "
+                         "by construction, reorder unobservable"
+                         if concurrency <= 1 else
+                         "metrics over successful arrivals only"),
             },
             "client_timeout_s": round(profile.timeout_s, 3),
             "tx": n, "rx": rx,
@@ -323,6 +427,18 @@ def main():
         Profile("regression-delay600", delay_ms=600), n=5)
     res["regression_large_payload_5000B"] = h.measure(
         Profile("regression-payload5000"), n=5, payload_len=5000)
+    res["duplication_50pct"] = h.measure(
+        Profile("dup-50pct", duplicate_probability=0.5),
+        n=100, concurrency=10)
+    res["reordering_50pct_hold150ms"] = h.measure(
+        Profile("reorder-50pct", reorder_probability=0.5,
+                reorder_extra_delay_ms=150),
+        n=40, concurrency=20)
+    res["combined_loss_dup_reorder"] = h.measure(
+        Profile("combined-dup-reorder", loss_end_to_end=0.05, delay_ms=20,
+                jitter_ms=10, duplicate_probability=0.3,
+                reorder_probability=0.3, reorder_extra_delay_ms=150),
+        n=100, concurrency=20)
     h.close()
     print(json.dumps(res, indent=2))
     return res
