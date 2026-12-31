@@ -1,0 +1,66 @@
+name: screenshot-pilot-109
+on:
+  push:
+    branches: ["tmp/devops-screenshot-rerun-20261231"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshot-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        section: [dashboard, agents, topologies, tunnels, cores, benchmark]
+        group: [populated-empty, loading, error-extra]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure private module fetch
+        run: git config --global url."https://x-access-token:${{ secrets.CI_GIT_TOKEN }}@github.com/".insteadOf "https://github.com/"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Screenshot runner self-test (109)
+        run: python3 tests/ui_screenshots.py --self-test
+      - name: Screenshot shard ${{ matrix.section }} ${{ matrix.group }}
+        env:
+          UI_SHOTS_DIR: ${{ runner.temp }}/ui-shots
+          SCREENSHOT_SECTION: ${{ matrix.section }}
+          SCREENSHOT_STATE_GROUP: ${{ matrix.group }}
+        run: bash tests/ui_screenshots_ci.sh
+      - name: Upload shard artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-pilot-109-${{ matrix.section }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/ui-shots
+          if-no-files-found: warn
+          retention-days: 7
+  aggregate:
+    runs-on: ubuntu-latest
+    needs: screenshot-pilot
+    if: always()
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: screenshot-pilot-109-*
+          path: shards
+      - name: Aggregate manifest count
+        run: |
+          python3 - <<'PY'
+          import glob,json,os
+          pngs=sorted(set(os.path.basename(x) for x in glob.glob('shards/**/*.png',recursive=True)))
+          reports=glob.glob('shards/**/screenshots-report.json',recursive=True)
+          taken=failed=blocked=0; blocked_items=[]
+          for r in reports:
+              d=json.load(open(r)); taken+=d.get('taken',0); failed+=len(d.get('failed',[])); blocked+=len(d.get('blocked',[])); blocked_items+=d.get('blocked',[])
+          out={'unique_png':len(pngs),'denominator':109,'taken':taken,'failed':failed,'blocked':blocked,'blocked_items':blocked_items,'pngs':pngs,'reports':reports,'reports_count':len(reports),'expected_shards':18}
+          json.dump(out,open('aggregate-report.json','w'),indent=2); print(json.dumps(out,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-pilot-109-aggregate
+          path: aggregate-report.json
+          retention-days: 7
