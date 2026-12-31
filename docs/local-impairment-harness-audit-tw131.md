@@ -785,3 +785,94 @@ PR #877 head, so QA packages pinned to `bf252e9` are
 superseded; green CI alone is not merge readiness, QA ruling
 required, merge by CEO's Muse, PR to `dev` only.
 Merge-ready: 0/1 pending QA ruling.
+
+## 15. Flow control and simulated send-window cap (TW-NETWORK-154)
+
+Audited on the TW-NETWORK-152 head (`266b17d`, PR #877, base `dev`
+only, fresh `dev` `a0463fb5477d5dbb421034d11ac5bbb97ded5dfb`).
+This section complements bandwidth/queue congestion (§8), QoS
+shaping (§12) and jitter (§14): here the question is whether a
+sender capped by a byte send window -- min(cwnd, rwnd) -- is
+expressible at all. Simulated locally only; no server and no
+Iran test server was used, and no new `not_executed` scenario is
+presented as success evidence.
+
+### Gaps found, with executed evidence (before the fix, seed 154, loopback)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| AS | No send window at all: no cwnd/rwnd field, no flow-control fixture | `measure()` parameters are only profile/n/payload_len/concurrency; `Profile` fields carry no window field; `measure_flow_control` does not exist | A window smaller than the bandwidth-delay product (throughput stuck at window/RTT on a fast link) is inexpressible, so a tunnel that looks slow because of its window reads as a slow path |
+| AT | Only in-flight control is the concurrency thread pool, uncapped in bytes | 20 probes x 8000 B, 100 ms one-way delay, concurrency 20: 20/20, RTT avg 209.17 ms, all 160 kB in flight at once over a ~200 ms RTT path | In-flight bytes are whatever the caller asks for; no cap is enforced or reported, so window-limited behaviour cannot be distinguished from link-limited behaviour |
+| AU | No receiver window, zero-window stall, ack clocking or BDP reporting | Report keys carry no in-flight, window, BDP, stall or persist field; nothing in the harness models an advertised window closing | A receiver that stops reading (zero window, persist probes, stall) and recovery when it reopens are invisible; completion time has no window attribution |
+| AV | No window growth (slow start) | No cwnd state exists to grow; every run sends at full concurrency from the first probe | Ramp-up over the first RTTs and its completion-time cost cannot be fixture-tested |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_flow_control(total_bytes, mss_bytes, base_rtt_ms,
+link_kbps, cwnd_bytes, rwnd_bytes, initial_cwnd_bytes,
+zero_window_ms, persist_interval_ms, label)` is a deterministic
+discrete-event fixture (no sockets, no wall clock, `rng_used:
+false` recorded): in-flight unacknowledged bytes never exceed
+min(cwnd, rwnd), a segment is acked `base_rtt_ms` after it
+finishes serializing on the optional link, and each ack frees
+window and clocks further sends. `rwnd_bytes=None` means the
+receiver is not the limit; rwnd below cwnd makes the receiver
+the limiter. `initial_cwnd_bytes` below the cap models slow
+start (cwnd +1 MSS per ack, doubling per RTT, up to the cap).
+`zero_window_ms` models a zero advertised window at t=0: the
+sender stalls, sends a persist probe every
+`persist_interval_ms`, and starts only when the window opens.
+The report records fixture identity, per-segment
+send/tx/ack/in-flight/cwnd/effective-window/clocked-by-ack, max
+in-flight vs cap and cap violations, completion time,
+throughput vs the analytic window/RTT cap and vs link rate,
+BDP and window-vs-BDP, link utilisation, limiting factor
+(cwnd/rwnd/link), stall and persist probes, initial vs
+ack-clocked sends, cwnd start/final/growth steps, and a SHA-256
+sample hash (label excluded). Invalid totals, RTT, link rate,
+window below MSS, initial cwnd outside [MSS, cap], and negative
+zero-window/persist values raise `ValueError`. `main()` gains
+cwnd-capped, rwnd-capped, link-limited and zero-window cases.
+
+Residual limits, explicit: no loss or retransmission, no AIMD /
+congestion avoidance or ssthresh, no delayed ACK, Nagle, pacing,
+ECN or real TCP/QUIC window autotuning, ack is a fixed
+base-RTT after serialization (no ack compression or reverse-path
+queueing), and the zero window is only at t=0, not mid-transfer.
+Results are fixture properties, not measurements of any real
+link or tunnel.
+
+### Executed locally after the fix (simulated, seed 154 unless stated)
+
+| Case | Result |
+|---|---|
+| cwnd 10 kB, RTT 100 ms, 100 kB, no link limit | Max in-flight 10000 B = cap, 0 violations, completion 1000 ms, throughput 800.0 kbps = analytic window/RTT cap 800.0; 10 initial + 90 ack-clocked sends; limiting factor cwnd |
+| cwnd 50 kB, same otherwise | Completion 200 ms, throughput 4000.0 kbps = window/RTT cap; window, not link, sets the rate |
+| rwnd 10 kB with cwnd 100 kB | Identical timing to cwnd 10 kB (1000 ms, 800.0 kbps, same sample hash), limiting factor rwnd -- receiver window is the cap |
+| Link 800 kbps, window 100 kB, RTT 100 ms | BDP 10000 B, window/BDP 10.0, completion 1100 ms (1000 ms serialization + RTT), throughput 727.27 kbps, link utilisation 90.91%, limiting factor link |
+| Link 100 Mbps, cwnd 10 kB, RTT 100 ms | BDP 1250000 B, window/BDP 0.008, completion 1001.52 ms, throughput 798.79 kbps vs window cap 800.0, link utilisation 0.8% -- fast link, window-capped |
+| Zero window 500 ms, persist 200 ms, then cwnd 10 kB, 20 kB | Stall 500 ms, 2 persist probes, no sends before the window opens, completion 700 ms |
+| Slow start initial cwnd 1 kB, cap 64 kB, 63 kB, RTT 100 ms | Sends per RTT round 1/2/4/8/16/32 (doubling), completion 600 ms, max in-flight 32000 B, 0 cap violations |
+| Partial last segment (10500 B, MSS 1000) | 11 segments, completion 200 ms, max in-flight 10000 B, 0 violations |
+| Reproducibility | Renamed label gives identical sample hash; in-flight cap recomputed independently from per-segment send/ack times never exceeds the window |
+| Validation | 8 invalid inputs (zero total/RTT/link, window below MSS, rwnd below MSS, initial cwnd above cap, negative zero-window, zero persist interval) each raise `ValueError` |
+| Full `main()` suite | Exit 0, including the four new flow-control cases (cwnd 1000 ms/800 kbps, rwnd 1000 ms/800 kbps, link 1100 ms/727.27 kbps, zero-window 700 ms); regression baseline 50/50 unchanged |
+
+### `not_executed` for TW-NETWORK-154 (explicit, with reason)
+
+Real flow control on any link or tunnel (no server
+authorisation; server execution explicitly prohibited in this
+task), ctunnel/panel/agent window or throughput-threshold
+transitions, window behaviour interacting with loss,
+retransmission, queueing or a real receiver on a real path, and
+any Iran/abroad server scenario. The scaled fixture does not
+calibrate the 60 s backup-switch / 120 s failback defaults.
+Real S1-S11 remain 0/11 executed, `not_executed`; Phase 1
+remains 53/56. Owner: Network & Lab Engineer (network/lab
+testing), with the tunnel-cores specialist for method rows;
+prerequisite is a pinned lab topology with reviewed scripts,
+then the readiness checklist before any server window. This
+commit moves the PR #877 head, so QA packages pinned to
+`266b17d` are superseded; green CI alone is not merge readiness,
+QA ruling required, merge by CEO's Muse, PR to `dev` only.
+Merge-ready: 0/1 pending QA ruling.

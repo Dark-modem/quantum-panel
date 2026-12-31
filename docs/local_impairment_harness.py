@@ -224,6 +224,31 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     the label is recorded but excluded. No queueing, loss,
     retransmission or real link distribution is modelled.
 
+18. Flow control / send-window cap (TW-NETWORK-154): the harness
+    had no byte window at all -- measure()'s only in-flight
+    control is the concurrency thread pool, Profile carries no
+    cwnd/rwnd field, and no report records in-flight bytes, so
+    a sender capped by min(cwnd, rwnd) < BDP (throughput stuck
+    at window/RTT on a fast link), a receiver-window limit, a
+    zero-window stall with persist probes, ack clocking and
+    slow-start window growth were all inexpressible, and
+    concurrency=20 sent 20x8000 B at once over a 200 ms RTT
+    path with nothing to cap it. measure_flow_control() is a
+    deterministic discrete-event fixture (no sockets, no wall
+    clock, rng_used=False): in-flight bytes never exceed
+    min(cwnd, rwnd), a segment is acked base_rtt after it
+    finishes serializing on the optional link, acks clock
+    further sends, initial_cwnd grows by one MSS per ack up
+    to the cwnd cap (slow start), and zero_window_ms stalls
+    the sender with persist probes until the window opens.
+    The report records fixture identity, per-segment send/ack/
+    in-flight, max in-flight vs cap and violations, completion
+    and throughput vs the analytic window/RTT cap and link
+    rate, BDP and window-vs-BDP regime, limiting factor,
+    stall/persist probes, ack-clocked sends, cwnd growth and
+    a sample hash. No loss, retransmission, AIMD, delayed
+    ACK, Nagle, pacing or window autotuning is modelled.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -1983,6 +2008,199 @@ class Harness:
                 canonical.encode()).hexdigest(),
         }
 
+    def measure_flow_control(self, total_bytes=100000, mss_bytes=1000,
+                             base_rtt_ms=100.0, link_kbps=None,
+                             cwnd_bytes=10000, rwnd_bytes=None,
+                             initial_cwnd_bytes=None,
+                             zero_window_ms=0.0,
+                             persist_interval_ms=200.0, label=None):
+        """Flow-control / send-window fixture (TW-NETWORK-154).
+
+        Deterministic discrete-event fixture, no sockets, no wall
+        clock, no RNG: a sender may have at most
+        min(cwnd, rwnd) bytes unacknowledged (the send-window
+        cap); a segment is acked base_rtt_ms after it finishes
+        serializing on the optional link, and each ack frees
+        window and clocking-triggers further sends, so a window
+        smaller than the bandwidth-delay product caps throughput
+        at window/RTT no matter how fast the link is -- the
+        regime measure() cannot express (its only in-flight
+        control is the concurrency thread pool, with no byte
+        window, no rwnd, no ack clocking and no in-flight
+        accounting). rwnd_bytes=None means receiver window is
+        not the limit; rwnd below cwnd makes the receiver the
+        limiter. initial_cwnd_bytes < cwnd_bytes models
+        slow-start growth: cwnd grows by one MSS per ack
+        (doubling per RTT) up to the cwnd_bytes cap; without it
+        cwnd is fixed. zero_window_ms > 0 models a receiver
+        advertising a zero window at t=0 for that long: the
+        sender stalls, sends a persist probe every
+        persist_interval_ms, and only starts when the window
+        opens to rwnd_bytes (or cwnd if rwnd is None). Report:
+        fixture identity, per-segment send/ack/in-flight,
+        max in-flight vs cap and cap violations (must be 0),
+        completion time, throughput vs the analytic window/RTT
+        cap and vs link rate, BDP and window-vs-BDP regime,
+        limiting factor (cwnd/rwnd/link), stall and persist
+        probes, ack-clocked vs initial sends, cwnd trace
+        summary, and a SHA-256 sample hash. No loss,
+        retransmission, AIMD/congestion avoidance, delayed
+        ACK, Nagle, pacing or real TCP/QUIC window autotuning
+        is modelled; results are fixture properties.
+        """
+        if total_bytes <= 0 or mss_bytes <= 0:
+            raise ValueError("total_bytes/mss_bytes must be > 0")
+        if base_rtt_ms <= 0:
+            raise ValueError("base_rtt_ms must be > 0")
+        if link_kbps is not None and link_kbps <= 0:
+            raise ValueError("link_kbps must be > 0 or None")
+        if cwnd_bytes < mss_bytes:
+            raise ValueError("cwnd_bytes must be >= mss_bytes")
+        if rwnd_bytes is not None and rwnd_bytes < mss_bytes:
+            raise ValueError("rwnd_bytes must be >= mss_bytes or None "
+                             "(use zero_window_ms for a zero window)")
+        if initial_cwnd_bytes is not None and not (
+                mss_bytes <= initial_cwnd_bytes <= cwnd_bytes):
+            raise ValueError("initial_cwnd_bytes in "
+                             "[mss_bytes, cwnd_bytes]")
+        if zero_window_ms < 0 or persist_interval_ms <= 0:
+            raise ValueError("zero_window_ms >= 0, "
+                             "persist_interval_ms > 0")
+        seg_sizes = []
+        remaining = total_bytes
+        while remaining > 0:
+            seg_sizes.append(min(mss_bytes, remaining))
+            remaining -= seg_sizes[-1]
+        n_seg = len(seg_sizes)
+        cwnd = initial_cwnd_bytes or cwnd_bytes
+        rwnd = rwnd_bytes if rwnd_bytes is not None else cwnd_bytes
+        segments = [None] * n_seg
+        pending_acks = []  # (ack_ms, seq)
+        in_flight = 0
+        max_in_flight = 0
+        cap_violations = 0
+        next_seq = 0
+        link_free_ms = 0.0
+        ack_clocked_sends = 0
+        initial_sends = 0
+        cwnd_trace = [cwnd]
+        t = 0.0
+        stall_ms = float(zero_window_ms)
+        persist_probes = (int(zero_window_ms // persist_interval_ms)
+                          if zero_window_ms else 0)
+        # Zero-window phase: nothing can be sent until it opens.
+        t = float(zero_window_ms)
+        window_open_ms = t
+
+        def eff_window():
+            return min(cwnd, rwnd)
+
+        def try_send(now, clocked_by_ack):
+            nonlocal next_seq, in_flight, max_in_flight
+            nonlocal cap_violations, link_free_ms
+            nonlocal ack_clocked_sends, initial_sends
+            sent = 0
+            while next_seq < n_seg:
+                size = seg_sizes[next_seq]
+                if in_flight + size > eff_window():
+                    break
+                start = max(now, link_free_ms)
+                ser_ms = (size * 8.0 / link_kbps
+                          if link_kbps else 0.0)
+                finish = start + ser_ms
+                link_free_ms = finish
+                ack_ms = finish + base_rtt_ms
+                in_flight += size
+                if in_flight > eff_window():
+                    cap_violations += 1
+                max_in_flight = max(max_in_flight, in_flight)
+                segments[next_seq] = {
+                    "seq": next_seq, "bytes": size,
+                    "send_ms": round(now, 3),
+                    "tx_start_ms": round(start, 3),
+                    "tx_finish_ms": round(finish, 3),
+                    "ack_ms": round(ack_ms, 3),
+                    "in_flight_after_send_bytes": in_flight,
+                    "cwnd_bytes": cwnd,
+                    "effective_window_bytes": eff_window(),
+                    "clocked_by_ack": bool(clocked_by_ack)}
+                pending_acks.append((ack_ms, next_seq))
+                next_seq += 1
+                sent += 1
+                if clocked_by_ack:
+                    ack_clocked_sends += 1
+                else:
+                    initial_sends += 1
+            return sent
+
+        try_send(t, clocked_by_ack=False)
+        while pending_acks:
+            pending_acks.sort()
+            ack_ms, seq = pending_acks.pop(0)
+            t = ack_ms
+            in_flight -= seg_sizes[seq]
+            if initial_cwnd_bytes is not None and cwnd < cwnd_bytes:
+                cwnd = min(cwnd_bytes, cwnd + mss_bytes)
+                cwnd_trace.append(cwnd)
+            try_send(t, clocked_by_ack=True)
+        completion_ms = t
+        active_ms = completion_ms - window_open_ms
+        throughput_kbps = (total_bytes * 8.0 / completion_ms
+                           if completion_ms else None)
+        steady_window = min(cwnd_bytes, rwnd)
+        window_cap_kbps = steady_window * 8.0 / base_rtt_ms
+        bdp_bytes = (link_kbps * base_rtt_ms / 8.0
+                     if link_kbps else None)
+        if link_kbps and steady_window >= bdp_bytes:
+            limiting = "link"
+        elif rwnd_bytes is not None and rwnd_bytes < cwnd_bytes:
+            limiting = "rwnd"
+        else:
+            limiting = "cwnd"
+        canonical = json.dumps(
+            [[s["seq"], s["bytes"], s["send_ms"], s["ack_ms"],
+              s["in_flight_after_send_bytes"]] for s in segments],
+            separators=(",", ":"))
+        return {
+            "fixture": {
+                "label": label, "total_bytes": total_bytes,
+                "mss_bytes": mss_bytes, "segments": n_seg,
+                "base_rtt_ms": base_rtt_ms, "link_kbps": link_kbps,
+                "cwnd_bytes": cwnd_bytes, "rwnd_bytes": rwnd_bytes,
+                "initial_cwnd_bytes": initial_cwnd_bytes,
+                "zero_window_ms": zero_window_ms,
+                "persist_interval_ms": persist_interval_ms,
+                "seed": self.seed, "rng_used": False,
+                "model": "discrete fixture, no sockets/wall clock; "
+                         "in-flight <= min(cwnd,rwnd), ack = tx "
+                         "finish + base_rtt, acks clock sends"},
+            "segments": segments,
+            "max_in_flight_bytes": max_in_flight,
+            "steady_effective_window_bytes": steady_window,
+            "window_cap_violations": cap_violations,
+            "completion_ms": round(completion_ms, 3),
+            "active_ms_after_window_open": round(active_ms, 3),
+            "throughput_kbps": round(throughput_kbps, 2),
+            "window_rtt_cap_kbps": round(window_cap_kbps, 2),
+            "bdp_bytes": round(bdp_bytes, 1) if bdp_bytes else None,
+            "window_vs_bdp": (
+                round(steady_window / bdp_bytes, 3)
+                if bdp_bytes else None),
+            "link_utilisation_pct": (
+                round(100.0 * throughput_kbps / link_kbps, 2)
+                if link_kbps else None),
+            "limiting_factor": limiting,
+            "stall_ms": stall_ms,
+            "persist_probes": persist_probes,
+            "initial_sends": initial_sends,
+            "ack_clocked_sends": ack_clocked_sends,
+            "cwnd_start_bytes": cwnd_trace[0],
+            "cwnd_final_bytes": cwnd_trace[-1],
+            "cwnd_growth_steps": len(cwnd_trace) - 1,
+            "sample_hash_sha256": hashlib.sha256(
+                canonical.encode()).hexdigest(),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -2131,6 +2349,21 @@ def main():
         n=100, base_delay_ms=50, jitter_ms=40, send_interval_ms=10,
         distribution="bimodal", spike_probability=0.05,
         spike_extra_ms=200, label="jitter-bimodal-spike")
+    res["flow_control_cwnd10k_rtt100"] = h.measure_flow_control(
+        total_bytes=100000, mss_bytes=1000, base_rtt_ms=100,
+        cwnd_bytes=10000, label="fc-cwnd10k")
+    res["flow_control_rwnd10k_cwnd100k_rtt100"] = \
+        h.measure_flow_control(
+            total_bytes=100000, mss_bytes=1000, base_rtt_ms=100,
+            cwnd_bytes=100000, rwnd_bytes=10000, label="fc-rwnd10k")
+    res["flow_control_link800k_window100k_rtt100"] = \
+        h.measure_flow_control(
+            total_bytes=100000, mss_bytes=1000, base_rtt_ms=100,
+            link_kbps=800, cwnd_bytes=100000, label="fc-link800k")
+    res["flow_control_zero_window500ms"] = h.measure_flow_control(
+        total_bytes=20000, mss_bytes=1000, base_rtt_ms=100,
+        cwnd_bytes=10000, zero_window_ms=500,
+        persist_interval_ms=200, label="fc-zero-window")
     h.close()
     print(json.dumps(res, indent=2))
     return res
