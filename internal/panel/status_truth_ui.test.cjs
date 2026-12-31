@@ -24,7 +24,7 @@ function fixture(lang = 'en') {
     return elements.get(id);
   };
   const ctx = vm.createContext({
-    window: {}, currentLang: lang, I18N: {en: {}}, $: el, location: {hash: ''},
+    window: {sc9Text:k=>({'state.topologies.error.title':'Could not load the topology','state.topologies.error.description':'The connection map could not be loaded.','state.topologies.empty.title':'No topologies yet','state.topologies.empty.description':'The connection map will be built here once agents are added.','state.shared.add_agent':'Add agent','state.shared.no_results.title':'No results found','state.shared.no_results.description':'Try a different search or clear the filters to see more.','state.shared.clear_filters':'Clear filters','state.topologies.loading.title':'Loading topology…','state.topologies.loading.description':'Fetching nodes and links.','state.shared.partial.title':'Some data could not be loaded','state.shared.partial.description':"What's shown may be incomplete or out of date.",'state.shared.retry':'Retry','state.cores.error.title':'Could not load cores','state.cores.error.description':'Core status could not be loaded.','state.cores.empty.title':'No cores installed yet','state.cores.empty.description':'Install a core so tunnels can run.','state.cores.empty.action':'Install core','state.cores.loading.title':'Loading cores…','state.cores.loading.description':'Fetching core versions and status.'}[k]||k)}, currentLang: lang, I18N: {en: {}}, $: el, location: {hash: ''},
     history: {replaceState(_state, _title, hash) { ctx.location.hash = hash; }},
     document: {activeElement: null, readyState: 'loading', cookie: '', documentElement: {lang, dir: lang === 'fa' ? 'rtl' : 'ltr', getAttribute() { return null; }},
       addEventListener() {}, getElementById: el, querySelector() { return null; }, querySelectorAll() { return []; }},
@@ -66,13 +66,13 @@ test('topology list failure survives an ordinary repaint; success alone shows an
   const f = topology('en', {'/api/topologies': new Error('HTTP 503')});
   await f.ctx.topologyReload();
   f.ctx.topologyRender();
-  assert.match(f.el('topologyError').innerHTML, /Could not load topologies/);
+  assert.match(f.el('topologyError').innerHTML, /Could not load the topology/);
   assert.match(f.el('topologyError').innerHTML, /Retry/);
-  assert.doesNotMatch(f.el('topologiesList').innerHTML, /Build your first topology/);
+  assert.doesNotMatch(f.el('topologiesList').innerHTML, /No topologies yet/);
   f.responses['/api/topologies'] = {topologies: [], tunnels: []};
   await f.ctx.topologyReload();
   assert.equal(f.el('topologyError').hidden, true);
-  assert.match(f.el('topologiesList').innerHTML, /Build your first topology/);
+  assert.match(f.el('topologiesList').innerHTML, /No topologies yet/);
 });
 
 test('a missing linked inventory row is unverified, not down or evidence of no tunnels', async () => {
@@ -226,16 +226,16 @@ test('Cores separates loading, an unavailable response, an empty catalog, and a 
   assert.match(f.list.innerHTML, /eng-skel/);
   finish(new Error('HTTP 503'));
   await pending;
-  assert.match(f.list.innerHTML, /Could not load engines/);
+  assert.match(f.list.innerHTML, /Could not load cores/);
   assert.match(f.list.innerHTML, /data-state-action="cores"/);
-  assert.doesNotMatch(f.list.innerHTML, /No engines/);
+  assert.doesNotMatch(f.list.innerHTML, /No cores installed yet/);
   f.ctx.api = async () => ({artifacts: null, agents: [], enabled: {}, warnings: [], key_configured: false});
   await f.ctx.loadCores(true);
-  assert.match(f.list.innerHTML, /No engines available/);
+  assert.match(f.list.innerHTML, /No cores installed yet/);
   f.ctx.api = async () => ({artifacts: [{engine: 'gost', version: '1.0.0', goos: 'linux', goarch: 'amd64'}], agents: []});
   await f.ctx.loadCores(true);
   f.run("coresSearch = 'no-match'; renderCores()");
-  assert.match(f.list.innerHTML, /No engines match your search/);
+  assert.match(f.list.innerHTML, /No results found/);
 });
 
 const agent = (id, name) => ({id, name, os: 'linux', arch: 'amd64', engines: [{id: 'gost', version: '3.0.0'}]});

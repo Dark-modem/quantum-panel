@@ -58,6 +58,60 @@
   // TXT[k] = [fa, en]
   var TXT = {
     mtun: ['تونل‌ها', 'Tunnels'],
+    // SC9 single copy registry (docs/design/state-copy-fa-en.md): shared +
+    // topologies/tunnels/cores/benchmark state keys, exact FA/EN text.
+    "state.shared.retry": ["تلاش دوباره", "Retry"],
+    "state.shared.add_agent": ["افزودن ایجنت", "Add agent"],
+    "state.shared.action_unavailable": ["این اقدام در دسترس نیست", "Action unavailable"],
+    "state.shared.no_results.title": ["نتیجه‌ای پیدا نشد", "No results found"],
+    "state.shared.no_results.description": ["جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید.", "Try a different search or clear the filters to see more."],
+    "state.shared.clear_filters": ["پاک‌کردن فیلترها", "Clear filters"],
+    "state.shared.offline.title": ["اتصال برقرار نیست", "You're offline"],
+    "state.shared.offline.description": ["پنل در دسترس نیست — اتصال را بررسی کنید و دوباره تلاش کنید.", "The panel is unreachable — check your connection and retry."],
+    "state.shared.partial.title": ["بخشی از داده‌ها بارگیری نشد", "Some data could not be loaded"],
+    "state.shared.partial.description": ["موارد نمایش‌داده‌شده ممکن است کامل یا به‌روز نباشند.", "What's shown may be incomplete or out of date."],
+    "state.topologies.empty.title": ["هنوز توپولوژی‌ای نیست", "No topologies yet"],
+    "state.topologies.empty.description": ["با افزودن ایجنت‌ها، نقشهٔ اتصال‌ها اینجا ساخته می‌شود.", "The connection map will be built here once agents are added."],
+    "state.topologies.error.title": ["بارگذاری توپولوژی ناموفق بود", "Could not load the topology"],
+    "state.topologies.error.description": ["نقشهٔ اتصال‌ها دریافت نشد.", "The connection map could not be loaded."],
+    "state.topologies.loading.title": ["در حال بارگذاری توپولوژی…", "Loading topology…"],
+    "state.topologies.loading.description": ["در حال دریافت گره‌ها و لینک‌ها.", "Fetching nodes and links."],
+    "state.topologies.pending.title": ["در حال بررسی لینک‌ها…", "Probing links…"],
+    "state.topologies.pending.description": ["وضعیت لینک‌ها در حال سنجش است؛ نتیجه به‌زودی به‌روز می‌شود.", "Link status is being measured; results will update shortly."],
+    "state.topologies.disabled.title": ["کنترل‌های نقشه غیرفعال‌اند", "Map controls disabled"],
+    "state.topologies.disabled.description": ["تا وقتی گره‌ای نباشد، بزرگ‌نمایی و جابه‌جایی در دسترس نیست.", "Zoom and pan are unavailable until there is a node."],
+    "state.tunnels.empty.title": ["هنوز تانلی نیست", "No tunnels yet"],
+    "state.tunnels.empty.description": ["اولین تانل را بسازید تا مسیر ترافیک مشخص شود.", "Create your first tunnel to route traffic."],
+    "state.tunnels.empty.action": ["ساخت تانل", "Create tunnel"],
+    "state.tunnels.error.title": ["بارگذاری تانل‌ها ناموفق بود", "Could not load tunnels"],
+    "state.tunnels.error.description": ["فهرست تانل‌ها دریافت نشد.", "The tunnel list could not be loaded."],
+    "state.tunnels.loading.title": ["در حال بارگذاری تانل‌ها…", "Loading tunnels…"],
+    "state.tunnels.loading.description": ["در حال دریافت وضعیت تانل‌ها.", "Fetching tunnel status."],
+    "state.tunnels.pending.title": ["در حال اتصال تانل…", "Connecting tunnel…"],
+    "state.tunnels.pending.description": ["تانل در حال برقراری است؛ این کار ممکن است چند لحظه طول بکشد.", "The tunnel is being established; this may take a moment."],
+    "state.tunnels.disabled.description": ["تانل متوقف است؛ ابتدا آن را شروع کنید.", "The tunnel is stopped; start it first."],
+    "state.cores.empty.title": ["هنوز کوری نصب نشده است", "No cores installed yet"],
+    "state.cores.empty.description": ["یک کور نصب کنید تا تانل‌ها بتوانند اجرا شوند.", "Install a core so tunnels can run."],
+    "state.cores.empty.action": ["نصب کور", "Install core"],
+    "state.cores.error.title": ["بارگذاری کورها ناموفق بود", "Could not load cores"],
+    "state.cores.error.description": ["وضعیت کورها دریافت نشد.", "Core status could not be loaded."],
+    "state.cores.loading.title": ["در حال بارگذاری کورها…", "Loading cores…"],
+    "state.cores.loading.description": ["در حال دریافت نسخه و وضعیت کورها.", "Fetching core versions and status."],
+    "state.cores.pending.title": ["در حال نصب کور…", "Installing core…"],
+    "state.cores.pending.description": ["نصب در جریان است؛ تا پایان، اقدام‌های این کارت غیرفعال‌اند.", "Installation is in progress; this card's actions are disabled until it finishes."],
+    "state.cores.disabled.title": ["نصب در دسترس نیست", "Install unavailable"],
+    "state.cores.disabled.description": ["نسخهٔ قابل نصبی برای این پلتفرم پیدا نشد.", "No installable release was found for this platform."],
+    "state.benchmark.empty.title": ["هنوز نتیجهٔ بنچمارکی نیست", "No benchmark results yet"],
+    "state.benchmark.empty.description": ["بنچمارک را اجرا کنید تا پروتکل‌ها مقایسه شوند.", "Run a benchmark to compare protocols."],
+    "state.benchmark.empty.action": ["اجرای بنچمارک", "Run benchmark"],
+    "state.benchmark.error.title": ["بارگذاری بنچمارک ناموفق بود", "Could not load benchmark results"],
+    "state.benchmark.error.description": ["نتایج بنچمارک دریافت نشد.", "Benchmark results could not be loaded."],
+    "state.benchmark.loading.title": ["در حال بارگذاری نتایج…", "Loading results…"],
+    "state.benchmark.loading.description": ["در حال دریافت آخرین نتایج بنچمارک.", "Fetching the latest benchmark results."],
+    "state.benchmark.pending.title": ["در حال اجرای بنچمارک…", "Benchmark running…"],
+    "state.benchmark.pending.description": ["سنجش در جریان است؛ نتایج پس از پایان نمایش داده می‌شوند.", "Measurement is in progress; results will appear when it finishes."],
+    "state.benchmark.disabled.title": ["اجرای بنچمارک در دسترس نیست", "Benchmark unavailable"],
+    "state.benchmark.disabled.description": ["تا وقتی ایجنت متصلی نباشد، بنچمارک اجرا نمی‌شود.", "A benchmark needs at least one connected agent."],
     topoCol: ['توپولوژی', 'Topology'],
     agActs: ['عملیات', 'Actions'], agActView: ['مشاهده', 'View'], agActEdit: ['ویرایش', 'Edit'], agActDel: ['حذف', 'Delete'],
     agBack: ['بازگشت', 'Back'], agInfoT: ['مشخصات ایجنت', 'Agent details'],
@@ -98,6 +152,7 @@
     tuConnQ: ['کیفیت اتصال', 'Connection quality'],
     tuQualityT: ['کیفیت اتصال و مصرف موتور', 'Connection quality & engine usage'],
     tuEngineUse: ['مصرف موتور', 'Engine usage'],
+    tuNoVitals: ['دادهٔ کیفیت اتصال و مصرف موتور هنوز ثبت نشده است.', 'No connection-quality or engine-usage data recorded yet.'],
     tuLiveRate: ['سرعت لحظه‌ای', 'Live rate'],
     tuDownRate: ['دانلود', 'Download rate'],
     tuUpRate: ['آپلود', 'Upload rate'],
@@ -341,6 +396,8 @@
     hourAgo: ['ساعت پیش', 'h ago'], dayAgo: ['روز پیش', 'd ago']
   };
   function L(k) { var p = TXT[k] || [k, k]; return isFa() ? p[0] : p[1]; }
+  // SC9: the single registry accessor for app.js/topology.js surfaces.
+  window.sc9Text = L;
   // datacenter display name: prefer the backend-provided English name
   // (datacenter_en — requested in UI-API-REQUESTS §9) in EN mode; fa always
   // shows the primary name. Falls back cleanly while the field is missing.
@@ -422,17 +479,18 @@
       ? '<span class="badge warn" title="' + esc(bits.join(' · ')) + '">' + esc(bits[0]) + '</span>'
       : badge('ok', L('qualityClean'));
   }
-  function skel(n) {
+  function skel(n, stateKey) {
     var h = '';
     for (var i = 0; i < (n || 3); i++) h += '<div class="ent-skel u-h-14"></div>';
-    return '<div class="u-grid u-gap-8">' + h + '</div>';
+    var label = stateKey ? ' role="status" aria-label="' + esc(L(stateKey + '.title') + ' — ' + L(stateKey + '.description')) + '"' : '';
+    return '<div class="u-grid u-gap-8"' + label + '>' + h + '</div>';
   }
   var ICO_EMPTY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>';
   var ICO_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>';
-  function entEmpty(msg) {
-    return '<div class="ent-empty"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b></div>';
+  function entEmpty(msg, desc) {
+    return '<div class="ent-empty" role="status"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
   }
-  function entError(err, retryFn) {
+  function entError(err, retryFn, section) {
     var detail;
     if (err && err.status === 401) detail = L('expired');
     else if (err && err.net) detail = L('netDown');
@@ -441,9 +499,10 @@
     else if (err) detail = String(err);
     return {
       html: '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ICO_ERR + '</span>' +
-        '<b>' + esc(L('errTitle')) + '</b>' +
+        '<b>' + esc(err && err.net ? L('state.shared.offline.title') : section ? L('state.' + section + '.error.title') : L('errTitle')) + '</b>' +
+        (section ? '<span>' + esc(err && err.net ? L('state.shared.offline.description') : L('state.' + section + '.error.description')) + '</span>' : '') +
         (detail ? '<span class="ent-err-text">' + esc(String(detail).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-        (retryFn ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('retry')) + '</button>' : '') +
+        (retryFn ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(section ? L('state.shared.retry') : L('retry')) + '</button>' : '') +
         '</div>',
       wire: function (root) {
         if (!retryFn || !root) return;
@@ -453,9 +512,28 @@
     };
   }
 
+  // Bounded loading: an intercepted/delayed endpoint must not leave a
+  // skeleton spinning forever (screenshot runner + real users). Every
+  // request aborts after API_TIMEOUT_MS and surfaces as the offline/error
+  // state with Retry, never as unbounded loading.
+  var API_TIMEOUT_MS = 20000;
+  function fetchBounded(url, opts) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, API_TIMEOUT_MS) : null;
+    var o = Object.assign({}, opts || {});
+    if (ctrl) o.signal = ctrl.signal;
+    return fetch(url, o).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r;
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      if (e && e.name === 'AbortError') { var ne = new Error('timeout'); ne.net = true; ne.timeout = true; throw ne; }
+      throw e;
+    });
+  }
   // ---- API (GET only; same-origin cookies; CSRF header like the legacy code)
   function apiSend(method, path, body) {
-    return fetch(at(path), {
+    return fetchBounded(at(path), {
       method: method, credentials: 'same-origin',
       headers: { 'X-CSRF-Token': csrfToken(), 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
@@ -472,10 +550,14 @@
         }
         return j;
       });
+    }).catch(function (e) {
+      if (e && e.timeout) throw e;
+      if (e instanceof TypeError) { var ne = new Error('network'); ne.net = true; throw ne; }
+      throw e;
     });
   }
   function apiGet(path) {
-    return fetch(at(path), { method: 'GET', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken() } })
+    return fetchBounded(at(path), { method: 'GET', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken() } })
       .then(function (r) {
         return r.text().then(function (txt) {
           var j = null;
@@ -915,7 +997,7 @@
 
   function loadTun() {
     var my = (seq.mtun = seq.mtun + 1);
-    setBody('mtun', skel(6));
+    setBody('mtun', skel(6, 'state.tunnels.loading'));
     apiGet('api/mesh/topologies').then(function (j) {
       if (seq.mtun !== my) return;
       var topos = (j && j.topologies) || [];
@@ -936,7 +1018,7 @@
       });
     }).catch(function (e) {
       if (seq.mtun !== my) return;
-      var card = entError(e, loadTun);
+      var card = entError(e, loadTun, 'tunnels');
       setBody('mtun', card.html); wireRetry('mtun', card.wire);
     });
   }
@@ -1263,7 +1345,7 @@
     return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ICO_ERR + '</span>' +
       '<b>' + esc(title) + '</b>' +
       (detail ? '<span class="ent-err-text">' + esc(detail) + '</span>' : '') +
-      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('retry')) + '</button></div>';
+      '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-xs" data-mtb-retry>' + esc(L('state.shared.retry')) + '</button></div>';
   }
   function tuWireRetry(root) {
     var b = root && root.querySelector('[data-mtb-retry]');
@@ -1320,7 +1402,7 @@
     var head = '<div class="tunnel-card mtb-tunhead"><div class="mtb-agintro-row">' +
       '<div class="mtb-tunhead-id"><p class="tc-title dcard-title">' + MTB_ICO.tun + esc(L('mtun')) + '</p></div>' +
       tuStats(filtered, missing.length ? rows.length : null) +
-      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbNewTunnel">+ ' + esc(L('tuNew')).replace('+ ', '') + '</button>' +
+      '<button type="button" class="quantum-btn quantum-btn-primary" id="mtbNewTunnel">+ ' + esc(L('state.tunnels.empty.action')).replace('+ ', '') + '</button>' +
       '</div></div>';
 
     var tcbar = '<div class="tc-header mtb-tcbar">' +
@@ -1343,7 +1425,7 @@
           : (s === 'down' ? '<span class="mtb-optico er">' + MTB_ICO.alerc + '</span>' : '');
         return { v: s, lbl: L('st_' + s), ico: ico };
       })) +
-      (anyF ? '<button type="button" class="mtb-fclear" data-tuclear title="' + esc(L('engAll')) + '">\u00d7</button>' : '') +
+      (anyF ? '<button type="button" class="mtb-fclear" data-tuclear title="' + esc(L('state.shared.clear_filters')) + '" aria-label="' + esc(L('state.shared.clear_filters')) + '">\u00d7</button>' : '') +
       '</div></div>';
 
     var trs = pageRows.map(function (r) {
@@ -1370,9 +1452,13 @@
         '<td class="num' + (d30 ? '' : ' mtb-pending') + '" data-l="' + esc(L('tuD30')) + '" data-tu-d30>' + tuBytesPair(d30) + '</td>' +
         '<td><div class="mtb-acts-row">' +
         '<div class="mtb-acts-pop">' +
-        '<button type="button" class="mtb-act mtb-act-view" data-tuopen="' + esc(r.key) + '" title="' + esc(L('tuOpen')) + '">' + MTB_ICO.eye + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-edit" data-tuweight="' + esc(r.topoId) + '|' + esc(r.key) + '" title="' + esc(L('tuWeightT')) + '">' + MTB_ICO.pen + '</button>' +
-        '<button type="button" class="mtb-act mtb-act-del" data-tudel="' + esc(r.id) + '|' + esc(r.key) + '" title="' + esc(L('agActDel')) + '">' + MTB_ICO.trash + '</button>' +
+        (tuRowPending(r.key)
+          ? '<span class="ent-spinner" role="status" aria-label="' + esc(L('state.tunnels.pending.title')) + '"></span>' +
+            '<button type="button" class="mtb-act mtb-act-edit" disabled aria-busy="true" title="' + esc(L('state.tunnels.pending.title')) + '">' + MTB_ICO.pen + '</button>' +
+            '<button type="button" class="mtb-act mtb-act-del" disabled aria-busy="true" title="' + esc(L('state.tunnels.pending.title')) + '">' + MTB_ICO.trash + '</button>'
+          : '<button type="button" class="mtb-act mtb-act-view" data-tuopen="' + esc(r.key) + '" title="' + esc(L('tuOpen')) + '">' + MTB_ICO.eye + '</button>' +
+            '<button type="button" class="mtb-act mtb-act-edit" data-tuweight="' + esc(r.topoId) + '|' + esc(r.key) + '" title="' + esc(L('tuWeightT')) + '">' + MTB_ICO.pen + '</button>' +
+            '<button type="button" class="mtb-act mtb-act-del" data-tudel="' + esc(r.id) + '|' + esc(r.key) + '" title="' + esc(L('agActDel')) + '">' + MTB_ICO.trash + '</button>') +
         '</div>' +
         '<button type="button" class="mtb-act mtb-acts-kebab" data-actskebab title="' + esc(L('agActMore')) + '" aria-label="' + esc(L('agActMore')) + '"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>' +
         '</div></td>' +
@@ -1408,7 +1494,7 @@
     setBody('mtun',
       head +
       '<div class="tunnel-card mtb-agfilter">' + tcbar + '</div>' +
-      (missing.length ? '<div class="tunnel-card">' + tuLoadError(L('tunnelsPartial'), L('tunnelsPartialWhy')) + '</div>' : '') +
+      (missing.length ? '<div class="tunnel-card">' + tuLoadError(L('state.shared.partial.title'), L('state.shared.partial.description')) + '</div>' : '') +
       '<div class="tunnel-card">' +
       '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(L('mtun')) + '" tabindex="0"><table class="ent-tbl mtb-tun-tbl"><thead><tr>' +
       '<th><span class="mtb-th">' + MTB_ICO.tag + esc(L('tuNameCol')) + '</span></th>' +
@@ -1421,7 +1507,7 @@
       '<th class="num"><span class="mtb-th">' + TU_CHTH + esc(L('tuD30')) + ' \u2193/\u2191</span></th>' +
       '<th><span class="mtb-th">' + MTB_ICO.sliders + esc(L('agActs')) + '</span></th>' +
       '</tr></thead><tbody>' +
-      (filtered.length ? trs : '<tr><td colspan="9">' + entEmpty(rows.length ? L('tuNoMatch') : L('tunnelsEmpty')) + '</td></tr>') +
+      (filtered.length ? trs : '<tr><td colspan="9">' + (rows.length ? entEmpty(L('state.shared.no_results.title'), L('state.shared.no_results.description')) : entEmpty(L('state.tunnels.empty.title'), L('state.tunnels.empty.description'))) + '</td></tr>') +
       '</tbody></table></div>' +
       pager +
       '</div>');
@@ -1467,7 +1553,7 @@
 
   function renderTuDetail() {
     var my = (seq.mtun = seq.mtun + 1);
-    setBody('mtun', skel(5));
+    setBody('mtun', skel(5, 'state.tunnels.loading'));
     Promise.all([
       apiGet('api/ui/tunnels/' + encodeURIComponent(tuView.key) + '?range=' + tuRange),
       apiGet('api/mesh/servers').catch(function () { return { servers: [] }; })
@@ -1476,7 +1562,7 @@
       renderTuDetailBody(rs[0], rs[1]);
     }).catch(function (e) {
       if (seq.mtun !== my) return;
-      var card = entError(e, function () { renderTuDetail(); });
+      var card = entError(e, function () { renderTuDetail(); }, 'tunnels');
       setBody('mtun', card.html); wireRetry('mtun', card.wire);
     });
   }
@@ -1622,6 +1708,11 @@
     // No engine is the default or the suggested one: the mark that used to
     // sit on Matrix (and «experimental» on every other engine) is gone.
     var stateB = stateBadge(state);
+    var stateNote = state === 'disabled' || state === 'down'
+      ? '<span class="qs-hint" role="status"><b>' + esc(L('state.shared.action_unavailable')) + '</b> — ' + esc(L('state.tunnels.disabled.description')) + '</span>'
+      : state === 'unknown'
+        ? '<span class="qs-hint" role="status"><b>' + esc(L('state.tunnels.pending.title')) + '</b> — ' + esc(L('state.tunnels.pending.description')) + '</span>'
+        : '';
 
     // header group 2: the two DIFFERENT concepts, clearly named —
     // weight (the configured share knob) vs the resolved weight share
@@ -1717,7 +1808,7 @@
       '<span class="tu-id-ico">' + MTB_ICO.chain + '</span>' +
       '<div class="tu-id-tx"><b class="mono tu-key" dir="ltr">' + esc(key) + '</b>' +
       '<button type="button" class="mtb-keycopy" data-copyval="' + esc(key) + '" title="' + esc(L('copy')) + '" aria-label="' + esc(L('copy')) + '">' + TU_COPY + '</button></div>' +
-      '<div class="tu-id-badges">' + stateB +
+      '<div class="tu-id-badges">' + stateB + stateNote +
       '<span class="badge info mtb-eng-badge">' + tuEngLogo(t.engine, engN) + ' ' + esc(engN) + '</span>' +
       '<button type="button" class="mtb-topobadge" data-tuview="' + esc(t.topology && t.topology.id) + '" data-tuname="' + esc(t.topology && t.topology.name) + '" title="' + esc(L('tuOpenTopo')) + '">' + MTB_ICO.mesh + esc((t.topology && t.topology.name) || '\u2014') + '</button>' +
       '</div></div>' +
@@ -1873,10 +1964,17 @@
     });
   }
 
+  // Persistent row pending: survives list re-renders (poll/filter) until the
+  // action settles, so the row-spinner shot and double-click guard hold.
+  var tuPending = {};
+  function tuRowPending(key) { return !!tuPending[key]; }
   function tuDel(id, key) {
+    if (tuPending[key]) return;
     entConfirm(L('tuDelT'), Lf('tuDelQ', { k: key }), L('agActDel')).then(function (ok) {
       if (!ok) return;
+      tuPending[key] = true; renderTun();
       apiSend('DELETE', 'api/mesh/tunnels/' + encodeURIComponent(id)).then(function () {
+        delete tuPending[key];
         delete topoTraffic[key];
         mtbToast(L('delDone'));
         // deleting the open tunnel must leave its detail page, not 404 inside it
@@ -1885,7 +1983,7 @@
           try { history.replaceState(null, '', '#t=mtun'); } catch (e3) {}
         }
         loadTun();
-      }).catch(tuFail);
+      }).catch(function (e) { delete tuPending[key]; renderTun(); tuFail(e); });
     });
   }
 

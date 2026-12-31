@@ -106,11 +106,19 @@ function stateEmpty(o) {
     + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
-function stateError(msg, actionKey, compact) {
+// SC9 single registry lives in meshtabs.js (window.sc9Text); no parallel copy.
+function sc9(k) { return window.sc9Text ? window.sc9Text(k) : ''; }
+function sc9State(section, state, actionKey, actionLabelKey) {
+  const base = 'state.' + section + '.' + state;
+  return stateEmpty({ title: sc9(base + '.title'), msg: sc9(base + '.description'),
+    actionKey: actionKey || null, actionLabel: actionLabelKey ? sc9(actionLabelKey) : null });
+}
+function stateError(msg, actionKey, compact, section) {
   return '<div class="ent-empty ent-error' + (compact ? ' ent-empty-sm' : '') + '" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>'
-    + '<b>' + esc(tr('state_error_title', 'Could not load data')) + '</b>'
+    + '<b>' + esc(section ? sc9('state.' + section + '.error.title') : tr('state_error_title', 'Could not load data')) + '</b>'
+    + (section ? '<span>' + esc(sc9('state.' + section + '.error.description')) + '</span>' : '')
     + (msg ? '<span class="ent-err-text">' + esc(String(msg).split('\n')[0].slice(0, 200)) + '</span>' : '')
-    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
+    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(section ? sc9('state.shared.retry') : tr('state_retry', 'Retry')) + '</button>' : '')
     + '</div>';
 }
 // Shared button loading + form error wiring (gap review G9/G11).
@@ -214,11 +222,22 @@ async function api(path, body, method, extraHeaders) {
   // extraHeaders carries the destructive-call confirmation token
   // (X-Confirm-Token) the dependency report mints — see topologyDelete.
   if (extraHeaders) Object.keys(extraHeaders).forEach(k => { headers[k] = extraHeaders[k]; });
-  const r = await fetch(at(path), {
-    method: m,
-    headers: Object.keys(headers).length ? headers : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  // Bounded loading: a delayed/intercepted endpoint aborts instead of
+  // leaving skeletons up forever; the caller renders error + Retry.
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), m === 'GET' ? 20000 : 180000) : null;
+  let r;
+  try {
+    r = await fetch(at(path), {
+      method: m,
+      headers: Object.keys(headers).length ? headers : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') { const ne = new Error('timeout'); ne.net = true; ne.timeout = true; throw ne; }
+    throw e;
+  } finally { if (timer) clearTimeout(timer); }
   if (r.status === 401 && !path.endsWith('/api/login')) {
     showLogin();
     throw new Error('session expired');
@@ -9781,7 +9800,7 @@ async function loadBenchWizard() {
   if (!host) return;
   if (bwState.running || bwState.boardRunning) { bwPoll(); return; }
   if ((bwState.view && (bwState.view.results || []).length) || (bwState.boardView && (bwState.boardView.rows || []).length)) { bwRenderRun(); return; }
-  host.innerHTML = '<div class="u-grid u-gap-8">' + skel(4) + '</div>';
+  host.innerHTML = '<div class="u-grid u-gap-8" role="status" aria-label="' + esc(sc9('state.benchmark.loading.title') + ' — ' + sc9('state.benchmark.loading.description')) + '">' + skel(4) + '</div>';
   bwState.loadErr = null;
   try {
     const [topos, st] = await Promise.all([
@@ -9915,9 +9934,9 @@ function benchHistoryRender(rows) {
   if (!card || !host) return;
   rows = (Array.isArray(rows) ? rows : []).slice(0, 10);
   bwState.history = rows;
-  card.hidden = rows.length === 0;
+  card.hidden = false;
   host.innerHTML = '';
-  if (!rows.length) return;
+  if (!rows.length) { host.innerHTML = sc9State('benchmark', 'empty', 'benchmark', 'state.benchmark.empty.action'); return; }
   const badge = $('benchHistN');
   if (badge) badge.textContent = String(rows.length);
   const when = sec => sec ? new Date(sec * 1000).toLocaleString(currentLang === 'fa' ? 'fa-IR' : undefined,
@@ -9942,7 +9961,7 @@ function benchHistoryRender(rows) {
 function bwRender() {
   const host = $('benchWizard');
   if (!host) return;
-  if (bwState.loadErr) { host.innerHTML = stateError(bwState.loadErr, 'benchwiz', true); return; }
+  if (bwState.loadErr) { host.innerHTML = stateError(bwState.loadErr, 'benchwiz', true, 'benchmark'); return; }
   const stepTitles = {
     1: ['Select topology', 'Choose one existing topology for this benchmark.'],
     2: ['Select Iran agent', 'Pick the Iran agent of this benchmark — only members of the selected topology.'],
@@ -9952,7 +9971,7 @@ function bwRender() {
   const t = stepTitles[bwState.step] || stepTitles[1];
   const nextLbl = bwState.step === 4 ? tr('', 'Start benchmark') : tr('', 'Next');
   host.innerHTML =
-    (bwState.activeSupported === true ? '' : '<p class="pbw-hint" role="status">' + esc(tr('', 'Active measurement unavailable: both endpoints must support opted-in probes and cleanup receipts.')) + '</p>') +
+    (bwState.activeSupported === true ? '' : '<p class="pbw-hint" role="status"><b>' + esc(sc9('state.benchmark.disabled.title')) + '</b> — ' + esc(sc9('state.benchmark.disabled.description')) + '</p>') +
     '<div class="pbw-stepper-wrap">' + bwStepperHTML() + '</div>' +
     '<div class="pbw-sum-wrap" id="pbwSumWrap">' + bwSummaryHTML() + '</div>' +
     '<div class="pbw-step-head"><span class="pbw-step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7.5 6h9M6.3 8l4.7 8.8M17.7 8l-4.7 8.8"/></svg></span>' +
@@ -10014,7 +10033,7 @@ function bwRenderTopoCards() {
       '</button>';
   }).join('');
   body.innerHTML =
-    '<div class="pbw-cards pbw-cards-3">' + (cards || '<div class="ent-empty ent-empty-sm" role="status"><b>' + esc(tr('', 'No topologies yet')) + '</b></div>') + '</div>' +
+    '<div class="pbw-cards pbw-cards-3">' + (cards || '<div class="ent-empty ent-empty-sm" role="status"><b>' + esc(sc9('state.topologies.empty.title')) + '</b></div>') + '</div>' +
     '<p class="pbw-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>' + esc(tr('', 'Only agents belonging to the selected topology will be available in the next steps.')) + '</p>';
 }
 function bwAgentCard(m, side, picked, disabled, reason) {
@@ -10091,7 +10110,7 @@ async function bwRenderCoreStep() {
   bwState.methods = methods;
   bwState.picked = methods.length ? bwState.picked.filter(e => e === 'ctunnel') : [];
   const available = bwState.activeSupported === true;
-  const notice = available ? tr('', 'Only methods reported by both installed CTunnel versions are eligible.') : tr('', 'Active measurement unavailable: both endpoints must support opted-in probes and cleanup receipts.');
+  const notice = available ? tr('', 'Only methods reported by both installed CTunnel versions are eligible.') : sc9('state.benchmark.disabled.title') + ' — ' + sc9('state.benchmark.disabled.description');
   body.innerHTML = '<p class="pbw-hint" role="status">' + esc(notice) + '</p>' + (methods.length
     ? '<button type="button" class="pbw-card pbw-core" data-bw-core="ctunnel" aria-pressed="' + bwState.picked.includes('ctunnel') + '"' + (available ? '' : ' disabled') + '><b>CTunnel</b><span class="pbw-card-sub">' + methods.map(esc).join(' · ') + '</span></button>'
     : '<p>' + esc(tr('', 'No shared installed CTunnel methods were reported.')) + '</p>');
@@ -10170,8 +10189,14 @@ async function bwStart() {
 }
 async function bwPoll() {
   if (!bwState.running) return;
-  try { const next = await api('/api/benchmark/pair'); bwState.view = next; bwState.running = next.running === true; bwState.pairErr = null; benchHistoryRender(next.history); }
-  catch (err) { bwState.pairErr = err.message; }
+  try { const next = await api('/api/benchmark/pair'); bwState.view = next; bwState.running = next.running === true; bwState.pairErr = null; bwState.pollFails = 0; benchHistoryRender(next.history); }
+  catch (err) {
+    bwState.pairErr = err.message;
+    // Bounded pending: 15 consecutive poll failures (~30s) end the run
+    // in the error state instead of an endless pending skeleton.
+    bwState.pollFails = (bwState.pollFails || 0) + 1;
+    if (bwState.pollFails >= 15) bwState.running = false;
+  }
   bwRenderRun(); if (bwState.running) bwState.timer = setTimeout(bwPoll, 2000);
 }
 async function bwStop() {
@@ -10215,11 +10240,12 @@ function bwRenderRun() {
   const v = g.view || {}, resources = v.resources || [], peers = v.peers || [];
   const cleanupLine = v.cleanup_confirmed === true ? esc(tr('', 'Both endpoints confirmed cleanup.')) : ((pairRows.length || resources.length || g.running) ? esc(tr('', 'Cleanup unverified — waiting for both endpoints.')) : '');
   const receipts = resources.map(r => '<p class="qs-hint">' + esc(r.method) + ': ' + (r.cleanup || []).map((c,i) => esc(peers[i] || '—') + ' · ' + esc(tr('',c))).join(' / ') + '</p>').join('');
-  const cell = x => '<td>' + (x == null ? '—' : esc(String(x))) + '</td>';
+  const benchHeads = ['Method','Status','Source','Loss','Jitter','RTT','Goodput','Rank','Note'];
+  const cell = (x, i) => '<td data-label="' + esc(tr('', benchHeads[i])) + '">' + (x == null ? '—' : esc(String(x))) + '</td>';
   const num = (x, unit) => typeof x === 'number' ? x.toFixed(2) + unit : null;
-  const pairTable = pairRows.length ? '<h3>' + esc(tr('', 'Core benchmarks')) + '</h3><div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Core benchmarks')) + '" tabindex="0"><table class="ent-tbl bench-results"><thead><tr>' + ['Method','Status','Source','Loss','Jitter','RTT','Goodput','Rank','Note'].map(k => '<th>' + esc(tr('',k)) + '</th>').join('') + '</tr></thead><tbody>' + pairRows.map(r => {
+  const pairTable = pairRows.length ? '<h3>' + esc(tr('', 'Core benchmarks')) + '</h3><div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Core benchmarks')) + '" tabindex="0"><table class="ent-tbl bench-results ent-stack"><thead><tr>' + benchHeads.map(k => '<th>' + esc(tr('',k)) + '</th>').join('') + '</tr></thead><tbody>' + pairRows.map(r => {
     const measured = !v.legacy && r.status === 'ok';
-    return '<tr>' + [r.method || r.engine, bwRunStatus(r.status)[1], r.source, measured ? num(r.loss_pct,'%') : null, measured ? num(r.jitter_ms,' ms') : null, measured ? num(r.rtt_ms,' ms') : null, measured && typeof r.goodput_bytes_s === 'number' ? fmtSpeedRate(r.goodput_bytes_s) : null, measured ? r.rank : null, r.note].map(cell).join('') + '</tr>';
+    return '<tr>' + [r.method || r.engine, bwRunStatus(r.status)[1], r.source, measured ? num(r.loss_pct,'%') : null, measured ? num(r.jitter_ms,' ms') : null, measured ? num(r.rtt_ms,' ms') : null, measured && typeof r.goodput_bytes_s === 'number' ? fmtSpeedRate(r.goodput_bytes_s) : null, measured ? r.rank : null, r.note].map((x, i) => cell(x, i)).join('') + '</tr>';
   }).join('') + '</tbody></table></div>' : '';
   host.innerHTML =
     '<div class="pbw-stepper-wrap">' + bwStepperHTML() + '</div>' +
@@ -10230,7 +10256,7 @@ function bwRenderRun() {
     (cleanupLine ? '<span class="qs-hint pbw-cleanup">' + cleanupLine + '</span>' : '') +
     '</div>' +
     bwPhaseLine() +
-    (g.running || g.boardRunning ? '<div class="u-grid u-gap-8">' + skel(2) + '</div>' : '') +
+    (g.running || g.boardRunning ? sc9State('benchmark', 'pending') + '<div class="u-grid u-gap-8">' + skel(2) + '</div>' : '') +
     receipts + (v.ownership_error ? '<p role="alert">' + esc(v.ownership_error) + '</p>' : '') + (v.note ? '<p class="qs-hint">' + esc(v.note) + '</p>' : '') + pairTable +
     (g.boardNote ? '<p class="qs-hint">' + esc(g.boardNote) + '</p>' : '') +
     '<div class="mtb-acts">' +
@@ -10412,13 +10438,18 @@ async function ctbPoll() {
     const d = await api('/api/benchmark/method-board?iran=' + encodeURIComponent(ctbState.iran) + '&kharej=' + encodeURIComponent(ctbState.kharej));
     ctbState.view = ctbNormBoard(d);
     ctbState.err = null;
+    ctbState.pollFails = 0;
     ctbRenderRun();
     if (ctbState.view && ctbState.view.running) ctbState.timer = setTimeout(ctbPoll, 2000);
     else { ctbState.running = false; ctbRenderRun(); toastOk(tr('', 'Method board'), tr('', 'Live board finished')); }
   } catch (err) {
     ctbState.err = (err && err.message) || String(err);
+    // Bounded pending: 15 consecutive poll failures (~45s) stop the
+    // board in the error state instead of polling forever.
+    ctbState.pollFails = (ctbState.pollFails || 0) + 1;
     ctbRenderRun();
-    ctbState.timer = setTimeout(ctbPoll, 3000);
+    if (ctbState.pollFails < 15) ctbState.timer = setTimeout(ctbPoll, 3000);
+    else ctbState.running = false;
   }
 }
 function ctbRenderRunning(view) {
@@ -10485,7 +10516,7 @@ function ctbRenderRun() {
     '<span class="badge ' + (view.rows.length ? 'ok' : 'dim') + '"><span class="dot"></span>' + esc(tr('', '{n} method rows').replace('{n}', String(view.rows.length))) + '</span></div>' +
     errBox + feedErr + runBanner +
     (view.rows.length
-      ? '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Method history')) + '" tabindex="0"><table class="ent-tbl bench-results"><thead><tr>' +
+      ? '<div class="ent-tbl-wrap" role="region" aria-label="' + esc(tr('', 'Method history')) + '" tabindex="0"><table class="ent-tbl bench-results ent-stack"><thead><tr>' +
         '<th>' + esc(tr('', 'Method')) + '</th><th>' + esc(tr('', 'Layer')) + '</th><th>' + esc(tr('', 'Transport')) + '</th><th>' + esc(tr('', 'IP')) + '</th>' +
         '<th>' + esc(tr('', 'Reachability')) + '</th><th>' + esc(tr('', 'Latency')) + '</th><th>' + esc(tr('', 'Throughput')) + '</th>' +
         '<th>' + esc(tr('', 'PMTU')) + '</th><th>' + esc(tr('', 'Score')) + '</th><th>' + esc(tr('', 'Error')) + '</th>' +
@@ -12876,12 +12907,12 @@ function coresUnknownCount() {
 // one names what is missing
 function coresStateError() {
   return '<div class="ent-empty ent-error" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>' +
-    '<b>' + esc(tr('', 'Could not load engines')) + '</b>' +
+    '<b>' + esc(sc9('state.cores.error.title')) + '</b><span>' + esc(sc9('state.cores.error.description')) + '</span>' +
     (coresError ? '<span class="ent-err-text">' + esc(String(coresError).split('\n')[0].slice(0, 200)) + '</span>' : '') +
-    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="cores">' + esc(tr('state_retry', 'Retry')) + '</button></div>';
+    '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="cores">' + esc(sc9('state.shared.retry')) + '</button></div>';
 }
 function coresUnknownNote() {
-  return '<div class="ent-empty ent-error ent-empty-sm" role="alert"><b>' + esc(tr('', 'Could not load the installation status of some agents')) + '</b></div>';
+  return '<div class="ent-empty ent-error ent-empty-sm" role="alert"><b>' + esc(sc9('state.shared.partial.title')) + '</b><span>' + esc(sc9('state.shared.partial.description')) + '</span></div>';
 }
 // one agent's state for one engine: what its CURRENT report says. Desired
 // enablement is a wish and an offline agent's report is history — neither is
@@ -12904,7 +12935,7 @@ function coresRunState(d, agent) {
 }
 function coresSkeleton() {
   const one = '<div class="eng-card eng-skel"><div class="eng-skel-logo"></div><div class="eng-skel-main"><div class="eng-skel-line w60"></div><div class="eng-skel-line w40"></div><div class="eng-skel-bar"></div></div><div class="eng-skel-btn"></div></div>';
-  return '<div class="eng-grid">' + one.repeat(6) + '</div>';
+  return '<div class="eng-grid" role="status" aria-label="' + esc(sc9('state.cores.loading.title') + ' — ' + sc9('state.cores.loading.description')) + '">' + one.repeat(6) + '</div>';
 }
 function coresBadges(g) {
   const cats = CORES_CATS[g.engine];
@@ -12962,11 +12993,11 @@ function coresEngineCard(g) {
   const det0 = g.detail || {};
   const anyInstallable = Object.keys(det0).some(id => det0[id].can_enable !== false);
   const untestedTitle = tr('', 'Fresh installation is restricted');
-  if (!hasArt) act = '<button type="button" class="eng-act" disabled title="' + esc(tr('', 'No release available')) + '">' + esc(tr('', 'Unavailable')) + '</button>';
+  if (!hasArt) act = '<button type="button" class="eng-act" disabled title="' + esc(sc9('state.cores.disabled.title') + ' — ' + sc9('state.cores.disabled.description')) + '">' + esc(sc9('state.cores.disabled.title')) + '</button>';
   else if (stale > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Update')) + '</button>';
   else if (installed > 0) act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Manage')) + '</button>';
   else if (g.engine !== 'ctunnel' || (!anyInstallable && total > 0 && Object.keys(det0).length > 0)) act = '<button type="button" class="eng-act" disabled title="' + esc(untestedTitle) + '">' + esc(tr('', 'Install')) + '</button>';
-  else act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(tr('', 'Install')) + '</button>';
+  else act = '<button type="button" class="eng-act pri" data-cores-pick="' + esc(g.engine) + '">' + esc(sc9('state.cores.empty.action')) + '</button>';
   const ver = g.latest ? '<span class="eng-ver"><bdi dir="ltr">v' + esc(g.latest) + '</bdi></span>' : '';
   const outdatedNote = stale > 0 ? '<span class="eng-outdated">' + esc(tr('', '{n} outdated').replace('{n}', String(stale))) + '</span>' : '';
   const openBtn = '<button type="button" class="eng-act" data-cores-open="' + esc(g.engine) + '">' + esc(tr('', 'Details')) + '</button>';
@@ -13019,7 +13050,7 @@ function renderCores() {
   const body = grid
     || (coresLoading && !(coresCache && coresCache.length) ? coresSkeleton() : '')
     || (coresError && !coresCache ? coresStateError() : '')
-    || '<div class="eng-empty"><b>' + esc(tr('', all.length || q ? 'No engines match your search.' : 'No engines available')) + '</b></div>';
+    || (all.length || q ? stateEmpty({ title: sc9('state.shared.no_results.title'), msg: sc9('state.shared.no_results.description') }) : sc9State('cores', 'empty', 'cores', 'state.cores.empty.action'));
   // a refresh that failed over an older list keeps the list and says so
   list.innerHTML = (coresError && coresCache ? coresStateError() : '') +
     (unknown && grid ? coresUnknownNote() : '') + body;
@@ -13097,6 +13128,8 @@ async function coresPickInstall() {
   if (!ok) return;
   const go = ov.querySelector('[data-cores-pick-go]');
   go.disabled = true;
+  go.textContent = sc9('state.cores.pending.title');
+  go.title = sc9('state.cores.pending.description');
   const results = await Promise.allSettled(ids.map(id =>
     api('/api/ui/agents/' + encodeURIComponent(id) + '/engines/' + encodeURIComponent(coresPick.engine) + '/enable', {}, 'POST')));
   const bad = results.filter(r => r.status === 'rejected');
@@ -13353,7 +13386,7 @@ function renderCtunPage() {
   // the repo feed answers honestly when unreachable — the page says so
   const feedErr = coresAvailErr && !methods
     ? '<div class="ctun-feederr" role="alert"><b>' + esc(tr('', 'The repo feed is unreachable')) + '</b><span>' + esc(coresAvailErr) + '</span>' +
-      '<button type="button" class="eng-act" data-ctun-feed-retry>' + esc(tr('', 'Retry')) + '</button></div>'
+      '<button type="button" class="eng-act" data-ctun-feed-retry>' + esc(sc9('state.shared.retry')) + '</button></div>'
     : '';
   const hero =
     '<div class="ctun-hero"><span class="ctun-hero-ic" aria-hidden="true">' + CTUN_ICO_LINK + '</span>' +
@@ -13404,7 +13437,7 @@ function renderCtunPage() {
     sel('port', tr('', 'Port required'), triOpts()) +
     sel('userspace', tr('', 'Userspace'), triOpts()) +
     sel('mikrotik', tr('', 'MikroTik'), triOpts()) +
-    '<button type="button" class="eng-act" data-ctun-clear>' + esc(tr('', 'Clear filters')) + '</button>' +
+    '<button type="button" class="eng-act" data-ctun-clear>' + esc(sc9('state.shared.clear_filters')) + '</button>' +
     '</div>';
   body.innerHTML = hero + ctunNoticeLine(repo) + ctunStatsCards(g, repo, methods) + chips + toolbar +
     '<div id="ctunTableWrap"></div>';
@@ -13428,7 +13461,7 @@ function renderCtunTable() {
   let rowHtml = '';
   if (!filtered.length) {
     rowHtml = '<tr><td colspan="11"><div class="ent-empty ent-empty-sm" role="status"><b>' + esc(tr('', 'No methods match your search.')) + '</b>' +
-      '<button type="button" class="eng-act" data-ctun-clear>' + esc(tr('', 'Clear filters')) + '</button></div></td></tr>';
+      '<button type="button" class="eng-act" data-ctun-clear>' + esc(sc9('state.shared.clear_filters')) + '</button></div></td></tr>';
   } else {
     rowHtml = filtered.slice((ctunPageNo - 1) * ctunPerPage, ctunPageNo * ctunPerPage).map(x => {
       const m = x.m;
@@ -13710,7 +13743,7 @@ function renderArtStore() {
   if (artLoading) { list.innerHTML = artSkeleton(); return; }
   if (artError) {
     list.innerHTML = '<div class="eng-error"><b>' + esc(tr('', 'Artifact store error')) + '</b><details><summary>' + esc(tr('', 'Details')) + '</summary><pre>' + esc(artError) + '</pre></details>' +
-      '<button type="button" class="eng-act" data-art-retry>' + esc(tr('', 'Retry')) + '</button></div>';
+      '<button type="button" class="eng-act" data-art-retry>' + esc(sc9('state.shared.retry')) + '</button></div>';
     return;
   }
   const rows = artList || [];
@@ -14091,7 +14124,7 @@ function artModalRepoPane() {
   if (coresAvailErr && !rows.length) {
     feedErr.hidden = false;
     feedErr.innerHTML = '<b>' + esc(tr('', 'The repo feed is unreachable')) + '</b><span>' + esc(coresAvailErr) + '</span>' +
-      '<button type="button" class="eng-act" data-art-feed-retry>' + esc(tr('', 'Retry')) + '</button>';
+      '<button type="button" class="eng-act" data-art-feed-retry>' + esc(sc9('state.shared.retry')) + '</button>';
     sel.innerHTML = '<option value="">—</option>';
     sel.disabled = true;
     artModalVersion();
@@ -14368,12 +14401,12 @@ function renderChecker() {
       '<span class="ent-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 15.5h.01"/></svg></span>' +
       '<b>' + esc(tr('', 'Checker not live yet')) + '</b>' +
       '<span>' + esc(tr('', 'The backend has not published GET /api/overnight/checker yet — this view fills in as soon as the endpoint lands.')) + '</span>' +
-      '<button type="button" class="eng-act" data-chk-retry>' + esc(tr('', 'Retry')) + '</button></div>';
+      '<button type="button" class="eng-act" data-chk-retry>' + esc(sc9('state.shared.retry')) + '</button></div>';
     return;
   }
   if (chkErr) {
     body.innerHTML = '<div class="eng-error"><b>' + esc(tr('', 'Checker error')) + '</b><details><summary>' + esc(tr('', 'Details')) + '</summary><pre>' + esc(chkErr.msg) + '</pre></details>' +
-      '<button type="button" class="eng-act" data-chk-retry>' + esc(tr('', 'Retry')) + '</button></div>';
+      '<button type="button" class="eng-act" data-chk-retry>' + esc(sc9('state.shared.retry')) + '</button></div>';
     return;
   }
   if (!chkData) return;
