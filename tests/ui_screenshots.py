@@ -6,7 +6,8 @@
 #   C extras  section-specific states (pack §2), 1440-dark-fa
 #             unless noted                                          = 12
 #   D sampled populated x {1024,768} x dark x fa (release only)    = 12
-# Total defined matrix = 108. Default run = A+B+C (96); D behind
+#   E drawer  agents agent-detail drawer (DD1) 1440-dark-fa        =  1
+# Total defined matrix = 109. Default run = A+B+C+E (97); D behind
 # --include-d. Blocked shots (pack §5) are never silently skipped:
 # the JSON report lists each with blocker + owner, status "blocked".
 #
@@ -24,10 +25,10 @@
 # report saved beside them as screenshots-report.json.
 #
 # Usage:
-#   python ui_screenshots.py              # A+B+C run (96 defined)
-#   python ui_screenshots.py --include-d  # + D sampled (108)
+#   python ui_screenshots.py              # A+B+C+E run (97 defined)
+#   python ui_screenshots.py --include-d  # + D sampled (109)
 #   python ui_screenshots.py --matrix B   # one tier only
-#   python ui_screenshots.py --dry-run    # print 108 matrix, no panel
+#   python ui_screenshots.py --dry-run    # print 109 matrix, no panel
 #   python ui_screenshots.py --self-test  # matrix logic assertions
 #
 # Per-shot automated checks (pack §4 machine-checkable subset):
@@ -79,8 +80,6 @@ EXTRAS = [
 BLOCKED = {
     ("dashboard", "chart-empty"): ("G4", "Frontend #1"),
     ("dashboard", "chart-error"): ("G4", "Frontend #1"),
-    ("dashboard", "error"): ("G3", "Frontend #1"),
-    ("agents", "wizard"): ("A1", "Frontend #1"),
     ("agents", "delete-confirm"): ("A1", "Frontend #1"),
     ("topologies", "graph-selected"): ("T1", "Frontend #1"),
     ("topologies", "error"): ("T4", "Frontend #1"),
@@ -102,7 +101,7 @@ def _shot(tier, section, state, width, theme, lang, fixture):
                         if blocked else None)}
 
 
-def matrix(tiers="ABCD"):
+def matrix(tiers="ABCDE"):
     """Defined shots for the given tiers (A=48, B=36, C=12, D=12)."""
     out = []
     if "A" in tiers:
@@ -130,6 +129,12 @@ def matrix(tiers="ABCD"):
             for width in (1024, 768):
                 out.append(_shot("D", section, "populated", width,
                                  "dark", "fa", "seeded"))
+    if "E" in tiers:
+        # pack §1 tier E: the DD1 drawer shot, agents only. Filename is
+        # the pack §3 defined name, not the generic section-state form.
+        shot = _shot("E", "agents", "agent-detail-drawer", 1440,
+                     "dark", "fa", "seeded+action")
+        out.append(shot)
     return out
 
 
@@ -207,9 +212,21 @@ EXTRA_ACTIONS = {
     ("topologies", "wizard"): r"create|new|افزودن|ایجاد|جدید",
     ("tunnels", "row-spinner"): r"start|stop|شروع|توقف",
 }
+# Stable-selector actions (no text matching): agents wizard opens from
+# #mtbNewAgent; the drawer opens from the first agent row [data-agd].
+SELECTOR_ACTIONS = {
+    ("agents", "wizard"): "#mtbNewAgent",
+    ("agents", "agent-detail-drawer"): "[data-agd]",
+}
 
 
 def extra_action(page, shot):
+    selector = SELECTOR_ACTIONS.get((shot["section"], shot["state"]))
+    if selector:
+        page.click(selector, timeout=10000)
+        wait_for_state(page, shot)
+        page.wait_for_timeout(300)  # pack §3 settle
+        return
     pattern = EXTRA_ACTIONS.get((shot["section"], shot["state"]))
     if pattern is None:
         raise RuntimeError(
@@ -218,6 +235,27 @@ def extra_action(page, shot):
     btn = page.get_by_role("button", name=re.compile(pattern, re.I)).first
     btn.click(timeout=5000)
     page.wait_for_timeout(600)
+
+
+# Stable state selectors (Frontend #1 sections): a shot waits, bounded,
+# for the real state surface instead of a fixed sleep alone. A missing
+# selector is an honest failed shot, never a faked one.
+STATE_SELECTORS = {
+    ("dashboard", "loading"): '#dashGrid[aria-busy="true"]',
+    ("dashboard", "error"): "#dashError:not([hidden]) .ent-error",
+    ("dashboard", "empty"): "#dashError:not([hidden]) .ent-empty, .ent-empty",
+    ("agents", "loading"): "#tab-magt .ent-skel",
+    ("agents", "error"): "#tab-magt .ent-error",
+    ("agents", "empty"): "#tab-magt .ent-empty",
+    ("agents", "agent-detail-drawer"): "#mtbAgtDrawer:not([hidden]) .ent-drawer",
+    ("agents", "wizard"): "#mtbAgentModal .mtb-modal",
+}
+
+
+def wait_for_state(page, shot, timeout=10000):
+    selector = STATE_SELECTORS.get((shot["section"], shot["state"]))
+    if selector:
+        page.wait_for_selector(selector, timeout=timeout)
 
 
 def open_section(page, section):
@@ -259,9 +297,11 @@ def take_shot(browser, state, shot, errors, intercept=None):
         else:
             p.wait_for_selector("#app:not(.hidden)", timeout=15000)
             open_section(p, shot["section"])
-            p.wait_for_load_state("networkidle", timeout=15000)
-            if shot["tier"] == "C":
+            if shot["tier"] in "CE":
                 extra_action(p, shot)
+            elif shot["state"] in ("empty", "error"):
+                wait_for_state(p, shot)
+            p.wait_for_load_state("networkidle", timeout=15000)
             p.wait_for_timeout(300)  # pack §3 settle
         checks = shot_checks(p, shot["lang"])
         p.screenshot(path=os.path.join(SHOTS_DIR, shot["file"]))
@@ -303,7 +343,7 @@ def run(tiers):
         fixture = seed(page)
         ctx.close()
         for s in [x for x in todo if x["fixture"] == "seeded"
-                  or x["tier"] == "C"]:
+                  or x["tier"] in "CE"]:
             results.append(take_shot(browser, state, s, errors))
         for s in [x for x in todo if x["state"] == "error"]:
             results.append(take_shot(browser, state, s, errors,
@@ -337,12 +377,12 @@ def run(tiers):
 
 
 def self_test():
-    shots = matrix("ABCD")
-    counts = {t: sum(1 for s in shots if s["tier"] == t) for t in "ABCD"}
-    assert counts == {"A": 48, "B": 36, "C": 12, "D": 12}, counts
-    assert len(shots) == 108
+    shots = matrix("ABCDE")
+    counts = {t: sum(1 for s in shots if s["tier"] == t) for t in "ABCDE"}
+    assert counts == {"A": 48, "B": 36, "C": 12, "D": 12, "E": 1}, counts
+    assert len(shots) == 109
     names = [s["file"] for s in shots]
-    assert len(set(names)) == 108, "duplicate filenames"
+    assert len(set(names)) == 109, "duplicate filenames"
     pat = re.compile(r"^[a-z]+-[a-z-]+-(1440|1024|768|375)-"
                      r"(dark|light)-(fa|en)\.png$")
     assert all(pat.match(n) for n in names)
@@ -352,48 +392,55 @@ def self_test():
         abc = [s for s in shots if s["section"] == section
                and s["tier"] in "ABC"]
         assert len(abc) == 16, (section, len(abc))
+    # pack §1: agents sign-off also needs the drawer shot (17 with E)
+    agents = [s for s in shots if s["section"] == "agents"
+              and s["tier"] in "ABCE"]
+    assert len(agents) == 17, len(agents)
+    assert any(s["file"] ==
+               "agents-agent-detail-drawer-1440-dark-fa.png"
+               for s in shots), "drawer shot defined"
     blocked = [s for s in shots if s["blocked"]]
     assert blocked and all(s["blocked"]["owner"] for s in blocked)
     b_states = {(s["section"], s["state"]) for s in shots
                 if s["tier"] == "B"}
     assert len(b_states) == 18  # 6 sections x empty/error/loading
-    print(f"self-test ok: counts={counts} total=108 unique=108 "
+    print(f"self-test ok: counts={counts} total=109 unique=109 "
           f"blocked={len(blocked)}")
     return 0
 
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Phase 1 screenshots: A48+B36+C12 (+D12 sampled)")
+        description="Phase 1 screenshots: A48+B36+C12+E1 (+D12 sampled)")
     ap.add_argument("--dry-run", action="store_true",
-                    help="print full 108-shot matrix and exit (no panel)")
+                    help="print full 109-shot matrix and exit (no panel)")
     ap.add_argument("--self-test", action="store_true",
                     help="matrix logic assertions and exit (no panel)")
     ap.add_argument("--matrix", default=None,
-                    help="tiers to run, e.g. A, B, ABC (default ABC)")
+                    help="tiers to run, e.g. A, B, ABCE (default ABCE)")
     ap.add_argument("--include-d", action="store_true",
                     help="also run D sampled tier (release only)")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
     if args.dry_run:
-        shots = matrix("ABCD")
+        shots = matrix("ABCDE")
         for s in shots:
             tag = (f" BLOCKED {s['blocked']['blocker']} "
                    f"owner={s['blocked']['owner']}") if s["blocked"] else ""
             print(f"{s['tier']} {s['file']} fixture={s['fixture']}{tag}")
         counts = {t: sum(1 for s in shots if s["tier"] == t)
-                  for t in "ABCD"}
+                  for t in "ABCDE"}
         print(f"total: {len(shots)} shots {counts}, "
               f"blocked reported: "
               f"{sum(1 for s in shots if s['blocked'])}")
-        assert len(shots) == 108
-        assert len({s['file'] for s in shots}) == 108
+        assert len(shots) == 109
+        assert len({s['file'] for s in shots}) == 109
         return 0
-    tiers = (args.matrix or "ABC").upper()
+    tiers = (args.matrix or "ABCE").upper()
     if args.include_d and "D" not in tiers:
         tiers += "D"
-    assert set(tiers) <= set("ABCD") and tiers, tiers
+    assert set(tiers) <= set("ABCDE") and tiers, tiers
     return run(tiers)
 
 

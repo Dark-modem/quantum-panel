@@ -140,7 +140,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	// every poller shares one computation instead of N concurrent range
 	// scans (the phase-12 soak's worst hotspot after write batching).
 	uiOverviewMu.Lock()
-	if uiOverviewTraffic == nil || now-uiOverviewAt >= int64(uiOverviewCacheTTL.Seconds()) {
+	if uiOverviewTraffic == nil || overviewTrafficCacheExpired(now, uiOverviewAt) {
 		uiOverviewTraffic = h.uiTrafficTotals(tunnelIDs, now)
 		uiOverviewTraffic["per_datacenter"] = h.uiDatacenterBlock(now)
 		uiOverviewAt = now
@@ -169,7 +169,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]any{
 		"generated_at": now,
-		"cached":       cacheAge > 5,
+		"cached":       overviewCachedFlag(cacheAge),
 		"counts": map[string]any{
 			"datacenters": dcCounts,
 			"servers":     svCounts,
@@ -177,14 +177,9 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 			"topologies":  tpCounts,
 			"tunnels":     tuCounts,
 		},
-		"resources": res,
-		"host":      hostStats(),
-		"traffic": map[string]any{
-			"today":          cachedBlock["today"],
-			"7d":             cachedBlock["7d"],
-			"30d":            cachedBlock["30d"],
-			"per_datacenter": cachedBlock["per_datacenter"],
-		},
+		"resources":             res,
+		"host":                  hostStats(),
+		"traffic":               overviewTrafficBlock(cachedBlock),
 		"alerts":                overviewAlertsBlock(alertsOpen),
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
@@ -193,7 +188,8 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	resp["errors"] = sectionErrors
 	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
 	resp["connections"] = overviewConnections(now)
-	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
+	resp["age_ms"] = overviewAgeMs(cacheAge)
+	resp["generated_at_rfc3339"] = overviewGeneratedAtRFC3339(now)
 	writeJSON(w, resp)
 }
 
@@ -255,7 +251,18 @@ func overviewDataState(totalEntities, sectionErrorCount int) string {
 // today starts at the UTC day boundary, 7d/30d are rolling spans
 // ending now. All windows end at now.
 func overviewTrafficWindows(now int64) (todayFrom, weekFrom, monthFrom int64) {
+
 	return now - now%86400, now - 7*86400, now - 30*86400
+}
+
+// overviewTrafficBlock assembles the computable traffic windows.
+func overviewTrafficBlock(cached map[string]any) map[string]any {
+	return map[string]any{
+		"today":          cached["today"],
+		"7d":             cached["7d"],
+		"30d":            cached["30d"],
+		"per_datacenter": cached["per_datacenter"],
+	}
 }
 
 // overviewAlertsBlock is the alerts summary: open count only.
@@ -355,6 +362,25 @@ func overviewSources(now int64, failed map[string]bool, trafficComputedAt int64)
 	}
 }
 
+// overviewTrafficCacheExpired is the traffic cache contract: the
+// whole block refreshes at the UI poll cadence (uiOverviewCacheTTL,
+// 10s); at exactly the TTL the block is expired and recomputed.
+func overviewTrafficCacheExpired(now, computedAt int64) bool {
+	return now-computedAt >= int64(uiOverviewCacheTTL.Seconds())
+}
+
+// overviewCachedFlag is the wire "cached" contract: true only when
+// the traffic block is more than 5s old, so a just-computed or
+// near-fresh block never claims to be stale cache.
+func overviewCachedFlag(cacheAgeSeconds int64) bool {
+	return cacheAgeSeconds > 5
+}
+
+// overviewGeneratedAtRFC3339 renders the unix generated_at stamp.
+func overviewGeneratedAtRFC3339(now int64) string {
+	return time.Unix(now, 0).UTC().Format(time.RFC3339)
+}
+
 // overviewConnections is the dashboard spec Q2 contract. Definition
 // (manager-approved): established TCP (ESTABLISHED) on tunnel service
 // ports at sampling time, split Iran/foreign — never all connections
@@ -380,4 +406,15 @@ func overviewConnections(now int64) map[string]any {
 		"iran":       side(),
 		"foreign":    side(),
 	}
+}
+
+// overviewAgeMs is the contract section 3.4 age_ms for overview: the
+// age of the oldest cached block in the payload (traffic, cached at
+// the UI poll cadence). Everything else is read live in the handler,
+// so this is the honest payload age, clamped at zero.
+func overviewAgeMs(cacheAgeSeconds int64) int64 {
+	if cacheAgeSeconds < 0 {
+		return 0
+	}
+	return cacheAgeSeconds * 1000
 }
