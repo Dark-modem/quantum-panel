@@ -67,6 +67,24 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     forward-down (upstream never reached). Legacy down=True keeps its
     immediate-close semantics for L5.
 
+11. Bandwidth limit / queue congestion (TW-NETWORK-139): the old profile
+    had no bandwidth or queue field, each connection slept its delay in
+    its own thread, and payload size did not affect RTT (64 B and 50 kB
+    both ~1 ms), so serialization delay, queueing delay growth under
+    concurrency, and tail drop were all inexpressible; worse, at
+    concurrency 100 the harness's own listen(50) backlog produced 20
+    client timeouts counted as measured loss with no queue accounting.
+    Profiles now carry bandwidth_kbps (per direction, None = unlimited)
+    and queue_capacity_probes (default 32 when bandwidth is set): each
+    direction is a shared FIFO bottleneck where a probe reserves a
+    serialization slot of (payload+8)*8/bandwidth, waits behind earlier
+    probes, and is tail-dropped (counted separately as a queue drop,
+    not injected loss) when the queue is full. The report records queue
+    depth/wait/drops per direction, serialization time, and achieved
+    goodput, and the client timeout includes worst-case queueing.
+    Listen backlog is raised so harness accept capacity is not mistaken
+    for simulated congestion.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -95,6 +113,13 @@ class Profile:
     jitter_reverse_ms: float = None
     down_forward: bool = False      # silent one-way blackhole, forward
     down_reverse: bool = False      # silent one-way blackhole, reverse
+    bandwidth_kbps: float = None    # per-direction bottleneck; None=unlimited
+    queue_capacity_probes: int = 32  # FIFO queue per direction (tail drop)
+
+    def serialization_ms(self, payload_len):
+        if not self.bandwidth_kbps:
+            return 0.0
+        return (payload_len + 8) * 8.0 / self.bandwidth_kbps  # ms
 
     def leg(self, name):
         """(loss_prob, delay_ms, jitter_ms) for 'fwd' or 'rev'."""
@@ -177,11 +202,67 @@ def _clock_block():
     }
 
 
+class _Bottleneck:
+    """Shared FIFO serialization queue for one direction (TW-NETWORK-139).
+
+    A probe reserves the next slot under the lock (virtual finish time),
+    then sleeps outside the lock until its slot finishes, so concurrent
+    probes queue behind each other instead of each getting full rate.
+    Admission beyond capacity is a tail drop, counted here, never as
+    injected random loss.
+    """
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.lock = threading.Lock()
+        self.next_finish = 0.0
+        self.in_system = 0
+        self.max_depth = 0
+        self.drops = 0
+        self.waits_ms = []
+
+    def transmit(self, serialization_ms):
+        """Return True if admitted (after queueing), False if tail-dropped."""
+        if serialization_ms <= 0:
+            return True
+        ser_s = serialization_ms / 1000.0
+        with self.lock:
+            if self.in_system >= self.capacity:
+                self.drops += 1
+                return False
+            now = time.monotonic()
+            start = max(now, self.next_finish)
+            finish = start + ser_s
+            self.next_finish = finish
+            self.in_system += 1
+            self.max_depth = max(self.max_depth, self.in_system)
+            self.waits_ms.append((start - now) * 1000.0)
+        try:
+            time.sleep(max(0.0, finish - time.monotonic()))
+        finally:
+            with self.lock:
+                self.in_system -= 1
+        return True
+
+    def stats(self):
+        with self.lock:
+            waits = list(self.waits_ms)
+            return {"capacity_probes": self.capacity,
+                    "max_depth": self.max_depth,
+                    "tail_drops": self.drops,
+                    "admitted": len(waits),
+                    "queue_wait_ms_avg": (round(statistics.mean(waits), 2)
+                                          if waits else None),
+                    "queue_wait_ms_max": (round(max(waits), 2)
+                                          if waits else None)}
+
+
 class Harness:
     def __init__(self, seed=131):
         self.seed = seed
         self.stop = threading.Event()
         self.profile = Profile("baseline")
+        self._bottlenecks = {"fwd": _Bottleneck(32), "rev": _Bottleneck(32)}
+        self._effective_timeout_s = self.profile.timeout_s
         self.applied = []          # (leg, applied_delay_ms, clamped)
         self.injected_duplicates = 0
         self.held_for_reorder = 0
@@ -193,7 +274,10 @@ class Harness:
     def _serve(self, handler):
         s = socket.socket()
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind((HOST, 0)); s.listen(50); s.settimeout(0.2)
+        # Backlog well above test concurrency: accept-queue overflow in
+        # the harness itself must not masquerade as simulated loss
+        # (concurrency 100 vs listen(50) gave 20 false timeouts, TW-139).
+        s.bind((HOST, 0)); s.listen(256); s.settimeout(0.2)
         port = s.getsockname()[1]
         def loop():
             while not self.stop.is_set():
@@ -217,10 +301,20 @@ class Harness:
             pass
         c.close()
 
-    def _leg(self, rng, profile, leg="fwd"):
-        """Return (dropped, applied_delay_ms) for one leg."""
+    def _leg(self, rng, profile, leg="fwd", payload_len=64):
+        """Return (dropped, applied_delay_ms) for one leg.
+
+        Order: bottleneck queue admission/serialization first (tail drop
+        counted in the queue stats, not as injected loss), then random
+        loss, then propagation delay/jitter.
+        """
         loss, delay, jitter = profile.leg(leg)
-        if profile.down or rng.random() < loss:
+        if profile.down:
+            return True, 0.0
+        if not self._bottlenecks[leg].transmit(
+                profile.serialization_ms(payload_len)):
+            return True, 0.0  # queue tail drop; see queue stats
+        if rng.random() < loss:
             return True, 0.0
         raw = delay + (rng.gauss(0, jitter) if jitter else 0.0)
         applied = max(0.0, raw)
@@ -242,10 +336,10 @@ class Harness:
             if profile.down_forward:
                 # Silent blackhole: hold, never forward, never reply.
                 # Client can only detect this by timeout.
-                time.sleep(profile.timeout_s + 0.5)
+                time.sleep(self._effective_timeout_s + 0.5)
                 c.close(); return
             rng_f = random.Random(f"{self.seed}:{profile.name}:{probe_id}:fwd")
-            dropped, _ = self._leg(rng_f, profile, "fwd")
+            dropped, _ = self._leg(rng_f, profile, "fwd", payload_len=n)
             if dropped:
                 c.close(); return
             u = socket.create_connection((HOST, self.echo_port),
@@ -258,10 +352,10 @@ class Harness:
             if profile.down_reverse:
                 # Upstream already executed; reply blackholed silently.
                 # A client retry would duplicate the request upstream.
-                time.sleep(profile.timeout_s + 0.5)
+                time.sleep(self._effective_timeout_s + 0.5)
                 c.close(); return
             rng_r = random.Random(f"{self.seed}:{profile.name}:{probe_id}:rev")
-            dropped, _ = self._leg(rng_r, profile, "rev")
+            dropped, _ = self._leg(rng_r, profile, "rev", payload_len=n)
             if dropped:
                 c.close(); return
             if profile.reorder_probability and random.Random(
@@ -283,6 +377,17 @@ class Harness:
 
     def measure(self, profile, n=50, payload_len=64, concurrency=1):
         self.profile = profile
+        # Fresh bottleneck queues per profile; worst-case queueing is
+        # capacity slots of serialization in each direction, and the
+        # client timeout must cover it or queueing reads as loss.
+        self._bottlenecks = {
+            leg: _Bottleneck(profile.queue_capacity_probes)
+            for leg in ("fwd", "rev")}
+        ser_ms = profile.serialization_ms(payload_len)
+        self._effective_timeout_s = profile.timeout_s + (
+            2 * (profile.queue_capacity_probes + 1) * ser_ms / 1000.0
+            if ser_ms else 0.0)
+        effective_timeout_s = self._effective_timeout_s
         with self._lock:
             self.applied = []
             dup0, held0 = self.injected_duplicates, self.held_for_reorder
@@ -299,8 +404,8 @@ class Harness:
             outcome, duplicates = None, 0
             try:
                 c = socket.create_connection((HOST, self.proxy_port),
-                                             timeout=profile.timeout_s)
-                c.settimeout(profile.timeout_s)
+                                             timeout=effective_timeout_s)
+                c.settimeout(effective_timeout_s)
                 c.sendall(struct.pack(">II", i, len(payload)) + payload)
                 reply = _recv_framed(c)
                 mono_ms = (time.monotonic_ns() - t0_mono_ns) / 1e6
@@ -418,6 +523,30 @@ class Harness:
                 "duplicate_probability": profile.duplicate_probability,
                 "reorder_probability": profile.reorder_probability,
                 "reorder_extra_delay_ms": profile.reorder_extra_delay_ms,
+                "bandwidth_kbps_per_direction": profile.bandwidth_kbps,
+                "queue_capacity_probes_per_direction":
+                    profile.queue_capacity_probes,
+                "payload_len_bytes": payload_len,
+                "serialization_ms_per_leg": round(ser_ms, 3),
+            },
+            "queue": {
+                "model": ("shared FIFO bottleneck per direction, "
+                          "tail drop at capacity; queue drops are "
+                          "counted here, not as injected random loss"
+                          if ser_ms else
+                          "unlimited bandwidth: no queue modelled"),
+                "forward": self._bottlenecks["fwd"].stats(),
+                "reverse": self._bottlenecks["rev"].stats(),
+                "tail_drops_total": (
+                    self._bottlenecks["fwd"].drops
+                    + self._bottlenecks["rev"].drops),
+                "measured_loss_excluding_queue_drops_pct": round(
+                    100 * max(0, (n - rx) - (
+                        self._bottlenecks["fwd"].drops
+                        + self._bottlenecks["rev"].drops)) / n, 1),
+                "goodput_kbps": (round(
+                    rx * payload_len * 8 / mono_d / 1000.0, 2)
+                    if mono_d > 0 else None),
             },
             "duplication": {
                 "check_enabled": dup_check,
@@ -442,7 +571,7 @@ class Harness:
                          if concurrency <= 1 else
                          "metrics over successful arrivals only"),
             },
-            "client_timeout_s": round(profile.timeout_s, 3),
+            "client_timeout_s": round(effective_timeout_s, 3),
             "tx": n, "rx": rx,
             "measured_loss_pct": round(100 * (n - rx) / n, 1),
             "errors": errors,
@@ -534,6 +663,14 @@ def main():
         Profile("oneway-fwd-down", down_forward=True), n=5, concurrency=5)
     res["one_way_down_reverse_silent"] = h.measure(
         Profile("oneway-rev-down", down_reverse=True), n=5, concurrency=5)
+    res["bandwidth_256kbps_payload8000_seq"] = h.measure(
+        Profile("bw-256k", bandwidth_kbps=256), n=5, payload_len=8000)
+    res["queue_congestion_256kbps_cap4_conc10"] = h.measure(
+        Profile("queue-256k-cap4", bandwidth_kbps=256,
+                queue_capacity_probes=4),
+        n=10, payload_len=8000, concurrency=10)
+    res["regression_concurrency100_baseline"] = h.measure(
+        Profile("conc100-baseline"), n=100, concurrency=100)
     h.close()
     print(json.dumps(res, indent=2))
     return res
