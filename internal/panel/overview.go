@@ -177,14 +177,9 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 			"topologies":  tpCounts,
 			"tunnels":     tuCounts,
 		},
-		"resources": res,
-		"host":      hostStats(),
-		"traffic": map[string]any{
-			"today":          cachedBlock["today"],
-			"7d":             cachedBlock["7d"],
-			"30d":            cachedBlock["30d"],
-			"per_datacenter": cachedBlock["per_datacenter"],
-		},
+		"resources":             res,
+		"host":                  hostStats(),
+		"traffic":               overviewTrafficBlock(cachedBlock),
 		"alerts":                overviewAlertsBlock(alertsOpen),
 		"pending_confirmations": len(profilePendingBy),
 		"certificate":           cert,
@@ -256,7 +251,18 @@ func overviewDataState(totalEntities, sectionErrorCount int) string {
 // today starts at the UTC day boundary, 7d/30d are rolling spans
 // ending now. All windows end at now.
 func overviewTrafficWindows(now int64) (todayFrom, weekFrom, monthFrom int64) {
+
 	return now - now%86400, now - 7*86400, now - 30*86400
+}
+
+// overviewTrafficBlock assembles the computable traffic windows.
+func overviewTrafficBlock(cached map[string]any) map[string]any {
+	return map[string]any{
+		"today":          cached["today"],
+		"7d":             cached["7d"],
+		"30d":            cached["30d"],
+		"per_datacenter": cached["per_datacenter"],
+	}
 }
 
 // overviewAlertsBlock is the alerts summary: open count only.
