@@ -40,12 +40,16 @@ import json
 import os
 import re
 import sys
+import threading
 import time
+from urllib.parse import urlparse
 
 BASE = os.environ.get("PANEL_BASE", "http://127.0.0.1:8000/ui")
 USER = os.environ.get("PANEL_USER", "admin")
 PASS = os.environ.get("PANEL_PASS", "ui-secret-123")
 SHOTS_DIR = os.environ.get("SHOTS_DIR", "/shots")
+API_PATH = urlparse(BASE).path.rstrip("/") + "/api"
+BOOTSTRAP = ("/auth", "/health", "/session", "/me", "/status")
 
 SECTIONS = {
     "dashboard": "dashboard",
@@ -146,7 +150,7 @@ def seed(page):
         headers = {"X-CSRF-Token": tok} if tok else {}
         return page.evaluate(
             """async ([method, path, body, hdr]) => {
-                const r = await fetch('/ui/api/mesh/' + path, {
+                const r = await fetch((document.body.dataset.base || location.pathname.replace(/\\/$/,'')) + '/api' + '/mesh/' + path, {
                     method, headers: {...hdr, 'Content-Type': 'application/json'},
                     body: body === null ? undefined : JSON.stringify(body)});
                 return {status: r.status, body: await r.json().catch(() => ({}))};
@@ -210,7 +214,6 @@ def shot_checks(page, lang):
 # with reason + owner UI/UX), never a faked or skipped shot.
 EXTRA_ACTIONS = {
     ("topologies", "wizard"): r"create|new|افزودن|ایجاد|جدید",
-    ("tunnels", "row-spinner"): r"start|stop|شروع|توقف",
 }
 # Stable-selector actions (no text matching): agents wizard opens from
 # #mtbNewAgent; the drawer opens from the first agent row [data-agd].
@@ -221,6 +224,25 @@ SELECTOR_ACTIONS = {
 
 
 def extra_action(page, shot):
+    if (shot["section"], shot["state"]) == ("tunnels", "row-spinner"):
+        # #271 s9.1 F9: same-weight edit, hold the weight POST, wait
+        # for the real row pending surface. Current dev code has no
+        # [data-tu-pending]/row aria-busy (Frontend #1), so this is
+        # an honest failed shot until that lands; never faked.
+        btn = page.locator("button[data-tuweight]").first
+        btn.click(timeout=10000)
+        page.wait_for_selector("#mtbTuWSave", timeout=10000)
+        def hold(route):
+            if route.request.method == "POST":
+                time.sleep(6)
+            route.continue_()
+        page.route("**/tunnels/*/weight", hold)
+        page.click("#mtbTuWSave", timeout=10000)
+        page.wait_for_selector(
+            'tr[data-tu-row][aria-busy="true"] [data-tu-pending] '
+            '.ent-spinner', timeout=5000)
+        page.wait_for_timeout(300)
+        return
     selector = SELECTOR_ACTIONS.get((shot["section"], shot["state"]))
     if selector:
         page.click(selector, timeout=10000)
@@ -241,11 +263,18 @@ def extra_action(page, shot):
 # for the real state surface instead of a fixed sleep alone. A missing
 # selector is an honest failed shot, never a faked one.
 STATE_SELECTORS = {
-    ("dashboard", "loading"): '#dashGrid[aria-busy="true"]',
+    ("dashboard", "loading"): '#dashGrid.dash-loading[aria-busy="true"]',
     ("dashboard", "error"): "#dashError:not([hidden]) .ent-error",
     ("dashboard", "empty"): "#dashError:not([hidden]) .ent-empty, .ent-empty",
     ("agents", "loading"): "#tab-magt .ent-skel",
-    ("agents", "error"): "#tab-magt .ent-error",
+    ("agents", "error"): '#tab-magt .ent-error[role="alert"] [data-mtb-retry]',
+    ("topologies", "loading"): "#tab-tunnel .topo-list-skel .ent-skel",
+    ("tunnels", "loading"): "#tab-mtun .ent-skel",
+    ("tunnels", "error"): '#tab-mtun .ent-error[role="alert"] [data-mtb-retry]',
+    ("cores", "loading"): "#engList .eng-skel",
+    ("cores", "error"): '#engList .ent-error[role="alert"] [data-state-action="cores"]',
+    ("benchmark", "loading"): "#benchWizard .ent-skel",
+    ("benchmark", "error"): '#benchWizard .ent-error[role="alert"] [data-state-action="benchwiz"]',
     ("agents", "empty"): "#tab-magt .ent-empty",
     ("agents", "agent-detail-drawer"): "#mtbAgtDrawer:not([hidden]) .ent-drawer",
     ("agents", "wizard"): "#mtbAgentModal .mtb-modal",
@@ -254,14 +283,54 @@ STATE_SELECTORS = {
 
 def wait_for_state(page, shot, timeout=10000):
     selector = STATE_SELECTORS.get((shot["section"], shot["state"]))
+    if not selector and shot["state"] == "error":
+        selector = f"#tab-{SECTIONS[shot['section']]} .ent-error"
     if selector:
         page.wait_for_selector(selector, timeout=timeout)
 
 
-def open_section(page, section):
+def open_section(page, section, width=1440):
     tab = SECTIONS[section]
-    if tab != "dashboard":
+    if tab == "dashboard":
+        return
+    if width <= 480:
+        try:
+            page.click("#menuBtn", timeout=5000)
+        except Exception:
+            page.evaluate("document.getElementById('menuBtn').click()")
+        page.wait_for_selector("#drawer.open", timeout=10000)
+        page.click(f'#drawerNav button[data-tab="{tab}"]', timeout=10000)
+        try:
+            page.wait_for_selector("#drawer:not(.open)", timeout=5000)
+        except Exception:
+            pass
+    else:
         page.click(f'button[data-tab="{tab}"]', timeout=10000)
+
+
+# #271 section 9: intercept ONLY the exact endpoint of the row.
+# Every other API (bootstrap/auth/session/health, managed/detail
+# endpoints) continues normally; cutting/delaying all API was the
+# failure cause of the 73/109 run.
+EXACT_ENDPOINTS = {
+    ("dashboard", "loading"): "/api/dashboard",
+    ("dashboard", "error"): "/api/dashboard",
+    ("agents", "error"): "/api/ui/agents",
+    ("agents", "loading"): "/api/ui/agents",
+    ("topologies", "loading"): "/api/topologies",
+    ("tunnels", "error"): "/api/mesh/topologies",
+    ("tunnels", "loading"): "/api/mesh/topologies",
+    ("cores", "error"): "/api/ui/engines",
+    ("cores", "loading"): "/api/ui/engines",
+    ("benchmark", "error"): "/api/benchmark/pair",
+    ("benchmark", "loading"): "/api/benchmark/pair",
+}
+
+
+def _is_exact(url, endpoint):
+    # {base} is runtime dataset.base; match the exact endpoint suffix
+    # only, never a hardcoded /ui prefix (#271 s10).
+    return urlparse(url).path.endswith(endpoint)
 
 
 def take_shot(browser, state, shot, errors, intercept=None):
@@ -278,39 +347,87 @@ def take_shot(browser, state, shot, errors, intercept=None):
     p.on("pageerror",
          lambda e, n=shot["file"]: errors.append(f"{n}: {e}"))
     try:
+        endpoint = EXACT_ENDPOINTS.get((shot["section"], shot["state"]))
+        if intercept in ("error", "loading") and endpoint is None:
+            raise RuntimeError(
+                f"no exact endpoint in #271 s9 for "
+                f"{shot['section']}/{shot['state']}; owner UI/UX")
         if intercept == "error":
-            # backend cut: every panel API call fails with HTTP 500
-            p.route("**/ui/api/**", lambda r: r.fulfill(
-                status=500, content_type="application/json",
-                body='{"error":"screenshot fixture: backend cut"}'))
+            def cut(route):
+                if (route.request.method == "GET"
+                        and _is_exact(route.request.url, endpoint)):
+                    route.fulfill(status=500,
+                        content_type="application/json",
+                        body='{"error":"screenshot fixture: backend cut"}')
+                else:
+                    route.continue_()
+            p.route("**/api/**", cut)
         elif intercept == "loading":
-            # delayed responses so the real skeleton renders (pack §2)
+            # hold only the exact GET, bounded, so the real skeleton
+            # renders; everything else continues normally
+            release = threading.Event(); held={"n":0}
             def delay(route):
-                time.sleep(4)
+                if (route.request.method == "GET"
+                        and _is_exact(route.request.url, endpoint)):
+                    held["n"]+=1
+                    if held["n"]<=2:
+                        release.wait(timeout=20)
                 route.continue_()
-            p.route("**/ui/api/**", delay)
+            p.route("**/api/**", delay)
         p.goto(BASE + "/", wait_until="commit", timeout=30000)
+        recovery = None
         if intercept == "loading":
-            p.wait_for_timeout(1200)  # skeleton visible, API pending
-            open_section(p, shot["section"])
-            p.wait_for_timeout(800)
+            open_section(p, shot["section"], shot["width"])
+            wait_for_state(p, shot, timeout=15000)
+            p.wait_for_timeout(300)  # selector visible + settle, held
         else:
             p.wait_for_selector("#app:not(.hidden)", timeout=15000)
-            open_section(p, shot["section"])
+            open_section(p, shot["section"], shot["width"])
             if shot["tier"] in "CE":
                 extra_action(p, shot)
             elif shot["state"] in ("empty", "error"):
                 wait_for_state(p, shot)
-            p.wait_for_load_state("networkidle", timeout=15000)
+            if intercept != "error":
+                p.wait_for_load_state("networkidle", timeout=15000)
             p.wait_for_timeout(300)  # pack §3 settle
         checks = shot_checks(p, shot["lang"])
         p.screenshot(path=os.path.join(SHOTS_DIR, shot["file"]))
+        if intercept == "loading":
+            release.set()
+        if intercept == "error":
+            # remove the cut and click Retry to prove recovery;
+            # benchmark benchwiz handler is missing (Frontend #1),
+            # recorded honestly, never faked (#271 s9.1 F7/F8)
+            try:
+                p.unroute_all()
+                sel = STATE_SELECTORS[(shot["section"], "error")]
+                p.click(sel, timeout=5000)
+                p.wait_for_timeout(1500)
+                recovery = ("error-surface-cleared" if p.locator(
+                    sel).count() == 0 else "error-surface-still-present")
+            except Exception as exc:
+                recovery = f"retry-failed: {str(exc)[:160]}"
+        elif intercept == "loading":
+            try:
+                p.wait_for_load_state("networkidle", timeout=15000)
+                sel = STATE_SELECTORS[(shot["section"], "loading")]
+                recovery = ("skeleton-replaced" if p.locator(
+                    sel).count() == 0 else "skeleton-still-present")
+            except Exception as exc:
+                recovery = f"release-check-failed: {str(exc)[:160]}"
         ok = (checks["no_h_scroll"] and checks["dir_ok"]
               and checks["text_min_12px"])
-        return {**shot, "status": "taken", "checks": checks, "pass": ok}
+        return {**shot, "status": "taken", "checks": checks, "pass": ok,
+                "endpoint": endpoint if intercept else None,
+                "recovery": recovery}
     except Exception as exc:  # honest failure, keep going
+        if intercept == "loading":
+            try: release.set()
+            except Exception: pass
+        owner = ("Frontend #1" if shot["state"] == "row-spinner"
+                 else "UI/UX")
         return {**shot, "status": "failed", "pass": False,
-                "error": str(exc)[:300], "owner": "UI/UX"}
+                "error": str(exc)[:300], "owner": owner}
     finally:
         c.close()
 
@@ -320,12 +437,41 @@ def run(tiers):
 
     os.makedirs(SHOTS_DIR, exist_ok=True)
     shots = matrix(tiers)
+    only = os.environ.get("SCREENSHOT_SECTION")
+    if only:
+        shots = [x for x in shots if x["section"] == only]
+    grp = os.environ.get("SCREENSHOT_WIDTH_GROUP")
+    if grp == "mobile":
+        shots = [x for x in shots if x["width"] <= 480]
+    elif grp == "wide":
+        shots = [x for x in shots if x["width"] > 480]
+    sg = os.environ.get("SCREENSHOT_STATE_GROUP")
+    if sg == "populated-empty":
+        shots = [x for x in shots if x["state"] in ("populated", "empty")]
+    elif sg == "loading":
+        shots = [x for x in shots if x["state"] == "loading"]
+    elif sg == "error-extra":
+        shots = [x for x in shots
+                 if x["state"] not in ("populated", "empty", "loading")]
     results, errors = [], []
+    def flush():
+        rep = {"matrix_defined": len(shots),
+               "taken": sum(1 for r in results if r["status"] == "taken"),
+               "passed": sum(1 for r in results if r.get("pass")),
+               "failed": [r["file"] for r in results
+                          if r["status"] == "failed"],
+               "blocked": [{"file": r["file"], **r["blocked"]}
+                           for r in results if r["status"] == "blocked"],
+               "page_errors": errors, "results": results}
+        with open(os.path.join(SHOTS_DIR, "screenshots-report.json"),
+                  "w") as fh:
+            json.dump(rep, fh, indent=2); fh.flush(); os.fsync(fh.fileno())
     # blocked first-class entries: reported with owner, not shot
     for s in shots:
         if s["blocked"]:
             results.append({**s, "status": "blocked", "pass": False})
     todo = [s for s in shots if not s["blocked"]]
+    flush()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
         ctx = browser.new_context(viewport={"width": 1440, "height": 900},
@@ -339,18 +485,20 @@ def run(tiers):
         state = ctx.storage_state()
         # B empty BEFORE seeding: real empty state on the fresh panel
         for s in [x for x in todo if x["state"] == "empty"]:
-            results.append(take_shot(browser, state, s, errors))
+            results.append(take_shot(browser, state, s, errors)); flush()
         fixture = seed(page)
+        assert fixture["datacenters"] == 3 and fixture["servers"] == 4 \
+            and fixture["tunnels"] > 0, f"seed assert: {fixture}"
         ctx.close()
         for s in [x for x in todo if x["fixture"] == "seeded"
                   or x["tier"] in "CE"]:
-            results.append(take_shot(browser, state, s, errors))
+            results.append(take_shot(browser, state, s, errors)); flush()
         for s in [x for x in todo if x["state"] == "error"]:
             results.append(take_shot(browser, state, s, errors,
-                                     intercept="error"))
+                                     intercept="error")); flush()
         for s in [x for x in todo if x["state"] == "loading"]:
             results.append(take_shot(browser, state, s, errors,
-                                     intercept="loading"))
+                                     intercept="loading")); flush()
         browser.close()
 
     order = {s["file"]: i for i, s in enumerate(shots)}
@@ -370,9 +518,13 @@ def run(tiers):
     }
     with open(os.path.join(SHOTS_DIR, "screenshots-report.json"), "w") as fh:
         json.dump(report, fh, indent=2)
-    print(json.dumps({k: report[k] for k in
-                      ("tiers", "matrix_defined", "taken", "passed",
-                       "failed", "blocked")}, indent=2))
+    summary = {k: report[k] for k in
+               ("tiers", "matrix_defined", "taken", "passed",
+                "failed", "blocked")}
+    summary["failed_reasons"] = {
+        r["file"]: r.get("error", "")[:200]
+        for r in results if r["status"] == "failed"}
+    print(json.dumps(summary, indent=2))
     return 0 if not report["failed"] else 1
 
 
@@ -400,7 +552,8 @@ def self_test():
                "agents-agent-detail-drawer-1440-dark-fa.png"
                for s in shots), "drawer shot defined"
     blocked = [s for s in shots if s["blocked"]]
-    assert blocked and all(s["blocked"]["owner"] for s in blocked)
+    assert len(blocked) == 11, len(blocked)  # dev 66eb291: dashboard error, agents wizard+drawer unblocked
+    assert all(s["blocked"]["owner"] for s in blocked)
     b_states = {(s["section"], s["state"]) for s in shots
                 if s["tier"] == "B"}
     assert len(b_states) == 18  # 6 sections x empty/error/loading
