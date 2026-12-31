@@ -134,6 +134,7 @@ var errCatalog = map[string]errInfo{
 	"E-IN-05":       {409, "record referenced by other records", "Delete or disable the dependent records first."},
 	"E-IN-06":       {400, "invalid input value", "Correct the highlighted field and retry."},
 	"E-IN-07":       {400, "invalid address value", "Use a usable public address (not loopback, unspecified or link-local)."},
+	"E-IN-09":       {412, "conditional write precondition cannot be honoured", "This API issues no ETag/Last-Modified yet; resend without If-Match/If-Unmodified-Since, or refresh and retry the edit."},
 	"E-UPSTREAM-01": {502, "upstream service failed", "The external service (e.g. PasarGuard) refused or timed out — check its address and credentials."},
 	"E-ENG-03":      {400, "engine-artifact public key misconfigured", "Fix engine-pub.b64 (base64 DER SPKI) or rebuild the panel with the pinned key, then retry."},
 	"E-RESCUE-01":   {400, "bad rescue request", "Reload the page and try again."},
