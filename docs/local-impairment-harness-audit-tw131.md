@@ -84,3 +84,62 @@ Note: this commit changes the PR head, so the TW-NETWORK-132 QA package pinned t
 ### `not_executed` for TW-NETWORK-133 (explicit, with reason)
 
 Cross-host clock offset measurement, NTP synchronisation verification on lab endpoints, staleness/backup-switch/failback timing under real clock offset, and any Iran/abroad timestamp comparison: no lab pair or server was available/authorised in this task, and sync state is unreadable in this environment (see gap J). Owner: network testing / lab; prerequisite is a pinned lab topology with readable NTP state on each endpoint, recorded at run start and end per the clock design.
+
+## 6. Duplication and reordering of simulated packets (TW-NETWORK-135)
+
+Local loopback only; no server was executed. Audited on PR #877 head
+`af6bd52fe55c1a038dd0ec025dd1d2289353039d`, base `dev`
+`66eb291f63be45d29b60e979fd6ce6e0f33d7b90`.
+
+### Gaps found, with executed evidence
+
+| # | Gap | Evidence (executed locally) | Effect |
+|---|---|---|---|
+| K | No duplication injection or detection: `Profile` had no duplicate field and the client read exactly one framed reply, then closed | Probe server sent the framed reply twice on one connection; replicating the client's exact read sequence returned `ok` with 1 duplicate sent and 0 detected, the copy discarded unread on close | A duplicated reply was a silent false pass; dedup behaviour could never be audited, and `rx` could not be checked against duplicates |
+| L | Reordering unobservable by construction: probes strictly sequential (max 1 in flight), no arrival-order field in the report | Jitter profile (20 ms base, 60 ms jitter, n=20): 20/20, report probe sequence trivially 0..19, no `arrival_order`/duplicate keys in output | Arrival order equalled send order regardless of jitter magnitude; any reorder conclusion from this harness would have been fabricated |
+| M | No distinction between loss and reordering in any ordering metric (none existed) | Code read: only `tx`/`rx`/loss aggregates | A future naive ordering count would misclassify lost probes as reordered |
+
+### Fix applied in `docs/local_impairment_harness.py` (existing path only)
+
+1. `Profile.duplicate_probability`: proxy sends an extra copy of the reply
+   on the same connection, deterministic per (seed, profile, probe).
+   Client counts duplicates via an explicit 50 ms post-reply drain,
+   enabled only when the profile injects duplicates; the report states
+   `check_enabled` and, when disabled, that an unexpected duplicate would
+   be invisible. RTT is measured to the first reply, drain excluded;
+   `rx` counts probes, never copies.
+2. `Profile.reorder_probability` + `reorder_extra_delay_ms`: reply held
+   back deterministically per probe; client timeout includes the hold.
+   `measure(..., concurrency=N)` pipelines probes (default 1, unchanged
+   sequential semantics) and records `arrival_order`,
+   `out_of_order_arrivals`, `inversions`, `max_displacement`, and
+   `held_for_reorder`. With `concurrency=1` the report marks reordering
+   `observable: false` instead of implying order was verified.
+3. Ordering metrics cover successful arrivals only, so injected loss is
+   not misread as reordering. Forward-leg duplication (echo executed
+   twice) is not modelled; only the client-observable duplicate reply is.
+
+### Executed locally after the fix (loopback, seed 135)
+
+| Profile | Result |
+|---|---|
+| Baseline sequential n=20 | 20/20; duplicate check explicitly disabled, reordering explicitly unobservable |
+| Duplicate 100%, n=30, concurrency 10 | 30/30, injected 30, observed 30, `rx` not inflated, 0 suspected wall steps |
+| Duplicate 50%, n=100, concurrency 10 | 100/100, injected 48, observed 48 |
+| Reorder 50% held 150 ms, n=40, concurrency 20 | 40/40, held 19, out-of-order arrivals 20, inversions 271, max displacement 22 |
+| Reorder 50% held 50 ms, sequential n=10 | 10/10, `observable: false`, out-of-order 0 (not claimed as verified order) |
+| Combined 5% loss + 20/10 ms delay/jitter + 30% duplicate + 30% reorder hold 150 ms, n=100, concurrency 20 | 94/100 (measured loss 6.0%), duplicates injected 27 / observed 27, held 24, out-of-order 68, arrival list length = `rx` = 94 |
+| Regression sanity: 10% loss n=200 / 100 ms delay n=10 / 5000-byte payload n=5 | 172/200 (14.0% at n=200, binomial noise; tolerance reading needs n=1000 per §2.8) / 10/10 RTT avg 202.46 ms / 5/5 byte-identical |
+
+### `not_executed` for TW-NETWORK-135 (explicit, with reason)
+
+Real packet duplication/reordering on a ctunnel path, UDP/netem
+duplication (`tc netem duplicate`/`reorder`), forward-leg duplication
+with double echo execution, dedup/reorder behaviour of panel/agent/ctunnel
+code, and any Iran/abroad server scenario: no pinned lab topology or
+server authorisation in this task, UDP/namespace execution blocked in
+this environment, and server execution was explicitly prohibited.
+Owner: network testing / lab; prerequisite is a pinned lab topology with
+reviewed impairment scripts, then the readiness checklist before any
+server window. Green CI alone is not merge readiness; QA ruling required,
+merge by CEO's Muse, PR to `dev` only.
