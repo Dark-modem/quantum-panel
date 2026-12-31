@@ -604,3 +604,87 @@ commit moves the PR #877 head, so QA packages pinned to
 `ff42b95` are superseded; green CI alone is not merge readiness,
 QA ruling required, merge by CEO's Muse, PR to `dev` only.
 Merge-ready: 0/1 pending QA ruling.
+
+## 13. Small MTU and simulated packet fragmentation (TW-NETWORK-150)
+
+Audited on the TW-NETWORK-149 head (`2cd74d6`, PR #877, base `dev`
+only, fresh `dev` `a0463fb5477d5dbb421034d11ac5bbb97ded5dfb`).
+This section complements delay/jitter (§3, whole-probe timing) and
+duplication/reordering (§6, whole-reply level) and does not repeat
+either: here the unit is the fragment and the question is
+reassembly. Simulated locally only; no server and no Iran test
+server was used.
+
+### Gaps found, with executed evidence (before the fix)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| AK | No MTU/fragmentation model at all | Source mentions of mtu/fragment/mss/pmtu/reassembly/segment are all 0 in the harness (the only "fragmentation" mention in this audit was a QoS residual limit); `Profile` fields end at `bandwidth_kbps/queue_capacity_probes`; payloads are sent whole as framed TCP | A small-MTU tunnel path (encapsulation overhead shrinking usable MTU) reads identically to a 1500-byte path; overhead and fragment count are invisible |
+| AL | Fragment-order reconstruction untestable | No fragment identity (offset/index) exists to arrive out of order; §6 reordering is whole replies | Whether reassembly reconstructs byte-identically from reversed fragment arrival cannot be fixture-tested |
+| AM | Fragment loss has no whole-datagram consequence | Loss (§11) is per-probe/per-leg; one lost unit loses one probe | The defining fragmentation failure -- one lost fragment loses the entire datagram, with missing byte ranges -- is inexpressible, so loss amplification by fragment count cannot be shown |
+| AN | No DF/PMTUD signal, reassembly timeout, or fixture identity | No dont_fragment, timeout-from-first-fragment, or fixture record exists | Oversize-with-DF drop vs silent fragmentation, and late-fragment expiry, cannot be distinguished; two readings would carry no fixture to compare |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_fragmentation(datagram_sizes, mtu_bytes, header_bytes=20,
+dont_fragment=False, drop_fragments=(), arrival_order=None,
+duplicate_fragments=(), fragment_interval_ms=1.0,
+reassembly_timeout_ms=None)` is a deterministic discrete fixture
+(no sockets, no wall clock, `rng_used: false` recorded): payloads
+split so header+chunk <= MTU with non-final chunks a multiple of
+8 bytes (IP fragment-offset units); fragments arrive in a stated
+order at a stated interval; stated fragments are dropped (whole
+datagram lost, missing indices and byte ranges reported); a
+duplicate fragment is ignored and counted; reassembly must
+reconstruct the deterministic payload byte-identically within an
+optional timeout from first fragment arrival, else the outcome is
+`incomplete_reassembly_timeout` with late fragments named;
+`dont_fragment=True` drops an oversize payload whole as
+`dropped_fragmentation_needed`, never fragmented. The report
+records fixture identity (MTU, header, capacity, non-final chunk,
+DF, interval, timeout, seed), per-datagram fragment
+sizes/offsets/wire sizes, arrival order, outcome, overhead/wire
+bytes, payload efficiency and reassembly latency. Invalid MTU,
+unknown drop/duplicate fragment, non-permutation arrival order,
+and drop+duplicate of one fragment raise `ValueError`. `main()`
+gains in-order, reversed-arrival, one-fragment-lost and DF cases
+at MTU 576.
+
+Residual limits, explicit: no real PMTUD blackhole or ICMP
+fragmentation-needed handling, no overlapping-fragment or
+kernel reassembly-cache behaviour, header is a stated constant
+(no tunnel encapsulation modelled), and arrival order/interval
+are a stated fixture, not a link. Results are fixture
+properties, not measurements of any real link or tunnel.
+
+### Executed locally after the fix (simulated, seed 150 unless stated)
+
+| Case | Result |
+|---|---|
+| MTU 576, header 20, payloads [2000, 500] in order | 2000 B -> 4 fragments [552,552,552,344], wire 2080 B, efficiency 96.15%, reassembled byte-identical, latency 3.0 ms at 1 ms interval; 500 B -> 1 fragment, reassembled |
+| Reversed fragment arrival [3,2,1,0] | Reassembled byte-identical, 2/2 -- reconstruction is by offset, not arrival order |
+| One fragment lost (index 2 of 2000 B) | `incomplete_fragment_loss`, missing range [1104,1656], whole datagram lost; 500 B datagram still reassembled (1/2) |
+| DF at MTU 576, payloads [2000, 500] | 2000 B `dropped_fragmentation_needed`, 0 fragments sent; 500 B reassembled |
+| Small MTU 256, payload 2000 B | 9 fragments [232x8,144], overhead 180 B, wire 2180 B, efficiency 91.74%, reassembled |
+| Exact fit / one over, MTU 576 | 556 B -> 1 fragment; 557 B -> [552,5] (non-final chunk stays a multiple of 8) |
+| Duplicate fragment, reassembly timeout | Duplicate index 1 ignored and counted, reassembled; interval 10 ms + timeout 25 ms -> `incomplete_reassembly_timeout`, late fragment [3], missing [1656,2000] |
+| Determinism and validation | Repeat run byte-identical; MTU<=header, tiny MTU (chunk capacity <8), unknown drop, non-permutation order, drop+duplicate and empty input each raise `ValueError` |
+| Full `main()` suite | Exit 0, including the four new fragmentation cases (2/2, 2/2 reversed, 1/2 fragment-lost, DF drop); regression baseline 50/50, multipath round-robin 20/20, QoS strict order [0,2,3,1,4] unchanged |
+
+### `not_executed` for TW-NETWORK-150 (explicit, with reason)
+
+Real fragmentation/PMTUD on any link or tunnel (no server
+authorisation; server execution explicitly prohibited in this
+task), ICMP fragmentation-needed / PMTUD blackhole behaviour in
+ctunnel/panel/agent, overlapping-fragment handling, kernel
+reassembly limits, and any Iran/abroad server scenario. The
+scaled fixture does not calibrate the 60 s backup-switch / 120 s
+failback defaults. Real S1-S11 remain 0/11 executed,
+`not_executed`; Phase 1 remains 53/56. Owner: Network & Lab
+Engineer (network/lab testing), with the tunnel-cores specialist
+for method rows; prerequisite is a pinned lab topology with
+reviewed scripts, then the readiness checklist before any server
+window. This commit moves the PR #877 head, so QA packages pinned
+to `2cd74d6` are superseded; green CI alone is not merge
+readiness, QA ruling required, merge by CEO's Muse, PR to `dev`
+only. Merge-ready: 0/1 pending QA ruling.
