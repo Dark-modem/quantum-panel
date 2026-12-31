@@ -138,9 +138,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 			health = "DOWN"
 		}
 	}
-	if reasons == nil {
-		reasons = []string{}
-	}
+	reasons = dashboardReasonsOrEmpty(reasons)
 	snapAt := ""
 	if !snap.At.IsZero() {
 		snapAt = snap.At.UTC().Format(time.RFC3339)
@@ -174,7 +172,12 @@ func handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"latency_kind":    nilIfEmpty(latKind),
 		"snapshot_age_ms": dashboardSnapshotAgeValue(snap.AgeMs()),
 		"snapshot_at":     nilIfEmpty(snapAt),
-		"role":            nilIfEmpty(st.Role),
+		// Contract section 3.4 names: generated_at is when the
+		// snapshot was generated (RFC 3339), age_ms its age; both
+		// null before the first snapshot, never a fake fresh stamp.
+		"generated_at": nilIfEmpty(snapAt),
+		"age_ms":       dashboardSnapshotAgeValue(snap.AgeMs()),
+		"role":         nilIfEmpty(st.Role),
 		// Phase 11 requirement 7: the panel host's own IP is NOT UI data
 		// (the central panel carries no tunnels). The top bar reads
 		// GET /api/ui/session instead.
@@ -1118,6 +1121,18 @@ func recordTrafficSampleAt(traffic map[string]any, at time.Time) {
 }
 
 // trafficHistory returns downsampled points for range=1h|24h|7d|30d|90d.
+// dashboardHistorySince keeps points at or after cutoff
+// (boundary inclusive).
+func dashboardHistorySince(hist []trafficPoint, cutoff int64) []trafficPoint {
+	var in []trafficPoint
+	for _, p := range hist {
+		if p.T >= cutoff {
+			in = append(in, p)
+		}
+	}
+	return in
+}
+
 // dashboardDownsampleHistory caps history at maxPts points,
 // always keeping the first and last point; empty stays [].
 func dashboardDownsampleHistory(in []trafficPoint, maxPts int) []trafficPoint {
@@ -1163,13 +1178,7 @@ func trafficHistory(rng string) []trafficPoint {
 	hist := loadHistory()
 	now := time.Now().Unix()
 	span := dashboardRangeSpanSeconds(rng)
-	cutoff := now - span
-	var in []trafficPoint
-	for _, p := range hist {
-		if p.T >= cutoff {
-			in = append(in, p)
-		}
-	}
+	in := dashboardHistorySince(hist, now-span)
 	return dashboardDownsampleHistory(in, 240)
 }
 
@@ -1180,6 +1189,14 @@ func dashboardBagherActive(status map[string]any) bool {
 	}
 	bConn, ok := status["connected"].(bool)
 	return ok && bConn
+}
+
+// dashboardReasonsOrEmpty: [] never null on the wire.
+func dashboardReasonsOrEmpty(reasons []string) []string {
+	if reasons == nil {
+		return []string{}
+	}
+	return reasons
 }
 
 // dashboardHealthState: lowercase twin of health.
