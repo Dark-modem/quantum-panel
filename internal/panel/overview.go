@@ -189,7 +189,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	resp["sources"] = overviewSources(now, failedSections, trafficComputedAt)
 	resp["connections"] = overviewConnections(now)
 	resp["age_ms"] = overviewAgeMs(cacheAge)
-	resp["generated_at_rfc3339"] = time.Unix(now, 0).UTC().Format(time.RFC3339)
+	resp["generated_at_rfc3339"] = overviewGeneratedAtRFC3339(now)
 	writeJSON(w, resp)
 }
 
@@ -374,6 +374,11 @@ func overviewTrafficCacheExpired(now, computedAt int64) bool {
 // near-fresh block never claims to be stale cache.
 func overviewCachedFlag(cacheAgeSeconds int64) bool {
 	return cacheAgeSeconds > 5
+}
+
+// overviewGeneratedAtRFC3339 renders the unix generated_at stamp.
+func overviewGeneratedAtRFC3339(now int64) string {
+	return time.Unix(now, 0).UTC().Format(time.RFC3339)
 }
 
 // overviewConnections is the dashboard spec Q2 contract. Definition
