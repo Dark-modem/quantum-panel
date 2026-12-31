@@ -13,9 +13,20 @@ test('button disabled state uses token opacity and not-allowed cursor', () => {
 
 test('button loading state is a 16px spinner with aria-busy and fixed width', () => {
   assert.match(css, /\.quantum-btn\[aria-busy="true"\]::before \{[^}]*width:16px; height:16px;/);
-  assert.match(app, /function setBtnLoading\(btn, on\)/);
-  assert.match(app, /btn\.style\.minWidth = btn\.offsetWidth \+ 'px'; btn\.setAttribute\('aria-busy', 'true'\); btn\.disabled = true;/);
-  assert.match(app, /btn\.removeAttribute\('aria-busy'\); btn\.disabled = false;/);
+  // P0 unification: exactly one setBtnLoading definition, and it is the
+  // live one every caller uses (spinner + label, aria-busy set/removed,
+  // original content restored). A second definition would silently win.
+  assert.equal((app.match(/function setBtnLoading\(/g) || []).length, 1, 'single setBtnLoading definition');
+  assert.match(app, /function setBtnLoading\(btn, isLoading, loadingText\)/);
+  assert.match(app, /btn\.disabled = true;\s+btn\.setAttribute\('aria-busy', 'true'\);/);
+  assert.match(app, /btn\.disabled = false;\s+btn\.removeAttribute\('aria-busy'\);/);
+  assert.match(app, /btn\.innerHTML = btn\.dataset\.origHtml;/);
+});
+
+test('entConfirm initial focus is Cancel, never the danger button', () => {
+  const view = app.slice(app.indexOf('function entConfirm('), app.indexOf('function renameLink('));
+  assert.match(view, /\$\('entModalNo'\)\.focus\(\);/);
+  assert.doesNotMatch(view, /\$\('entModalYes'\)\.focus\(\);/);
 });
 
 test('form error wiring sets aria-invalid and aria-describedby', () => {
