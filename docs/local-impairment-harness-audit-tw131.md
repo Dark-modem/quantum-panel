@@ -54,3 +54,33 @@ No payload mismatches and no timeouts occurred in any corrected-harness profile 
 - Executed: the local link-level profiles and regression probes in §1 and §3 only.
 - `not_executed`, with reasons: real L1–L5 as ctunnel scenarios, O1–O6, T1–T8, B1–B7, N1–N8, failover/failback timing, panel/agent status transitions (`degraded`, `packet_loss_breach`, `jitter_breach`), per-method ranking, and benchmark repeatability. Reason: no pinned panel/agent/ctunnel topology exists locally, namespace/UDP execution is blocked in this environment, iperf3 is absent, and Iran/abroad server execution was prohibited in this task. Owner: network testing / lab, with tunnel-cores specialist for method rows; next prerequisite is a pinned lab topology with reviewed scripts, then the readiness checklist before any server window.
 - The corrected harness must be re-run against a real topology before any L1 tolerance, L3 breach threshold, or L4 profile conclusion is claimed for a ctunnel method.
+
+## 5. Timestamp accuracy, event ordering, and clock drift (TW-NETWORK-133)
+
+Audited against `docs/clock-sync-timestamp-design.md` on fresh `dev` (`66eb291f63be45d29b60e979fd6ce6e0f33d7b90`): durations on one host use a monotonic clock, `observed_at` is UTC with millisecond precision, status sequences are non-decreasing, clock offset/sync state is recorded, and unmeasured values are `null` with a reason, never `0`. Local only; no server was executed.
+
+### Gaps found in the harness as merged-ready candidate (head `988ad682acfd7abb3918a5d1ff2cb32ddcdd3658`), with evidence
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| G | RTT measured with wall clock (`time.time()` subtraction), no monotonic clock anywhere | Code read; simulated NTP step during a true 200 ms RTT: wall-measured RTT = -300/100/300/700 ms for steps of -500/-100/+100/+500 ms, monotonic stays 200 ms | An NTP step mid-run fabricates or erases RTT/recovery time; negative RTT possible; violates the dev clock design |
+| H | No `observed_at` at all in the report; no timezone, no run start/end | Code read: no UTC/timestamp field in output | Reports from two runs/hosts cannot be ordered or correlated; staleness and switch timing cannot be audited post-hoc |
+| I | No per-probe sequence/timestamp in output | Code read: only aggregates recorded | Event ordering (probe order, cut/restore order) cannot be verified from the report; a backward wall step would be invisible |
+| J | No clock offset / NTP sync state recorded | Local probe: `timedatectl` fails (no system bus), `chronyc`/`ntpq` not installed, so sync state is unreadable here and was silently absent | Cross-host durations would be reported as exact with unknown uncertainty, against the design |
+
+Measured locally: `CLOCK_REALTIME`/`CLOCK_MONOTONIC` resolution 1 ns (observed min delta ~0.24-0.29 us in a tight loop), so clock resolution is not the limiting factor at millisecond reporting. Wall-vs-monotonic rate difference over a 5 s local window was -0.39 ppm (-0.002 ms), i.e. no meaningful drift on this host in that window; this is not an NTP offset estimate and does not prove synchronisation.
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+1. All durations (RTT) use `time.monotonic_ns()`; wall clock is never subtracted for a duration.
+2. Each profile records `observed_at_start_utc` / `observed_at_end_utc` (UTC, millisecond precision, `Z`).
+3. Per-probe records: `seq`, monotonic offset, outcome, RTT (null when not ok), and `wall_step_suspected` when |wall delta - monotonic delta| > 50 ms for that probe.
+4. Per-profile `clock` block: duration/observed-at clock names, both resolutions, wall-vs-monotonic drift over the profile, suspected wall-step count, probe-sequence non-decreasing check, and `ntp_synchronized: null` + `estimated_clock_offset_ms: null` with the reason sync state could not be read locally.
+
+Executed locally after the fix (loopback): baseline 10/10 RTT avg 1.13 ms, L2 100 ms one-way 5/5 RTT avg 201.92 ms, L4 combined 19/20 RTT avg 196.90 ms; every profile carried UTC start/end timestamps, non-decreasing probe sequence, 0 suspected wall steps, and drift within 0.001 ms over the profile.
+
+Note: this commit changes the PR head, so the TW-NETWORK-132 QA package pinned to `988ad682acfd7abb3918a5d1ff2cb32ddcdd3658` is superseded and a fresh QA package on the new head is required before any merge ruling.
+
+### `not_executed` for TW-NETWORK-133 (explicit, with reason)
+
+Cross-host clock offset measurement, NTP synchronisation verification on lab endpoints, staleness/backup-switch/failback timing under real clock offset, and any Iran/abroad timestamp comparison: no lab pair or server was available/authorised in this task, and sync state is unreadable in this environment (see gap J). Owner: network testing / lab; prerequisite is a pinned lab topology with readable NTP state on each endpoint, recorded at run start and end per the clock design.
