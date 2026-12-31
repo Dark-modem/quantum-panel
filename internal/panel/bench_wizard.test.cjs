@@ -67,6 +67,12 @@ vm.createContext(sandbox);
 vm.runInContext(consts + '\n' + cmp + '\n' + ctun + '\n' + board + '\n' + bench, sandbox);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// UI-002: the benchmark error state renders a Retry button stamped
+// data-state-action="benchwiz"; STATE_ACTIONS must carry that exact key or
+// the button is dead.
+assert.ok(/benchwiz:\s*\(\)\s*=>\s*loadBenchWizard\(\)/.test(source), 'benchwiz retry handler is registered');
+assert.ok(source.includes("stateError(bwState.loadErr, 'benchwiz'"), 'benchmark error state uses the benchwiz action');
+
 // the static hero carries the three dispatched copy blocks
 assert.ok(indexHtml.includes('data-i18n="bench_wiz_note"') && indexHtml.includes('data-i18n="bench_wiz_badge"'), 'the hero carries the note and the badge');
 assert.ok(indexHtml.includes('bw-hero-badge'), 'the badge renders as its own element');
