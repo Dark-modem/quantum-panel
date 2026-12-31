@@ -176,6 +176,34 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     or real qdisc (HTB/CBQ/tc) is modelled; weighted_fair is an
     SFQ approximation, not a kernel scheduler.
 
+16. Small MTU and simulated fragmentation (TW-NETWORK-150): the
+    harness sent whole framed payloads over loopback -- no MTU,
+    no fragmentation, no reassembly -- so a tunnel path with a
+    small MTU (encapsulation overhead shrinking the usable MTU)
+    read identically to a 1500-byte path, fragment loss losing
+    the whole datagram was inexpressible, and out-of-order
+    fragment arrival had no reconstruction to check.
+    measure_fragmentation() is a deterministic discrete fixture
+    (no sockets, no wall clock, rng_used=False): payloads are
+    split so header+chunk <= mtu_bytes with non-final chunks a
+    multiple of 8 bytes (IP fragment-offset units), fragments
+    arrive in a stated order at a stated interval, stated
+    fragments are dropped, a duplicate fragment is ignored and
+    counted, and reassembly must reconstruct the payload
+    byte-identically before an optional reassembly timeout
+    (from first fragment arrival); a missing or late fragment
+    loses the whole datagram and is reported with the missing
+    offsets. dont_fragment=True models DF/PMTUD: an oversize
+    payload is dropped whole with a fragmentation-needed
+    signal, never fragmented. The report records fixture
+    identity, per-datagram fragment sizes/offsets/arrival
+    order, outcome, overhead and wire bytes, and efficiency.
+    This complements duplication/reordering (TW-NETWORK-135,
+    whole-reply level) and delay/jitter: fragment order here
+    is reassembly order, not probe arrival order. No real
+    PMTUD blackhole, ICMP, overlapping-fragment or kernel
+    reassembly behaviour is modelled.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -1536,6 +1564,204 @@ class Harness:
             "offered": len(pkts),
         }
 
+    def measure_fragmentation(self, datagram_sizes, mtu_bytes,
+                              header_bytes=20, dont_fragment=False,
+                              drop_fragments=(), arrival_order=None,
+                              duplicate_fragments=(),
+                              fragment_interval_ms=1.0,
+                              reassembly_timeout_ms=None):
+        """Simulated small-MTU fragmentation/reassembly (TW-150).
+
+        Deterministic discrete fixture, no sockets and no wall
+        clock: same inputs give byte-identical output. Payloads
+        (datagram_sizes, bytes of payload per datagram) are split
+        so header_bytes+chunk <= mtu_bytes, non-final chunks a
+        multiple of 8 (IP fragment-offset units). Fragments arrive
+        in arrival_order (list of (datagram_seq, fragment_index);
+        default in order; must be a permutation of all fragments
+        actually sent), fragment_interval_ms apart, so arrival
+        order is a stated fixture, not scheduling. drop_fragments
+        and duplicate_fragments are (seq, index) pairs: a dropped
+        fragment never arrives and loses the whole datagram; a
+        duplicate copy arrives right after the original, is
+        ignored for reassembly and counted. Reassembly succeeds
+        only when every fragment has arrived within
+        reassembly_timeout_ms of the first fragment arrival (None
+        = no timeout) and the reconstructed payload is
+        byte-identical to the deterministic original pattern.
+        dont_fragment=True: a payload that does not fit one MTU
+        is dropped whole (outcome dropped_fragmentation_needed,
+        the DF/PMTUD signal), never fragmented. Report: fixture
+        identity (mtu, header, capacity, DF, interval, timeout,
+        seed, rng_used=False), per-datagram fragment
+        sizes/offsets/wire sizes, arrival order, outcome
+        (reassembled / incomplete_fragment_loss /
+        incomplete_reassembly_timeout /
+        dropped_fragmentation_needed), missing fragment indices
+        and byte ranges, duplicate/late counts, overhead and
+        wire bytes, payload efficiency, and reassembly latency
+        (last needed arrival minus first arrival). No real
+        PMTUD/ICMP, overlapping fragments, or kernel reassembly
+        cache limits are modelled.
+        """
+        if not datagram_sizes:
+            raise ValueError("datagram_sizes must be non-empty")
+        if header_bytes <= 0 or mtu_bytes <= header_bytes:
+            raise ValueError("need mtu_bytes > header_bytes > 0")
+        capacity = mtu_bytes - header_bytes
+        chunk_cap = capacity - capacity % 8
+        if chunk_cap < 8:
+            raise ValueError("mtu_bytes too small: non-final fragment "
+                             "payload capacity under 8 bytes")
+        if fragment_interval_ms < 0:
+            raise ValueError("fragment_interval_ms must be >= 0")
+        if reassembly_timeout_ms is not None \
+                and reassembly_timeout_ms <= 0:
+            raise ValueError("reassembly_timeout_ms must be > 0")
+        drops = {tuple(x) for x in drop_fragments}
+        dups = {tuple(x) for x in duplicate_fragments}
+        if drops & dups:
+            raise ValueError("a fragment cannot be both dropped and "
+                             "duplicated")
+
+        datagrams = []
+        for seq, size in enumerate(datagram_sizes):
+            if size <= 0:
+                raise ValueError(f"datagram {seq}: size must be > 0")
+            frags = []
+            if dont_fragment and size > capacity:
+                outcome = "dropped_fragmentation_needed"
+            else:
+                outcome = None
+                offset = 0
+                while offset < size:
+                    remaining = size - offset
+                    chunk = (remaining if remaining <= capacity
+                             else chunk_cap)
+                    frags.append({
+                        "index": len(frags), "offset_bytes": offset,
+                        "payload_bytes": chunk,
+                        "wire_bytes": chunk + header_bytes,
+                        "more_fragments": offset + chunk < size})
+                    offset += chunk
+            datagrams.append({"seq": seq, "size_bytes": int(size),
+                              "fragments": frags, "_outcome": outcome})
+        sent = [(d["seq"], f["index"]) for d in datagrams
+                for f in d["fragments"]
+                if (d["seq"], f["index"]) not in drops]
+        all_frags = {(d["seq"], f["index"]) for d in datagrams
+                     for f in d["fragments"]}
+        for label, pairs in (("drop_fragments", drops),
+                             ("duplicate_fragments", dups)):
+            unknown = pairs - all_frags
+            if unknown:
+                raise ValueError(f"{label}: unknown fragment(s) "
+                                 f"{sorted(unknown)}")
+        order = ([tuple(x) for x in arrival_order]
+                 if arrival_order is not None else list(sent))
+        if sorted(order) != sorted(sent):
+            raise ValueError("arrival_order must be a permutation of "
+                             "the fragments actually sent (after drops)")
+
+        arrivals = {}   # (seq, index) -> arrival_ms of first copy
+        dup_count = {d["seq"]: 0 for d in datagrams}
+        for pos, key in enumerate(order):
+            arrivals[key] = round(pos * fragment_interval_ms, 3)
+            if key in dups:
+                dup_count[key[0]] += 1
+
+        rows = []
+        for d in datagrams:
+            seq, frags = d["seq"], d["fragments"]
+            mine = [arrivals[(seq, f["index"])] for f in frags
+                    if (seq, f["index"]) in arrivals]
+            first = min(mine) if mine else None
+            late, present = [], []
+            for f in frags:
+                key = (seq, f["index"])
+                if key not in arrivals:
+                    continue
+                if (reassembly_timeout_ms is not None
+                        and arrivals[key] - first
+                        > reassembly_timeout_ms):
+                    late.append(f["index"])
+                else:
+                    present.append(f)
+            missing = [f for f in frags if f not in present]
+            if d["_outcome"] is not None:
+                outcome, identical, latency = d["_outcome"], None, None
+            elif not missing:
+                original = bytes((seq * 31 + i) % 251
+                                 for i in range(d["size_bytes"]))
+                rebuilt = bytearray(d["size_bytes"])
+                for f in present:
+                    o = f["offset_bytes"]
+                    rebuilt[o:o + f["payload_bytes"]] = \
+                        original[o:o + f["payload_bytes"]]
+                identical = bytes(rebuilt) == original
+                outcome = "reassembled"
+                latency = round(max(mine) - first, 3)
+            else:
+                identical, latency = False, None
+                outcome = ("incomplete_reassembly_timeout" if late
+                           and all((seq, f["index"]) in arrivals
+                                   for f in frags)
+                           else "incomplete_fragment_loss")
+            wire = sum(f["wire_bytes"] for f in frags)
+            rows.append({
+                "seq": seq, "size_bytes": d["size_bytes"],
+                "fragment_count": len(frags),
+                "fragments": frags,
+                "arrival_order": [i for (s_, i) in order if s_ == seq],
+                "outcome": outcome,
+                "reassembled_byte_identical": identical,
+                "missing_fragment_indices": [f["index"]
+                                             for f in missing],
+                "missing_byte_ranges": [
+                    [f["offset_bytes"],
+                     f["offset_bytes"] + f["payload_bytes"]]
+                    for f in missing],
+                "dropped_fragment_indices": sorted(
+                    i for (s_, i) in drops if s_ == seq),
+                "duplicate_fragments_ignored": dup_count[seq],
+                "late_fragment_indices": late,
+                "first_arrival_ms": first,
+                "reassembly_latency_ms": latency,
+                "overhead_bytes": wire - d["size_bytes"] if frags
+                else 0,
+                "wire_bytes": wire,
+                "payload_efficiency_pct": (
+                    round(100 * d["size_bytes"] / wire, 2)
+                    if wire else None),
+            })
+        reassembled = sum(1 for r in rows
+                          if r["outcome"] == "reassembled")
+        return {
+            "fixture": {
+                "mtu_bytes": mtu_bytes, "header_bytes": header_bytes,
+                "payload_capacity_bytes": capacity,
+                "non_final_chunk_bytes": chunk_cap,
+                "dont_fragment": dont_fragment,
+                "fragment_interval_ms": fragment_interval_ms,
+                "reassembly_timeout_ms": reassembly_timeout_ms,
+                "datagram_count": len(datagram_sizes),
+                "seed": self.seed, "rng_used": False,
+                "tie_break": "stated arrival_order, then interval",
+            },
+            "datagrams": rows,
+            "offered": len(rows), "reassembled": reassembled,
+            "incomplete": sum(1 for r in rows if r["outcome"]
+                              .startswith("incomplete")),
+            "dropped_fragmentation_needed": sum(
+                1 for r in rows
+                if r["outcome"] == "dropped_fragmentation_needed"),
+            "fragments_sent": len(sent),
+            "fragments_dropped": len(drops),
+            "duplicate_fragments_ignored": sum(dup_count.values()),
+            "total_wire_bytes": sum(r["wire_bytes"] for r in rows),
+            "total_payload_bytes": sum(r["size_bytes"] for r in rows),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -1659,6 +1885,18 @@ def main():
     res["qos_shaper_800kbps_burst2000_egress8000"] = h.measure_qos(
         qos_classes, [(0, "low", 1000)] * 5, egress_kbps=8000,
         shaper_rate_kbps=800, shaper_burst_bytes=2000)
+    res["fragmentation_mtu576_in_order"] = h.measure_fragmentation(
+        [2000, 500], mtu_bytes=576)
+    frag_order = [(0, i) for i in reversed(range(4))] + [(1, 0)]
+    res["fragmentation_mtu576_reversed_arrival"] = \
+        h.measure_fragmentation([2000, 500], mtu_bytes=576,
+                                arrival_order=frag_order)
+    res["fragmentation_mtu576_one_fragment_lost"] = \
+        h.measure_fragmentation([2000, 500], mtu_bytes=576,
+                                drop_fragments=[(0, 2)])
+    res["fragmentation_df_mtu576_oversize_dropped"] = \
+        h.measure_fragmentation([2000, 500], mtu_bytes=576,
+                                dont_fragment=True)
     h.close()
     print(json.dumps(res, indent=2))
     return res
