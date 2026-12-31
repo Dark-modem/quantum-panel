@@ -339,3 +339,74 @@ readiness; QA ruling required, merge by CEO's Muse, PR to `dev` only.
 Note: this commit changes the PR #877 head, so QA packages pinned to
 `e9c498d` are superseded and a fresh QA package on the new head is
 required.
+
+## 10. DNS cache and simulated record expiry (TW-NETWORK-143)
+
+Audited on fresh `dev` (`9c66d2093be99d2fbc1454ad4f93ddbdd4984cab`):
+the panel's DNS failover (`internal/panel/cluster_dns.go`) rewrites the
+A/AAAA set to the healthy hubs, reconciles every 30 s, never removes
+the last record, floors TTL at 60 s on Cloudflare, and states users
+move "after the record's TTL". Local only; no server, no real DNS
+query, and no Cloudflare/webhook call was executed.
+
+### Gaps found in the harness as QA candidate (head `0ca64b8eb4720855df929de05d67e43f20e23699`), with evidence
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| Y | No name resolution at all: probes connect to an IP literal; zero DNS/TTL/resolver mentions in the harness | Code read + grep (0 matches); closest model of a record change, scheduled multipath switch at probe 2, recovered on probe 2 itself: 8/10, switch latency 41.65 ms, 0 lost after trigger | DNS failover reads as instant; the TTL window in which clients keep hitting a dead hub is invisible, so recovery time is understated by up to the full TTL (60 s floor in production) |
+| Z | No stale-answer accounting: a probe served by a retired-but-live hub is indistinguishable from one served by the current record | Code read: no resolved-vs-authoritative endpoint, no cache age/TTL-remaining field | "Healthy" readings can come from a hub the record no longer names; failover verification can pass on stale answers |
+| AA | No client-fleet cache spread: one implicit client, so expiry is a single instant | Code read: `measure`/`measure_multipath` have no client identity or cache state | Fleet convergence (staggered expiry, and a refresh just before the change resetting a client's TTL) cannot be expressed; a single-client run overstates how fast all users move |
+| AB | No lookup counting, so TTL=0-style behaviour (lookup per probe, load on the resolver/authoritative) is the silent default | Code read: every probe implicitly "resolves" instantly and free | The cost side of a short TTL is unmeasured while its benefit (fast convergence) is overstated per gap Y |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_dns_cache()` puts a simulated local resolver in front of the
+existing named path Profiles (no new endpoint feature): the
+authoritative record starts at `paths[0]` and changes on
+`record_schedule={probe: path}`; each of `clients` clients has its own
+cache with `ttl_ms` (scaled-down TTL, monotonic expiry, age < TTL is a
+hit, TTL=0 looks up every probe) and optional staggered
+`initial_cache_age_ms`. Probes are sequential at a nominal
+`probe_interval_ms` start spacing. Every probe records client,
+resolved vs authoritative path, cache hit/miss, cache age, TTL
+remaining, stale flag, outcome and RTT. The report counts lookups,
+cache hits, stale probes split `stale_ok` vs `stale_failed`, per-path
+tx/rx/loss/RTT, and per record change each client's convergence probe
+and delay. `main()` gains the four cases below. No real DNS query is
+sent; resolution is simulated in-process.
+
+Residual limits, explicit: one A-style endpoint per record (no
+multi-record answer ordering/round-robin, no AAAA preference), no
+negative caching/NXDOMAIN, no serve-stale-on-error, no resolver
+hierarchy (stub vs recursive vs authoritative), no TTL clamping by
+intermediate resolvers, and the panel's 30 s reconcile + provider
+propagation delay are not modelled -- only client cache expiry after
+the record has already changed.
+
+### Executed locally after the fix (loopback, seed 143, TTL scaled to 1000 ms, probe interval 100 ms)
+
+| Case | Result |
+|---|---|
+| Hub down, record fixed at probe 2, TTL 1000 ms, n=15 | 5/15; 2 lookups, 13 hits, 8 stale probes all `stale_failed`; convergence at probe 10, 800.07 ms after the record change (old model: probe 2, 0 lost) |
+| Same, TTL 0, n=10 | 8/10; 10 lookups, 0 hits, 0 stale; convergence at probe 2, delay 0.05 ms -- instant recovery is the TTL=0 special case, at 5x the lookups of the TTL case above |
+| Slow hub retired at probe 2 (record to fast hub), TTL 1000 ms, n=15 | 15/15 but 5 `stale_ok` probes still served by the slow hub (RTT avg 162.31 ms vs 21.42 ms fast); convergence probe 7, 812.53 ms after change (probe spacing slips because slow RTT > interval) |
+| Fleet of 3 clients, initial cache ages 0/400/800 ms, TTL 1000 ms, record fixed at probe 3, n=30 | 20/30; 7 lookups, 23 hits, 7 `stale_failed`; convergence delays 400.00 / 900.00 / 1100.01 ms by client -- the 800 ms-age client refreshed at probe 2, just before the change, resetting its TTL and converging last, after a full TTL |
+| Regression: baseline n=20 / multipath round-robin n=20 | 20/20 RTT avg 0.65 ms / 20/20, per-path RTT avg 21.45 vs 201.75 ms |
+
+### `not_executed` for TW-NETWORK-143 (explicit, with reason)
+
+Real DNS resolution and cache behaviour of any stub/recursive resolver,
+Cloudflare or webhook record writes, the panel's 30 s reconcile loop,
+TTL clamping/propagation through public resolvers, AAAA selection, and
+any Iran/abroad server scenario: no server authorisation in this task
+and server execution was explicitly prohibited; the scaled 1000 ms TTL
+does not calibrate the production 60 s floor or the 60 s/120 s
+switch/failback defaults. Real S1-S11 remain 0/11 executed,
+`not_executed`. Owner: Network & Lab Engineer (network/lab testing),
+with the tunnel-cores specialist for method rows; prerequisite is a
+pinned lab topology with reviewed scripts, then the readiness
+checklist before any server window. Green CI alone is not merge
+readiness; QA ruling required, merge by CEO's Muse, PR to `dev` only.
+Note: this commit changes the PR #877 head, so QA packages pinned to
+`0ca64b8` are superseded and a fresh QA package on the new head is
+required.

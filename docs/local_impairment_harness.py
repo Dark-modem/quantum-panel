@@ -105,6 +105,26 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     their old-path snapshot). Aggregate RTT over mixed paths is reported
     only alongside per-path RTT, never alone.
 
+13. DNS cache / simulated record expiry (TW-NETWORK-143): the old harness
+    connected to an IP literal only -- no name, no resolver, no TTL -- so
+    a record change (the panel's DNS failover rewrites the A/AAAA set,
+    cluster_dns.go, TTL floored at 60 s on Cloudflare) read as instant
+    recovery: the closest model, a scheduled path switch, recovered on
+    the very next probe. A real client keeps using its cached answer
+    until the TTL expires, so a dead hub keeps receiving (and failing)
+    probes after the record is already fixed, and a live-but-retired hub
+    keeps serving stale probes that look healthy. measure_dns_cache()
+    adds a simulated local resolver in front of the named path Profiles:
+    an authoritative record (one endpoint) that changes on a probe
+    schedule, a per-client cache with ttl_ms (scaled-down TTL; 0 = look
+    up every probe), optional staggered initial cache ages for a client
+    fleet, and per-probe resolved-vs-authoritative endpoint, cache
+    hit/miss, cache age, TTL remaining and stale flag. The report counts
+    lookups, stale probes split stale-ok vs stale-failed, and per record
+    change the convergence delay/probes until a client first resolves
+    the new endpoint (bounded by the TTL, never instant unless TTL=0).
+    No real DNS query is sent; resolution is simulated locally.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -816,6 +836,179 @@ class Harness:
                                    "not reported alone; use per_path"),
         }
 
+    def measure_dns_cache(self, paths, n=20, payload_len=64, ttl_ms=1000.0,
+                          record_schedule=None, probe_interval_ms=100.0,
+                          clients=1, initial_cache_age_ms=None):
+        """Simulated DNS cache in front of named path Profiles.
+
+        paths are the endpoints a record can point at. The authoritative
+        record starts at paths[0] and record_schedule {probe_index:
+        path_index} changes it before that probe. Each of `clients`
+        clients (probes round-robin across them) has its own cache: a
+        lookup stores the authoritative endpoint for ttl_ms of monotonic
+        time; while age < ttl_ms the cached endpoint is used even if the
+        record has changed (a stale probe). ttl_ms=0 looks up on every
+        probe. initial_cache_age_ms (list per client, or scalar) primes
+        each cache with paths[0] already that old at run start, modelling
+        a fleet whose caches expire at staggered times; the priming
+        lookup is not counted. Probes are sequential, spaced
+        probe_interval_ms apart (start to start, as far as probe time
+        allows), so TTL expiry is observable in probe units. Simulated
+        only: no DNS query leaves this process.
+        """
+        if not paths:
+            raise ValueError("at least one path required")
+        if ttl_ms < 0 or probe_interval_ms < 0 or clients < 1:
+            raise ValueError("ttl_ms/probe_interval_ms >= 0, clients >= 1")
+        record_schedule = dict(record_schedule or {})
+        for idx in record_schedule.values():
+            if not 0 <= idx < len(paths):
+                raise ValueError(f"record_schedule path index {idx} out of range")
+        if initial_cache_age_ms is None:
+            ages = [None] * clients
+        elif isinstance(initial_cache_age_ms, (int, float)):
+            ages = [float(initial_cache_age_ms)] * clients
+        else:
+            ages = list(initial_cache_age_ms)
+            if len(ages) != clients:
+                raise ValueError("initial_cache_age_ms must match clients")
+        listeners, path_queues, path_timeouts = [], [], []
+        for p in paths:
+            queues = {leg: _Bottleneck(p.queue_capacity_probes)
+                      for leg in ("fwd", "rev")}
+            ser_ms = p.serialization_ms(payload_len)
+            timeout_s = p.timeout_s + (
+                2 * (p.queue_capacity_probes + 1) * ser_ms / 1000.0
+                if ser_ms else 0.0)
+            port = self._serve(
+                lambda c, p=p, q=queues, t=timeout_s:
+                self._proxy(c, profile=p, bottlenecks=q, timeout_s=t))
+            listeners.append(port); path_queues.append(queues)
+            path_timeouts.append(timeout_s)
+        with self._lock:
+            echo0 = self.echo_executions
+        started_at = _utc_now_ms()
+        run_mono0 = time.monotonic()
+        # cache[client] = (path_index, stored_at_monotonic) or None
+        cache = [(0, run_mono0 - age / 1000.0) if age is not None else None
+                 for age in ages]
+        authoritative = 0
+        changes = []  # one per record change, convergence filled in later
+        probes = []
+        for i in range(n):
+            # Space probe starts; a slow probe eats into the interval.
+            wait = run_mono0 + i * probe_interval_ms / 1000.0 - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            if i in record_schedule and record_schedule[i] != authoritative:
+                authoritative = record_schedule[i]
+                changes.append({
+                    "at_probe_seq": i,
+                    "monotonic_offset_ms": round(
+                        (time.monotonic() - run_mono0) * 1000.0, 3),
+                    "to_path": paths[authoritative].name,
+                    "converged_clients": {},  # client -> {probe, delay_ms}
+                })
+            client = i % clients
+            now = time.monotonic()
+            entry = cache[client]
+            age_ms = (now - entry[1]) * 1000.0 if entry else None
+            hit = entry is not None and age_ms < ttl_ms
+            if hit:
+                resolved = entry[0]
+            else:
+                resolved = authoritative
+                cache[client] = (resolved, now)
+                age_ms = 0.0
+            stale = resolved != authoritative
+            payload = (f"probe-{i}-".encode() * 16)[:payload_len].ljust(
+                payload_len, b".")
+            t0_ns = time.monotonic_ns()
+            try:
+                c = socket.create_connection((HOST, listeners[resolved]),
+                                             timeout=path_timeouts[resolved])
+                c.settimeout(path_timeouts[resolved])
+                c.sendall(struct.pack(">II", i, len(payload)) + payload)
+                reply = _recv_framed(c)
+                c.close()
+                outcome = ("empty_or_reset" if reply is None else
+                           "ok" if reply == payload
+                           else "payload_mismatch")
+            except (socket.timeout, TimeoutError):
+                outcome = "timeout"
+            except OSError:
+                outcome = "empty_or_reset"
+            mono_ms = (time.monotonic_ns() - t0_ns) / 1e6
+            probes.append({
+                "seq": i, "client": client,
+                "resolved_path": paths[resolved].name,
+                "authoritative_path": paths[authoritative].name,
+                "cache_hit": hit,
+                "cache_age_ms": round(age_ms, 3),
+                "ttl_remaining_ms": round(max(0.0, ttl_ms - age_ms), 3),
+                "stale": stale,
+                "monotonic_offset_ms": round(
+                    (t0_ns / 1e9 - run_mono0) * 1000.0, 3),
+                "outcome": outcome,
+                "rtt_ms": round(mono_ms, 3) if outcome == "ok" else None,
+            })
+            for ch in changes:
+                if (str(client) not in ch["converged_clients"]
+                        and i >= ch["at_probe_seq"]
+                        and paths[resolved].name == ch["to_path"]):
+                    ch["converged_clients"][str(client)] = {
+                        "probe_seq": i,
+                        "probes_after_change": i - ch["at_probe_seq"],
+                        "delay_ms": round(
+                            (t0_ns / 1e9 - run_mono0) * 1000.0
+                            - ch["monotonic_offset_ms"], 3),
+                    }
+        per_path = {}
+        for idx, p in enumerate(paths):
+            mine = [pr for pr in probes if pr["resolved_path"] == p.name]
+            ok = [pr["rtt_ms"] for pr in mine if pr["outcome"] == "ok"]
+            per_path[p.name] = {
+                "tx": len(mine), "rx": len(ok),
+                "measured_loss_pct": (round(100 * (len(mine) - len(ok))
+                                            / len(mine), 1) if mine else None),
+                "rtt_ms_avg": round(statistics.mean(ok), 2) if ok else None,
+                "queue_tail_drops": (path_queues[idx]["fwd"].drops
+                                     + path_queues[idx]["rev"].drops),
+            }
+        rx = sum(1 for pr in probes if pr["outcome"] == "ok")
+        stale_probes = [pr for pr in probes if pr["stale"]]
+        with self._lock:
+            echo_exec = self.echo_executions - echo0
+        return {
+            "model": ("simulated local resolver cache, scaled TTL; "
+                      "no real DNS query sent"),
+            "paths": [p.name for p in paths],
+            "observed_at_start_utc": started_at,
+            "observed_at_end_utc": _utc_now_ms(),
+            "ttl_ms": ttl_ms,
+            "probe_interval_ms": probe_interval_ms,
+            "clients": clients,
+            "initial_cache_age_ms": ages,
+            "record_schedule": {str(k): paths[v].name
+                                for k, v in record_schedule.items()},
+            "lookups": sum(1 for pr in probes if not pr["cache_hit"]),
+            "cache_hits": sum(1 for pr in probes if pr["cache_hit"]),
+            "stale_probes": len(stale_probes),
+            "stale_ok": sum(1 for pr in stale_probes
+                            if pr["outcome"] == "ok"),
+            "stale_failed": sum(1 for pr in stale_probes
+                                if pr["outcome"] != "ok"),
+            "record_changes": changes,
+            "per_path": per_path,
+            "probes": probes,
+            "tx": n, "rx": rx,
+            "measured_loss_pct": round(100 * (n - rx) / n, 1),
+            "errors": {k: sum(1 for pr in probes if pr["outcome"] == k)
+                       for k in ("timeout", "empty_or_reset",
+                                 "payload_mismatch")},
+            "echo_executions": echo_exec,
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -896,6 +1089,29 @@ def main():
          Profile("path-backup-slow", delay_ms=80)], n=15,
         policy="primary_backup", switch_schedule={5: 1, 10: 0},
         switch_delay_ms=200)
+    res["dns_cache_ttl1000_record_fixed_at_probe2_hub_down"] = \
+        h.measure_dns_cache(
+            [Profile("hub-down", down=True),
+             Profile("hub-backup", delay_ms=20)],
+            n=15, ttl_ms=1000, probe_interval_ms=100,
+            record_schedule={2: 1})
+    res["dns_cache_ttl0_record_fixed_at_probe2_hub_down"] = \
+        h.measure_dns_cache(
+            [Profile("hub-down", down=True),
+             Profile("hub-backup", delay_ms=20)],
+            n=10, ttl_ms=0, probe_interval_ms=100,
+            record_schedule={2: 1})
+    res["dns_cache_ttl1000_stale_ok_slow_hub_retired"] = \
+        h.measure_dns_cache(
+            [Profile("hub-slow", delay_ms=80),
+             Profile("hub-fast", delay_ms=10)],
+            n=15, ttl_ms=1000, probe_interval_ms=100,
+            record_schedule={2: 1})
+    res["dns_cache_fleet3_staggered_expiry"] = h.measure_dns_cache(
+        [Profile("hub-down", down=True),
+         Profile("hub-backup", delay_ms=20)],
+        n=30, ttl_ms=1000, probe_interval_ms=100, clients=3,
+        initial_cache_age_ms=[0, 400, 800], record_schedule={3: 1})
     h.close()
     print(json.dumps(res, indent=2))
     return res
