@@ -140,7 +140,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 	// every poller shares one computation instead of N concurrent range
 	// scans (the phase-12 soak's worst hotspot after write batching).
 	uiOverviewMu.Lock()
-	if uiOverviewTraffic == nil || now-uiOverviewAt >= int64(uiOverviewCacheTTL.Seconds()) {
+	if uiOverviewTraffic == nil || overviewTrafficCacheExpired(now, uiOverviewAt) {
 		uiOverviewTraffic = h.uiTrafficTotals(tunnelIDs, now)
 		uiOverviewTraffic["per_datacenter"] = h.uiDatacenterBlock(now)
 		uiOverviewAt = now
@@ -169,7 +169,7 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]any{
 		"generated_at": now,
-		"cached":       cacheAge > 5,
+		"cached":       overviewCachedFlag(cacheAge),
 		"counts": map[string]any{
 			"datacenters": dcCounts,
 			"servers":     svCounts,
@@ -354,6 +354,20 @@ func overviewSources(now int64, failed map[string]bool, trafficComputedAt int64)
 			"cache_age_seconds":   age,
 		},
 	}
+}
+
+// overviewTrafficCacheExpired is the traffic cache contract: the
+// whole block refreshes at the UI poll cadence (uiOverviewCacheTTL,
+// 10s); at exactly the TTL the block is expired and recomputed.
+func overviewTrafficCacheExpired(now, computedAt int64) bool {
+	return now-computedAt >= int64(uiOverviewCacheTTL.Seconds())
+}
+
+// overviewCachedFlag is the wire "cached" contract: true only when
+// the traffic block is more than 5s old, so a just-computed or
+// near-fresh block never claims to be stale cache.
+func overviewCachedFlag(cacheAgeSeconds int64) bool {
+	return cacheAgeSeconds > 5
 }
 
 // overviewConnections is the dashboard spec Q2 contract. Definition
