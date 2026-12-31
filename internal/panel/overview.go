@@ -129,18 +129,13 @@ func uiOverviewServe(w http.ResponseWriter, r *http.Request) {
 			return sum / float64(n)
 		}
 		res = map[string]any{
-			"agent_count": n,
-			"cpu_pct":     map[string]any{"sum": overviewSumOrNil(n, cpuSum), "avg": avg(cpuSum), "max": agentRef(cpuMax)},
-			"mem":         map[string]any{"sum_used_mb": overviewSumOrNil(n, memSum), "sum_total_mb": overviewSumOrNil(n, memTotSum), "avg_pct": avg(memPctSum), "max": agentRef(memMax)},
-			"disk":        map[string]any{"sum_used_gb": overviewSumOrNil(n, diskSum), "sum_total_gb": overviewSumOrNil(n, diskTotSum), "avg_pct": avg(diskPctSum), "max": agentRef(diskMax)},
-			"cores_total": overviewSumOrNil(n, coresSum),
-			"avg_load1":   avg(loadSum),
-			"max_uptime_s": func() any {
-				if n == 0 {
-					return nil
-				}
-				return int64(maxUp)
-			}(),
+			"agent_count":  n,
+			"cpu_pct":      map[string]any{"sum": overviewSumOrNil(n, cpuSum), "avg": avg(cpuSum), "max": agentRef(cpuMax)},
+			"mem":          map[string]any{"sum_used_mb": overviewSumOrNil(n, memSum), "sum_total_mb": overviewSumOrNil(n, memTotSum), "avg_pct": avg(memPctSum), "max": agentRef(memMax)},
+			"disk":         map[string]any{"sum_used_gb": overviewSumOrNil(n, diskSum), "sum_total_gb": overviewSumOrNil(n, diskTotSum), "avg_pct": avg(diskPctSum), "max": agentRef(diskMax)},
+			"cores_total":  overviewSumOrNil(n, coresSum),
+			"avg_load1":    avg(loadSum),
+			"max_uptime_s": overviewMaxUptimeValue(n, maxUp),
 		}
 	}
 
@@ -382,6 +377,14 @@ func overviewTrafficCacheExpired(now, computedAt int64) bool {
 // near-fresh block never claims to be stale cache.
 func overviewCachedFlag(cacheAgeSeconds int64) bool {
 	return cacheAgeSeconds > 5
+}
+
+// overviewMaxUptimeValue: null with no reporting agent.
+func overviewMaxUptimeValue(n int, maxUp float64) any {
+	if n == 0 {
+		return nil
+	}
+	return int64(maxUp)
 }
 
 // overviewGeneratedAtRFC3339 renders the unix generated_at stamp.
