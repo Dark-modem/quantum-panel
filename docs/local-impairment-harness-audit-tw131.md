@@ -446,3 +446,75 @@ CEO's Muse. `not_executed` is unchanged: no real DNS, no
 Cloudflare/webhook write, no panel reconcile, no Iran/abroad
 server scenario; real S1-S11 remain 0/11 executed, `not_executed`.
 Owner: Network & Lab Engineer (network/lab testing).
+
+## 11. Random packet loss, fixture determinism and recovery (TW-NETWORK-146)
+
+Audited on the TW-NETWORK-145 head (`471b1ff`, PR #877, base `dev`
+only, fresh `dev` `9c66d2093be99d2fbc1454ad4f93ddbdd4984cab`, CI 6/6
+success, clean): the harness already injected i.i.d. Bernoulli loss
+end-to-end (per-leg q = 1-sqrt(1-p), TW-NETWORK-131) with per-probe
+RNG seeded by (seed, profile name, probe id, leg). Local only; no
+server and no Iran test server was used.
+
+### Gaps found, with executed evidence (seed 146, loopback)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| AC | No drop attribution and no seed in the report: a lost probe is only `empty_or_reset`, random loss indistinguishable from queue tail drop or down, leg unknown | `measure(loss10, n=100)` report keys contain no `seed` and no attribution/drop key; probe record keys are only seq/offset/outcome/rtt/duplicates/wall-step | Determinism is unverifiable from the report alone; a CI/QA re-read cannot tell injected loss from harness/queue artefacts, which is exactly the confusion TW-NETWORK-139 had to unwind for queue drops |
+| AD | Constant loss rate for a whole run; no episode onset/healing, no recovery metric | Profile loss fields are only `loss_end_to_end/loss_forward/loss_reverse` (no schedule/burst field); loss100 then healed had to be two separate `measure()` calls (0/5 then 5/5) with no recovery key or latency | "Link loses packets then recovers" -- the recovery half of L5-style testing for random loss -- cannot be expressed or timed; only hard down (L5) had a cut, and its recovery was also just a second run |
+| AE | `measured_loss_pct` is a bare point estimate: no expected count, no interval | Same injected 10% at n=50 measured 4-16% across 10 seeds (146-155); report had no CI/expected key. At n=1000, L1 10% measured 11.9% (Wilson95 10.04-14.05, injected just below the interval) | Small-n readings read as precise; a fixture pattern can be mistaken for a real deviation (or a real deviation hidden) with no stated uncertainty |
+| AF | Fixture identity is coupled to the profile name, silently | Same seed 146, n=100, loss 10%: profile `loss10` lost seqs [3,5,6,20,21,24,35,44,62,76,82] (11.0%) identically on repeat, but renaming to `loss10-renamed` lost [12,36,51,82,94] (5.0%). Cross-process determinism itself held: identical RNG draws under PYTHONHASHSEED 0/1/42 | Renaming a profile for clarity changes the fixture and the measured loss; two runs are comparable only if seed AND name match, which the report did not record (gap AC) |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+Every injected drop is now logged with probe seq, leg, cause
+(`random_loss` / `queue_tail` / `down` / `down_forward` /
+`down_reverse`) and profile. `measure()` reports `seed`,
+`loss_attribution` (drops, by cause, by leg) and `loss_statistics`
+(injected %, expected lost probes, binomial sd, measured lost/%,
+95% Wilson interval, whether injected lies inside it).
+`measure_packet_loss(base_profile, phases)` runs sequential phases
+(label, probe count, end-to-end loss) over one continuing probe
+sequence -- phases share the base profile name so the RNG stream is
+one fixture and only the loss threshold changes -- reporting
+per-phase expected vs measured loss with Wilson interval, drop
+attribution, loss runs/longest run, and at each phase change the
+onset (first lost probe) or recovery (first ok probe, probes after
+change, monotonic recovery delay). `main()` gains a
+clean/loss50/healed episode and an i.i.d. 10% attribution case.
+
+Residual limits, explicit: loss is still i.i.d. Bernoulli within a
+phase -- no Gilbert-Elliott burst correlation, so real burstiness is
+understated and the longest run is a fixture artefact, not a channel
+property; a dropped connection models a failed probe, not packet
+loss with retransmission (no TCP congestion-window/retx behaviour,
+no UDP); recovery delay is bounded below by the probe interval and
+the phase-change instant is the scheduled boundary, not a detected
+healing; Wilson interval assumes independent probes.
+
+### Executed locally after the fix (loopback, seed 146 unless stated)
+
+| Case | Result |
+|---|---|
+| Episode clean10 / loss50x20 / healed10, interval 50 ms, run twice | Identical lost seqs both runs [16,18,20,22,23,24,26,27,29]; 31/40; loss50 phase 11/20, measured 45.0%, expected 10.0, sd 2.24, Wilson95 [25.82, 65.79]; onset first loss at seq 16 (6 probes after change), recovery first ok seq 30 (0 probes after change, 38.25 ms); longest loss run 3; attribution random_loss 9 (fwd 4 / rev 5), drop seqs exactly equal lost seqs |
+| `measure(loss10, n=100)` attribution vs independent RNG recomputation | Measured 11.0%, Wilson95 [6.25, 18.63], expected 10.0 sd 3.0; attribution random_loss 11 (fwd 10 / rev 1) and the logged seqs match an independent recomputation of the seeded draws exactly -- the leg imbalance is this fixture's pattern, not a leg bias (n=200 i.i.d. case in `main()`: 9.0%, fwd 9 / rev 9; L1 n=1000 legs 54/65 at 10%) |
+| Queue congestion case (256 kbps, cap 4, concurrency 10) | Attribution `queue_tail` 6, equal to queue `tail_drops_total` 6, zero random_loss -- causes are now separable in one report |
+| Full `main()` suite | Exit 0, including new episode (seed 131: clean 10/10, loss50 9/20, healed 10/10, recovery seq 30, 38.31 ms) and i.i.d. 10% attribution (182/200, Wilson95 [5.77, 13.78]) |
+| Regression | Baseline 20/20; multipath round-robin 20/20; DNS cache case 5/15 with 8 stale_failed, unchanged |
+
+### `not_executed` for TW-NETWORK-146 (explicit, with reason)
+
+Real packet loss on any link (netem/namespace impairment is blocked
+locally), burst-correlated loss, TCP retransmission/congestion
+response, UDP loss behaviour, ctunnel behaviour under loss, and any
+Iran/abroad server scenario: no server authorisation in this task
+and server execution was explicitly prohibited. The scaled episode
+does not calibrate the 60 s backup-switch / 120 s failback defaults.
+Real S1-S11 remain 0/11 executed, `not_executed`; Phase 1 remains
+53/56. Owner: Network & Lab Engineer (network/lab testing), with
+the tunnel-cores specialist for method rows; prerequisite is a
+pinned lab topology with reviewed scripts, then the readiness
+checklist before any server window. This commit moves the PR #877
+head, so QA packages pinned to `471b1ff` are superseded; green CI
+alone is not merge readiness, QA ruling required, merge by CEO's
+Muse, PR to `dev` only. Merge-ready: 0/1 pending QA ruling.

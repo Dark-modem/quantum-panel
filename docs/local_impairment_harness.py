@@ -125,11 +125,35 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     the new endpoint (bounded by the TTL, never instant unless TTL=0).
     No real DNS query is sent; resolution is simulated locally.
 
+14. Random packet loss episodes and recovery (TW-NETWORK-146): loss was
+    i.i.d. Bernoulli at one constant rate for a whole measure() run, the
+    report carried no seed and no drop attribution (a lost probe was
+    just empty_or_reset, indistinguishable random loss vs queue tail
+    drop vs down, leg unknown), measured_loss_pct was a bare point
+    estimate with no expected count or interval, and a loss episode
+    that heals (onset, burst, recovery latency) was inexpressible --
+    L5 cuts are down=True, not random loss. Determinism itself held
+    (per-probe RNG seeded by seed+profile name+probe+leg, identical
+    across processes/PYTHONHASHSEED) but was unverifiable from the
+    report, and renaming a profile silently changed the loss pattern.
+    Now every injected drop is logged with probe, leg and cause
+    (random_loss / queue_tail / down / down_forward / down_reverse),
+    measure() reports the seed, loss attribution and binomial/Wilson
+    statistics, and measure_packet_loss() runs sequential phases
+    (label, probe count, end-to-end loss) over one continuing probe
+    sequence, reporting per-phase expected vs measured loss with a
+    95% Wilson interval, loss runs, and recovery (first ok probe and
+    delay after loss drops at a phase change). Phases share the base
+    profile name so the RNG stream is one fixture, not renamed per
+    phase. Still i.i.d. within a phase: no Gilbert-Elliott burst
+    correlation, and a dropped connection is a failed probe, not
+    retransmission.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
 import concurrent.futures, datetime, json, math, random, shutil, socket, statistics, struct, threading, time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 HOST = "127.0.0.1"  # loopback only; do not parameterise to a server
 
@@ -191,6 +215,34 @@ class Profile:
         (_, df, jf), (_, dr, jr) = self.leg("fwd"), self.leg("rev")
         return (df + dr + 5.0 * (jf + jr)
                 + self.reorder_extra_delay_ms) / 1000.0 + 1.0
+
+
+def _wilson_ci_pct(k, n, z=1.96):
+    """95% Wilson score interval for a proportion, in percent."""
+    if not n:
+        return [None, None]
+    p = k / n
+    den = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return [round(100 * max(0.0, centre - half), 2),
+            round(100 * min(1.0, centre + half), 2)]
+
+
+def _loss_stats(lost, n, injected_p):
+    """Expected vs measured loss with binomial sd and Wilson interval."""
+    return {
+        "injected_loss_end_to_end_pct": round(100 * injected_p, 3),
+        "expected_lost_probes": round(n * injected_p, 2),
+        "binomial_sd_probes": round(
+            math.sqrt(n * injected_p * (1 - injected_p)), 2),
+        "measured_lost_probes": lost,
+        "measured_loss_pct": round(100 * lost / n, 2) if n else None,
+        "measured_loss_wilson95_pct": _wilson_ci_pct(lost, n),
+        "injected_within_measured_wilson95": (
+            _wilson_ci_pct(lost, n)[0] <= 100 * injected_p
+            <= _wilson_ci_pct(lost, n)[1] if n else None),
+    }
 
 
 def _recv_exactly(conn, n):
@@ -307,6 +359,7 @@ class Harness:
         self.injected_duplicates = 0
         self.held_for_reorder = 0
         self.echo_executions = 0
+        self.drop_log = []  # {seq, leg, cause, profile} per drop
         self._lock = threading.Lock()
         self.echo_port = self._serve(self._echo)
         self.proxy_port = self._serve(self._proxy)
@@ -341,7 +394,13 @@ class Harness:
             pass
         c.close()
 
-    def _leg(self, rng, profile, leg="fwd", payload_len=64, bottlenecks=None):
+    def _log_drop(self, seq, leg, cause, profile):
+        with self._lock:
+            self.drop_log.append({"seq": seq, "leg": leg, "cause": cause,
+                                  "profile": profile.name})
+
+    def _leg(self, rng, profile, leg="fwd", payload_len=64, bottlenecks=None,
+             probe_id=None):
         """Return (dropped, applied_delay_ms) for one leg.
 
         Order: bottleneck queue admission/serialization first (tail drop
@@ -350,11 +409,14 @@ class Harness:
         """
         loss, delay, jitter = profile.leg(leg)
         if profile.down:
+            self._log_drop(probe_id, leg, "down", profile)
             return True, 0.0
         if not (bottlenecks or self._bottlenecks)[leg].transmit(
                 profile.serialization_ms(payload_len)):
+            self._log_drop(probe_id, leg, "queue_tail", profile)
             return True, 0.0  # queue tail drop; see queue stats
         if rng.random() < loss:
+            self._log_drop(probe_id, leg, "random_loss", profile)
             return True, 0.0
         raw = delay + (rng.gauss(0, jitter) if jitter else 0.0)
         applied = max(0.0, raw)
@@ -379,12 +441,15 @@ class Harness:
             if payload is None:
                 c.close(); return
             if profile.down_forward:
+                self._log_drop(probe_id, "fwd", "down_forward", profile)
                 # Silent blackhole: hold, never forward, never reply.
                 # Client can only detect this by timeout.
                 time.sleep(timeout_s + 0.5)
                 c.close(); return
             rng_f = random.Random(f"{self.seed}:{profile.name}:{probe_id}:fwd")
-            dropped, _ = self._leg(rng_f, profile, "fwd", payload_len=n, bottlenecks=bottlenecks)
+            dropped, _ = self._leg(rng_f, profile, "fwd", payload_len=n,
+                                   bottlenecks=bottlenecks,
+                                   probe_id=probe_id)
             if dropped:
                 c.close(); return
             u = socket.create_connection((HOST, self.echo_port),
@@ -395,12 +460,15 @@ class Harness:
             if reply is None:
                 c.close(); return
             if profile.down_reverse:
+                self._log_drop(probe_id, "rev", "down_reverse", profile)
                 # Upstream already executed; reply blackholed silently.
                 # A client retry would duplicate the request upstream.
                 time.sleep(timeout_s + 0.5)
                 c.close(); return
             rng_r = random.Random(f"{self.seed}:{profile.name}:{probe_id}:rev")
-            dropped, _ = self._leg(rng_r, profile, "rev", payload_len=n, bottlenecks=bottlenecks)
+            dropped, _ = self._leg(rng_r, profile, "rev", payload_len=n,
+                                   bottlenecks=bottlenecks,
+                                   probe_id=probe_id)
             if dropped:
                 c.close(); return
             if profile.reorder_probability and random.Random(
@@ -437,6 +505,7 @@ class Harness:
             self.applied = []
             dup0, held0 = self.injected_duplicates, self.held_for_reorder
             echo0 = self.echo_executions
+            drop0 = len(self.drop_log)
         dup_check = profile.duplicate_probability > 0
         started_at = _utc_now_ms()
         run_wall0, run_mono0 = time.time(), time.monotonic()
@@ -515,6 +584,7 @@ class Harness:
             injected_dup = self.injected_duplicates - dup0
             held = self.held_for_reorder - held0
             echo_exec = self.echo_executions - echo0
+            drops = list(self.drop_log[drop0:])
         rx = len(rtts)
         def pct(vals, q):
             if not vals:
@@ -617,6 +687,19 @@ class Harness:
                          "metrics over successful arrivals only"),
             },
             "client_timeout_s": round(effective_timeout_s, 3),
+            "seed": self.seed,
+            "loss_attribution": {
+                "drops": drops,
+                "by_cause": {c: sum(1 for d in drops if d["cause"] == c)
+                             for c in sorted({d["cause"] for d in drops})},
+                "by_leg": {lg: sum(1 for d in drops if d["leg"] == lg)
+                           for lg in ("fwd", "rev")},
+                "note": ("every injected drop with probe seq, leg and "
+                         "cause; random_loss is distinguishable from "
+                         "queue_tail/down, which outcome alone cannot do"),
+            },
+            "loss_statistics": _loss_stats(
+                n - rx, n, profile.effective_loss_end_to_end),
             "tx": n, "rx": rx,
             "measured_loss_pct": round(100 * (n - rx) / n, 1),
             "errors": errors,
@@ -1009,6 +1092,171 @@ class Harness:
             "echo_executions": echo_exec,
         }
 
+    def measure_packet_loss(self, base_profile, phases, payload_len=64,
+                            probe_interval_ms=50.0):
+        """Random packet-loss episode with recovery (TW-NETWORK-146).
+
+        phases is a list of (label, probe_count, loss_end_to_end)
+        run sequentially over one continuing probe sequence, so an
+        episode can onset and heal inside one run: e.g.
+        [("clean", 10, 0.0), ("loss50", 20, 0.5), ("healed", 10, 0.0)].
+        All phases share base_profile's name/delay/jitter, so the
+        per-probe RNG stream is a single deterministic fixture and
+        only the loss threshold changes at a phase boundary.
+        Probes are sequential, spaced probe_interval_ms start to
+        start as far as probe time allows. The report gives, per
+        phase, expected vs measured loss (binomial sd, 95% Wilson
+        interval) and drop attribution, plus loss runs across the
+        whole run and, at each phase change where loss decreases,
+        recovery: first ok probe at/after the change, probes after
+        the change, and delay from the change (monotonic). Loss is
+        i.i.d. Bernoulli within a phase; burst correlation
+        (Gilbert-Elliott) is not modelled. Loopback only.
+        """
+        if not phases:
+            raise ValueError("at least one phase required")
+        for label, count, loss in phases:
+            if count < 1 or not 0.0 <= loss <= 1.0:
+                raise ValueError(f"phase {label!r}: count>=1, loss in 0..1")
+        holder = {"profile": None, "queues": None, "timeout_s": None}
+        port = self._serve(lambda c: self._proxy(
+            c, profile=holder["profile"], bottlenecks=holder["queues"],
+            timeout_s=holder["timeout_s"]))
+        with self._lock:
+            echo0 = self.echo_executions
+            drop0 = len(self.drop_log)
+        started_at = _utc_now_ms()
+        run_mono0 = time.monotonic()
+        probes, phase_rows, transitions = [], [], []
+        seq = 0
+        prev_loss = None
+        for label, count, loss in phases:
+            profile = replace(base_profile, loss_end_to_end=loss,
+                              loss_forward=None, loss_reverse=None)
+            queues = {leg: _Bottleneck(profile.queue_capacity_probes)
+                      for leg in ("fwd", "rev")}
+            ser_ms = profile.serialization_ms(payload_len)
+            timeout_s = profile.timeout_s + (
+                2 * (profile.queue_capacity_probes + 1) * ser_ms / 1000.0
+                if ser_ms else 0.0)
+            holder.update(profile=profile, queues=queues,
+                          timeout_s=timeout_s)
+            phase_start_seq = seq
+            phase_start_offset_ms = (time.monotonic() - run_mono0) * 1000.0
+            for _ in range(count):
+                wait = (run_mono0 + seq * probe_interval_ms / 1000.0
+                        - time.monotonic())
+                if wait > 0:
+                    time.sleep(wait)
+                payload = (f"probe-{seq}-".encode() * 16)[:payload_len] \
+                    .ljust(payload_len, b".")
+                t0_ns = time.monotonic_ns()
+                try:
+                    c = socket.create_connection((HOST, port),
+                                                 timeout=timeout_s)
+                    c.settimeout(timeout_s)
+                    c.sendall(struct.pack(">II", seq, len(payload))
+                              + payload)
+                    reply = _recv_framed(c)
+                    c.close()
+                    outcome = ("empty_or_reset" if reply is None else
+                               "ok" if reply == payload
+                               else "payload_mismatch")
+                except (socket.timeout, TimeoutError):
+                    outcome = "timeout"
+                except OSError:
+                    outcome = "empty_or_reset"
+                mono_ms = (time.monotonic_ns() - t0_ns) / 1e6
+                probes.append({
+                    "seq": seq, "phase": label,
+                    "injected_loss_end_to_end_pct": round(100 * loss, 3),
+                    "monotonic_offset_ms": round(
+                        (t0_ns / 1e9 - run_mono0) * 1000.0, 3),
+                    "outcome": outcome,
+                    "rtt_ms": round(mono_ms, 3) if outcome == "ok"
+                    else None,
+                })
+                seq += 1
+            mine = probes[phase_start_seq:]
+            lost = sum(1 for pr in mine if pr["outcome"] != "ok")
+            phase_rows.append({
+                "label": label, "probes": count,
+                "start_seq": phase_start_seq,
+                "start_offset_ms": round(phase_start_offset_ms, 3),
+                "rx": count - lost,
+                "loss_statistics": _loss_stats(lost, count, loss),
+            })
+            if prev_loss is not None and loss != prev_loss:
+                transitions.append({
+                    "at_seq": phase_start_seq, "to_phase": label,
+                    "from_loss_pct": round(100 * prev_loss, 3),
+                    "to_loss_pct": round(100 * loss, 3),
+                    "kind": "recovery" if loss < prev_loss else "onset",
+                    "phase_start_offset_ms": round(
+                        phase_start_offset_ms, 3),
+                })
+            prev_loss = loss
+        for tr in transitions:
+            after = [pr for pr in probes if pr["seq"] >= tr["at_seq"]]
+            if tr["kind"] == "recovery":
+                first = next((pr for pr in after
+                              if pr["outcome"] == "ok"), None)
+                tr["first_ok_seq"] = first["seq"] if first else None
+                tr["probes_after_change_to_first_ok"] = (
+                    first["seq"] - tr["at_seq"] if first else None)
+                tr["recovery_delay_ms"] = (
+                    round(first["monotonic_offset_ms"]
+                          - tr["phase_start_offset_ms"], 3)
+                    if first else None)
+                tr["recovered"] = first is not None
+            else:
+                first = next((pr for pr in after
+                              if pr["outcome"] != "ok"), None)
+                tr["first_lost_seq"] = first["seq"] if first else None
+                tr["probes_after_change_to_first_loss"] = (
+                    first["seq"] - tr["at_seq"] if first else None)
+        runs, run_start = [], None
+        for pr in probes + [{"seq": seq, "outcome": "ok"}]:
+            if pr["outcome"] != "ok" and run_start is None:
+                run_start = pr["seq"]
+            elif pr["outcome"] == "ok" and run_start is not None:
+                runs.append({"start_seq": run_start,
+                             "length": pr["seq"] - run_start})
+                run_start = None
+        with self._lock:
+            echo_exec = self.echo_executions - echo0
+            drops = list(self.drop_log[drop0:])
+        rx = sum(1 for pr in probes if pr["outcome"] == "ok")
+        return {
+            "model": ("sequential random-loss phases over one probe "
+                      "sequence; i.i.d. Bernoulli within a phase, "
+                      "no burst correlation; loopback only"),
+            "profile": base_profile.name,
+            "seed": self.seed,
+            "observed_at_start_utc": started_at,
+            "observed_at_end_utc": _utc_now_ms(),
+            "probe_interval_ms": probe_interval_ms,
+            "phases": phase_rows,
+            "transitions": transitions,
+            "loss_runs": runs,
+            "longest_loss_run": max((r["length"] for r in runs),
+                                    default=0),
+            "loss_attribution": {
+                "drops": drops,
+                "by_cause": {c: sum(1 for d in drops if d["cause"] == c)
+                             for c in sorted({d["cause"] for d in drops})},
+                "by_leg": {lg: sum(1 for d in drops if d["leg"] == lg)
+                           for lg in ("fwd", "rev")},
+            },
+            "probes": probes,
+            "tx": seq, "rx": rx,
+            "measured_loss_pct": round(100 * (seq - rx) / seq, 1),
+            "errors": {k: sum(1 for pr in probes if pr["outcome"] == k)
+                       for k in ("timeout", "empty_or_reset",
+                                 "payload_mismatch")},
+            "echo_executions": echo_exec,
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -1112,6 +1360,13 @@ def main():
          Profile("hub-backup", delay_ms=20)],
         n=30, ttl_ms=1000, probe_interval_ms=100, clients=3,
         initial_cache_age_ms=[0, 400, 800], record_schedule={3: 1})
+    res["packet_loss_episode_clean_loss50_healed"] = \
+        h.measure_packet_loss(
+            Profile("loss-episode", delay_ms=10),
+            [("clean", 10, 0.0), ("loss50", 20, 0.5),
+             ("healed", 10, 0.0)], probe_interval_ms=50)
+    res["packet_loss_iid10_attribution"] = h.measure(
+        Profile("loss10-attribution", loss_end_to_end=0.10), n=200)
     h.close()
     print(json.dumps(res, indent=2))
     return res
