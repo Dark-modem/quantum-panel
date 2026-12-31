@@ -51,6 +51,22 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
    it disabled a duplicate is still invisible, now explicitly rather than
    silently. RTT is measured to the first reply, before the drain.
 
+10. Asymmetric path / one-way connectivity (TW-NETWORK-137): the old
+    profile forced identical loss/delay/jitter on both legs, applied-delay
+    records carried no leg tag, and the only "down" state closed the
+    connection immediately -- a reset the client detects in milliseconds,
+    indistinguishable forward-down vs reverse-down, with upstream (echo)
+    execution unrecorded. Per-leg overrides (loss/delay/jitter forward and
+    reverse, defaulting to the symmetric values) now express asymmetric
+    paths, applied delay is reported per leg, effective end-to-end loss
+    is computed as 1-(1-q_fwd)(1-q_rev), and down_forward/down_reverse
+    model silent one-way blackholes: the connection is held without a
+    reply until the client times out. Echo executions are counted per
+    profile, so reverse-down (upstream executed, client sees timeout --
+    retry would duplicate the request) is distinguishable from
+    forward-down (upstream never reached). Legacy down=True keeps its
+    immediate-close semantics for L5.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -70,6 +86,36 @@ class Profile:
     duplicate_probability: float = 0.0  # extra copy of reply, per probe
     reorder_probability: float = 0.0    # reply held back, per probe
     reorder_extra_delay_ms: float = 0.0
+    # Per-leg overrides; None = symmetric value above (TW-NETWORK-137).
+    loss_forward: float = None      # per-leg loss probability, forward
+    loss_reverse: float = None      # per-leg loss probability, reverse
+    delay_forward_ms: float = None
+    delay_reverse_ms: float = None
+    jitter_forward_ms: float = None
+    jitter_reverse_ms: float = None
+    down_forward: bool = False      # silent one-way blackhole, forward
+    down_reverse: bool = False      # silent one-way blackhole, reverse
+
+    def leg(self, name):
+        """(loss_prob, delay_ms, jitter_ms) for 'fwd' or 'rev'."""
+        if name == "fwd":
+            return (self.loss_per_leg if self.loss_forward is None
+                    else self.loss_forward,
+                    self.delay_ms if self.delay_forward_ms is None
+                    else self.delay_forward_ms,
+                    self.jitter_ms if self.jitter_forward_ms is None
+                    else self.jitter_forward_ms)
+        return (self.loss_per_leg if self.loss_reverse is None
+                else self.loss_reverse,
+                self.delay_ms if self.delay_reverse_ms is None
+                else self.delay_reverse_ms,
+                self.jitter_ms if self.jitter_reverse_ms is None
+                else self.jitter_reverse_ms)
+
+    @property
+    def effective_loss_end_to_end(self) -> float:
+        qf, qr = self.leg("fwd")[0], self.leg("rev")[0]
+        return 1.0 - (1.0 - qf) * (1.0 - qr)
 
     @property
     def loss_per_leg(self) -> float:
@@ -77,7 +123,8 @@ class Profile:
 
     @property
     def timeout_s(self) -> float:
-        return (2.0 * (self.delay_ms + 5.0 * self.jitter_ms)
+        (_, df, jf), (_, dr, jr) = self.leg("fwd"), self.leg("rev")
+        return (df + dr + 5.0 * (jf + jr)
                 + self.reorder_extra_delay_ms) / 1000.0 + 1.0
 
 
@@ -138,6 +185,7 @@ class Harness:
         self.applied = []          # (leg, applied_delay_ms, clamped)
         self.injected_duplicates = 0
         self.held_for_reorder = 0
+        self.echo_executions = 0
         self._lock = threading.Lock()
         self.echo_port = self._serve(self._echo)
         self.proxy_port = self._serve(self._proxy)
@@ -162,20 +210,22 @@ class Harness:
         try:
             d = _recv_framed(c)
             if d is not None:
+                with self._lock:
+                    self.echo_executions += 1
                 _send_framed(c, d)
         except OSError:
             pass
         c.close()
 
-    def _leg(self, rng, profile):
+    def _leg(self, rng, profile, leg="fwd"):
         """Return (dropped, applied_delay_ms) for one leg."""
-        if profile.down or rng.random() < profile.loss_per_leg:
+        loss, delay, jitter = profile.leg(leg)
+        if profile.down or rng.random() < loss:
             return True, 0.0
-        raw = profile.delay_ms + (rng.gauss(0, profile.jitter_ms)
-                                  if profile.jitter_ms else 0.0)
+        raw = delay + (rng.gauss(0, jitter) if jitter else 0.0)
         applied = max(0.0, raw)
         with self._lock:
-            self.applied.append((applied, raw < 0))
+            self.applied.append((leg, applied, raw < 0))
         time.sleep(applied / 1000.0)
         return False, applied
 
@@ -189,8 +239,13 @@ class Harness:
             payload = _recv_exactly(c, n)
             if payload is None:
                 c.close(); return
+            if profile.down_forward:
+                # Silent blackhole: hold, never forward, never reply.
+                # Client can only detect this by timeout.
+                time.sleep(profile.timeout_s + 0.5)
+                c.close(); return
             rng_f = random.Random(f"{self.seed}:{profile.name}:{probe_id}:fwd")
-            dropped, _ = self._leg(rng_f, profile)
+            dropped, _ = self._leg(rng_f, profile, "fwd")
             if dropped:
                 c.close(); return
             u = socket.create_connection((HOST, self.echo_port),
@@ -200,8 +255,13 @@ class Harness:
             u.close()
             if reply is None:
                 c.close(); return
+            if profile.down_reverse:
+                # Upstream already executed; reply blackholed silently.
+                # A client retry would duplicate the request upstream.
+                time.sleep(profile.timeout_s + 0.5)
+                c.close(); return
             rng_r = random.Random(f"{self.seed}:{profile.name}:{probe_id}:rev")
-            dropped, _ = self._leg(rng_r, profile)
+            dropped, _ = self._leg(rng_r, profile, "rev")
             if dropped:
                 c.close(); return
             if profile.reorder_probability and random.Random(
@@ -226,6 +286,7 @@ class Harness:
         with self._lock:
             self.applied = []
             dup0, held0 = self.injected_duplicates, self.held_for_reorder
+            echo0 = self.echo_executions
         dup_check = profile.duplicate_probability > 0
         started_at = _utc_now_ms()
         run_wall0, run_mono0 = time.time(), time.monotonic()
@@ -303,6 +364,7 @@ class Harness:
             applied = list(self.applied)
             injected_dup = self.injected_duplicates - dup0
             held = self.held_for_reorder - held0
+            echo_exec = self.echo_executions - echo0
         rx = len(rtts)
         def pct(vals, q):
             if not vals:
@@ -343,6 +405,16 @@ class Harness:
                 "delay_one_way_ms": profile.delay_ms,
                 "jitter_one_way_stdev_ms": profile.jitter_ms,
                 "down": profile.down,
+                "down_forward_silent": profile.down_forward,
+                "down_reverse_silent": profile.down_reverse,
+                "loss_forward_pct": round(100 * profile.leg("fwd")[0], 3),
+                "loss_reverse_pct": round(100 * profile.leg("rev")[0], 3),
+                "effective_loss_end_to_end_pct": round(
+                    100 * profile.effective_loss_end_to_end, 3),
+                "delay_forward_ms": profile.leg("fwd")[1],
+                "delay_reverse_ms": profile.leg("rev")[1],
+                "jitter_forward_ms": profile.leg("fwd")[2],
+                "jitter_reverse_ms": profile.leg("rev")[2],
                 "duplicate_probability": profile.duplicate_probability,
                 "reorder_probability": profile.reorder_probability,
                 "reorder_extra_delay_ms": profile.reorder_extra_delay_ms,
@@ -384,10 +456,23 @@ class Harness:
             },
             "applied_delay_one_way_ms": {
                 "legs": len(applied),
-                "mean": (round(statistics.mean(a for a, _ in applied), 2)
+                "mean": (round(statistics.mean(a for _, a, _ in applied), 2)
                          if applied else None),
-                "clamped_at_zero": sum(1 for _, cl in applied if cl),
+                "clamped_at_zero": sum(1 for _, _, cl in applied if cl),
+                "forward": {
+                    "legs": sum(1 for leg, _, _ in applied if leg == "fwd"),
+                    "mean": (round(statistics.mean(
+                        a for leg, a, _ in applied if leg == "fwd"), 2)
+                        if any(leg == "fwd" for leg, _, _ in applied)
+                        else None)},
+                "reverse": {
+                    "legs": sum(1 for leg, _, _ in applied if leg == "rev"),
+                    "mean": (round(statistics.mean(
+                        a for leg, a, _ in applied if leg == "rev"), 2)
+                        if any(leg == "rev" for leg, _, _ in applied)
+                        else None)},
             },
+            "echo_executions": echo_exec,
         }
 
     def close(self):
@@ -439,6 +524,16 @@ def main():
                 jitter_ms=10, duplicate_probability=0.3,
                 reorder_probability=0.3, reorder_extra_delay_ms=150),
         n=100, concurrency=20)
+    res["asymmetric_delay_fwd10_rev190"] = h.measure(
+        Profile("asym-delay", delay_forward_ms=10, delay_reverse_ms=190),
+        n=10)
+    res["asymmetric_loss_rev20"] = h.measure(
+        Profile("asym-loss-rev20", loss_forward=0.0, loss_reverse=0.20),
+        n=200)
+    res["one_way_down_forward_silent"] = h.measure(
+        Profile("oneway-fwd-down", down_forward=True), n=5, concurrency=5)
+    res["one_way_down_reverse_silent"] = h.measure(
+        Profile("oneway-rev-down", down_reverse=True), n=5, concurrency=5)
     h.close()
     print(json.dumps(res, indent=2))
     return res
