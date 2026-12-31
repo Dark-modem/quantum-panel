@@ -876,3 +876,98 @@ commit moves the PR #877 head, so QA packages pinned to
 `266b17d` are superseded; green CI alone is not merge readiness,
 QA ruling required, merge by CEO's Muse, PR to `dev` only.
 Merge-ready: 0/1 pending QA ruling.
+
+## 16. ECN marking and DSCP rewrite/removal (TW-NETWORK-156)
+
+Audited on the TW-NETWORK-154 head (`1624e4e`, PR #877, base `dev`
+only, fresh `dev` `1aefc0063c860e2dfa17f07df787b8e369e3ac77`).
+This section complements bandwidth/queue congestion (§8), QoS
+shaping (§12) and flow control (§15): here the question is
+whether the marks themselves -- DSCP class and ECN codepoint --
+survive, are rewritten, or are bleached on a simulated path.
+Simulated locally only; no server and no Iran test server was
+used, and no conclusion is drawn beyond the simulation. Marks
+are recorded exactly; nothing here measures a real path.
+
+### Gaps found, with executed evidence (before the fix, seed 156, loopback)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| AW | No ECN at all: no codepoint field, no marking fixture | `measure_ecn_dscp` does not exist; `measure()` parameters are only profile/n/payload_len/concurrency; `Profile` fields end at `bandwidth_kbps/queue_capacity_probes`; source mentions of ecn/not-ect/ect(/ce_mark are all 0 | CE marking under congestion, and the difference between ECT(0), ECT(1), CE and Not-ECT, are inexpressible; a tunnel path that marks or bleaches ECN reads identically to one that preserves it |
+| AX | No DSCP field or rewrite/removal model | Source mentions of dscp are 2, both residual-limit statements ("No DSCP marking"); no dscp/diffserv/ds_byte/bleach field or report key | DSCP remarking (one class rewritten into another) and bleaching to 0 are invisible, so QoS class survival across a simulated path cannot be checked at all |
+| AY | No mark recording in any report | Baseline report keys carry no dscp/ecn/ds-byte field (5/5 probes, keys read back) | Even a hypothetical marking hop would leave no exact record of marks before/after, so bleaching could neither be proven nor excluded |
+| AZ | No mark-vs-drop distinction | Nothing models a mark decision, so Not-ECT (drop instead of mark), already-CE (stays CE) and ECN clearing have no representation | Congestion signalling would be conflated with loss or ignored; endpoint-visible CE counts cannot be fixture-tested |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_ecn_dscp(packets, hops, label)` is a deterministic
+discrete fixture (no sockets, no wall clock, `rng_used: false`
+recorded): each packet is `(dscp, ecn[, queue_depth])` with
+DSCP 0-63 and ECN 0-3 or the names `Not-ECT` / `ECT(1)` /
+`ECT(0)` / `CE`; the DS byte `(dscp << 2) | ecn` is recorded
+exactly at entry, after every hop and at exit. Each hop may
+rewrite DSCP by `dscp_map` (unmapped values preserved) or
+`dscp_set` outright (`dscp_set=0` models removal/bleaching to
+best effort), trigger a mark decision when a packet's
+`queue_depth` reaches `ecn_mark_threshold` (or `ecn_mark_all`),
+and/or clear ECN with `ecn_clear` (a bleaching fault, rejected
+in combination with marking on the same hop). Marking follows
+the codepoint rules: ECT(0)/ECT(1) become CE, already-CE stays
+CE, and Not-ECT that would be marked is dropped instead
+(`drop_not_ect_on_mark`, default true; false passes it
+unmarked and records that). DSCP rewriting never touches the
+ECN bits and vice versa. The report records fixture identity,
+per-packet initial/final marks, per-hop before/after
+DSCP/ECN/DS byte with actions and `mark_triggered`, outcome
+and `dropped_at_hop`, totals (CE marks, already-CE, Not-ECT
+drops/passes, ECN bleaching with CE bleaching split out, DSCP
+rewrites, DSCP bleaching to zero, preserved hop events),
+end-to-end unchanged counts, initial->final transition counts
+for delivered packets, and a SHA-256 sample hash (label
+excluded). Invalid DSCP/ECN/queue values, empty packets/hops,
+conflicting `dscp_map`+`dscp_set`, clear-plus-mark, unknown hop
+keys and duplicate hop names raise `ValueError`. `main()` gains
+preserve, mark+rewrite, bleach and CE-survives-DSCP-clear cases.
+
+Residual limits, explicit: no real AQM (CoDel/RED/PIE) or queue
+(the mark trigger is a stated queue-depth threshold, not a
+queue simulation), no policer/shaper interaction, no tunnel
+encapsulation marking propagation (inner/outer header rules),
+no endpoint ECN response (ECE/CWR, congestion-window
+reduction, AccECN), and no per-class queue treatment of the
+rewritten DSCP. Results are fixture properties, not
+measurements of any real link, tunnel or provider remarking
+behaviour.
+
+### Executed locally after the fix (simulated, seed 156 unless stated)
+
+| Case | Result |
+|---|---|
+| Preserve hop, no mark: (46, ECT(0)), (34, ECT(1)), (0, Not-ECT) | 3/3 delivered, DS bytes 186 / 137 / 0 unchanged, 0 rewrites, 0 marks, DSCP and ECN unchanged end-to-end 3/3 |
+| Mark threshold queue>=10 + DSCP map {46->0, 34->26}, 5 packets | ECT(0) DSCP46 queue12 -> DSCP0 CE, DS byte 186->3; ECT(1) DSCP34 -> DSCP26 CE, 137->107; Not-ECT queue12 dropped at the hop, not marked; already-CE stays CE (DSCP46->0, 187->3); ECT(0) queue3 below threshold stays ECT(0) (DSCP46->0, 186->2). Totals: CE marked 2, already-CE 1, Not-ECT dropped 1, DSCP rewritten 4, bleached to zero 3; delivered 4/5 |
+| Bleach hop `dscp_set=0` + `ecn_clear`: (46, CE), (34, ECT(0)), (0, Not-ECT) | 3/3 delivered all DS byte 0; ECN bleached 2 (CE bleached 1 split out), DSCP rewritten 2, bleached to zero 2; the already-zero packet records no action |
+| Two hops: AQM mark then DSCP clear, (46, ECT(0), queue12) | Hop 1 ECT(0)->CE with DSCP46 preserved; hop 2 DSCP46->0 with CE preserved; final DS byte 3 -- DSCP removal does not clear CE in the fixture |
+| Not-ECT with `drop_not_ect_on_mark=false`, mark-all | Delivered unmarked, recorded `not_ect_passed_unmarked` 1, DS byte 0 unchanged |
+| Reproducibility / exactness | Renamed label gives identical sample hash; every recorded DS byte recomputed independently as `(dscp<<2)\|ecn` matches |
+| Validation | 13 invalid inputs (DSCP 64/-1/bool, ECN 4/unknown name, negative queue, empty packets/hops, map+set conflict, clear+mark conflict, unknown hop key, duplicate hop name, map value 64) each raise `ValueError` |
+| Full `main()` suite | Exit 0, including the four new ECN/DSCP cases (preserve 3/3, mark+rewrite 4/5 delivered with 1 Not-ECT drop, bleach 3/3 to DS byte 0, CE-survives 1/1); regression baseline 50/50 unchanged |
+
+### `not_executed` for TW-NETWORK-156 (explicit, with reason)
+
+Real ECN marking or DSCP remarking/bleaching on any link,
+tunnel or provider path (no server authorisation; server
+execution explicitly prohibited in this task), ctunnel/panel/
+agent marking or QoS-class transitions, AQM behaviour in a real
+queue, encapsulation marking propagation, endpoint ECN
+response, and any Iran/abroad server scenario. The fixture does
+not calibrate the 60 s backup-switch / 120 s failback defaults
+and supports no conclusion about real-path marking. Real S1-S11
+remain 0/11 executed, `not_executed`; Phase 1 remains 53/56.
+Owner: Network & Lab Engineer (network/lab testing), with the
+tunnel-cores specialist for method rows; prerequisite is a
+pinned lab topology with reviewed scripts, then the readiness
+checklist before any server window. This commit moves the PR
+#877 head, so QA packages pinned to `1624e4e` are superseded;
+green CI alone is not merge readiness, QA ruling required,
+merge by CEO's Muse, PR to `dev` only. Merge-ready: 0/1
+pending QA ruling.

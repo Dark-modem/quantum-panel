@@ -249,6 +249,29 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     a sample hash. No loss, retransmission, AIMD, delayed
     ACK, Nagle, pacing or window autotuning is modelled.
 
+19. ECN marking and DSCP rewrite/removal (TW-NETWORK-156): the
+    harness carried no DSCP or ECN field at all -- Profile has no
+    marking field, no fixture existed, and the only DSCP mentions
+    were residual-limit statements -- so a path that remarks DSCP
+    to zero (bleaching), rewrites one class into another, CE-marks
+    ECT traffic under congestion, drops Not-ECT instead of
+    marking it, or bleaches ECN was inexpressible, and no report
+    recorded a single mark. measure_ecn_dscp() is a deterministic
+    discrete fixture (no sockets, no wall clock, rng_used=False):
+    packets carry exact DSCP (0-63) and ECN codepoint (Not-ECT /
+    ECT(1) / ECT(0) / CE) with the DS byte (dscp<<2)|ecn recorded
+    at entry, after every hop and at exit; hops rewrite DSCP by
+    map or set it outright (0 = bleached to best effort), trigger
+    a mark decision at a queue-depth threshold (ECT becomes CE,
+    already-CE stays CE, Not-ECT is dropped instead of marked
+    unless explicitly passed unmarked), or clear ECN as a
+    bleaching fault. DSCP and ECN bits are touched independently
+    and counted separately (rewrites, bleaching to zero, CE
+    marks, Not-ECT drops, ECN/CE bleaching, end-to-end unchanged,
+    initial->final transitions, sample hash). No real AQM,
+    policer, encapsulation marking propagation or endpoint ECN
+    response is modelled; marks are fixture properties only.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -2201,6 +2224,252 @@ class Harness:
                 canonical.encode()).hexdigest(),
         }
 
+    def measure_ecn_dscp(self, packets, hops, label=None):
+        """ECN marking / DSCP rewrite fixture (TW-NETWORK-156).
+
+        Deterministic discrete fixture, no sockets, no wall
+        clock, no RNG: each packet carries an exact DSCP
+        (6 bits, 0-63) and ECN codepoint (2 bits: 0 Not-ECT,
+        1 ECT(1), 2 ECT(0), 3 CE); the DS byte is recorded
+        exactly as (dscp << 2) | ecn at entry, after every
+        hop and at exit. Each hop may rewrite DSCP by map
+        (unmapped values preserved) or set it outright
+        (dscp_set=0 models remarking/bleaching to best
+        effort), trigger an AQM-style mark decision for
+        packets whose queue_depth reaches
+        ecn_mark_threshold (or ecn_mark_all), and/or clear
+        ECN (ecn_clear, a bleaching fault). Marking follows
+        the codepoint rules: ECT(0)/ECT(1) become CE, an
+        already-CE packet stays CE, and a Not-ECT packet
+        that would be marked is dropped instead
+        (drop_not_ect_on_mark, default true; false passes it
+        unmarked, recorded as such). DSCP rewriting never
+        touches the ECN bits and vice versa, so the report
+        separates the two. Per packet: initial/final marks,
+        per-hop before/after DSCP/ECN/DS byte and actions,
+        outcome (delivered/dropped, dropped_at_hop). Totals:
+        CE marks, already-CE, Not-ECT drops/passes, ECN
+        bleaching (non-zero ECN cleared, CE bleaching split
+        out), DSCP rewrites, DSCP bleaching to zero,
+        end-to-end unchanged counts, initial->final
+        transition counts for delivered packets, and a
+        SHA-256 sample hash (label excluded). No real AQM
+        (CoDel/RED/PIE), queue, policer, tunnel encapsulation
+        marking propagation or endpoint ECN response (ECE/CWR,
+        window reduction) is modelled; marks here are fixture
+        properties, not path measurements.
+        """
+        ecn_names = {0: "Not-ECT", 1: "ECT(1)", 2: "ECT(0)",
+                     3: "CE"}
+        ecn_by_name = {v: k for k, v in ecn_names.items()}
+
+        def _int(value, what, lo, hi):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{what} must be an int")
+            if not lo <= value <= hi:
+                raise ValueError(f"{what} must be in [{lo}, {hi}]")
+            return value
+
+        if not packets:
+            raise ValueError("packets must be non-empty")
+        if not hops:
+            raise ValueError("hops must be non-empty")
+        norm_packets = []
+        for i, pkt in enumerate(packets):
+            if not isinstance(pkt, (tuple, list)) or len(pkt) not in (2, 3):
+                raise ValueError(
+                    f"packet {i} must be (dscp, ecn[, queue_depth])")
+            dscp = _int(pkt[0], f"packet {i} dscp", 0, 63)
+            ecn = pkt[1]
+            if isinstance(ecn, str):
+                if ecn not in ecn_by_name:
+                    raise ValueError(f"packet {i} ecn name unknown")
+                ecn = ecn_by_name[ecn]
+            ecn = _int(ecn, f"packet {i} ecn", 0, 3)
+            queue = pkt[2] if len(pkt) == 3 else 0
+            if isinstance(queue, bool) or not isinstance(
+                    queue, (int, float)) or queue < 0:
+                raise ValueError(
+                    f"packet {i} queue_depth must be >= 0")
+            norm_packets.append((dscp, ecn, queue))
+        hop_keys = {"name", "dscp_map", "dscp_set",
+                    "ecn_mark_threshold", "ecn_mark_all",
+                    "ecn_clear", "drop_not_ect_on_mark"}
+        norm_hops = []
+        seen_names = set()
+        for i, hop in enumerate(hops):
+            if not isinstance(hop, dict):
+                raise ValueError(f"hop {i} must be a dict")
+            unknown = set(hop) - hop_keys
+            if unknown:
+                raise ValueError(f"hop {i} unknown keys {unknown}")
+            name = hop.get("name")
+            if not isinstance(name, str) or not name:
+                raise ValueError(f"hop {i} name must be non-empty")
+            if name in seen_names:
+                raise ValueError(f"hop name {name!r} duplicated")
+            seen_names.add(name)
+            dscp_map = hop.get("dscp_map")
+            dscp_set = hop.get("dscp_set")
+            if dscp_map is not None and dscp_set is not None:
+                raise ValueError(
+                    f"hop {name} dscp_map and dscp_set conflict")
+            if dscp_map is not None:
+                if not isinstance(dscp_map, dict) or not dscp_map:
+                    raise ValueError(
+                        f"hop {name} dscp_map must be non-empty dict")
+                dscp_map = {
+                    _int(k, f"hop {name} dscp_map key", 0, 63):
+                    _int(v, f"hop {name} dscp_map value", 0, 63)
+                    for k, v in dscp_map.items()}
+            if dscp_set is not None:
+                dscp_set = _int(dscp_set, f"hop {name} dscp_set",
+                                0, 63)
+            threshold = hop.get("ecn_mark_threshold")
+            if threshold is not None and (
+                    isinstance(threshold, bool) or not isinstance(
+                        threshold, (int, float)) or threshold < 0):
+                raise ValueError(
+                    f"hop {name} ecn_mark_threshold must be >= 0")
+            mark_all = bool(hop.get("ecn_mark_all", False))
+            ecn_clear = bool(hop.get("ecn_clear", False))
+            if ecn_clear and (mark_all or threshold is not None):
+                raise ValueError(
+                    f"hop {name} ecn_clear conflicts with marking")
+            norm_hops.append({
+                "name": name, "dscp_map": dscp_map,
+                "dscp_set": dscp_set,
+                "ecn_mark_threshold": threshold,
+                "ecn_mark_all": mark_all, "ecn_clear": ecn_clear,
+                "drop_not_ect_on_mark": bool(
+                    hop.get("drop_not_ect_on_mark", True))})
+
+        def mark(dscp, ecn):
+            return {"dscp": dscp, "ecn": ecn,
+                    "ecn_name": ecn_names[ecn],
+                    "ds_byte": (dscp << 2) | ecn}
+
+        totals = {"ce_marked": 0, "already_ce": 0,
+                  "not_ect_dropped": 0,
+                  "not_ect_passed_unmarked": 0,
+                  "ecn_bleached": 0, "ce_bleached": 0,
+                  "dscp_rewritten": 0, "dscp_bleached_to_zero": 0,
+                  "dscp_preserved_hop_events": 0,
+                  "ecn_preserved_hop_events": 0}
+        records = []
+        for seq, (dscp0, ecn0, queue) in enumerate(norm_packets):
+            dscp, ecn = dscp0, ecn0
+            hop_records = []
+            outcome, dropped_at = "delivered", None
+            for hop in norm_hops:
+                before = mark(dscp, ecn)
+                actions = []
+                # DSCP rewrite: ECN bits untouched.
+                new_dscp = dscp
+                if hop["dscp_set"] is not None:
+                    new_dscp = hop["dscp_set"]
+                elif hop["dscp_map"] is not None:
+                    new_dscp = hop["dscp_map"].get(dscp, dscp)
+                if new_dscp != dscp:
+                    actions.append("dscp_rewritten")
+                    totals["dscp_rewritten"] += 1
+                    if dscp != 0 and new_dscp == 0:
+                        actions.append("dscp_bleached_to_zero")
+                        totals["dscp_bleached_to_zero"] += 1
+                    dscp = new_dscp
+                else:
+                    totals["dscp_preserved_hop_events"] += 1
+                # ECN marking / bleaching: DSCP bits untouched.
+                mark_triggered = hop["ecn_mark_all"] or (
+                    hop["ecn_mark_threshold"] is not None
+                    and queue >= hop["ecn_mark_threshold"])
+                dropped_here = False
+                if hop["ecn_clear"]:
+                    if ecn != 0:
+                        actions.append("ecn_bleached")
+                        totals["ecn_bleached"] += 1
+                        if ecn == 3:
+                            actions.append("ce_bleached")
+                            totals["ce_bleached"] += 1
+                        ecn = 0
+                    else:
+                        totals["ecn_preserved_hop_events"] += 1
+                elif mark_triggered:
+                    if ecn in (1, 2):
+                        ecn = 3
+                        actions.append("ecn_ce_marked")
+                        totals["ce_marked"] += 1
+                    elif ecn == 3:
+                        actions.append("already_ce_preserved")
+                        totals["already_ce"] += 1
+                        totals["ecn_preserved_hop_events"] += 1
+                    elif hop["drop_not_ect_on_mark"]:
+                        actions.append("dropped_not_ect_on_mark")
+                        totals["not_ect_dropped"] += 1
+                        dropped_here = True
+                    else:
+                        actions.append("not_ect_passed_unmarked")
+                        totals["not_ect_passed_unmarked"] += 1
+                        totals["ecn_preserved_hop_events"] += 1
+                else:
+                    totals["ecn_preserved_hop_events"] += 1
+                hop_records.append({
+                    "hop": hop["name"], "before": before,
+                    "after": mark(dscp, ecn),
+                    "mark_triggered": bool(mark_triggered),
+                    "actions": actions})
+                if dropped_here:
+                    outcome, dropped_at = "dropped", hop["name"]
+                    break
+            records.append({
+                "seq": seq, "queue_depth": queue,
+                "initial": mark(dscp0, ecn0),
+                "final": mark(dscp, ecn),
+                "hops": hop_records, "outcome": outcome,
+                "dropped_at_hop": dropped_at,
+                "dscp_unchanged_end_to_end": dscp == dscp0,
+                "ecn_unchanged_end_to_end": ecn == ecn0})
+        delivered = [r for r in records
+                     if r["outcome"] == "delivered"]
+        transitions = {}
+        for r in delivered:
+            key = (f"dscp{r['initial']['dscp']}->"
+                   f"{r['final']['dscp']} "
+                   f"{r['initial']['ecn_name']}->"
+                   f"{r['final']['ecn_name']}")
+            transitions[key] = transitions.get(key, 0) + 1
+        canonical = json.dumps(
+            [[r["seq"], r["initial"]["ds_byte"],
+              [h["after"]["ds_byte"] for h in r["hops"]],
+              r["outcome"]] for r in records],
+            separators=(",", ":"))
+        return {
+            "fixture": {
+                "label": label, "packets": len(records),
+                "hops": [{k: v for k, v in h.items()}
+                         for h in norm_hops],
+                "seed": self.seed, "rng_used": False,
+                "model": "discrete fixture, no sockets/wall "
+                         "clock; ds_byte=(dscp<<2)|ecn, ECT->CE "
+                         "on mark, Not-ECT dropped on mark "
+                         "unless passed unmarked, DSCP rewrite "
+                         "and ECN marking touch disjoint bits"},
+            "packets_detail": records,
+            "offered": len(records),
+            "delivered": len(delivered),
+            "dropped": len(records) - len(delivered),
+            "totals": totals,
+            "packets_dscp_unchanged_end_to_end": sum(
+                1 for r in delivered
+                if r["dscp_unchanged_end_to_end"]),
+            "packets_ecn_unchanged_end_to_end": sum(
+                1 for r in delivered
+                if r["ecn_unchanged_end_to_end"]),
+            "transitions_delivered": transitions,
+            "sample_hash_sha256": hashlib.sha256(
+                canonical.encode()).hexdigest(),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -2364,6 +2633,25 @@ def main():
         total_bytes=20000, mss_bytes=1000, base_rtt_ms=100,
         cwnd_bytes=10000, zero_window_ms=500,
         persist_interval_ms=200, label="fc-zero-window")
+    res["ecn_dscp_preserved_no_mark"] = h.measure_ecn_dscp(
+        [(46, "ECT(0)", 0), (34, "ECT(1)", 0), (0, "Not-ECT", 0)],
+        [{"name": "preserve"}], label="ecn-dscp-preserve")
+    res["ecn_mark_threshold10_dscp_rewrite"] = h.measure_ecn_dscp(
+        [(46, "ECT(0)", 12), (34, "ECT(1)", 12),
+         (0, "Not-ECT", 12), (46, "CE", 12),
+         (46, "ECT(0)", 3)],
+        [{"name": "aqm-remark", "dscp_map": {46: 0, 34: 26},
+          "ecn_mark_threshold": 10}], label="ecn-mark-remark")
+    res["dscp_bleached_ecn_cleared"] = h.measure_ecn_dscp(
+        [(46, "CE", 0), (34, "ECT(0)", 0), (0, "Not-ECT", 0)],
+        [{"name": "bleach", "dscp_set": 0, "ecn_clear": True}],
+        label="dscp-ecn-bleach")
+    res["ecn_ce_survives_dscp_clear_second_hop"] = \
+        h.measure_ecn_dscp(
+            [(46, "ECT(0)", 12)],
+            [{"name": "aqm", "ecn_mark_threshold": 10},
+             {"name": "remark-zero", "dscp_set": 0}],
+            label="ce-survives-dscp-clear")
     h.close()
     print(json.dumps(res, indent=2))
     return res
