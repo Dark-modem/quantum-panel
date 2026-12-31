@@ -143,3 +143,54 @@ Owner: network testing / lab; prerequisite is a pinned lab topology with
 reviewed impairment scripts, then the readiness checklist before any
 server window. Green CI alone is not merge readiness; QA ruling required,
 merge by CEO's Muse, PR to `dev` only.
+
+## 7. Asymmetric path and one-way connectivity (TW-NETWORK-137)
+
+Local loopback only; no server was executed. Audited on PR #877 head
+`153880b98a700774551998ccdb853e79ebc58175`, base `dev` (fresh `dev` at
+audit `875bed23183fbf3aaa0101f71d5968699af8bfce`, zero file overlap).
+
+### Gaps found, with executed evidence
+
+| # | Gap | Evidence (executed locally) | Effect |
+|---|---|---|---|
+| N | Identical loss/delay/jitter forced on both legs; no per-direction fields | `Profile` fields had no forward/reverse entries; 100 ms delay profile: RTT avg 201.97 ms, applied mean 100 ms pooled over 6 legs with no leg tag | Asymmetric paths (e.g. fwd 10 ms / rev 190 ms, same RTT) inexpressible; RTT could not be attributed to a direction, so one-way delay conclusions were impossible |
+| O | Only "down" state closed the connection immediately | `down=True` n=5: 0/5, all `empty_or_reset`, elapsed 0.006 s total | Modelled a reset detectable in ~1 ms, not a silent one-way blackhole detected only by timeout; failover-detection timing read from this harness would be wildly optimistic |
+| P | Forward-down vs reverse-down indistinguishable; upstream execution unrecorded | Report had no echo/upstream counter (code read + probe keys) | Reverse-down, where the request executed upstream and a retry duplicates it, looked identical to forward-down where nothing executed |
+
+### Fix applied in `docs/local_impairment_harness.py` (existing path only)
+
+1. Per-leg overrides `loss/delay/jitter_forward|reverse` (default `None`
+   = symmetric value, so existing profiles are unchanged); applied delay
+   reported per leg; effective end-to-end loss computed and recorded as
+   `1-(1-q_fwd)(1-q_rev)`; client timeout derived from per-leg sums.
+2. `down_forward` / `down_reverse`: silent one-way blackholes. The
+   connection is held with no reply until the client times out.
+   Legacy `down=True` immediate-close semantics preserved for L5.
+3. `echo_executions` counted per profile, distinguishing reverse-down
+   (upstream executed) from forward-down (never reached).
+
+### Executed locally after the fix (loopback, seed 137)
+
+| Profile | Result |
+|---|---|
+| Baseline n=10 | 10/10, echo executions 10 |
+| Asymmetric delay fwd 10 / rev 190 ms, n=10 | 10/10, RTT avg 201.75 ms, applied forward mean 10.0 ms, reverse mean 190.0 ms |
+| Asymmetric loss fwd 0% / rev 20%, n=400 | 316/400, measured loss 21.0% vs effective injected 20.0%, echo executions 400/400 (all loss on reply leg) |
+| Symmetric 10% end-to-end loss regression, n=200 | 182/200, measured 9.0%, effective injected 10.0% (semantics unchanged) |
+| One-way forward silent down, n=5 | 0/5, 5 timeouts, echo executions 0 |
+| One-way reverse silent down, n=5 | 0/5, 5 timeouts, echo executions 5 (retry would duplicate upstream) |
+| Legacy `down=True`, n=5 | 0/5, 5 `empty_or_reset`, echo 0 (L5 semantics preserved) |
+
+### `not_executed` for TW-NETWORK-137 (explicit, with reason)
+
+Real asymmetric routing / one-way connectivity on a ctunnel path,
+UDP/netem per-direction impairment, NAT/firewall one-way state expiry,
+panel/agent failover detection timing under silent one-way failure, and
+any Iran/abroad server scenario: no pinned lab topology or server
+authorisation in this task, UDP/namespace execution blocked in this
+environment, server execution explicitly prohibited. Owner: network
+testing / lab; prerequisite is a pinned lab topology with reviewed
+per-direction impairment scripts, then the readiness checklist before
+any server window. Green CI alone is not merge readiness; QA ruling
+required, merge by CEO's Muse, PR to `dev` only.
