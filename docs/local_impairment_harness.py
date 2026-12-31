@@ -85,6 +85,26 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     Listen backlog is raised so harness accept capacity is not mistaken
     for simulated congestion.
 
+12. Multipath routing / simulated path switching (TW-NETWORK-141): the
+    old harness had exactly one path -- one Profile per measure(), one
+    proxy, no per-probe path tag -- so a down primary read as total loss
+    with no backup to switch to, and the only "switch" (mutating
+    h.profile mid-run) was unrecorded: fast/slow RTTs mixed into one
+    average (2 ms and 304 ms probes averaged 153 ms) while the report
+    still named only the first profile. measure_multipath() now takes a
+    list of named path Profiles, each with its own proxy port and
+    bottleneck queues, and a selection policy: round_robin striping, or
+    primary_backup with a scheduled switch/failback
+    (switch_schedule={probe: path}) and/or failover after K consecutive
+    failures, plus an optional simulated switch_delay_ms gap during
+    which no probe is sent. Every probe records its path, every switch
+    is recorded with reason, trigger probe and monotonic offset, and the
+    report gives per-path tx/rx/loss/RTT, probes lost between trigger
+    and first success on the new path, switch latency (trigger to first
+    ok on the new path), and probes in flight across a switch (they keep
+    their old-path snapshot). Aggregate RTT over mixed paths is reported
+    only alongside per-path RTT, never alone.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -301,7 +321,7 @@ class Harness:
             pass
         c.close()
 
-    def _leg(self, rng, profile, leg="fwd", payload_len=64):
+    def _leg(self, rng, profile, leg="fwd", payload_len=64, bottlenecks=None):
         """Return (dropped, applied_delay_ms) for one leg.
 
         Order: bottleneck queue admission/serialization first (tail drop
@@ -311,7 +331,7 @@ class Harness:
         loss, delay, jitter = profile.leg(leg)
         if profile.down:
             return True, 0.0
-        if not self._bottlenecks[leg].transmit(
+        if not (bottlenecks or self._bottlenecks)[leg].transmit(
                 profile.serialization_ms(payload_len)):
             return True, 0.0  # queue tail drop; see queue stats
         if rng.random() < loss:
@@ -323,8 +343,13 @@ class Harness:
         time.sleep(applied / 1000.0)
         return False, applied
 
-    def _proxy(self, c):
-        profile = self.profile  # immutable snapshot for this connection
+    def _proxy(self, c, profile=None, bottlenecks=None, timeout_s=None):
+        # Immutable snapshot for this connection; multipath passes its
+        # own per-path profile/queues/timeout (TW-NETWORK-141).
+        if profile is None:
+            profile = self.profile
+        if timeout_s is None:
+            timeout_s = self._effective_timeout_s
         try:
             head = _recv_exactly(c, 8)  # probe id (4) + payload length (4)
             if head is None:
@@ -336,10 +361,10 @@ class Harness:
             if profile.down_forward:
                 # Silent blackhole: hold, never forward, never reply.
                 # Client can only detect this by timeout.
-                time.sleep(self._effective_timeout_s + 0.5)
+                time.sleep(timeout_s + 0.5)
                 c.close(); return
             rng_f = random.Random(f"{self.seed}:{profile.name}:{probe_id}:fwd")
-            dropped, _ = self._leg(rng_f, profile, "fwd", payload_len=n)
+            dropped, _ = self._leg(rng_f, profile, "fwd", payload_len=n, bottlenecks=bottlenecks)
             if dropped:
                 c.close(); return
             u = socket.create_connection((HOST, self.echo_port),
@@ -352,10 +377,10 @@ class Harness:
             if profile.down_reverse:
                 # Upstream already executed; reply blackholed silently.
                 # A client retry would duplicate the request upstream.
-                time.sleep(self._effective_timeout_s + 0.5)
+                time.sleep(timeout_s + 0.5)
                 c.close(); return
             rng_r = random.Random(f"{self.seed}:{profile.name}:{probe_id}:rev")
-            dropped, _ = self._leg(rng_r, profile, "rev", payload_len=n)
+            dropped, _ = self._leg(rng_r, profile, "rev", payload_len=n, bottlenecks=bottlenecks)
             if dropped:
                 c.close(); return
             if profile.reorder_probability and random.Random(
@@ -604,6 +629,193 @@ class Harness:
             "echo_executions": echo_exec,
         }
 
+    def measure_multipath(self, paths, n=50, payload_len=64, concurrency=1,
+                          policy="round_robin", switch_schedule=None,
+                          failover_after_consecutive_failures=None,
+                          switch_delay_ms=0.0):
+        """Multipath / path-switching run over named path Profiles.
+
+        policy="round_robin": stripe probes across paths in order.
+        policy="primary_backup": probes use the active path; it changes
+        only via switch_schedule {probe_index: path_index} (scheduled
+        switch/failback, applied before that probe starts) or after
+        failover_after_consecutive_failures consecutive failures on the
+        active path (failover to the next path, wrapping). A switch
+        imposes switch_delay_ms during which no new probe is sent
+        (sequential client waits; concurrent starters wait too).
+        In-flight probes keep their old-path snapshot and are counted.
+        """
+        if policy not in ("round_robin", "primary_backup"):
+            raise ValueError(f"unknown policy {policy!r}")
+        if not paths:
+            raise ValueError("at least one path required")
+        switch_schedule = dict(switch_schedule or {})
+        # One proxy listener + bottleneck pair per path, so paths do not
+        # share queues or impairment state.
+        listeners, path_queues, path_timeouts = [], [], []
+        for p in paths:
+            queues = {leg: _Bottleneck(p.queue_capacity_probes)
+                      for leg in ("fwd", "rev")}
+            ser_ms = p.serialization_ms(payload_len)
+            timeout_s = p.timeout_s + (
+                2 * (p.queue_capacity_probes + 1) * ser_ms / 1000.0
+                if ser_ms else 0.0)
+            port = self._serve(
+                lambda c, p=p, q=queues, t=timeout_s:
+                self._proxy(c, profile=p, bottlenecks=q, timeout_s=t))
+            listeners.append(port); path_queues.append(queues)
+            path_timeouts.append(timeout_s)
+        with self._lock:
+            echo0 = self.echo_executions
+        started_at = _utc_now_ms()
+        run_mono0 = time.monotonic()
+        state = {"active": 0, "consec_fail": 0, "switches": [],
+                 "gap_until": 0.0, "in_flight": {}}
+        state_lock = threading.Lock()
+
+        def record_switch(reason, from_idx, to_idx, trigger_seq):
+            ev = {"reason": reason, "from_path": paths[from_idx].name,
+                  "to_path": paths[to_idx].name,
+                  "trigger_probe_seq": trigger_seq,
+                  "monotonic_offset_ms": round(
+                      (time.monotonic() - run_mono0) * 1000.0, 3),
+                  "switch_delay_ms": switch_delay_ms,
+                  "in_flight_at_switch": len(state["in_flight"]),
+                  "probes_lost_before_first_ok_on_new_path": None,
+                  "switch_latency_ms": None}
+            state["switches"].append(ev)
+            state["gap_until"] = time.monotonic() + switch_delay_ms / 1000.0
+            return ev
+
+        def choose_path(i):
+            with state_lock:
+                if policy == "round_robin":
+                    return i % len(paths)
+                if i in switch_schedule:
+                    target = switch_schedule[i]
+                    if target != state["active"]:
+                        record_switch("scheduled", state["active"],
+                                      target, i)
+                        state["active"] = target
+                        state["consec_fail"] = 0
+                gap = state["gap_until"] - time.monotonic()
+                active = state["active"]
+            if gap > 0:
+                time.sleep(gap)  # switch gap: no probe sent
+            return active
+
+        def probe(i):
+            idx = choose_path(i)
+            profile = paths[idx]
+            payload = (f"probe-{i}-".encode() * 16)[:payload_len].ljust(
+                payload_len, b".")
+            with state_lock:
+                state["in_flight"][i] = idx
+            t0_ns = time.monotonic_ns()
+            outcome = None
+            try:
+                c = socket.create_connection((HOST, listeners[idx]),
+                                             timeout=path_timeouts[idx])
+                c.settimeout(path_timeouts[idx])
+                c.sendall(struct.pack(">II", i, len(payload)) + payload)
+                reply = _recv_framed(c)
+                c.close()
+                outcome = ("empty_or_reset" if reply is None else
+                           "ok" if reply == payload
+                           else "payload_mismatch")
+            except (socket.timeout, TimeoutError):
+                outcome = "timeout"
+            except OSError:
+                outcome = "empty_or_reset"
+            mono_ms = (time.monotonic_ns() - t0_ns) / 1e6
+            with state_lock:
+                state["in_flight"].pop(i, None)
+                # Close out the newest open switch on first ok on its
+                # new path; count losses in between (by completion).
+                for ev in state["switches"]:
+                    if ev["switch_latency_ms"] is not None:
+                        continue
+                    if outcome == "ok" and paths[idx].name == ev["to_path"]:
+                        ev["switch_latency_ms"] = round(
+                            (time.monotonic() - run_mono0) * 1000.0
+                            - ev["monotonic_offset_ms"], 3)
+                        if ev["probes_lost_before_first_ok_on_new_path"] is None:
+                            ev["probes_lost_before_first_ok_on_new_path"] = 0
+                    elif outcome != "ok":
+                        ev["probes_lost_before_first_ok_on_new_path"] = (
+                            ev["probes_lost_before_first_ok_on_new_path"] or 0) + 1
+                if (policy == "primary_backup"
+                        and failover_after_consecutive_failures
+                        and idx == state["active"]):
+                    if outcome == "ok":
+                        state["consec_fail"] = 0
+                    else:
+                        state["consec_fail"] += 1
+                        if (state["consec_fail"]
+                                >= failover_after_consecutive_failures
+                                and len(paths) > 1):
+                            target = (state["active"] + 1) % len(paths)
+                            record_switch("failover", state["active"],
+                                          target, i)
+                            state["active"] = target
+                            state["consec_fail"] = 0
+            return {"seq": i, "path": profile.name, "path_index": idx,
+                    "monotonic_offset_ms": round(
+                        (t0_ns / 1e9 - run_mono0) * 1000.0, 3),
+                    "outcome": outcome,
+                    "rtt_ms": round(mono_ms, 3) if outcome == "ok" else None}
+
+        if concurrency <= 1:
+            probes = [probe(i) for i in range(n)]
+        else:
+            probes = [None] * n
+            with concurrent.futures.ThreadPoolExecutor(
+                    max_workers=concurrency) as ex:
+                for fut in concurrent.futures.as_completed(
+                        {ex.submit(probe, i): i for i in range(n)}):
+                    pr = fut.result()
+                    probes[pr["seq"]] = pr
+        per_path = {}
+        for idx, p in enumerate(paths):
+            mine = [pr for pr in probes if pr["path_index"] == idx]
+            ok = [pr["rtt_ms"] for pr in mine if pr["outcome"] == "ok"]
+            per_path[p.name] = {
+                "tx": len(mine), "rx": len(ok),
+                "measured_loss_pct": (round(100 * (len(mine) - len(ok))
+                                            / len(mine), 1) if mine else None),
+                "rtt_ms_avg": round(statistics.mean(ok), 2) if ok else None,
+                "rtt_ms_min": round(min(ok), 2) if ok else None,
+                "rtt_ms_max": round(max(ok), 2) if ok else None,
+                "queue_tail_drops": (path_queues[idx]["fwd"].drops
+                                     + path_queues[idx]["rev"].drops),
+            }
+        rx = sum(1 for pr in probes if pr["outcome"] == "ok")
+        with self._lock:
+            echo_exec = self.echo_executions - echo0
+        return {
+            "policy": policy,
+            "paths": [p.name for p in paths],
+            "observed_at_start_utc": started_at,
+            "observed_at_end_utc": _utc_now_ms(),
+            "concurrency": concurrency,
+            "switch_schedule": {str(k): paths[v].name
+                                for k, v in switch_schedule.items()},
+            "failover_after_consecutive_failures":
+                failover_after_consecutive_failures,
+            "switch_delay_ms": switch_delay_ms,
+            "switches": state["switches"],
+            "per_path": per_path,
+            "probes": probes,
+            "tx": n, "rx": rx,
+            "measured_loss_pct": round(100 * (n - rx) / n, 1),
+            "errors": {k: sum(1 for pr in probes if pr["outcome"] == k)
+                       for k in ("timeout", "empty_or_reset",
+                                 "payload_mismatch")},
+            "echo_executions": echo_exec,
+            "aggregate_rtt_note": ("aggregate RTT over mixed paths is "
+                                   "not reported alone; use per_path"),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -671,6 +883,19 @@ def main():
         n=10, payload_len=8000, concurrency=10)
     res["regression_concurrency100_baseline"] = h.measure(
         Profile("conc100-baseline"), n=100, concurrency=100)
+    res["multipath_round_robin_fast10_slow100"] = h.measure_multipath(
+        [Profile("path-fast", delay_ms=10),
+         Profile("path-slow", delay_ms=100)], n=20)
+    res["multipath_primary_down_failover_after3"] = h.measure_multipath(
+        [Profile("path-primary-down", down=True),
+         Profile("path-backup", delay_ms=20)], n=15,
+        policy="primary_backup", failover_after_consecutive_failures=3,
+        switch_delay_ms=200)
+    res["multipath_scheduled_switch_and_failback"] = h.measure_multipath(
+        [Profile("path-primary", delay_ms=20),
+         Profile("path-backup-slow", delay_ms=80)], n=15,
+        policy="primary_backup", switch_schedule={5: 1, 10: 0},
+        switch_delay_ms=200)
     h.close()
     print(json.dumps(res, indent=2))
     return res

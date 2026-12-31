@@ -266,3 +266,76 @@ Green CI alone is not merge readiness; QA ruling required, merge by
 CEO's Muse, PR to `dev` only. Note: this commit changes the PR #877
 head, so the TW-NETWORK-138 QA package pinned to `d8aed3a` is
 superseded and a fresh QA package on the new head is required.
+
+## 9. Multipath routing and simulated path switching (TW-NETWORK-141)
+
+Local loopback only; no server was executed. Audited on PR #877 head
+`e9c498dfaf6587962ba04497ea6574917abed441`, fresh `dev`
+`9c66d2093be99d2fbc1454ad4f93ddbdd4984cab` (ahead 10 / behind 19, zero
+file overlap: only this document and the harness, neither on `dev` yet,
+so the fix lands on the existing PR #877 path, not a new feature).
+
+### Gaps found, with executed evidence (seed 141, before the fix)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| U | Exactly one path: one `Profile` per `measure()`, one proxy, no path list or selection policy | `Profile` fields and `Harness` methods contain no path/switch/failover API; primary `down=True`, n=10: 0/10, 10 `empty_or_reset` | Backup-tunnel behaviour (60 s switch target, 120 s failback stability defaults) is inexpressible; a down primary reads as total loss even if a healthy backup exists |
+| V | No mid-run path switch; the only "switch" is mutating `h.profile`, unrecorded | Flipped 150 ms -> 0 ms profile mid-run (n=20, concurrency 5): 20/20, RTT min 2.05 / avg 153.17 / max 304.20 ms, report still names only the 150 ms profile, no switch record, no per-probe path tag | Switch time, switch latency, probes lost during switch and in-flight fate are unobservable; mixed-path RTTs average into a number no path actually had |
+| W | No failover trigger or detection accounting | Code read + gap U probe: nothing counts consecutive failures or distinguishes immediate-close down from silent one-way down for detection time | Failover detection latency (fast reset vs silent blackhole timeout) cannot be measured against the switch target |
+| X | No per-path statistics | Report/probe keys contain no path field (probe keys: seq, offset, outcome, rtt, duplicates, wall-step) | Striping over unequal paths hides which path lost probes or carried the delay; loss/RTT cannot be attributed per path |
+
+### Fix applied in `docs/local_impairment_harness.py` (existing path only)
+
+1. `Harness.measure_multipath(paths, ...)`: a list of named path
+   `Profile`s, each with its own proxy listener, bottleneck queues and
+   derived timeout, so paths share no impairment or queue state.
+2. Policies: `round_robin` striping, and `primary_backup` with
+   scheduled switch/failback (`switch_schedule={probe: path}`, applied
+   before that probe starts) and/or failover after K consecutive
+   failures on the active path (to the next path). `switch_delay_ms`
+   models the switch gap: no new probe is sent during it.
+3. Every probe records `path`/`path_index`; every switch is recorded
+   with reason (`scheduled`/`failover`), from/to path, trigger probe,
+   monotonic offset, in-flight count at switch (in-flight probes keep
+   their old-path snapshot), probes lost before the first ok on the
+   new path, and switch latency (trigger to first ok on the new path,
+   including the switch gap). Detection time is the trigger offset.
+4. Report gives per-path tx/rx/measured loss/RTT avg+min+max/queue
+   tail drops; aggregate RTT over mixed paths is explicitly not
+   reported alone. Single-path `measure()` is unchanged in behaviour.
+
+Residual limits, explicit: path selection is per-probe over separate
+TCP connections, not packet-level multipath (no MPTCP subflows, no
+per-packet striping/reordering across paths within one flow, no
+congestion coupling between paths, no routing-protocol convergence);
+failover detection is consecutive-probe-failure only, with no
+hysteresis/flap damping beyond the K threshold and scheduled failback.
+
+### Executed locally after the fix (loopback, seed 141)
+
+| Case | Result |
+|---|---|
+| Round-robin striping, fast 10 ms / slow 100 ms one-way, n=20 | 20/20; per-path RTT avg 21.90 ms (fast, 10/10) vs 201.98 ms (slow, 10/10), no switches |
+| Primary down, failover after 3 consecutive failures, 200 ms switch gap, n=15 | 12/15; primary 0/3, backup 12/12 RTT avg 41.59 ms; switch at offset 1.5 ms (immediate-close detection), switch latency 242.42 ms, 0 lost after trigger, echo executions 12 |
+| Scheduled switch at probe 5 to slow backup, failback at probe 10, 200 ms gap, n=15 | 15/15; primary 10/10 RTT avg 41.64 ms, backup 5/5 RTT avg 161.88 ms; switch latencies 362.08 ms and 243.68 ms, 0 lost |
+| Primary silent one-way down (`down_forward`), failover after 2, 200 ms gap, n=8 | 6/8; primary 0/2 both `timeout`, backup 6/6; switch triggered at offset 2003.32 ms (detection bounded by 2x client timeout, vs 1.5 ms for immediate-close), switch latency 243.54 ms, echo executions 6 |
+| Striping lossy/clean, path A 10% end-to-end loss, path B clean, n=200, concurrency 10 | 189/200; A 89/100 (11.0% measured), B 100/100, loss attributed to A only |
+| Regression: baseline n=20 / asymmetric fwd10-rev190 n=5 | 20/20 RTT avg 0.81 ms / 5/5 RTT avg 202.29 ms |
+
+### `not_executed` for TW-NETWORK-141 (explicit, with reason)
+
+Real multipath ctunnel routing, MPTCP/packet-level striping, routing
+convergence, backup-tunnel switch/failback timing on a real topology
+(60 s / 120 s defaults remain uncalibrated), flap damping under real
+link oscillation, and any Iran/abroad server scenario: no pinned lab
+topology or server authorisation in this task, namespace/netem
+execution blocked in this environment, and server execution was
+explicitly prohibited. Real S1-S11 remain 0/11 executed,
+`not_executed`. Owner: Network & Lab Engineer (network/lab testing),
+with the tunnel-cores specialist for method rows; prerequisite is a
+pinned lab topology with reviewed scripts, then the readiness
+checklist before any server window. Green CI alone is not merge
+readiness; QA ruling required, merge by CEO's Muse, PR to `dev` only.
+Note: this commit changes the PR #877 head, so QA packages pinned to
+`e9c498d` are superseded and a fresh QA package on the new head is
+required.
