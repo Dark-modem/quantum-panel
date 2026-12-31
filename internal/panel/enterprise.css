@@ -23,7 +23,7 @@
 }
 table.ent-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--ent-tbl-fs); }
 .ent-tbl thead th {
-  position: sticky; top: 0; z-index: 1; background: var(--s2);
+  position: sticky; top: 0; z-index: var(--z-sticky); background: var(--s2);
   /* Sentence case, text only (design-standard §6.2): no uppercase headers. */
   font-size: var(--ent-tbl-head-fs); font-weight: 500;
   color: var(--mu); text-align: start;
@@ -364,7 +364,7 @@ html[data-rs="0"] .right-sidebar { display:none; }
   background:var(--sunk); border:1px solid var(--ln2); color:var(--mu);
 }
 .pal-ov {
-  position:fixed; inset:0; z-index:125; display:grid; justify-items:center; align-items:start;
+  position:fixed; inset:0; z-index:var(--z-modal); display:grid; justify-items:center; align-items:start;
   padding:min(14vh, 110px) 16px 16px; background:var(--ent-modal-bg);
   -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
 }
@@ -1330,7 +1330,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 .topo-kebab:hover, .topo-kebab[aria-expanded="true"] { color:var(--tx); background:var(--s3); }
 /* fixed + JS-positioned: the list wrap clips overflow, so an anchored pop
    would be cut off before it can be seen */
-.topo-menu-pop { position:fixed; min-width:172px; z-index:80;
+.topo-menu-pop { position:fixed; min-width:172px; z-index:var(--z-menu);
   background:var(--s2); border:1px solid var(--ln2); border-radius:10px; box-shadow:var(--lift);
   padding:6px; display:grid; gap:2px; }
 .topo-menu-item { display:flex; align-items:center; gap:8px; width:100%; text-align:start; padding:8px 10px;
@@ -1531,7 +1531,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 .topo-dd-flag { display: inline-flex; flex: none; }
 .topo-dd-flag .topo-flag-svg { display: block; }
 .topo-dd-list {
-  position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 40;
+  position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: var(--z-popover);
   max-height: 260px; overflow-y: auto; overscroll-behavior: contain;
   display: grid; gap: 2px; padding: 6px;
   background: var(--s1); border: 1px solid var(--ln2); border-radius: var(--r-lg);
@@ -2585,7 +2585,7 @@ html[dir="rtl"] .ht-wires { transform: scaleX(-1); }
 /* catalog table — the page's primary visual; pagination instead of inner scroll */
 .ctun-tblwrap { overflow-x:auto; border:1px solid var(--ln); border-radius:var(--r-md); background:var(--s1); }
 .ctun-tbl { min-width:860px; }
-.ctun-tbl th { position:sticky; top:0; background:var(--s2); z-index:1; white-space:nowrap; }
+.ctun-tbl th { position:sticky; top:0; background:var(--s2); z-index:var(--z-sticky); white-space:nowrap; }
 .ctun-tbl th .ctun-info { display:inline-grid; place-items:center; width:15px; height:15px; margin-inline-start:5px; vertical-align:-2px; color:var(--mu); cursor:help; }
 .ctun-tbl th .ctun-info svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
 .ctun-tbl tbody td { padding:11px 12px; }
@@ -2802,7 +2802,7 @@ html[dir="ltr"] .mtb-backbtn svg{transform:scaleX(-1)}
 .mtb-cdd-btn{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);width:100%;min-height:var(--ctl-h);padding:0 var(--ctl-px);border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--sunk);color:var(--tx);font-size:var(--fs-body);cursor:pointer;transition:border-color .2s ease}
 .mtb-cdd-btn:hover{border-color:var(--ac-b30)}
 .mtb-cdd-arrow svg{width:14px;height:14px;fill:none;stroke:var(--tx2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.mtb-cdd-pop{position:absolute;top:calc(100% + var(--sp-1));inset-inline-start:0;min-width:100%;max-height:220px;overflow:auto;z-index:10;border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--s1);box-shadow:var(--sh-pop,0 12px 40px rgba(0,0,0,.5));padding:var(--sp-1)}
+.mtb-cdd-pop{position:absolute;top:calc(100% + var(--sp-1));inset-inline-start:0;min-width:100%;max-height:220px;overflow:auto;z-index:10;border-radius:var(--ctl-r);border:1px solid var(--ln);background:var(--s1);box-shadow:var(--shadow-pop);padding:var(--sp-1)}
 .mtb-cdd-opt{display:flex;align-items:center;gap:var(--sp-2);width:100%;height:28px;padding:0 var(--sp-3);border:0;border-radius:var(--r-sm);background:none;color:var(--tx);font-size:var(--fs-body);line-height:28px;cursor:pointer;text-align:start}
 .mtb-cdd-pop .mtb-cdd-opt{justify-content:flex-start !important;text-align:start !important}
 .topo-list-row .topo-cell-name{text-align:start !important}
@@ -2882,7 +2882,7 @@ html[dir="ltr"] .mtb-bc-sep{transform:scaleX(-1)}
 .mtb-copyval:hover{color:var(--ac)}
 
 /* Dashboard G8 slice 11: mtb toast rules moved from JS, tokenized. */
-.mtb-toasts{position:fixed;top:var(--sp-4);inset-inline-start:var(--sp-4);z-index:400;display:flex;flex-direction:column;gap:var(--sp-2);pointer-events:none}
+.mtb-toasts{position:fixed;top:var(--sp-4);inset-inline-start:var(--sp-4);z-index:var(--z-toast);display:flex;flex-direction:column;gap:var(--sp-2);pointer-events:none}
 .mtb-toast{position:relative;pointer-events:auto;display:flex;align-items:center;gap:var(--sp-2);min-width:250px;max-width:330px;background:var(--s1);border:1px solid color-mix(in srgb, var(--ac) 30%, transparent);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4) var(--sp-4);box-shadow:var(--lift);opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease;overflow:hidden}
 .mtb-toast.in{opacity:1;transform:none}
 .mtb-toast.out{opacity:0;transform:translateY(-6px)}
@@ -3268,7 +3268,7 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 .bell-badge{position:absolute;top:-7px;inset-inline-end:-7px;min-width:20px;height:20px;border-radius:99px;background:var(--wr);color:#fff;font-size:var(--fs-small);font-weight:700;display:grid;place-items:center;padding:0 var(--sp-1);line-height:1;border:1px solid var(--s1);pointer-events:none;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .bell-badge.crit{background:var(--er)}
 .bell-badge[hidden],.bell-panel[hidden]{display:none}
-.bell-panel{position:absolute;top:calc(100% + var(--sp-2));inset-inline-end:0;z-index:40;width:min(23rem,calc(100vw - 24px));max-height:75dvh;overflow:auto;background:var(--s1);border:1px solid var(--ln);border-radius:var(--r-md);padding:var(--sp-3);box-shadow:0 12px 32px rgba(0,0,0,.4);display:grid;gap:var(--sp-2)}
+.bell-panel{position:absolute;top:calc(100% + var(--sp-2));inset-inline-end:0;z-index:var(--z-popover);width:min(23rem,calc(100vw - 24px));max-height:75dvh;overflow:auto;background:var(--s1);border:1px solid var(--ln);border-radius:var(--r-md);padding:var(--sp-3);box-shadow:0 12px 32px rgba(0,0,0,.4);display:grid;gap:var(--sp-2)}
 .bp-title{margin:0;font-size:var(--fs-body);font-weight:600;color:var(--tx)}
 .bell-panel .ev-rows{max-height:12rem;overflow:auto}.bell-panel #bellHist{max-height:38dvh}
 .bell-message{display:flex;align-items:center;gap:var(--sp-2);padding-block:var(--sp-2);border-bottom:1px solid var(--ln)}.bell-copy{min-width:0;flex:1;overflow-wrap:anywhere}.bell-copy small{display:block;color:var(--mu)}
@@ -3410,3 +3410,17 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 /* G9 remainder: ghost label and danger hover follow design standard. */
 .quantum-btn-ghost{color:var(--tx2)}
 .quantum-btn-danger:hover:where(:not(:disabled,[aria-disabled="true"])){border-color:var(--er-b45)}
+
+/* DD1 agent details drawer shell (inline-end). */
+.ent-drawer-ov{position:fixed;inset:0;background:color-mix(in srgb,var(--tx) 45%,transparent);z-index:60}
+.ent-drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(520px,100vw);background:var(--s1);color:var(--tx);display:flex;flex-direction:column;box-shadow:var(--lift);z-index:61}
+.ent-drawer-h,.ent-drawer-f{flex:none;padding:var(--sp-4);border-color:var(--ln)}
+.ent-drawer-h{border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:var(--sp-3)}
+.ent-drawer-b{flex:1;overflow:auto;padding:var(--sp-4)}
+.ent-drawer-f{border-top:1px solid var(--ln);display:flex;gap:var(--sp-3);justify-content:flex-end}
+@media (max-width:640px){.ent-drawer{width:100vw}}
+.ent-drawer-h{justify-content:space-between}
+.ent-drawer-b .tunnel-card{margin-bottom:var(--sp-3)}
+[data-tu-pending]{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
+[data-tu-disabled-reason]{display:block;font-size:12px}
+.ent-drawer-b .dcard-title svg{width:20px;height:20px;flex:none}
