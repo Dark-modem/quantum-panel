@@ -13,8 +13,10 @@ package panel
 // goes live only when the panel pushes it).
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 
@@ -51,6 +53,89 @@ var engineIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 // the reason a new one cannot be declared.
 var builtinEngines = map[string]bool{"matrix": true, "tinc": true}
 
+// meshBalancingMaxBytes bounds one stored balancing policy object; the
+// protocol shapes are a handful of scalars plus a short prefer_order.
+const meshBalancingMaxBytes = 4 << 10
+
+// validateBalancingPolicy checks one health_check/failover value against
+// its protocol shape (HealthCheckParams / FailoverRules) before it is
+// stored: the desired-state compiler copies a stored object over the
+// defaults, so a scalar/null silently fell back behind an ok response and
+// an out-of-range object shipped an invalid policy to agents. Partial
+// objects stay allowed (absent fields keep their zero meaning downstream);
+// empty, null, non-object, unknown-field and out-of-range values do not.
+func validateBalancingPolicy(field string, raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	if len(raw) > meshBalancingMaxBytes {
+		return fmt.Errorf("%s must be at most %d bytes", field, meshBalancingMaxBytes)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	switch field {
+	case "health_check":
+		var hc struct {
+			IntervalS       *int    `json:"interval_s"`
+			TimeoutMS       *int    `json:"timeout_ms"`
+			Probe           *string `json:"probe"`
+			ConsecutiveDown *int    `json:"consecutive_down"`
+			ConsecutiveUp   *int    `json:"consecutive_up"`
+		}
+		if err := dec.Decode(&hc); err != nil {
+			return fmt.Errorf("health_check must be a HealthCheckParams object: %v", err)
+		}
+		if hc.IntervalS == nil && hc.TimeoutMS == nil && hc.Probe == nil &&
+			hc.ConsecutiveDown == nil && hc.ConsecutiveUp == nil {
+			return fmt.Errorf("health_check must set at least one field")
+		}
+		if hc.IntervalS != nil && (*hc.IntervalS < 1 || *hc.IntervalS > 3600) {
+			return fmt.Errorf("health_check.interval_s must be 1-3600")
+		}
+		if hc.TimeoutMS != nil && (*hc.TimeoutMS < 1 || *hc.TimeoutMS > 60000) {
+			return fmt.Errorf("health_check.timeout_ms must be 1-60000")
+		}
+		if hc.Probe != nil && *hc.Probe != "icmp" && *hc.Probe != "tcp" && *hc.Probe != "engine" {
+			return fmt.Errorf("health_check.probe must be icmp, tcp or engine")
+		}
+		if hc.ConsecutiveDown != nil && (*hc.ConsecutiveDown < 1 || *hc.ConsecutiveDown > 100) {
+			return fmt.Errorf("health_check.consecutive_down must be 1-100")
+		}
+		if hc.ConsecutiveUp != nil && (*hc.ConsecutiveUp < 1 || *hc.ConsecutiveUp > 100) {
+			return fmt.Errorf("health_check.consecutive_up must be 1-100")
+		}
+	case "failover":
+		var fo struct {
+			PreferOrder *[]string `json:"prefer_order"`
+			SwitchBackS *int      `json:"switch_back_s"`
+			MaxLossPct  *float64  `json:"max_loss_pct"`
+		}
+		if err := dec.Decode(&fo); err != nil {
+			return fmt.Errorf("failover must be a FailoverRules object: %v", err)
+		}
+		if fo.PreferOrder == nil && fo.SwitchBackS == nil && fo.MaxLossPct == nil {
+			return fmt.Errorf("failover must set at least one field")
+		}
+		if fo.PreferOrder != nil {
+			if len(*fo.PreferOrder) > 64 {
+				return fmt.Errorf("failover.prefer_order must have at most 64 entries")
+			}
+			for _, name := range *fo.PreferOrder {
+				if _, ok := meshNameValid(name, 255); !ok || strings.TrimSpace(name) == "" {
+					return fmt.Errorf("failover.prefer_order entries must be 1-255 characters without control characters")
+				}
+			}
+		}
+		if fo.SwitchBackS != nil && (*fo.SwitchBackS < 0 || *fo.SwitchBackS > 86400) {
+			return fmt.Errorf("failover.switch_back_s must be 0-86400")
+		}
+		if fo.MaxLossPct != nil && (math.IsNaN(*fo.MaxLossPct) || *fo.MaxLossPct < 0 || *fo.MaxLossPct > 100) {
+			return fmt.Errorf("failover.max_loss_pct must be 0-100")
+		}
+	}
+	return nil
+}
+
 // GenerateTopology validates the request and writes the full topology.
 // It is transactional per entity but deliberately NOT one big SQL
 // transaction: partial generation is visible and re-running the same
@@ -78,6 +163,12 @@ func GenerateTopology(req TopoGenRequest) (*topoGenResult, error) {
 		if e != store.NewManagedCore {
 			return nil, store.ErrCoreRestricted
 		}
+	}
+	if err := validateBalancingPolicy("health_check", req.HealthCheck); err != nil {
+		return nil, err
+	}
+	if err := validateBalancingPolicy("failover", req.Failover); err != nil {
+		return nil, err
 	}
 	for i, p := range req.EngineParams {
 		if len(p) > 16<<10 {

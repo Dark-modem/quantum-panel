@@ -667,12 +667,28 @@ func handleMeshTopoPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Enabled     *bool            `json:"enabled"`
-		HealthCheck *json.RawMessage `json:"health_check"`
-		Failover    *json.RawMessage `json:"failover"`
+		Enabled *bool `json:"enabled"`
+		// RawMessage (not pointer): an explicit null stays visible as
+		// "null" and is rejected, instead of reading as an absent field.
+		HealthCheck json.RawMessage `json:"health_check"`
+		Failover    json.RawMessage `json:"failover"`
 	}
 	if !meshReadBody(w, r, &body) {
 		return
+	}
+	// Validate the balancing policy BEFORE any write: a rejected PATCH
+	// must not leave enabled flipped behind its error response.
+	if body.HealthCheck != nil {
+		if err := validateBalancingPolicy("health_check", body.HealthCheck); err != nil {
+			writeAPIError(w, r, "E-IN-06", err.Error())
+			return
+		}
+	}
+	if body.Failover != nil {
+		if err := validateBalancingPolicy("failover", body.Failover); err != nil {
+			writeAPIError(w, r, "E-IN-06", err.Error())
+			return
+		}
 	}
 	if body.Enabled != nil {
 		tp.Enabled = *body.Enabled
@@ -684,10 +700,10 @@ func handleMeshTopoPatch(w http.ResponseWriter, r *http.Request) {
 	if body.HealthCheck != nil || body.Failover != nil {
 		hc, fo := tp.HealthCheck, tp.Failover
 		if body.HealthCheck != nil {
-			hc = string(*body.HealthCheck)
+			hc = string(body.HealthCheck)
 		}
 		if body.Failover != nil {
-			fo = string(*body.Failover)
+			fo = string(body.Failover)
 		}
 		if err := s.SetTopologyBalancing(id, hc, fo); err != nil {
 			meshErr(w, r, err)
