@@ -149,6 +149,33 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     correlation, and a dropped connection is a failed probe, not
     retransmission.
 
+15. Traffic shaping and egress QoS priority queueing (TW-NETWORK-148):
+    the only queue was the TW-NETWORK-139 shared FIFO bottleneck --
+    no priority class, no scheduler, no token-bucket shaper, no
+    per-class accounting -- so an urgent probe waited behind bulk
+    in arrival order, a burst allowance could not be expressed
+    (bandwidth was serialization only), and low-class starvation
+    under sustained high-class load was neither producible nor
+    reportable. measure_qos() is a deterministic discrete-event
+    egress fixture (no sockets, no wall clock, rng_used=False in
+    the report): named classes with priority/weight/per-class
+    queue capacity (tail drop attributed queue_tail_qos),
+    strict_priority or weighted_fair (start-time fair queueing
+    tags) scheduling, non-preemptive serialization at egress_kbps,
+    an optional aggregate token-bucket shaper (rate + burst;
+    a packet waiting for tokens has not started, so a higher
+    class arriving during the wait re-selects ahead of it), and
+    an optional horizon after which queued/in-service packets are
+    undelivered_at_horizon, never delivered or dropped. The
+    report records fixture identity, delivery order, per-packet
+    arrival/start/finish/wait, per-class offered/delivered/
+    dropped/undelivered, delivered byte share vs weight share,
+    wait avg/max, first delivery, and starved classes with
+    reasons (zero delivered by horizon, or max wait over a stated
+    threshold). No DSCP marking, policing, AQM, per-class shaper
+    or real qdisc (HTB/CBQ/tc) is modelled; weighted_fair is an
+    SFQ approximation, not a kernel scheduler.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
@@ -1257,6 +1284,258 @@ class Harness:
             "echo_executions": echo_exec,
         }
 
+    def measure_qos(self, classes, arrivals, egress_kbps,
+                    scheduler="strict_priority", shaper_rate_kbps=None,
+                    shaper_burst_bytes=None, horizon_ms=None,
+                    starvation_wait_ms=None):
+        """Simulated egress QoS: shaping + priority queueing (TW-148).
+
+        Deterministic discrete-event fixture, no sockets and no wall
+        clock: the same inputs always give byte-identical output, so
+        delivery order is a property of the fixture, not of thread
+        scheduling. This complements, and does not repeat, the FIFO
+        bandwidth/congestion audit (TW-NETWORK-139: one shared queue,
+        no classes) and multipath (TW-NETWORK-141: path choice, not
+        egress queueing).
+
+        classes: list of dicts {name, priority (lower = served
+        first under strict_priority), weight (weighted_fair share),
+        queue_capacity (queued packets, tail drop beyond it)}.
+        arrivals: list of (arrival_ms, class_name, size_bytes); seq
+        is the position in this list. egress_kbps serialises each
+        packet (size*8/egress_kbps ms, non-preemptive: a packet in
+        service is never interrupted by a higher class).
+        scheduler: "strict_priority" (priority, then arrival, then
+        seq) or "weighted_fair" (start-time fair queueing tags:
+        start=max(virtual_time, class last finish),
+        finish=start+size/weight; smallest finish first, ties by
+        priority then seq -- an approximation of WFQ, not HTB/CBQ).
+        Optional aggregate token-bucket shaper in front of egress:
+        tokens refill at shaper_rate_kbps up to shaper_burst_bytes
+        (default one largest packet), a packet may start only when
+        tokens cover its size, tokens are spent at start. A packet
+        waiting for tokens has not started, so a higher-class
+        arrival during the wait is re-selected ahead of it.
+        horizon_ms stops the clock: packets not finished by then
+        are undelivered_at_horizon (queued or in service), never
+        counted delivered or dropped -- this is how low-class
+        starvation under sustained high-class load is shown.
+        starvation_wait_ms, if set, also flags a class whose max
+        queue wait exceeds it. Report: fixture identity (scheduler,
+        classes, rates, horizon, seed, rng_used=False), delivery
+        order, per-packet arrival/start/finish/wait, per-class
+        offered/delivered/dropped/undelivered, delivered byte
+        share vs weight share, wait avg/max, first delivery, and
+        starved_classes with reasons. No DSCP marking, policing,
+        AQM (RED/CoDel), per-class shaper or real qdisc is modelled.
+        """
+        if scheduler not in ("strict_priority", "weighted_fair"):
+            raise ValueError(f"unknown scheduler {scheduler!r}")
+        if not classes or not arrivals:
+            raise ValueError("classes and arrivals must be non-empty")
+        if egress_kbps <= 0:
+            raise ValueError("egress_kbps must be > 0")
+        cls = {}
+        for c in classes:
+            name = c["name"]
+            if name in cls:
+                raise ValueError(f"duplicate class {name!r}")
+            weight = float(c.get("weight", 1.0))
+            cap = c.get("queue_capacity")
+            if weight <= 0 or (cap is not None and cap < 0):
+                raise ValueError(f"class {name!r}: weight>0, capacity>=0")
+            cls[name] = {"name": name,
+                         "priority": int(c.get("priority", 0)),
+                         "weight": weight, "queue_capacity": cap}
+        pkts = []
+        for seq, (arr_ms, cname, size) in enumerate(arrivals):
+            if cname not in cls:
+                raise ValueError(f"arrival {seq}: unknown class {cname!r}")
+            if arr_ms < 0 or size <= 0:
+                raise ValueError(f"arrival {seq}: arrival_ms>=0, size>0")
+            pkts.append({"seq": seq, "class": cname,
+                         "arrival_ms": float(arr_ms),
+                         "size_bytes": int(size), "start_ms": None,
+                         "finish_ms": None, "outcome": "queued",
+                         "_tag_start": None, "_tag_finish": None})
+        max_size = max(p["size_bytes"] for p in pkts)
+        if shaper_rate_kbps is not None:
+            if shaper_rate_kbps <= 0:
+                raise ValueError("shaper_rate_kbps must be > 0")
+            burst = (max_size if shaper_burst_bytes is None
+                     else int(shaper_burst_bytes))
+            if burst < max_size:
+                raise ValueError("shaper_burst_bytes < largest packet: "
+                                 "that packet could never start")
+        else:
+            burst = None
+        if horizon_ms is not None and horizon_ms <= 0:
+            raise ValueError("horizon_ms must be > 0")
+
+        pending = sorted(pkts, key=lambda p: (p["arrival_ms"], p["seq"]))
+        queue, delivered, drops = [], [], []
+        last_finish_tag = {n: 0.0 for n in cls}
+        tokens = float(burst) if burst is not None else None
+        token_time = 0.0
+        now = 0.0
+        idx = 0
+
+        def refill(t):
+            nonlocal tokens, token_time
+            if tokens is not None and t > token_time:
+                tokens = min(float(burst), tokens + (t - token_time)
+                             * shaper_rate_kbps / 8.0)  # kbps -> B/ms
+                token_time = t
+
+        def enqueue(p):
+            cap = cls[p["class"]]["queue_capacity"]
+            queued = sum(1 for q in queue if q["class"] == p["class"])
+            if cap is not None and queued >= cap:
+                p["outcome"] = "dropped_queue_tail"
+                drops.append({"seq": p["seq"], "class": p["class"],
+                              "cause": "queue_tail_qos",
+                              "arrival_ms": p["arrival_ms"]})
+                return
+            vtime = min([q["_tag_start"] for q in queue
+                         if q["_tag_start"] is not None], default=0.0)
+            start_tag = max(vtime, last_finish_tag[p["class"]])
+            p["_tag_start"] = start_tag
+            p["_tag_finish"] = (start_tag
+                                + p["size_bytes"] / cls[p["class"]]["weight"])
+            last_finish_tag[p["class"]] = p["_tag_finish"]
+            queue.append(p)
+
+        def pick():
+            if scheduler == "strict_priority":
+                return min(queue, key=lambda p: (
+                    cls[p["class"]]["priority"], p["arrival_ms"],
+                    p["seq"]))
+            return min(queue, key=lambda p: (
+                p["_tag_finish"], cls[p["class"]]["priority"],
+                p["seq"]))
+
+        while idx < len(pending) or queue:
+            if not queue:
+                now = max(now, pending[idx]["arrival_ms"])
+            while idx < len(pending) \
+                    and pending[idx]["arrival_ms"] <= now:
+                enqueue(pending[idx])
+                idx += 1
+            if not queue:
+                continue
+            if horizon_ms is not None and now >= horizon_ms:
+                break
+            chosen = pick()
+            refill(now)
+            if tokens is not None and tokens < chosen["size_bytes"]:
+                ready = now + (chosen["size_bytes"] - tokens) \
+                    * 8.0 / shaper_rate_kbps
+                next_arr = (pending[idx]["arrival_ms"]
+                            if idx < len(pending) else None)
+                if next_arr is not None and next_arr < ready:
+                    now = next_arr  # re-select: chosen not started
+                    continue
+                if horizon_ms is not None and ready >= horizon_ms:
+                    now = horizon_ms
+                    break
+                now = ready
+                refill(now)
+                chosen = pick()
+            queue.remove(chosen)
+            if tokens is not None:
+                tokens -= chosen["size_bytes"]
+            chosen["start_ms"] = round(now, 3)
+            finish = now + chosen["size_bytes"] * 8.0 / egress_kbps
+            chosen["finish_ms"] = round(finish, 3)
+            if horizon_ms is not None and finish > horizon_ms:
+                chosen["outcome"] = "in_service_at_horizon"
+                now = horizon_ms
+                delivered.append(chosen)
+                break
+            chosen["outcome"] = "delivered"
+            delivered.append(chosen)
+            now = finish
+        for p in queue:
+            p["outcome"] = "undelivered_at_horizon"
+        # Arrivals after the horizon were never enqueued.
+        for p in pending[idx:]:
+            p["outcome"] = "undelivered_at_horizon"
+
+        total_weight = sum(c["weight"] for c in cls.values())
+        delivered_bytes = sum(p["size_bytes"] for p in delivered
+                              if p["outcome"] == "delivered")
+        per_class, starved = {}, []
+        for name, c in cls.items():
+            mine = [p for p in pkts if p["class"] == name]
+            done = [p for p in mine if p["outcome"] == "delivered"]
+            waits = [p["start_ms"] - p["arrival_ms"] for p in done]
+            dbytes = sum(p["size_bytes"] for p in done)
+            row = {
+                "priority": c["priority"], "weight": c["weight"],
+                "queue_capacity": c["queue_capacity"],
+                "offered": len(mine), "delivered": len(done),
+                "dropped_queue_tail": sum(
+                    1 for p in mine
+                    if p["outcome"] == "dropped_queue_tail"),
+                "undelivered_at_horizon": sum(
+                    1 for p in mine
+                    if p["outcome"] in ("undelivered_at_horizon",
+                                        "in_service_at_horizon")),
+                "delivered_bytes": dbytes,
+                "delivered_byte_share_pct": (
+                    round(100 * dbytes / delivered_bytes, 2)
+                    if delivered_bytes else None),
+                "weight_share_pct": round(
+                    100 * c["weight"] / total_weight, 2),
+                "wait_ms_avg": (round(statistics.mean(waits), 3)
+                                if waits else None),
+                "wait_ms_max": (round(max(waits), 3) if waits else None),
+                "first_delivery_ms": (min(p["finish_ms"] for p in done)
+                                      if done else None),
+            }
+            reasons = []
+            if mine and not done and horizon_ms is not None:
+                reasons.append("zero_delivered_by_horizon")
+            if starvation_wait_ms is not None and waits \
+                    and max(waits) > starvation_wait_ms:
+                reasons.append(
+                    f"max_wait>{starvation_wait_ms}ms")
+            row["starved"] = bool(reasons)
+            row["starvation_reasons"] = reasons
+            if reasons:
+                starved.append({"class": name, "reasons": reasons})
+            per_class[name] = row
+        return {
+            "fixture": {
+                "scheduler": scheduler, "egress_kbps": egress_kbps,
+                "shaper_rate_kbps": shaper_rate_kbps,
+                "shaper_burst_bytes": burst, "horizon_ms": horizon_ms,
+                "starvation_wait_ms": starvation_wait_ms,
+                "classes": [cls[c["name"]] for c in classes],
+                "arrival_count": len(arrivals), "seed": self.seed,
+                "rng_used": False, "preemptive": False,
+                "tie_break": "priority, arrival_ms, seq (strict) / "
+                             "tag_finish, priority, seq (weighted)",
+            },
+            "delivery_order": [p["seq"] for p in delivered
+                               if p["outcome"] == "delivered"],
+            "packets": [{
+                "seq": p["seq"], "class": p["class"],
+                "arrival_ms": p["arrival_ms"],
+                "size_bytes": p["size_bytes"],
+                "start_ms": p["start_ms"], "finish_ms": p["finish_ms"],
+                "wait_ms": (round(p["start_ms"] - p["arrival_ms"], 3)
+                            if p["start_ms"] is not None else None),
+                "outcome": p["outcome"],
+            } for p in pkts],
+            "per_class": per_class,
+            "starved_classes": starved,
+            "drops": drops,
+            "delivered": sum(1 for p in pkts
+                             if p["outcome"] == "delivered"),
+            "offered": len(pkts),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -1367,6 +1646,19 @@ def main():
              ("healed", 10, 0.0)], probe_interval_ms=50)
     res["packet_loss_iid10_attribution"] = h.measure(
         Profile("loss10-attribution", loss_end_to_end=0.10), n=200)
+    qos_classes = [{"name": "high", "priority": 0, "weight": 3},
+                   {"name": "low", "priority": 1, "weight": 1}]
+    qos_arrivals = [(0, "low", 1000), (1, "low", 1000),
+                    (2, "high", 1000), (3, "high", 1000),
+                    (4, "low", 1000)]
+    res["qos_strict_priority_800kbps"] = h.measure_qos(
+        qos_classes, qos_arrivals, egress_kbps=800)
+    res["qos_weighted_fair_800kbps"] = h.measure_qos(
+        qos_classes, qos_arrivals, egress_kbps=800,
+        scheduler="weighted_fair")
+    res["qos_shaper_800kbps_burst2000_egress8000"] = h.measure_qos(
+        qos_classes, [(0, "low", 1000)] * 5, egress_kbps=8000,
+        shaper_rate_kbps=800, shaper_burst_bytes=2000)
     h.close()
     print(json.dumps(res, indent=2))
     return res

@@ -518,3 +518,89 @@ checklist before any server window. This commit moves the PR #877
 head, so QA packages pinned to `471b1ff` are superseded; green CI
 alone is not merge readiness, QA ruling required, merge by CEO's
 Muse, PR to `dev` only. Merge-ready: 0/1 pending QA ruling.
+
+## 12. Traffic shaping and egress QoS priority queueing (TW-NETWORK-148)
+
+Audited on the TW-NETWORK-147 head (`ff42b95`, PR #877, base `dev`
+only, fresh `dev` `a0463fb5477d5dbb421034d11ac5bbb97ded5dfb`):
+the harness already modelled a shared FIFO bottleneck with
+serialization and tail drop (TW-NETWORK-139) and path choice
+(TW-NETWORK-141). This section is the complement -- egress queue
+discipline -- and does not repeat either. Simulated locally only;
+no server and no Iran test server was used.
+
+### Gaps found, with executed evidence (seed 148, before the fix)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| AG | No priority classes or scheduler: the only queue is FIFO | `hasattr(Harness, "measure_qos")` is false; Profile fields end at `bandwidth_kbps/queue_capacity_probes`; source mentions of qos/priority/dscp/starvation/weighted are all 0; `_Bottleneck.transmit(serialization_ms)` takes no class | Delivery order is arrival order by construction: an urgent/control probe queued behind bulk waits the full bulk backlog, and strict-priority vs weighted sharing cannot be compared at all |
+| AH | No traffic shaping: bandwidth is serialization only, no token bucket | No shaper/token field anywhere (mentions 0); a 256 kbps profile spaces every packet by serialization from the first byte | Burst allowance is inexpressible: a shaped uplink that passes a 2 kB burst then paces at rate reads identically to a hard rate cap, so burst-then-pace behaviour (and its queueing delay) cannot be fixture-tested |
+| AI | No per-class accounting, so starvation is invisible | Reports carry aggregate tx/rx and one queue's depth/wait/drops; no per-class delivered share, wait, or first-delivery field exists | Low-class starvation under sustained high-class load -- the classic strict-priority failure -- can be neither produced nor detected; aggregate rx stays healthy while one class gets nothing |
+| AJ | No deterministic QoS fixture identity in any report | No scheduler/class/rate/horizon record exists to record; the FIFO queue result depends on thread arrival timing under concurrency | Two QoS readings would not be comparable: delivery order could differ by scheduling jitter with no recorded fixture to blame |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_qos(classes, arrivals, egress_kbps, scheduler=...,
+shaper_rate_kbps=..., shaper_burst_bytes=..., horizon_ms=...,
+starvation_wait_ms=...)` is a deterministic discrete-event egress
+fixture (no sockets, no wall clock, `rng_used: false` recorded):
+named classes with priority, weight and per-class queue capacity
+(tail drop attributed `queue_tail_qos`); `strict_priority` or
+`weighted_fair` (start-time fair queueing tags) scheduling;
+non-preemptive serialization at `egress_kbps`; an optional
+aggregate token-bucket shaper (rate + burst, tokens spent at
+packet start; a packet waiting for tokens has not started, so a
+higher class arriving during the wait re-selects ahead of it);
+and an optional horizon after which queued/in-service packets
+are `undelivered_at_horizon`, never delivered or dropped. The
+report records fixture identity (scheduler, classes, rates,
+burst, horizon, seed, tie-break rule), delivery order,
+per-packet arrival/start/finish/wait/outcome, per-class
+offered/delivered/dropped/undelivered, delivered byte share vs
+weight share, wait avg/max, first delivery, and
+`starved_classes` with reasons (zero delivered by horizon, or
+max wait over a stated threshold). Invalid scheduler, unknown
+class and burst smaller than the largest packet (which could
+never start) are rejected with `ValueError`. `main()` gains
+strict, weighted and shaper cases.
+
+Residual limits, explicit: no DSCP marking/classification, no
+policing (excess drop vs shaping delay are different; only
+shaping is modelled), no AQM (RED/CoDel), no per-class shaper
+or class hierarchy, and `weighted_fair` is an SFQ approximation,
+not a kernel HTB/CBQ/tc qdisc; arrivals are a stated fixture,
+not a traffic generator, and packet sizes are exact (no L2
+overhead/fragmentation). Results are fixture properties, not
+measurements of any real link or tunnel.
+
+### Executed locally after the fix (simulated, seed 148 unless stated)
+
+| Case | Result |
+|---|---|
+| Strict priority, 800 kbps (1000 B = 10 ms), low at 0/1 ms, high at 2/3 ms, low at 4 ms | Delivery order [0,2,3,1,4]: seq 0 already in service is not preempted, both high packets overtake queued low seq 1 (wait 29 ms vs high waits 8/17 ms) |
+| Backlogged 8 high + 8 low at t=0, horizon 80 ms, weights 3:1 | Strict: order [0..7], high 8 delivered (100% bytes), low 0, `starved_classes=[low: zero_delivered_by_horizon]`. Weighted: order [0,1,2,8,3,4,5,9], high 6 / low 2, delivered byte share exactly 75.0/25.0 = weight share, no starved class |
+| Sustained high every 10 ms + one low at 1 ms, horizon 95 ms | Strict: low delivered 0/1, undelivered_at_horizon 1, starved. Weighted: low delivered 1/1, wait 29 ms, first delivery 40 ms, not starved |
+| Token-bucket shaper 800 kbps, burst 2000 B, egress 8000 kbps, 5x1000 B at t=0 | Starts [0,1,10,20,30] ms: burst passes 2 packets at egress speed, then pacing at exactly the shaper rate (1000 B per 10 ms) |
+| Shaper re-selection, burst 1000 B, low seq1 queued for tokens, high seq2 arrives at 5 ms | Order [0,2,1], starts seq2 10 ms / seq1 20 ms: the token-waiting low packet had not started, so high correctly re-selected ahead |
+| Per-class queue capacity 1, 3 low arrivals | Order [0,1], seq 2 dropped `queue_tail_qos`, attributed in `drops` |
+| Determinism and validation | Repeat strict run byte-identical (`repeat == strict`); unknown scheduler, unknown class and burst<largest packet each raise `ValueError` with the stated reason |
+| Full `main()` suite | Exit 0, including the three new QoS cases (strict/weighted order [0,2,3,1,4], shaper starts [0,1,10,20,30] ms); regression baseline 50/50, multipath round-robin 20/20 unchanged |
+
+### `not_executed` for TW-NETWORK-148 (explicit, with reason)
+
+Any real qdisc/shaper (tc/HTB/CBQ/netem is blocked locally and
+no server execution was authorised), DSCP marking or
+classification in ctunnel/panel/agent, policing, AQM behaviour,
+per-class/hierarchical shaping, QoS interaction with TCP
+congestion control or tunnel encapsulation overhead, and any
+Iran/abroad server scenario. The scaled fixture does not
+calibrate the 60 s backup-switch / 120 s failback defaults.
+Real S1-S11 remain 0/11 executed, `not_executed`; Phase 1
+remains 53/56. Owner: Network & Lab Engineer (network/lab
+testing), with the tunnel-cores specialist for method rows;
+prerequisite is a pinned lab topology with reviewed scripts,
+then the readiness checklist before any server window. This
+commit moves the PR #877 head, so QA packages pinned to
+`ff42b95` are superseded; green CI alone is not merge readiness,
+QA ruling required, merge by CEO's Muse, PR to `dev` only.
+Merge-ready: 0/1 pending QA ruling.
