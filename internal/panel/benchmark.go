@@ -245,10 +245,16 @@ func benchmarkLossPercent(failed, count int) float64 {
 	return (float64(failed) / float64(count)) * 100.0
 }
 
-func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
+// benchmarkProbeCount defaults a non-positive probe count to 3.
+func benchmarkProbeCount(count int) int {
 	if count <= 0 {
-		count = 3
+		return 3
 	}
+	return count
+}
+
+func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
+	count = benchmarkProbeCount(count)
 	var rtts []float64
 	var failed int
 
@@ -284,9 +290,7 @@ func probeTCP(ctx context.Context, addr string, count int, timeout time.Duration
 
 // probeTLS attempts TLS handshakes to verify obfuscated WSS transport and measure RTT.
 func probeTLS(ctx context.Context, addr string, count int, timeout time.Duration) (avgRTT, minRTT, maxRTT, loss, jitter float64, err error) {
-	if count <= 0 {
-		count = 3
-	}
+	count = benchmarkProbeCount(count)
 	var rtts []float64
 	var failed int
 
