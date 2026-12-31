@@ -100,25 +100,108 @@ function makePoller(fn, baseMs) {
 const ST_ICO_EMPTY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></svg>';
 const ST_ICO_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
 // o: {title, msg, icon(svg html), actionKey, actionLabel, compact}
+// SC9 single copy registry (docs/design/state-copy-fa-en.md): 69 state.* keys,
+// English verbatim from the registry doc; Persian in i18n-fa.js. One system only: sections reference
+// keys through stateCopy(), never hardcode a parallel string. Frontend #1
+// wires shared/dashboard/agents; Frontend #2 wires its own sections here.
+const STATE_COPY = {
+  "state.agents.disabled.description": "The agent is offline; try again once it reconnects.",
+  "state.agents.empty.description": "Add your first agent to see its connection and traffic.",
+  "state.agents.empty.title": "No agents yet",
+  "state.agents.error.description": "The agent list could not be loaded.",
+  "state.agents.error.title": "Could not load agents",
+  "state.agents.loading.description": "Fetching agent status.",
+  "state.agents.loading.title": "Loading agents…",
+  "state.agents.pending.description": "The agent is created and waiting for its first connection.",
+  "state.agents.pending.title": "Provisioning agent…",
+  "state.benchmark.disabled.description": "A benchmark needs at least one connected agent.",
+  "state.benchmark.disabled.title": "Benchmark unavailable",
+  "state.benchmark.empty.action": "Run benchmark",
+  "state.benchmark.empty.description": "Run a benchmark to compare protocols.",
+  "state.benchmark.empty.title": "No benchmark results yet",
+  "state.benchmark.error.description": "Benchmark results could not be loaded.",
+  "state.benchmark.error.title": "Could not load benchmark results",
+  "state.benchmark.loading.description": "Fetching the latest benchmark results.",
+  "state.benchmark.loading.title": "Loading results…",
+  "state.benchmark.pending.description": "Measurement is in progress; results will appear when it finishes.",
+  "state.benchmark.pending.title": "Benchmark running…",
+  "state.cores.disabled.description": "No installable release was found for this platform.",
+  "state.cores.disabled.title": "Install unavailable",
+  "state.cores.empty.action": "Install core",
+  "state.cores.empty.description": "Install a core so tunnels can run.",
+  "state.cores.empty.title": "No cores installed yet",
+  "state.cores.error.description": "Core status could not be loaded.",
+  "state.cores.error.title": "Could not load cores",
+  "state.cores.loading.description": "Fetching core versions and status.",
+  "state.cores.loading.title": "Loading cores…",
+  "state.cores.pending.description": "Installation is in progress; this card's actions are disabled until it finishes.",
+  "state.cores.pending.title": "Installing core…",
+  "state.dashboard.empty.description": "Traffic and status will appear here once the first agent connects.",
+  "state.dashboard.empty.title": "No data yet",
+  "state.dashboard.error.description": "Fresh data could not be loaded; shown values may be stale.",
+  "state.dashboard.error.title": "Could not load the dashboard",
+  "state.dashboard.loading.description": "Fetching the latest server and agent status.",
+  "state.dashboard.loading.title": "Loading dashboard…",
+  "state.dashboard.pending.description": "Current values stay until fresh data arrives.",
+  "state.dashboard.pending.title": "Refreshing…",
+  "state.shared.action_unavailable": "Action unavailable",
+  "state.shared.add_agent": "Add agent",
+  "state.shared.clear_filters": "Clear filters",
+  "state.shared.no_results.description": "Try a different search or clear the filters to see more.",
+  "state.shared.no_results.title": "No results found",
+  "state.shared.offline.description": "The panel is unreachable — check your connection and retry.",
+  "state.shared.offline.title": "You're offline",
+  "state.shared.partial.description": "What's shown may be incomplete or out of date.",
+  "state.shared.partial.title": "Some data could not be loaded",
+  "state.shared.retry": "Retry",
+  "state.topologies.disabled.description": "Zoom and pan are unavailable until there is a node.",
+  "state.topologies.disabled.title": "Map controls disabled",
+  "state.topologies.empty.description": "The connection map will be built here once agents are added.",
+  "state.topologies.empty.title": "No topologies yet",
+  "state.topologies.error.description": "The connection map could not be loaded.",
+  "state.topologies.error.title": "Could not load the topology",
+  "state.topologies.loading.description": "Fetching nodes and links.",
+  "state.topologies.loading.title": "Loading topology…",
+  "state.topologies.pending.description": "Link status is being measured; results will update shortly.",
+  "state.topologies.pending.title": "Probing links…",
+  "state.tunnels.disabled.description": "The tunnel is stopped; start it first.",
+  "state.tunnels.empty.action": "Create tunnel",
+  "state.tunnels.empty.description": "Create your first tunnel to route traffic.",
+  "state.tunnels.empty.title": "No tunnels yet",
+  "state.tunnels.error.description": "The tunnel list could not be loaded.",
+  "state.tunnels.error.title": "Could not load tunnels",
+  "state.tunnels.loading.description": "Fetching tunnel status.",
+  "state.tunnels.loading.title": "Loading tunnels…",
+  "state.tunnels.pending.description": "The tunnel is being established; this may take a moment.",
+  "state.tunnels.pending.title": "Connecting tunnel…",
+};
+function stateCopy(key) {
+  const en = STATE_COPY[key];
+  if (!en) return key;
+  // Persian lives in i18n-fa.js (FA_TEXT), the one existing FA system.
+  return document.documentElement.lang === 'fa' ? faText(en) : en;
+}
+window.STATE_COPY = STATE_COPY;
+window.stateCopy = stateCopy;
 function stateEmpty(o) {
+  const title = o.copyKey ? stateCopy(o.copyKey + '.title') : o.title;
+  const msg = o.copyKey ? stateCopy(o.copyKey + '.description') : o.msg;
   return '<div class="ent-empty' + (o.compact ? ' ent-empty-sm' : '') + '" role="status"><span class="ent-empty-ic" aria-hidden="true">' + (o.icon || ST_ICO_EMPTY) + '</span>'
-    + '<b>' + esc(o.title) + '</b>' + (o.msg ? '<span>' + esc(o.msg) + '</span>' : '')
-    + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || tr('state_retry', 'Retry')) + '</button>' : '')
+    + '<b>' + esc(title) + '</b>' + (msg ? '<span>' + esc(msg) + '</span>' : '')
+    + (o.actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(o.actionKey) + '">' + esc(o.actionLabel || stateCopy('state.shared.retry')) + '</button>' : '')
     + '</div>';
 }
-function stateError(msg, actionKey, compact) {
+function stateError(msg, actionKey, compact, copyKey) {
+  const title = copyKey ? stateCopy(copyKey + '.title') : tr('state_error_title', 'Could not load data');
+  const desc = copyKey ? stateCopy(copyKey + '.description') : '';
   return '<div class="ent-empty ent-error' + (compact ? ' ent-empty-sm' : '') + '" role="alert"><span class="ent-empty-ic" aria-hidden="true">' + ST_ICO_ERR + '</span>'
-    + '<b>' + esc(tr('state_error_title', 'Could not load data')) + '</b>'
+    + '<b>' + esc(title) + '</b>'
+    + (desc ? '<span>' + esc(desc) + '</span>' : '')
     + (msg ? '<span class="ent-err-text">' + esc(String(msg).split('\n')[0].slice(0, 200)) + '</span>' : '')
-    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(tr('state_retry', 'Retry')) + '</button>' : '')
+    + (actionKey ? '<button type="button" class="quantum-btn quantum-btn-secondary u-btn-30" data-state-action="' + esc(actionKey) + '">' + esc(stateCopy('state.shared.retry')) + '</button>' : '')
     + '</div>';
 }
 // Shared button loading + form error wiring (gap review G9/G11).
-function setBtnLoading(btn, on) {
-  if (!btn) return;
-  if (on) { btn.dataset.w = btn.offsetWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
-  else { btn.removeAttribute('aria-busy'); btn.disabled = false; btn.style.minWidth = ''; }
-}
 function setFieldError(input, msg) {
   if (!input) return;
   const id = (input.id || 'field') + '-error';
@@ -131,7 +214,7 @@ function setFieldError(input, msg) {
 }
 // Retry / action buttons re-run the loader that rendered them.
 const STATE_ACTIONS = {
-  benchmark: () => loadBenchWizard(), logs: () => loadLogs(),
+  benchmark: () => loadBenchWizard(), benchwiz: () => loadBenchWizard(), logs: () => loadLogs(),
   errors: () => loadErrors(), status: () => refresh(), rslogs: () => refreshRightSidebarLogs(),
   setup: () => goTab('setup'),
   ctbagents: () => { ctbAgents = null; ctbAgentsErr = null; loadCtunBoard(); },
@@ -140,6 +223,7 @@ const STATE_ACTIONS = {
   cores: () => loadCores(true),
   topologies: () => topologyReload(),
   dashboard: () => refreshDash(),
+  addagent: () => goTab('magt'),
   chart: () => { if (window.__dashChartRetry) window.__dashChartRetry(); },
 };
 // Command output of a tunnel action, in a closable panel under the actions.
@@ -257,7 +341,7 @@ function entConfirm(title, body, confirmYes) {
     $('entModalYes').textContent = confirmYes || 'Confirm';
     const release = trapModal(ov, () => done(false));
     ov.hidden = false;
-    $('entModalYes').focus();
+    $('entModalNo').focus();
     const done = v => {
       ov.hidden = true;
       release();
@@ -1544,10 +1628,12 @@ function setBtnLoading(btn, isLoading, loadingText) {
   if (isLoading) {
     if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
     btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
     btn.classList.add('is-loading');
     btn.innerHTML = '<span class="ent-spinner"></span> ' + (loadingText || 'Working…');
   } else {
     btn.disabled = false;
+    btn.removeAttribute('aria-busy');
     btn.classList.remove('is-loading');
     if (btn.dataset.origHtml) {
       btn.innerHTML = btn.dataset.origHtml;
@@ -3156,6 +3242,9 @@ async function refreshDash() {
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   const setHTML = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
   const chip = (txt, cls) => '<span class="badge ' + (cls || '') + '"><span class="dot"></span>' + esc(txt) + '</span>';
+  // SC9: first load is dashboard.loading, a refresh over shown values is
+  // dashboard.pending; copy comes from the single STATE_COPY registry.
+  { const g0 = $('dashGrid'); if (g0) { const first = !window._lastDash; const key = first ? 'state.dashboard.loading' : 'state.dashboard.pending'; g0.setAttribute('aria-busy', 'true'); g0.setAttribute('aria-label', stateCopy(key + '.title') + ' ' + stateCopy(key + '.description')); g0.dataset.dashState = first ? 'loading' : 'pending'; } }
   try {
     const d = await api('/api/dashboard?range=' + dashRange);
     if (!d || typeof d !== 'object') return;
@@ -3165,7 +3254,7 @@ async function refreshDash() {
     const { matrix: mx, legacy: legacyConfigured, unset, state, role, on } = model;
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
-    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } }
+    { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); g0.removeAttribute('aria-label'); delete g0.dataset.dashState; } }
     { const de = $('dashError'); if (de) { de.hidden = true; de.innerHTML = ''; } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
@@ -3179,7 +3268,7 @@ async function refreshDash() {
       if (_tunnelDetail === 'matrix') renderMatrixDetail();
     }
     if (mx.enabled) { window._quantumEmpty = false; const c = $('onbCard'); if (c) c.hidden = true; }
-    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ title: tr('', 'No tunnel on this server yet'), msg: tr('', 'Set one up from the Setup tab. It takes about a minute on each server.'), actionKey: 'setup', actionLabel: tr('onb_go', 'Open Setup'), compact: true }); } }
+    if (unset) { const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateEmpty({ copyKey: 'state.dashboard.empty', actionKey: 'addagent', actionLabel: stateCopy('state.shared.add_agent'), compact: true }); } }
     const g = d.gre || {}, f = d.frp || {};
     const iran = /iran|master/.test(role), foreign = /foreign/.test(role);
     const engine = engLabel(d.active_engine);
@@ -3536,7 +3625,7 @@ async function refreshDash() {
     const ck = d.checked ? new Date(d.checked) : null;
     set('dashChecked', ck && !isNaN(ck) ? tr('', 'Checked') + ' ' + ck.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
     if (typeof renderTunnelOverview === 'function') renderTunnelOverview(_tunnelDetail);
-  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); } const de = $('dashError'); if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'dashboard', true); } } /* keep old values, labelled by the error banner above */ return false; }
+  } catch(e) { reportErr('dashboard', e); { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); g0.removeAttribute('aria-label'); delete g0.dataset.dashState; } const de = $('dashError'); if (de) { de.hidden = false; /* SC9: panel unreachable is shared.offline; a failed refresh over shown values is shared.partial; a failed first load is dashboard.error. */ const copyKey = (navigator.onLine === false || e instanceof TypeError) ? 'state.shared.offline' : (window._lastDash ? 'state.shared.partial' : 'state.dashboard.error'); de.innerHTML = stateError(e.message, 'dashboard', true, copyKey); } } /* keep old values, labelled by the error banner above */ return false; }
   return true;
 }
 function drawActivityChart(hist, isDown) {
@@ -7978,12 +8067,7 @@ if ($('wdSaveRestartSchedBtn')) {
 
 if ($('wdRestartTunnelNowBtn')) {
   $('wdRestartTunnelNowBtn').onclick = async () => {
-    const ok = await entConfirm({
-      title: 'Restart Tunnel Services?',
-      body: 'This will perform a graceful soft-restart of GRE interface and FRP/Backhaul relay services. The web panel will stay online.',
-      yesText: 'Restart Tunnel',
-      noText: 'Cancel'
-    });
+    const ok = await entConfirm('Restart Tunnel Services?', 'This will perform a graceful soft-restart of GRE interface and FRP/Backhaul relay services. The web panel will stay online.', 'Restart Tunnel');
     if (!ok) return;
     setBtnLoading($('wdRestartTunnelNowBtn'), true, 'Restarting…');
     try {
@@ -14427,3 +14511,9 @@ function renderChecker() {
 })();
 
 
+
+// DD1 drawer: open/close with Escape and focus return to the row.
+let _drawerReturn = null;
+function openDrawer(el) { _drawerReturn = document.activeElement; el.hidden = false; const f = el.querySelector('[data-drawer-close]') || el; f.focus(); }
+function closeDrawer(el) { el.hidden = true; if (_drawerReturn) _drawerReturn.focus(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ent-drawer-ov:not([hidden])').forEach(closeDrawer); });
