@@ -508,11 +508,17 @@ func meshProfileApply(w http.ResponseWriter, r *http.Request, kind string) {
 	if kind == "netopt" {
 		op = protocol.CmdNetProfileApply
 	}
-	res, err := agentHubCommand(agentID, op, map[string]string{
+	res, err := agentHubCommandContext(r.Context(), agentID, op, map[string]string{
 		protocol.ParamConfirm:        "yes",
 		protocol.ParamRollbackTimerS: fmt.Sprintf("%d", timer),
 		"payload":                    profile,
 	}, 90*time.Second)
+	if agentCommandCanceled(r.Context(), err) {
+		// Client disconnected. No pending record is written, so the
+		// agent-side auto-rollback stays armed (fail-closed) if the
+		// apply did land; the wait being cancelled does not recall it.
+		return
+	}
 	if err != nil {
 		writeAPIError(w, r, "E-AGENT-01", kind+" apply failed: "+err.Error())
 		return
@@ -563,7 +569,13 @@ func handleMeshProfileConfirm(w http.ResponseWriter, r *http.Request) {
 	if pending.Kind == "netopt" {
 		op = "netopt.profile.confirm"
 	}
-	res, err := agentHubCommand(agentID, op, map[string]string{}, 30*time.Second)
+	res, err := agentHubCommandContext(r.Context(), agentID, op, map[string]string{}, 30*time.Second)
+	if agentCommandCanceled(r.Context(), err) {
+		// Client disconnected: re-arm like any failed confirm attempt
+		// (window still open), but write no misleading error response.
+		profilePendingRecord(agentID, pending.Kind, pending.TimerSec, "confirm attempt cancelled by client disconnect")
+		return
+	}
 	if err != nil {
 		// Re-arm the pending entry: the window is still open, only the
 		// confirm attempt failed.
@@ -598,9 +610,14 @@ func handleMeshProfileRollback(w http.ResponseWriter, r *http.Request) {
 	if kind == "netopt" {
 		op = protocol.CmdNetProfileRollback
 	}
-	res, err := agentHubCommand(agentID, op, map[string]string{
+	res, err := agentHubCommandContext(r.Context(), agentID, op, map[string]string{
 		protocol.ParamConfirm: "yes",
 	}, 90*time.Second)
+	if agentCommandCanceled(r.Context(), err) {
+		// Client disconnected; pending record stays (not resolved)
+		// because the rollback outcome is unknown.
+		return
+	}
 	if err != nil {
 		writeAPIError(w, r, "E-AGENT-01", kind+" rollback failed: "+err.Error())
 		return

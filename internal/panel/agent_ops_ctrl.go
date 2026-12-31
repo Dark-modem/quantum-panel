@@ -51,7 +51,13 @@ func handleAgentOpPost(w http.ResponseWriter, r *http.Request) {
 		}
 		params["confirm"] = "yes"
 	}
-	res, err := agentHubCommand(id, op, params, agentOpsTimeoutFor(op))
+	res, err := agentHubCommandContext(r.Context(), id, op, params, agentOpsTimeoutFor(op))
+	if agentCommandCanceled(r.Context(), err) {
+		// Client disconnected: no 502, no agent_op_failed audit for a
+		// request the client abandoned. The command, if already sent,
+		// is not recalled.
+		return
+	}
 	if err != nil {
 		LogSecurityAudit("agent_op_failed", cfg.Username, ClientIP(r), "agent="+id+" op="+op+" err="+err.Error())
 		agentAPIError(w, r, "E-AGENT-01", http.StatusBadGateway, err.Error())

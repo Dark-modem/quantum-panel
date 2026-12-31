@@ -833,7 +833,10 @@ func handleAgentCommandPost(w http.ResponseWriter, r *http.Request) {
 		agentAPIError(w, r, "E-AGENT-02", http.StatusBadRequest, "agent lacks the matrix capability")
 		return
 	}
-	res, err := agentHubCommand(id, body.Op, body.Params, agentCommandTimeout)
+	res, err := agentHubCommandContext(r.Context(), id, body.Op, body.Params, agentCommandTimeout)
+	if agentCommandCanceled(r.Context(), err) {
+		return // client disconnected; do not write a misleading 502
+	}
 	if err != nil {
 		agentAPIError(w, r, "E-AGENT-01", http.StatusBadGateway, "")
 		return
