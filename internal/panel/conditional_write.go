@@ -18,7 +18,7 @@ import (
 // Clients that send no precondition (the panel frontend included) are
 // unaffected. If-None-Match / If-Modified-Since on reads are untouched:
 // reads answer the full current representation, which is always safe.
-func conditionalWriteOK(w http.ResponseWriter, r *http.Request) bool {
+func precondOK(w http.ResponseWriter, r *http.Request) bool {
 	switch r.Method {
 	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 	default:
