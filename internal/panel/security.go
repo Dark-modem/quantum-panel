@@ -83,6 +83,13 @@ func requireCSRF(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		// Body-carrying mesh/UI mutations speak JSON only: a wrong,
+		// missing or non-UTF-8-charset Content-Type gets a controlled
+		// 415 before any handler decodes the body (content_negotiation.go).
+		if !jsonContentTypeOK(w, r) {
+			return
+		}
+
 		rec := &statusRecorder{ResponseWriter: w}
 		next(rec, r)
 		auditMutation(r, rec.status)
