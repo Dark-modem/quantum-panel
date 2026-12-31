@@ -340,8 +340,10 @@ func handleMeshDCCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, ok := meshNameValid(body.Name, meshNameMax)
-	if !ok {
-		writeAPIError(w, r, "E-IN-06", "name must be at most 200 characters without control characters")
+	if !ok || name == "" {
+		// The name is the create's natural key: an empty one would make
+		// every nameless create converge on (and overwrite) one row.
+		writeAPIError(w, r, "E-IN-06", "name is required and must be at most 200 characters without control characters")
 		return
 	}
 	body.Name = name
@@ -476,8 +478,10 @@ func handleMeshServerCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, ok := meshNameValid(body.Name, meshNameMax)
-	if !ok {
-		writeAPIError(w, r, "E-IN-06", "name must be at most 200 characters without control characters")
+	if !ok || name == "" {
+		// The name is the create's natural key: an empty one would make
+		// every nameless create converge on (and overwrite) one row.
+		writeAPIError(w, r, "E-IN-06", "name is required and must be at most 200 characters without control characters")
 		return
 	}
 	body.Name = name

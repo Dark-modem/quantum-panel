@@ -171,19 +171,40 @@ func (s *Store) UpsertDatacenter(dc Datacenter) (int64, error) {
 	// name. An empty incoming value PRESERVES the stored one — the enroll
 	// path find-or-creates datacenters by name and must not clobber an
 	// operator-entered English name with ''.
-	res, err := s.db.Exec(`INSERT INTO datacenters (kind, name, price_coefficient, datacenter_en, created_at)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT(name) DO UPDATE SET kind=excluded.kind, price_coefficient=excluded.price_coefficient,
-			datacenter_en = CASE WHEN excluded.datacenter_en != '' THEN excluded.datacenter_en ELSE datacenters.datacenter_en END`,
-		dc.Kind, dc.Name, dc.PriceCoefficient, dc.DatacenterEN, dc.CreatedAt)
+	// A repeated create with the same name converges on the same row, but
+	// the kind is identity, not an editable field (the PATCH path cannot
+	// change it either): a same-name create with the other kind is a
+	// conflict, never a silent flip of a datacenter other records sit in.
+	// The WHERE on the upsert makes that atomic, and checkOtherNames
+	// rejects a case/whitespace variant of an existing name instead of
+	// minting a second row lookups would then find ambiguous — the same
+	// guard UpsertTopology already carries.
+	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
 	}
-	_ = res
-	// Lookup by the unique field, never lastInsertID: on the UPDATE path of
-	// an upsert, modernc/sqlite reports the PREVIOUS insert's rowid, which
-	// silently mis-parents everything created afterwards.
-	return s.lookupID(`SELECT id FROM datacenters WHERE name = ?`, dc.Name)
+	defer tx.Rollback()
+	var id int64
+	err = tx.QueryRow(`INSERT INTO datacenters (kind, name, price_coefficient, datacenter_en, created_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(name) DO UPDATE SET price_coefficient=excluded.price_coefficient,
+			datacenter_en = CASE WHEN excluded.datacenter_en != '' THEN excluded.datacenter_en ELSE datacenters.datacenter_en END
+		WHERE datacenters.kind = excluded.kind
+		RETURNING id`,
+		dc.Kind, dc.Name, dc.PriceCoefficient, dc.DatacenterEN, dc.CreatedAt).Scan(&id)
+	if isNoRows(err) {
+		return 0, fmt.Errorf("%w: a datacenter with this name already exists with a different kind", ErrRelationship)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err = checkOtherNames(tx, `SELECT name FROM datacenters WHERE id<>?`, id, dc.Name); err != nil {
+		return 0, err
+	}
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // DatacenterByName returns the datacenter with that name.
@@ -201,15 +222,38 @@ func (s *Store) UpsertServer(sv Server) (int64, error) {
 	if sv.CreatedAt == 0 {
 		sv.CreatedAt = now()
 	}
-	res, err := s.db.Exec(`INSERT INTO servers (name, role, datacenter_id, address, created_at)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT(name) DO UPDATE SET role=excluded.role, datacenter_id=excluded.datacenter_id, address=excluded.address`,
-		sv.Name, sv.Role, nullInt(sv.DatacenterID), sv.Address, sv.CreatedAt)
+	// Same repeat-create rule as UpsertDatacenter: the same name with the
+	// same role converges on the same row (a retried create is safe), but
+	// the role is identity — the PATCH path cannot change it, and a
+	// same-name create with the other role must conflict instead of
+	// silently flipping a server tunnels and agents already reference.
+	// A case/whitespace variant of an existing name conflicts too, so a
+	// retry can never mint a duplicate row.
+	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
 	}
-	_ = res // see the lookupID note in UpsertDatacenter
-	return s.lookupID(`SELECT id FROM servers WHERE name = ?`, sv.Name)
+	defer tx.Rollback()
+	var id int64
+	err = tx.QueryRow(`INSERT INTO servers (name, role, datacenter_id, address, created_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(name) DO UPDATE SET datacenter_id=excluded.datacenter_id, address=excluded.address
+		WHERE servers.role = excluded.role
+		RETURNING id`,
+		sv.Name, sv.Role, nullInt(sv.DatacenterID), sv.Address, sv.CreatedAt).Scan(&id)
+	if isNoRows(err) {
+		return 0, fmt.Errorf("%w: a server with this name already exists with a different role", ErrRelationship)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err = checkOtherNames(tx, `SELECT name FROM servers WHERE id<>?`, id, sv.Name); err != nil {
+		return 0, err
+	}
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // ServerByName returns the server with that name.
