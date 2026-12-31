@@ -1,6 +1,6 @@
 # ماتریس تست ctunnel و برنامه‌ی لب شبکه — فاز صفر
 
-- مالک: تست شبکه و لب (Quantum Network Lab)، بدون شماره
+- مالک: Network & Lab Engineer، تست شبکه و لب (نام پیشین: Quantum Network Lab)، بدون شماره
 - وضعیت: سند پیشنهادی فاز صفر؛ در این فاز هیچ تستی اجرا نشده است.
 - محدوده: فقط کور ctunnel؛ داشبورد، ایجنت‌ها، توپولوژی‌ها، تونل‌ها، کورها و بنچمارک.
 - بنچمارک فقط روش بهتر را پیشنهاد می‌دهد؛ اعمال روش برنده فقط بعد از تأیید کارفرماست.
@@ -21,10 +21,10 @@
 ### quantum-lab (فقط شاخه‌ی phase1/lab؛ dev و main ندارد)
 
 - ساختار: `README.md`، `docs/`، `results/`، `scripts/`.
-- اسناد کلیدی: `docs/OVERHEAD-METHOD.md`، `docs/PHASE5-ACCEPTANCE-REPORT.md`، `docs/PHASE5-FRP-REPORT.md`، `docs/PHASE7-ACCEPTANCE-REPORT.md`، `docs/RUNBOOK.md`، `docs/RUNBOOK-FIXES.md`.
+- اسناد کلیدی (مسیرها داخل ریپوی quantum-lab هستند، نه quantum-panel): `quantum-lab/docs/OVERHEAD-METHOD.md`، `quantum-lab/docs/PHASE5-ACCEPTANCE-REPORT.md`، `quantum-lab/docs/PHASE5-FRP-REPORT.md`، `quantum-lab/docs/PHASE7-ACCEPTANCE-REPORT.md`، `quantum-lab/docs/RUNBOOK.md`، `quantum-lab/docs/RUNBOOK-FIXES.md`.
 - نتایج موجود: `results/failtests-2026-11-05.md`، `results/overhead-2026-11-05.json` و `.md`، `results/overhead-2026-11-06.md`، `results/phase3-failover-rows-2026-11-06.jsonl`، `results/smoke-2026-11-05.md` و `2026-11-06.md`، `results/phase8-night-manual.json`.
 - اسکریپت‌ها: `scripts/bench/overhead.sh`، `scripts/bench/engines/matrix.sh`، `scripts/bench/engines/none.sh`، `scripts/bench/qlab-httpd.py`، `scripts/bench/qlab-sampler.sh`، `scripts/bench/report.py`، `scripts/failtests.sh`، `scripts/phase3-failover.sh`، `scripts/phase3-panel-death.sh`، `scripts/smoke.sh`، `scripts/phase8-matrix-manual.py`، `scripts/phase8-night-job.py`.
-- هیچ مسیر نام‌دار ctunnel در درخت نیست و در `docs/OVERHEAD-METHOD.md` جستجوی `ctunnel` و `jitter` نتیجه‌ای نداشت.
+- هیچ مسیر نام‌دار ctunnel در درخت نیست و در `quantum-lab/docs/OVERHEAD-METHOD.md` جستجوی `ctunnel` و `jitter` نتیجه‌ای نداشت.
 - خلأ: سناریو، موتور، مجموعه نتیجه یا سناریوی پکت‌لاس/قطعی/تونل پشتیبانِ نام‌دار برای ctunnel وجود ندارد و تست Go یا گردش‌کار CI در درخت دیده نشد؛ مواد لب موجود بیشتر فاز/FRP/پنل‌محور است تا بنچمارک روش‌های ctunnel.
 
 ### quantum-cores (شاخه‌ی پیش‌فرض main؛ dev ندارد)
