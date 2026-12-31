@@ -116,6 +116,10 @@ func writeBusy(w http.ResponseWriter) {
 }
 
 // panelChain wraps the panel mux in the full middleware stack.
+// securityMiddleware is outermost so its headers are also present on the
+// in-flight limiter's own 503 busy answer, which never reaches the mux:
+// the hardening headers must cover every panel response, not only the
+// ones a handler writes.
 func panelChain(mux http.Handler) http.Handler {
-	return inflightLimiter(metricsMiddleware(securityMiddleware(mux)))
+	return securityMiddleware(inflightLimiter(metricsMiddleware(mux)))
 }
