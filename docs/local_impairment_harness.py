@@ -204,10 +204,30 @@ Corrections vs the TW-NETWORK-127 ad-hoc harness:
     PMTUD blackhole, ICMP, overlapping-fragment or kernel
     reassembly behaviour is modelled.
 
+17. Variable delay / jitter distributions and reproducibility
+    (TW-NETWORK-152): measure() jitter was gaussian i.i.d. only,
+    applied-delay reporting was a pooled/per-leg mean plus clamp
+    count with no per-probe sample or seq tag, RTT stdev was the
+    only jitter metric, and arrival order under concurrency was a
+    thread/sleep race -- at a fixed seed the same profile gave a
+    different arrival order on repeat, and renaming the profile
+    changed the samples (streams keyed by profile name).
+    measure_jitter() is a deterministic discrete fixture (no
+    sockets, no wall clock): gaussian/uniform/exponential/bimodal
+    one-way distributions, optional AR(1) correlation on gaussian
+    innovations so delay episodes persist, optional deterministic
+    spike extra delay, per-probe raw/applied/clamped/spike per
+    leg, delivery-order arrival with displacement/inversions,
+    applied distribution per leg, packet-delay-variation,
+    RFC 3550 interarrival jitter, lag-1 autocorrelation, and a
+    SHA-256 sample hash. RNG streams key on (seed, leg, seq);
+    the label is recorded but excluded. No queueing, loss,
+    retransmission or real link distribution is modelled.
+
 TCP note: dropping a connection models a failed probe, not packet loss
 with retransmission. UDP/netem behaviour is out of scope here.
 """
-import concurrent.futures, datetime, json, math, random, shutil, socket, statistics, struct, threading, time
+import concurrent.futures, datetime, hashlib, json, math, random, shutil, socket, statistics, struct, threading, time
 from dataclasses import dataclass, replace
 
 HOST = "127.0.0.1"  # loopback only; do not parameterise to a server
@@ -1762,6 +1782,207 @@ class Harness:
             "total_payload_bytes": sum(r["size_bytes"] for r in rows),
         }
 
+    def measure_jitter(self, n=100, base_delay_ms=20.0, jitter_ms=30.0,
+                       distribution="gaussian", send_interval_ms=10.0,
+                       correlation=0.0, spike_probability=0.0,
+                       spike_extra_ms=0.0, label=None):
+        """Variable-delay / jitter fixture (TW-NETWORK-152).
+
+        Deterministic discrete fixture, no sockets and no wall
+        clock: delivery_ms = send_ms + applied forward + applied
+        reverse, arrival order is delivery order (ties by seq), so
+        same inputs give byte-identical output -- unlike measure()
+        under concurrency, where arrival order is a thread/sleep
+        race even at a fixed seed. Per-probe RNG streams are keyed
+        by (seed, leg, seq) only; `label` is recorded but never
+        enters the RNG, so renaming a fixture cannot change its
+        samples (measure() keys streams by profile name).
+        Distributions (jitter_ms meaning per distribution):
+        gaussian = base + N(0, jitter), clamped at zero and counted;
+        uniform = base + U(-jitter, +jitter), clamped and counted;
+        exponential = base + Exp(mean=jitter), extra delay only,
+        never clamped; bimodal = base +/- jitter with p=1/2 each
+        (two unequal paths), clamped and counted. correlation is
+        an AR(1) coefficient rho on the gaussian innovations per
+        leg (z_i = rho*z_{i-1} + sqrt(1-rho^2)*eps_i), so delay
+        episodes persist instead of every probe being i.i.d.; it
+        is gaussian-only. spike_probability/spike_extra_ms add a
+        deterministic extra delay per leg (separate RNG stream),
+        counted per leg. Report: fixture identity (all parameters,
+        seed, rng_used=True, stream keying), per-probe send/raw/
+        applied/clamped/spike per leg, RTT, delivery, arrival
+        position and displacement, applied-delay distribution per
+        leg (mean/stdev/min/p50/p95/max, clamps, spikes), RTT
+        summary, packet-delay-variation (successive RTT difference
+        in seq order), RFC 3550 interarrival jitter estimator,
+        lag-1 autocorrelation of applied delay per leg and of RTT,
+        ordering metrics (arrival order, out-of-order, inversions,
+        max displacement), and a SHA-256 sample_hash over the
+        canonical per-probe samples so two runs/fixtures compare
+        exactly. No queueing, loss, retransmission or real link
+        delay distribution is modelled; results are fixture
+        properties, not measurements.
+        """
+        if distribution not in ("gaussian", "uniform", "exponential",
+                                "bimodal"):
+            raise ValueError(f"unknown distribution {distribution!r}")
+        if n <= 0:
+            raise ValueError("n must be > 0")
+        if base_delay_ms < 0 or jitter_ms < 0 or send_interval_ms < 0:
+            raise ValueError("base_delay_ms/jitter_ms/send_interval_ms "
+                             "must be >= 0")
+        if not -1.0 < correlation < 1.0:
+            raise ValueError("correlation must be in (-1, 1)")
+        if correlation and distribution != "gaussian":
+            raise ValueError("correlation (AR(1)) is gaussian-only")
+        if not 0.0 <= spike_probability <= 1.0 or spike_extra_ms < 0:
+            raise ValueError("spike_probability in [0,1], "
+                             "spike_extra_ms >= 0")
+        if spike_probability and not spike_extra_ms:
+            raise ValueError("spike_probability set but "
+                             "spike_extra_ms is 0")
+
+        def leg_samples(leg):
+            rows, z = [], 0.0
+            for i in range(n):
+                rng = random.Random(f"{self.seed}:jitter:{leg}:{i}")
+                if distribution == "gaussian":
+                    eps = rng.gauss(0.0, 1.0)
+                    z = (correlation * z
+                         + math.sqrt(1.0 - correlation ** 2) * eps)
+                    raw = base_delay_ms + jitter_ms * z
+                elif distribution == "uniform":
+                    raw = base_delay_ms + rng.uniform(-jitter_ms,
+                                                      jitter_ms)
+                elif distribution == "exponential":
+                    raw = base_delay_ms + (rng.expovariate(
+                        1.0 / jitter_ms) if jitter_ms else 0.0)
+                else:  # bimodal
+                    raw = base_delay_ms + (jitter_ms if rng.random() < 0.5
+                                           else -jitter_ms)
+                spike = bool(spike_probability and random.Random(
+                    f"{self.seed}:jitter-spike:{leg}:{i}").random()
+                    < spike_probability)
+                if spike:
+                    raw += spike_extra_ms
+                rows.append({"raw_ms": round(raw, 3),
+                             "applied_ms": round(max(0.0, raw), 3),
+                             "clamped_at_zero": raw < 0,
+                             "spike": spike})
+            return rows
+
+        fwd, rev = leg_samples("fwd"), leg_samples("rev")
+        probes = []
+        for i in range(n):
+            rtt = round(fwd[i]["applied_ms"] + rev[i]["applied_ms"], 3)
+            send = round(i * send_interval_ms, 3)
+            probes.append({
+                "seq": i, "send_ms": send,
+                "forward": fwd[i], "reverse": rev[i],
+                "rtt_ms": rtt,
+                "delivery_ms": round(send + rtt, 3),
+                "arrival_position": None, "displacement": None})
+        arrival_order = [p["seq"] for p in sorted(
+            probes, key=lambda p: (p["delivery_ms"], p["seq"]))]
+        for pos, seq in enumerate(arrival_order):
+            probes[seq]["arrival_position"] = pos
+            probes[seq]["displacement"] = pos - seq
+        inversions = sum(1 for a in range(n) for b in range(a + 1, n)
+                         if arrival_order[a] > arrival_order[b])
+        seen_max, out_of_order = -1, 0
+        for seq in arrival_order:
+            if seq < seen_max:
+                out_of_order += 1
+            seen_max = max(seen_max, seq)
+
+        def pct(vals, q):
+            s = sorted(vals)
+            return round(s[min(len(s) - 1, int(q * len(s)))], 2)
+
+        def stats(vals):
+            return {
+                "mean": round(statistics.mean(vals), 2),
+                "stdev_sample": (round(statistics.stdev(vals), 2)
+                                 if len(vals) > 1 else None),
+                "min": round(min(vals), 2), "p50": pct(vals, 0.50),
+                "p95": pct(vals, 0.95), "max": round(max(vals), 2)}
+
+        def lag1(vals):
+            if len(vals) < 3:
+                return None
+            m = statistics.mean(vals)
+            den = sum((v - m) ** 2 for v in vals)
+            if not den:
+                return None
+            return round(sum((vals[i] - m) * (vals[i - 1] - m)
+                             for i in range(1, len(vals))) / den, 3)
+
+        def leg_block(rows):
+            vals = [r["applied_ms"] for r in rows]
+            return {**stats(vals), "legs": len(vals),
+                    "clamped_at_zero": sum(r["clamped_at_zero"]
+                                           for r in rows),
+                    "spikes": sum(r["spike"] for r in rows),
+                    "lag1_autocorrelation": lag1(vals)}
+
+        rtts = [p["rtt_ms"] for p in probes]
+        pdv = [abs(rtts[i] - rtts[i - 1]) for i in range(1, n)]
+        # RFC 3550 A.8 estimator over consecutive seq pairs:
+        # D = (delivery_j - delivery_i) - (send_j - send_i).
+        rfc_j = 0.0
+        for i in range(1, n):
+            d = ((probes[i]["delivery_ms"] - probes[i - 1]["delivery_ms"])
+                 - (probes[i]["send_ms"] - probes[i - 1]["send_ms"]))
+            rfc_j += (abs(d) - rfc_j) / 16.0
+        canonical = json.dumps(
+            [[p["seq"], p["forward"]["raw_ms"], p["forward"]["applied_ms"],
+              p["reverse"]["raw_ms"], p["reverse"]["applied_ms"]]
+             for p in probes], separators=(",", ":"))
+        return {
+            "fixture": {
+                "label": label, "n": n,
+                "base_delay_ms": base_delay_ms, "jitter_ms": jitter_ms,
+                "distribution": distribution,
+                "jitter_parameter_meaning": {
+                    "gaussian": "one-way stdev, clamped at zero",
+                    "uniform": "one-way half-width, clamped at zero",
+                    "exponential": "mean extra one-way delay",
+                    "bimodal": "one-way offset +/- jitter, p=1/2",
+                }[distribution],
+                "send_interval_ms": send_interval_ms,
+                "correlation_rho": correlation,
+                "spike_probability": spike_probability,
+                "spike_extra_ms": spike_extra_ms,
+                "seed": self.seed, "rng_used": True,
+                "rng_stream_key": "seed:jitter:leg:seq "
+                                  "(label excluded)",
+                "tie_break": "delivery_ms, then seq",
+                "model": "discrete fixture, no sockets/wall clock; "
+                         "delivery = send + applied fwd + applied rev",
+            },
+            "probes": probes,
+            "applied_delay_one_way_ms": {
+                "forward": leg_block(fwd), "reverse": leg_block(rev)},
+            "rtt_ms": stats(rtts),
+            "packet_delay_variation_ms": {
+                "definition": "abs successive RTT difference, seq order",
+                "mean": round(statistics.mean(pdv), 2) if pdv else None,
+                "max": round(max(pdv), 2) if pdv else None},
+            "rfc3550_interarrival_jitter_ms": round(rfc_j, 2),
+            "rtt_lag1_autocorrelation": lag1(rtts),
+            "ordering": {
+                "arrival_order": arrival_order,
+                "out_of_order_arrivals": out_of_order,
+                "inversions": inversions,
+                "max_displacement": max(
+                    (abs(p["displacement"]) for p in probes), default=0),
+                "max_lateness_vs_nominal_ms": round(max(
+                    p["delivery_ms"] - p["send_ms"]
+                    - 2 * base_delay_ms for p in probes), 2)},
+            "sample_hash_sha256": hashlib.sha256(
+                canonical.encode()).hexdigest(),
+        }
+
     def close(self):
         self.stop.set()
         time.sleep(0.3)
@@ -1897,6 +2118,19 @@ def main():
     res["fragmentation_df_mtu576_oversize_dropped"] = \
         h.measure_fragmentation([2000, 500], mtu_bytes=576,
                                 dont_fragment=True)
+    res["jitter_gaussian_20_30_interval10"] = h.measure_jitter(
+        n=100, base_delay_ms=20, jitter_ms=30, send_interval_ms=10,
+        label="jitter-gaussian")
+    res["jitter_gaussian_correlated_rho09"] = h.measure_jitter(
+        n=100, base_delay_ms=20, jitter_ms=30, send_interval_ms=10,
+        correlation=0.9, label="jitter-correlated")
+    res["jitter_exponential_mean30"] = h.measure_jitter(
+        n=100, base_delay_ms=20, jitter_ms=30, send_interval_ms=10,
+        distribution="exponential", label="jitter-exponential")
+    res["jitter_bimodal_spike"] = h.measure_jitter(
+        n=100, base_delay_ms=50, jitter_ms=40, send_interval_ms=10,
+        distribution="bimodal", spike_probability=0.05,
+        spike_extra_ms=200, label="jitter-bimodal-spike")
     h.close()
     print(json.dumps(res, indent=2))
     return res

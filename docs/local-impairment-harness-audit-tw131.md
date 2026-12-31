@@ -688,3 +688,100 @@ window. This commit moves the PR #877 head, so QA packages pinned
 to `2cd74d6` are superseded; green CI alone is not merge
 readiness, QA ruling required, merge by CEO's Muse, PR to `dev`
 only. Merge-ready: 0/1 pending QA ruling.
+
+## 14. Variable delay and jitter: distribution, ordering, reproducibility (TW-NETWORK-152)
+
+Audited on the TW-NETWORK-151 head (`bf252e9`, PR #877, base `dev`
+only, fresh `dev` `a0463fb5477d5dbb421034d11ac5bbb97ded5dfb`).
+This section complements MTU/fragmentation (§13), QoS/shaping
+(§12) and random loss (§11) and does not repeat the basic
+delay/jitter correction (§3) or whole-reply reordering (§6):
+here the question is whether a variable-delay fixture is
+deterministic, what distribution/correlation it can express,
+and whether delivery ordering under jitter is reproducible
+from the report. Simulated locally only; no server and no
+Iran test server was used.
+
+### Gaps found, with executed evidence (before the fix, seed 152, loopback)
+
+| # | Gap | Evidence | Effect |
+|---|---|---|---|
+| AO | Delivery order under jitter not reproducible at a fixed seed; renaming the profile changes the samples | Same profile `jitter-A` (20 ms base, 30 ms jitter, n=30, concurrency 10) run twice: arrival orders differed, RTT avg 53.81 vs 52.40 ms; tight profile (5/2 ms, n=30, concurrency 30) gave 3 distinct arrival orders in 3 runs. Identical parameters renamed `jitter-A` -> `jitter-B`: applied mean 25.22 -> 24.43 ms (RNG streams keyed by profile name) | A jitter ordering conclusion cannot be replayed or compared across runs/fixtures; the seed alone does not identify the fixture |
+| AP | Gaussian i.i.d. only: no distribution choice, no temporal correlation, no spike | `Profile` carries only `delay_ms/jitter_ms` (gaussian stdev); no distribution/correlation/spike field or `measure_jitter` exists; every probe/leg is an independent sample | Heavy-tailed, bimodal (two unequal paths), bounded-uniform, persistent delay episodes (correlated jitter) and occasional spikes are inexpressible, so `jitter_breach`-style thresholds cannot be fixture-tested against them |
+| AQ | Applied-delay reporting is a mean, not a distribution, with no per-probe sample | Report `applied_delay_one_way_ms` keys are only legs/mean/clamped_at_zero/forward/reverse (forward/reverse = legs+mean); probe keys carry no applied delay; `self.applied` tuples are (leg, applied, clamped) with no seq tag | Which probe got which delay, and the applied stdev/min/p50/p95/max, cannot be recovered, so ordering cannot be attributed to samples and the truncated (clamped) distribution cannot be checked |
+| AR | Only jitter metric is RTT sample stdev; no fixture identity/hash | `rtt_ms` keys are avg/min/p50/p95/max/stdev_sample; no packet-delay-variation, RFC 3550 interarrival jitter, autocorrelation, or sample hash anywhere in the report | Successive-probe variation, correlated vs i.i.d. jitter at equal stdev, and exact run-to-run sample equality are indistinguishable |
+
+### Fix applied in `docs/local_impairment_harness.py`
+
+`measure_jitter(n, base_delay_ms, jitter_ms, distribution,
+send_interval_ms, correlation, spike_probability,
+spike_extra_ms, label)` is a deterministic discrete fixture
+(no sockets, no wall clock, `rng_used: true` recorded):
+delivery = send + applied forward + applied reverse, arrival
+order is delivery order with seq tie-break, so identical
+inputs give byte-identical output. RNG streams key on
+(seed, leg, seq) only; `label` is recorded but excluded, so
+renaming cannot change samples. Distributions: gaussian
+(base + N(0, jitter), clamped at zero and counted), uniform
+(base + U(-jitter, +jitter), clamped and counted), exponential
+(base + Exp(mean=jitter), extra delay only), bimodal
+(base +/- jitter, p=1/2). `correlation` is an AR(1)
+coefficient on the gaussian innovations per leg, so delay
+episodes persist; spike probability/extra adds a counted
+deterministic extra delay per leg. The report records fixture
+identity (all parameters, jitter-parameter meaning, seed,
+stream keying), per-probe send/raw/applied/clamped/spike per
+leg with RTT, delivery, arrival position and displacement,
+applied distribution per leg (mean/stdev/min/p50/p95/max,
+clamps, spikes, lag-1 autocorrelation), RTT summary,
+packet-delay-variation (abs successive RTT difference),
+RFC 3550 interarrival jitter estimator, RTT lag-1
+autocorrelation, ordering metrics (arrival order,
+out-of-order, inversions, max displacement, max lateness vs
+nominal), and a SHA-256 `sample_hash_sha256` over the
+canonical per-probe samples. Invalid distribution, n<=0,
+negative delay/jitter/interval, correlation outside (-1, 1),
+correlation on a non-gaussian distribution, and spike
+probability without spike extra raise `ValueError`. `main()`
+gains gaussian, correlated rho=0.9, exponential and
+bimodal+spike cases.
+
+Residual limits, explicit: no queueing interaction (jitter
+here is propagation only; §8/§12 own queueing), no loss or
+retransmission, distributions are stated fixtures not fitted
+to any real link, AR(1) is gaussian-only, and the discrete
+fixture does not model OS sleep granularity that `measure()`
+still has. Results are fixture properties, not measurements
+of any real link or tunnel.
+
+### Executed locally after the fix (simulated, seed 152 unless stated)
+
+| Case | Result |
+|---|---|
+| Gaussian base 20 / jitter 30, interval 10 ms, n=100 | Applied forward mean 26.59 ms (nominal 20; 18/100 clamped at zero), stdev 23.06, p95 72.32, max 123.48; RTT mean 53.12, stdev 32.08, p95 111.06; PDV mean 39.19 / max 116.46; RFC 3550 jitter 41.17 ms; ordering 64 out-of-order, 167 inversions, max displacement 8; sample hash `4871991dc4d57cc6...` |
+| Reproducibility | Repeat run byte-identical; renamed label gives identical sample hash and ordering; arrival order recomputed independently from per-probe send+applied samples matches the report exactly |
+| Correlation, base 50 / jitter 20, n=200 | i.i.d. forward lag-1 autocorrelation 0.000 vs rho=0.9 fixture 0.895, at near-equal RTT mean/stdev (99.45/28.25 i.i.d. vs 98.50/28.76 correlated) -- correlation is now distinguishable from stdev |
+| Exponential mean 30 on base 20, n=200 | Applied forward mean 49.89, p95 98.39, max 159.37, 0 clamped; RTT mean 100.66, p95 187.07, max 269.16; 119 out-of-order, 384 inversions, max displacement 19 |
+| Uniform half-width 30 on base 50, n=200 | Applied forward mean 51.22, stdev 16.87 (analytic 30/sqrt(3)=17.32), min 20.24 / max 79.42 inside [20, 80]; RTT stdev 23.19; PDV mean 25.67 |
+| Bimodal +/-40 on base 50 + 5% spike +200 ms, n=200 | Spikes forward 15/200; RTT mean 123.00, p50 100, p95 300, max 500; PDV mean 91.26 / max 400; RFC 3550 jitter 104.73 ms; 139 out-of-order, 784 inversions, max displacement 36 |
+| Validation | Unknown distribution, correlation=1.0, correlation on uniform, spike probability without extra, n=0 and negative jitter each raise `ValueError` |
+| Full `main()` suite | Exit 0, including the four new jitter cases (gaussian RTT mean 43.97 / 57 out-of-order; correlated rho=0.9 30 out-of-order; exponential RTT p95 202.20; bimodal+spike RTT p95 300); regression baseline 50/50 unchanged |
+
+### `not_executed` for TW-NETWORK-152 (explicit, with reason)
+
+Real variable delay/jitter on any link or tunnel (no server
+authorisation; server execution explicitly prohibited in this
+task), ctunnel/panel/agent `jitter_breach`/`degraded`
+transitions under jitter, jitter interacting with queueing,
+loss or retransmission on a real path, and any Iran/abroad
+server scenario. The scaled fixture does not calibrate the
+60 s backup-switch / 120 s failback defaults. Real S1-S11
+remain 0/11 executed, `not_executed`; Phase 1 remains 53/56.
+Owner: Network & Lab Engineer (network/lab testing), with the
+tunnel-cores specialist for method rows; prerequisite is a
+pinned lab topology with reviewed scripts, then the readiness
+checklist before any server window. This commit moves the
+PR #877 head, so QA packages pinned to `bf252e9` are
+superseded; green CI alone is not merge readiness, QA ruling
+required, merge by CEO's Muse, PR to `dev` only.
+Merge-ready: 0/1 pending QA ruling.
