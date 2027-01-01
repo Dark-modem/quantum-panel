@@ -271,3 +271,45 @@ Published to unblock Frontend fixes and the DevOps 109 rerun. Denominator stays 
 | L12 | `benchmark-loading-375-light-en.png` | loading missing | Runner delayed/cut all API or released too early, so first-load skeleton was never captured | DevOps (runner), QA verify | Hold only GET {base}/api/benchmark/pair until #benchWizard .ent-skel visible +300ms, shoot, release and verify populated surface; open via nav drawer data-tab="benchmark" |
 
 Handoff: Frontend #1 fixes F7/F8 `benchwiz` Retry and F9 row pending (plus §9.3 blocked 15); DevOps fixes runner isolation/mobile path/base and reruns the full 109; QA verifies per-shot taken/failed/blocked and gives the count verdict; UI/UX signs off only on real screenshots. Green CI alone is not merge-ready.
+
+## 11. TW-UIUX-08 final 109 matrix — exact 94 shootable + 15 blocked (2027-01-01, UI/UX Lead)
+
+Final denominator, reconciled with QA TW-QA-151 on run 52890204999 (https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8269939846): **109 = 94 shootable + 15 blocked** (original classification, §9.3). Latest run outcome: taken 91 (QA accepted 23, rejected 68) + failed 7 + blocked 11. Reconciliation: the 15 blocked = 11 still blocked + 2 taken/accepted (dashboard error) + 1 taken/rejected (agents wizard) + 1 failed (item 109 drawer); the 94 shootable = 88 taken + 6 failed, 0 blocked. No visual sign-off (UI/UX verdict: https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8270615066). Phase denominators stay separate: phase 56, screenshots 109, visual criteria 59, release gate 20 — never summed.
+
+### 11.1 Blocked 15 — exact shot, blocker, owner, latest-run status
+
+| # | Shot | Blocker | Fix owner | Status in run 52890204999 |
+|---|---|---|---|---|
+| 1 | `dashboard-error-1440-dark-fa.png` | G3 KPI error+Retry | Frontend #1 | taken, QA ACCEPT (unblocked in run) |
+| 2 | `dashboard-error-375-light-en.png` | G3 KPI error+Retry | Frontend #1 | taken, QA ACCEPT (unblocked in run) |
+| 3 | `dashboard-chart-empty-1440-dark-fa.png` | G4 | Frontend #1 | still blocked |
+| 4 | `dashboard-chart-error-1440-dark-fa.png` | G4 | Frontend #1 | still blocked |
+| 5 | `agents-wizard-1440-dark-fa.png` | A1 (step 2 capture) | Frontend #1 / DevOps runner | taken, QA REJECT (step 1 only) |
+| 6 | `agents-delete-confirm-1440-dark-fa.png` | A1 | Frontend #1 | still blocked |
+| 7 | `agents-agent-detail-drawer-1440-dark-fa.png` **(item 109)** | DD1 drawer (item 109) | Frontend #1 | failed in run: [data-agd] click timeout |
+| 8 | `topologies-error-1440-dark-fa.png` | T4 | Frontend #1 | still blocked |
+| 9 | `topologies-error-375-light-en.png` | T4 | Frontend #1 | still blocked |
+| 10 | `topologies-graph-selected-1440-dark-fa.png` | T1 | Frontend #1 | still blocked |
+| 11 | `tunnels-disabled-reason-375-dark-fa.png` | U4 | Frontend #1 | still blocked |
+| 12 | `cores-installing-1440-dark-fa.png` | C4 verification | Frontend #1 | still blocked |
+| 13 | `cores-checker-fail-1440-dark-fa.png` | C4 verification | Frontend #1 | still blocked |
+| 14 | `benchmark-results-1440-dark-fa.png` | B1 | Frontend #1 | still blocked |
+| 15 | `benchmark-summary-1440-dark-fa.png` | B1 | Frontend #1 | still blocked |
+
+UI/UX owns acceptance only on real screenshots after the fixing PR merges; QA verifies per shot; DevOps reruns the full 109. Item 109 is the DD1 agent-detail drawer shot, owned by Frontend #1 (drawer shell + trigger), UI/UX text/acceptance, QA verify.
+
+### 11.2 Shootable 94 — exact list by section
+
+**agents (16):** `agents-empty-1440-dark-fa.png`, `agents-empty-375-light-en.png`, `agents-error-1440-dark-fa.png`, `agents-error-375-light-en.png`, `agents-loading-1440-dark-fa.png`, `agents-populated-1024-dark-fa.png`, `agents-populated-1440-dark-en.png`, `agents-populated-1440-dark-fa.png`, `agents-populated-1440-light-en.png`, `agents-populated-1440-light-fa.png`, `agents-populated-375-dark-en.png`, `agents-populated-375-dark-fa.png`, `agents-populated-375-light-en.png`, `agents-populated-375-light-fa.png`, `agents-populated-768-dark-fa.png`, `agents-loading-375-light-en.png`
+
+**benchmark (16):** `benchmark-empty-1440-dark-fa.png`, `benchmark-empty-375-light-en.png`, `benchmark-error-1440-dark-fa.png`, `benchmark-error-375-light-en.png`, `benchmark-loading-1440-dark-fa.png`, `benchmark-populated-1024-dark-fa.png`, `benchmark-populated-1440-dark-en.png`, `benchmark-populated-1440-dark-fa.png`, `benchmark-populated-1440-light-en.png`, `benchmark-populated-1440-light-fa.png`, `benchmark-populated-375-dark-en.png`, `benchmark-populated-375-dark-fa.png`, `benchmark-populated-375-light-en.png`, `benchmark-populated-375-light-fa.png`, `benchmark-populated-768-dark-fa.png`, `benchmark-loading-375-light-en.png`
+
+**cores (16):** `cores-empty-1440-dark-fa.png`, `cores-empty-375-light-en.png`, `cores-error-1440-dark-fa.png`, `cores-error-375-light-en.png`, `cores-populated-1024-dark-fa.png`, `cores-populated-1440-dark-en.png`, `cores-populated-1440-dark-fa.png`, `cores-populated-1440-light-en.png`, `cores-populated-1440-light-fa.png`, `cores-populated-375-dark-en.png`, `cores-populated-375-dark-fa.png`, `cores-populated-375-light-en.png`, `cores-populated-375-light-fa.png`, `cores-populated-768-dark-fa.png`, `cores-loading-1440-dark-fa.png`, `cores-loading-375-light-en.png`
+
+**dashboard (14):** `dashboard-empty-1440-dark-fa.png`, `dashboard-empty-375-light-en.png`, `dashboard-loading-1440-dark-fa.png`, `dashboard-loading-375-light-en.png`, `dashboard-populated-1024-dark-fa.png`, `dashboard-populated-1440-dark-en.png`, `dashboard-populated-1440-dark-fa.png`, `dashboard-populated-1440-light-en.png`, `dashboard-populated-1440-light-fa.png`, `dashboard-populated-375-dark-en.png`, `dashboard-populated-375-dark-fa.png`, `dashboard-populated-375-light-en.png`, `dashboard-populated-375-light-fa.png`, `dashboard-populated-768-dark-fa.png`
+
+**topologies (15):** `topologies-empty-1440-dark-fa.png`, `topologies-empty-375-light-en.png`, `topologies-populated-1024-dark-fa.png`, `topologies-populated-1440-dark-en.png`, `topologies-populated-1440-dark-fa.png`, `topologies-populated-1440-light-en.png`, `topologies-populated-1440-light-fa.png`, `topologies-populated-375-dark-en.png`, `topologies-populated-375-dark-fa.png`, `topologies-populated-375-light-en.png`, `topologies-populated-375-light-fa.png`, `topologies-populated-768-dark-fa.png`, `topologies-wizard-1440-dark-fa.png`, `topologies-loading-1440-dark-fa.png`, `topologies-loading-375-light-en.png`
+
+**tunnels (17):** `tunnels-empty-1440-dark-fa.png`, `tunnels-empty-375-light-en.png`, `tunnels-error-1440-dark-fa.png`, `tunnels-error-375-light-en.png`, `tunnels-loading-1440-dark-fa.png`, `tunnels-loading-375-light-en.png`, `tunnels-populated-1024-dark-fa.png`, `tunnels-populated-1440-dark-en.png`, `tunnels-populated-1440-dark-fa.png`, `tunnels-populated-1440-light-en.png`, `tunnels-populated-1440-light-fa.png`, `tunnels-populated-375-dark-en.png`, `tunnels-populated-375-dark-fa.png`, `tunnels-populated-375-light-en.png`, `tunnels-populated-375-light-fa.png`, `tunnels-populated-768-dark-fa.png`, `tunnels-row-spinner-1440-dark-fa.png`
+
+Count check: agents 16 + benchmark 16 + cores 16 + dashboard 14 + topologies 15 + tunnels 17 = 94 shootable; 94 + 15 blocked = 109. A shootable shot is not an accepted shot: QA accepted only 23/109 in the latest run, so this matrix signs nothing off.
