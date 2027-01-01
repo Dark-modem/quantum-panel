@@ -38,8 +38,27 @@ func handleMeshUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	from := meshQueryInt64OrNow(r, "from")
-	to := meshQueryInt64OrNow(r, "to")
+	// TW-BACKEND1-104: a present-but-invalid from/to must not silently
+	// degrade to 0/now (that answered 200 with a window the caller never
+	// asked for), and negative windows are meaningless. Absent keeps the
+	// historical defaults: from=0 (epoch), to=0 meaning now.
+	from, to := int64(0), int64(0)
+	if q.Get("from") != "" {
+		v, ok := meshQueryInt64(r, "from")
+		if !ok || v < 0 {
+			writeAPIError(w, r, "E-IN-06", "bad from (unix seconds >= 0)")
+			return
+		}
+		from = v
+	}
+	if q.Get("to") != "" {
+		v, ok := meshQueryInt64(r, "to")
+		if !ok || v < 0 {
+			writeAPIError(w, r, "E-IN-06", "bad to (unix seconds >= 0)")
+			return
+		}
+		to = v
+	}
 	if to == 0 {
 		to = time.Now().Unix()
 	}
@@ -56,16 +75,26 @@ func handleMeshUsage(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case q.Get("tunnel_id") != "":
 		tid, ok := meshQueryInt64(r, "tunnel_id")
-		if !ok {
+		if !ok || tid < 1 {
 			writeAPIError(w, r, "E-IN-06", "bad tunnel_id")
+			return
+		}
+		// TW-BACKEND1-104: a nonexistent scope must 404, not report a
+		// fabricated zero usage with 200.
+		if _, e := s.GetTunnel(tid); e != nil {
+			meshErr(w, r, e)
 			return
 		}
 		scope = fmt.Sprintf("tunnel:%d", tid)
 		usage, iran, err = s.TunnelUsageDetailed(tid, from, to)
 	case q.Get("server_id") != "":
 		sid, ok := meshQueryInt64(r, "server_id")
-		if !ok {
+		if !ok || sid < 1 {
 			writeAPIError(w, r, "E-IN-06", "bad server_id")
+			return
+		}
+		if _, e := s.GetServer(sid); e != nil {
+			meshErr(w, r, e)
 			return
 		}
 		scope = fmt.Sprintf("server:%d", sid)
@@ -77,8 +106,12 @@ func handleMeshUsage(w http.ResponseWriter, r *http.Request) {
 		usage, iran, err = s.UsageForTunnelsDetailed(tunnelIDs(tunnels), from, to)
 	case q.Get("topology_id") != "":
 		tpid, ok := meshQueryInt64(r, "topology_id")
-		if !ok {
+		if !ok || tpid < 1 {
 			writeAPIError(w, r, "E-IN-06", "bad topology_id")
+			return
+		}
+		if _, e := s.GetTopology(tpid); e != nil {
+			meshErr(w, r, e)
 			return
 		}
 		scope = fmt.Sprintf("topology:%d", tpid)
@@ -90,8 +123,12 @@ func handleMeshUsage(w http.ResponseWriter, r *http.Request) {
 		usage, iran, err = s.UsageForTunnelsDetailed(tunnelIDs(tunnels), from, to)
 	case q.Get("datacenter_id") != "":
 		dcid, ok := meshQueryInt64(r, "datacenter_id")
-		if !ok {
+		if !ok || dcid < 1 {
 			writeAPIError(w, r, "E-IN-06", "bad datacenter_id")
+			return
+		}
+		if _, e := s.GetDatacenter(dcid); e != nil {
+			meshErr(w, r, e)
 			return
 		}
 		scope = fmt.Sprintf("datacenter:%d", dcid)
