@@ -31,14 +31,23 @@ func securityMiddleware(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		h.Set("Content-Security-Policy", panelCSP)
-		// API responses carry authenticated, sensitive data (agents,
+		// Authenticated API responses carry sensitive data (agents,
 		// topologies, tunnels, one-time tokens, client configs) and auth
 		// is a session cookie, not an Authorization header, so shared
 		// caches get no RFC 9111 protection: forbid storage outright.
-		// Handlers may still override with their own policy; static
-		// assets and the index keep theirs.
+		// The policy is scoped to requests that carry a session cookie
+		// or mutate state; unauthenticated read-only boot/health
+		// responses carry no sensitive data and keep the default policy
+		// (applying no-store there broke the login page reaching
+		// network idle in ui-smoke, TW-BACKEND1-102). Handlers may still
+		// override with their own policy; static assets and the index
+		// keep theirs.
 		if rel := relPath(r.URL.Path); rel == "/api" || strings.HasPrefix(rel, "/api/") {
-			h.Set("Cache-Control", "private, no-store")
+			_, sessErr := r.Cookie("gre_session")
+			mutating := r.Method != http.MethodGet && r.Method != http.MethodHead
+			if sessErr == nil || mutating {
+				h.Set("Cache-Control", "private, no-store")
+			}
 		}
 		if isRequestHTTPS(r) {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
