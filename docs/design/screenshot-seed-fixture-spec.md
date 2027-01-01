@@ -313,3 +313,144 @@ UI/UX owns acceptance only on real screenshots after the fixing PR merges; QA ve
 **tunnels (17):** `tunnels-empty-1440-dark-fa.png`, `tunnels-empty-375-light-en.png`, `tunnels-error-1440-dark-fa.png`, `tunnels-error-375-light-en.png`, `tunnels-loading-1440-dark-fa.png`, `tunnels-loading-375-light-en.png`, `tunnels-populated-1024-dark-fa.png`, `tunnels-populated-1440-dark-en.png`, `tunnels-populated-1440-dark-fa.png`, `tunnels-populated-1440-light-en.png`, `tunnels-populated-1440-light-fa.png`, `tunnels-populated-375-dark-en.png`, `tunnels-populated-375-dark-fa.png`, `tunnels-populated-375-light-en.png`, `tunnels-populated-375-light-fa.png`, `tunnels-populated-768-dark-fa.png`, `tunnels-row-spinner-1440-dark-fa.png`
 
 Count check: agents 16 + benchmark 16 + cores 16 + dashboard 14 + topologies 15 + tunnels 17 = 94 shootable; 94 + 15 blocked = 109. A shootable shot is not an accepted shot: QA accepted only 23/109 in the latest run, so this matrix signs nothing off.
+
+## 12. TW-UIUX-11 UI/UX share fix — rejects/blocked after TW-QA-151 (2027-01-01, UI/UX Lead, UI/UX)
+
+Scope of this section: only the UI/UX-owned specification/acceptance
+share of the TW-QA-151 verdict (run 52890204999, taken 91 = QA
+accepted 23 + rejected 68, failed 7, blocked 11; denominator 109;
+https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8269939846)
+and the §11 matrix. It fixes the acceptance contracts below so the
+next official runner and QA judge the same thing. It does **not**
+implement Frontend #1/#2 code, Backend/QA seed, or DevOps runner
+changes, and it claims none of those done. QA accepted 23/109 per
+shot; visual sign-off is still **none** (UI/UX REJECT,
+https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8270615066),
+and no shot is signed off by this section. Green CI alone is not
+merge-ready; QA verdict and manager order are still required, the
+manager does not merge, and merge is by the CEO Muse. PR target is
+`dev` only, never `main`.
+
+### 12.1 UI/UX fixes made here (acceptance contract, effective for the next rerun)
+
+1. **Dashboard populated (10 rejected) — fixture-count conflict
+   resolved.** The execution pack §2 dashboard fixture (4 agents,
+   6 tunnels) conflicts with the single §3 dataset (12 agents,
+   9 tunnels) that the agents/tunnels populated shots require in the
+   same seeded run. For the next rerun the dashboard acceptance is
+   the §3-derived totals: KPI counts must match the seeded dataset
+   actually created (12 agents with the §3 status mix, 9 tunnels
+   with the §3 status/weight mix) plus a visible 24h traffic chart
+   (peak, zero stretch, gap; §3). "No data yet", 0 online/offline,
+   `tunnels 0/12`-style empty totals, or `N/A` traffic are an
+   automatic reject. QA must not reject a correct §3-derived
+   dashboard for not showing 4/6, and must not accept an empty
+   dashboard as populated. Remaining implementation: Backend/QA
+   seed S1/S3/S6 + assertions S8; DevOps rerun.
+2. **Cores populated (10 rejected).** Acceptance requires all four
+   §3 card states visible in the seeded catalog — installed-current,
+   update-available, not-installed, no-release, ctunnel present and
+   first. A catalog where every card is unavailable/no-release is
+   an automatic reject, however clean it looks. Remaining
+   implementation: Backend/QA fixture S4 (safe endpoint/import
+   confirmation is theirs; UI/UX invents no payload); DevOps rerun.
+3. **Topologies populated (10 rejected).** Acceptance requires the
+   three §3 topologies (multi-member graph, small, one with a
+   disabled member), not the single generated topology; a shot
+   showing 1 topology / 0 with tunnels is an automatic reject.
+   Remaining implementation: Backend/QA seed S2; DevOps rerun.
+4. **Agents populated (10 rejected) and benchmark populated
+   (10 rejected).** Agents acceptance: 12 seeded agents, pager
+   page 1 full, §3 status/role mix and the long-name truncation
+   case; the empty state ("Connect your first agent / No agents
+   yet") in a populated shot is an automatic reject. Benchmark
+   acceptance: the §3 history with measured, unmeasured, pending
+   and error rows visible; wizard step 1 alone is an automatic
+   reject. If the benchmark surface cannot show history until B1
+   lands, the shot stays rejected with owner Frontend #1 (B1) —
+   it is never relabelled. Remaining implementation: Backend/QA
+   seed S1/S5; Frontend #1 for B1 surface; DevOps rerun.
+5. **Loading selectors confirmed, capture rule tightened (cores
+   loading ×2 and topologies loading ×2 failed; benchmark loading
+   375 failed; dashboard/agents/tunnels/benchmark loading taken
+   shots rejected for invisible skeleton).** The §9.2 selectors are
+   confirmed unchanged as the UI/UX contract: dashboard
+   `#dashGrid.dash-loading[aria-busy="true"]`, agents
+   `#tab-magt .ent-skel`, topologies
+   `#tab-tunnel .topo-list-skel .ent-skel`, tunnels
+   `#tab-mtun .ent-skel`, cores `#engList .eng-skel`, benchmark
+   `#benchWizard .ent-skel`. A loading shot passes only if the
+   skeleton is **visible in the PNG itself** while the exact §9.2
+   endpoint is held; a DOM-only skeleton, an empty state, or a
+   rendered populated surface in a loading shot is an automatic
+   reject (state honesty). Remaining implementation: Frontend #2
+   for cores/topologies skeletons, Frontend #1 for
+   dashboard/agents/tunnels/benchmark skeletons; DevOps holds the
+   exact endpoint and reruns.
+6. **Tunnels populated (10 rejected) — text-size rule.** Every
+   visible text element in a tunnels populated shot, including the
+   `drak`/`hetzner` spans QA measured at 11px, must be ≥12px
+   (pack §4.6); any 11px visible span is an automatic reject.
+   Statuses must show the §3 up/down/disabled mix and weights must
+   span the §3 range; all-`unknown` statuses or all-weight-1 rows
+   are an automatic reject. Remaining implementation: Frontend #1
+   (11px text), Backend/QA seed S3 (status/weight mix); DevOps
+   rerun.
+7. **Tunnels row-spinner (1 rejected) — pending contract.** The
+   §9.1 F9 contract is the acceptance rule, unchanged:
+   `tr[data-tu-row="<key>"][aria-busy="true"] [data-tu-pending]
+   .ent-spinner` visible in the PNG during the held same-weight
+   POST, readable pending status, row actions disabled, row
+   dimensions stable, all visible text ≥12px; a "weight saved"
+   toast, enabled row actions, or no spinner is an automatic
+   reject. Release must clear pending with exactly one POST and
+   the weight unchanged. Remaining implementation: Frontend #1
+   (real row pending UI); DevOps rerun. UI/UX does not fake the
+   pending state in the runner or the DOM.
+8. **Duplicate-image guard (acceptance rule).** A populated or
+   loading shot whose PNG hash equals the same section's empty
+   shot (QA found identical hashes for agents/cores/tunnels
+   variants) is an automatic reject without further judgement.
+   Remaining implementation: DevOps runner guard + QA verify.
+
+### 12.2 Every remaining non-accepted item, with its owner
+
+Non-accepted total: **86 = rejected 68 + failed 7 + blocked 11**
+(accepted 23; 86 + 23 = 109). UI/UX owns only the §12.1 contracts
+and final visual acceptance on real screenshots; implementation
+owners below are unchanged by this section.
+
+| Group | Count | Owner of the remaining fix |
+|---|---:|---|
+| dashboard populated rejected | 10 | Backend/QA seed S1/S3/S6 + S8 assertions; DevOps rerun |
+| cores populated rejected | 10 | Backend/QA fixture S4; DevOps rerun |
+| topologies populated rejected | 10 | Backend/QA seed S2; DevOps rerun |
+| agents populated rejected | 10 | Backend/QA seed S1; DevOps rerun |
+| benchmark populated rejected | 10 | Backend/QA fixture S5; Frontend #1 if B1 surface blocks history; DevOps rerun |
+| tunnels populated rejected (11px, status/weight mix) | 10 | Frontend #1 text ≥12px; Backend/QA seed S3; DevOps rerun |
+| loading taken but rejected (dashboard ×2, agents ×1, tunnels ×2, benchmark ×1) | 6 | Frontend #1 visible skeletons; DevOps exact-endpoint hold + rerun |
+| agents wizard rejected (step 1, needs step 2) | 1 | Frontend #1 (A1) / DevOps runner action |
+| tunnels row-spinner rejected | 1 | Frontend #1 row pending UI; DevOps rerun |
+| **Rejected subtotal** | **68** | |
+| agents loading 375 failed | 1 | Frontend #1 skeleton; DevOps rerun |
+| agents agent-detail drawer failed (item 109, DD1) | 1 | Frontend #1 drawer shell + `[data-agd]` trigger; UI/UX text/acceptance; QA verify |
+| cores loading failed ×2 | 2 | Frontend #2 `.eng-skel`; DevOps rerun |
+| topologies loading failed ×2 | 2 | Frontend #2 `.topo-list-skel .ent-skel`; DevOps rerun |
+| benchmark loading 375 failed | 1 | Frontend #1 `#benchWizard .ent-skel`; DevOps rerun |
+| **Failed subtotal** | **7** | |
+| dashboard chart-empty, chart-error blocked (G4) | 2 | Frontend #1 |
+| agents delete-confirm blocked (A1) | 1 | Frontend #1 |
+| benchmark results, summary blocked (B1) | 2 | Frontend #1 |
+| tunnels disabled-reason blocked (U4) | 1 | Frontend #1 |
+| cores installing, checker-fail blocked (C4) | 2 | Frontend #1 |
+| topologies error ×2 blocked (T4) | 2 | Frontend #1 |
+| topologies graph-selected blocked (T1) | 1 | Frontend #1 |
+| **Blocked subtotal** | **11** | |
+
+Next step: Backend/QA seed/fixture (S1–S6, S8), Frontend #1 and
+Frontend #2 implementation above, then DevOps reruns the full
+official 109; QA re-judges per shot against §12.1; UI/UX visual
+sign-off only after QA acceptance on real screenshots. Tests for
+this section: document/count checks only (86 + 23 = 109; group
+counts sum to 68/7/11); no panel, runner, or local test suite was
+run for TW-UIUX-11, and no implementation fix is claimed.
