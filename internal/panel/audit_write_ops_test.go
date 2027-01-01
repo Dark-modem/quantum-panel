@@ -232,3 +232,35 @@ func TestUIAgentRenameIsDomainAudited(t *testing.T) {
 		t.Fatalf("failed rename added audit rows: %+v", rows)
 	}
 }
+
+// Backend Developer #1 (TW-BACKEND1-102): safe methods refused for lack
+// of a session are not recorded as rejected mutations, while a refused
+// PUT is, matching auditRejectedMutation's method switch.
+func TestRejectedSafeMethodNotAuditedButPutIs(t *testing.T) {
+	withTempConfig(t)
+	_ = os.Remove(auditLogPath())
+	h := requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	rr := httptest.NewRecorder()
+	h(rr, httptest.NewRequest("GET", "/api/ui/agents", nil))
+	if rr.Code == http.StatusOK {
+		t.Fatal("unauthenticated GET must be refused")
+	}
+	b, _ := os.ReadFile(auditLogPath())
+	if strings.Contains(string(b), "EVENT=auth_rejected") {
+		t.Fatalf("safe method must not be audited as rejected mutation:\n%s", b)
+	}
+
+	rr = httptest.NewRecorder()
+	h(rr, httptest.NewRequest("PUT", "/api/ui/agents/agt_x", nil))
+	if rr.Code == http.StatusOK {
+		t.Fatal("unauthenticated PUT must be refused")
+	}
+	b, _ = os.ReadFile(auditLogPath())
+	if !strings.Contains(string(b),
+		"method=PUT path=/api/ui/agents/agt_x reason=missing_session") {
+		t.Fatalf("rejected PUT not audited:\n%s", b)
+	}
+}
