@@ -212,3 +212,29 @@ func TestSecurityMiddlewareAPINoStore(t *testing.T) {
 		t.Errorf("handler override Cache-Control = %q, want %q", got, "no-store")
 	}
 }
+
+// Backend Developer #1 (TW-BACKEND1-102): the no-store policy covers
+// the bare /api path and query strings, but not lookalike prefixes.
+func TestSecurityMiddlewareAPINoStoreBoundaries(t *testing.T) {
+	oldBase := cfg.BasePath
+	cfg.BasePath = "secretbase"
+	defer func() { cfg.BasePath = oldBase }()
+
+	h := securityMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	for path, want := range map[string]string{
+		"/api":                      "private, no-store",
+		"/api/ui/agents?limit=1":    "private, no-store",
+		"/secretbase/api":           "private, no-store",
+		"/apix":                     "",
+		"/secretbase/apix/agents":   "",
+		"/secretbase/assets/app.js": "",
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if got := rec.Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s Cache-Control = %q, want %q", path, got, want)
+		}
+	}
+}
