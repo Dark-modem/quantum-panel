@@ -27,3 +27,27 @@ func TestUIAgentTopologiesStoreErrorNotEmpty(t *testing.T) {
 		}
 	}
 }
+
+// Backend Developer #1 (TW-BACKEND1-102): the store failure must keep
+// surfacing on repeated reads, never degrade into a cached empty 200.
+func TestUIAgentTopologiesStoreErrorPersistsOnRepeat(t *testing.T) {
+	srv := uiServer(t)
+	s := meshStoreMust(t)
+	_, _, agIr, _ := uiSeedWorld(t, s)
+	c := meshSession(t)
+
+	if _, err := s.DB().Exec("DROP TABLE tunnels"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{
+		"/api/ui/agents/" + agIr,
+		"/api/ui/agents/" + agIr + "/topologies",
+	} {
+		first, _ := uiListRaw(t, c, srv.URL, path)
+		second, body := uiListRaw(t, c, srv.URL, path)
+		if first == 200 || second != first || string(body["error_code"]) != `"E-STORE"` {
+			t.Fatalf("%s: repeated store failure must stay non-200 E-STORE, got %d then %d %s",
+				path, first, second, body["error_code"])
+		}
+	}
+}
