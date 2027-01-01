@@ -171,6 +171,18 @@ func TestUITunnelWeightMissingOrBadWeightSingleEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	local, err := s.UpsertServer(store.Server{Name: "ui-wbl", Role: "iran"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote, err := s.UpsertServer(store.Server{Name: "ui-wbf", Role: "foreign"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpsertTunnel(store.Tunnel{TunnelKey: "ui-wk", TopologyID: topo,
+		LocalServerID: local, RemoteServerID: remote, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
 	path := "/api/ui/topologies/" + strconv.FormatInt(topo, 10) + "/tunnels/ui-wk/weight"
 	for _, body := range []string{`{}`, `{"weight":"heavy"}`, ``} {
 		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
