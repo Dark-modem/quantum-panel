@@ -160,3 +160,24 @@ func TestUITunnelWeightBodyCapAndTruncation(t *testing.T) {
 	handleUITunnelWeight(rec, req)
 	assertSingleErrorEnvelope(t, rec, http.StatusBadRequest, "E-VALIDATION")
 }
+
+// Backend Developer #1 (TW-BACKEND1-102): a syntactically valid body
+// without weight, and one with a non-numeric weight, must each return
+// exactly one E-VALIDATION envelope from the UI tunnel-weight handler.
+func TestUITunnelWeightMissingOrBadWeightSingleEnvelope(t *testing.T) {
+	withTempConfig(t)
+	s := withMeshStore(t)
+	topo, err := s.UpsertTopology(store.Topology{Name: "ui-weight-bad", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/ui/topologies/" + strconv.FormatInt(topo, 10) + "/tunnels/ui-wk/weight"
+	for _, body := range []string{`{}`, `{"weight":"heavy"}`, ``} {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.SetPathValue("id", strconv.FormatInt(topo, 10))
+		req.SetPathValue("key", "ui-wk")
+		rec := httptest.NewRecorder()
+		handleUITunnelWeight(rec, req)
+		assertSingleErrorEnvelope(t, rec, http.StatusBadRequest, "E-VALIDATION")
+	}
+}
