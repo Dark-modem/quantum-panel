@@ -881,7 +881,7 @@ const I18N = {
     dash_agents: "Agents status",
     dash_view_all: "View all",
     dash_tunnels: "Tunnels",
-    dash_conns: "Active connections",
+    dash_conns: "Online agents",
     dash_res: "Server resources",
     dash_events: "Activity log",
     dash_events_empty: "No events recorded yet.",
