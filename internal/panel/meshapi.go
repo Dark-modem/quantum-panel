@@ -144,7 +144,7 @@ func meshSafeDetail(err error) string {
 	}
 	msg := err.Error()
 	for _, marker := range []string{"SQLITE_", "sqlite:", "no such table", "no such column",
-		"no such function", "UNIQUE constraint", "NOT NULL constraint", "database is locked",
+		"no such function", "constraint failed", "database is locked",
 		"modernc.org", "malformed"} {
 		if strings.Contains(strings.ToLower(msg), strings.ToLower(marker)) {
 			return "store operation failed (details in the panel error journal)"
@@ -616,14 +616,26 @@ func handleMeshTopoGet(w http.ResponseWriter, r *http.Request) {
 		meshErr(w, r, err)
 		return
 	}
-	members, _ := s.TopologyMembers(id)
+	members, err := s.TopologyMembers(id)
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
 	tunnels, err := s.ListTunnels(id)
 	if err != nil {
 		meshErr(w, r, err)
 		return
 	}
-	weights, _ := s.ListWeights(id)
-	forwards, _ := s.ListForwardRules(id)
+	weights, err := s.ListWeights(id)
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
+	forwards, err := s.ListForwardRules(id)
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
 	// Phase 9 2a: SECRET engine_params fields are never echoed back.
 	for i := range tunnels {
 		tunnels[i].EngineParams = stripEngineSecrets(tunnels[i].Engine, tunnels[i].EngineParams)
@@ -730,6 +742,11 @@ func handleMeshWeightsList(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-IN-04", "")
 		return
 	}
+	// A missing topology is 404, not an empty 200 list.
+	if _, err := s.GetTopology(id); err != nil {
+		meshErr(w, r, err)
+		return
+	}
 	weights, err := s.ListWeights(id)
 	if err != nil {
 		meshErr(w, r, err)
@@ -761,6 +778,20 @@ func handleMeshWeightSet(w http.ResponseWriter, r *http.Request) {
 	if *body.Weight < 0 || *body.Weight > 1000 {
 		writeAPIError(w, r, "E-IN-06", "weight must be 0-1000 (0 = excluded from balancing)")
 		return
+	}
+	// Referenced topology/servers must exist: a missing reference is
+	// 404 E-IN-04, not a raw FOREIGN KEY failure behind E-SYS-01/500.
+	if _, err := s.GetTopology(topoID); err != nil {
+		meshErr(w, r, err)
+		return
+	}
+	for _, serverID := range []*int64{body.LocalServerID, body.RemoteServerID} {
+		if serverID != nil && *serverID != 0 {
+			if _, err := s.GetServer(*serverID); err != nil {
+				meshErr(w, r, err)
+				return
+			}
+		}
 	}
 	// The tunnel (when given) must belong to this topology.
 	if body.TunnelID != nil {
