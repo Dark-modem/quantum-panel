@@ -3327,3 +3327,115 @@ no visual pass. Tests run: contrast computation (13 pairs above,
 all ≥4.5:1) and code census only. Not run, explicit: live panel,
 screenshots, Iran test server, code change. No new PR; this
 existing PR to `dev` only, never `main`.
+
+## 36. TW-UIUX-41 — unified empty states, six sections: no-data vs filter-no-result (2027-01-02, UI/UX Lead, UI/UX)
+
+Local spec only, **no fresh GitHub read** (rate limit + manager order;
+basis is the local code snapshot from TW-UIUX-39: `stateEmpty()` /
+`.ent-empty` / `STATE_COPY` 69 keys, §15/§18/§19 exact copy, §33
+empty/error/loading). Old evidence is not presented as fresh and
+**no final visual sign-off** is claimed (QA-accepted screenshots stay
+23/109, phase 1 53/56). Denominator, explicit: **6 sections**
+(dashboard, agents, topologies, tunnels, cores, benchmark) ×
+**2 empty kinds** = **12 empty states**; the filter-no-result kind
+applies to the 5 list sections (agents, topologies, tunnels, cores,
+benchmark — cores/benchmark only where a filter/search control
+exists) and dashboard instead has the distinct chart range-empty
+(§33, G4), so the executable count is **6 no-data + 5
+filter-no-result + 1 chart range-empty = 12**. Empty ≠ error ≠
+loading ≠ true-zero ≠ partial, in copy and visually.
+
+### 36.1 The one component and the two kinds
+
+Exactly one empty component exists: `.ent-empty` (1.5px dashed
+`--ln2` border, `--r-md`, padding `--sp-6 --sp-4`, centred grid,
+`--sunk` background; compact `.ent-empty-sm` 16px 12px for
+in-card/widget use), rendered only through `stateEmpty({copyKey,
+actionKey, actionLabel, compact})` / `entEmpty()` with copy only
+from the single `state.*` registry via `stateCopy()` (SC9; no
+hardcoded or parallel synonym text — the hardcoded empties still in
+code, e.g. logs/errors/traffic-range strings, are defects to migrate
+to registry keys, not a second dialect). Structure, fixed order:
+icon tile → title `<b>` (`--tx`, `--fs-h4`) → description
+(`--dim`, max 46ch) → at most one action button
+(`.quantum-btn-secondary.u-btn-30`, `data-state-action`). Region is
+`role="status"`, never steals focus, announced once per state
+change; poll/refresh never re-announces an unchanged empty. RTL fa /
+LTR en with logical properties; title/description ≥12px, contrast
+per §32; no layout shift vs the populated surface (same container,
+heading and toolbar stay visible).
+
+The kind is decided **only by the unfiltered total**, never by the
+filtered count alone:
+
+- **No-data (`empty`)**: unfiltered total = 0. The section has
+  nothing yet; the one action is the section's create/connect CTA
+  (same label and destination as the header CTA — one entry, never
+  two competing buttons). Icon: the shared inbox outline
+  (`ST_ICO_EMPTY`, 22px stroke 1.6 in the 38px `--s2`/`--ln` tile,
+  `--mu`, `aria-hidden="true"`) — identical in all six sections;
+  per-section icon variants are not added, the title carries the
+  section identity. Count reads honestly 0; no fake totals, no
+  `N/A`, no placeholder rows/nodes/results.
+- **Filter-no-result (`no_results`)**: unfiltered total > 0 and
+  filtered count = 0. Copy is always the shared
+  `state.shared.no_results.*`, never the section empty copy, and the
+  one action is always Clear filters
+  (`state.shared.clear_filters`), which resets search + all filters
+  in place, preserves page/scroll, and restores the populated list
+  without reload. **No create/connect CTA inside this state.** Icon:
+  magnifier-with-× outline in the same tile/`--mu` treatment
+  (decorative, `aria-hidden`), visually distinct from the inbox so
+  the two kinds are told apart before reading; where the current
+  `entEmpty()` still shows the inbox icon for filtered agents, that
+  is the wiring gap to close. The active filter/search controls stay
+  visible above the state so the user sees why the list is empty.
+- A section with total > 0 and filtered > 0 shows data, never an
+  empty block; a fetch failure shows error (`role="alert"`, Retry),
+  never either empty kind; first load shows skeleton, never an
+  empty flash.
+
+### 36.2 The 12 states — exact copy, icon, next user action
+
+| # | Section / kind | Registry keys + exact FA / EN | Icon | Next user action (one) | Owner |
+|---|---|---|---|---|---|
+| 1 | dashboard no-data | `state.dashboard.empty.*` هنوز داده‌ای نیست / "No data yet" + ترافیک و وضعیت پس از اتصال اولین ایجنت اینجا نمایش داده می‌شود. / "Traffic and status will appear here once the first agent connects." | inbox | افزودن ایجنت / Add agent (`state.shared.add_agent`, `data-state-action="addagent"`); per-widget compact empty, not banner-only (3.3.2), chart area chart-empty, axes not faked | Frontend #1 |
+| 2 | dashboard chart range-empty | range-aware chart copy (G4): no traffic in selected range ≠ no-data; never "No data yet" over a populated panel | inbox, compact | Change time range (range control stays); no Add-agent CTA | Frontend #1 |
+| 3 | agents no-data | `state.agents.empty.*` هنوز ایجنتی نیست / "No agents yet" + اولین ایجنت را اضافه کنید تا اتصال و ترافیک آن را ببینید. / "Add your first agent to see its connection and traffic." | inbox | افزودن ایجنت / Add agent (opens wizard) | Frontend #2 table + #1 shell |
+| 4 | agents filter-no-result | `state.shared.no_results.*` نتیجه‌ای پیدا نشد / "No results found" + جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید. / "Try a different search or clear the filters to see more." | magnifier-× | پاک‌کردن فیلترها / Clear filters; no Add-agent CTA | Frontend #2 |
+| 5 | topologies no-data | `state.topologies.empty.*` هنوز توپولوژی‌ای نیست / "No topologies yet" + با افزودن ایجنت‌ها، نقشهٔ اتصال‌ها اینجا ساخته می‌شود. / "The connection map will be built here once agents are added." | inbox | افزودن ایجنت / Add agent (built from agents; no Create-topology CTA in empty, §18.2); no fake nodes/edges | Frontend #1 |
+| 6 | topologies filter-no-result | `state.shared.no_results.*` (same exact text as #4) | magnifier-× | Clear filters; graph selection/zoom preserved | Frontend #1/#2 |
+| 7 | tunnels no-data | `state.tunnels.empty.*` هنوز تانلی نیست / "No tunnels yet" + اولین تانل را بسازید تا مسیر ترافیک مشخص شود. / "Create your first tunnel to route traffic." | inbox | ساخت تانل / Create tunnel (`state.tunnels.empty.action`, same label as header CTA); disabled-reason (U4) is separate from empty | Frontend #1 |
+| 8 | tunnels filter-no-result | `state.shared.no_results.*` (same exact text as #4) | magnifier-× | Clear filters; no Create-tunnel CTA | Frontend #1 |
+| 9 | cores no-data | `state.cores.empty.*` هنوز کوری نصب نشده است / "No cores installed yet" + یک کور نصب کنید تا تانل‌ها بتوانند اجرا شوند. / "Install a core so tunnels can run." | inbox | نصب کور / Install core (`state.cores.empty.action`); installing/checker-fail are separate specials, not empty | Frontend #2 |
+| 10 | cores filter-no-result | `state.shared.no_results.*` (same exact text as #4), only where a filter exists | magnifier-× | Clear filters; no Install-core CTA | Frontend #2 |
+| 11 | benchmark no-data | `state.benchmark.empty.*` هنوز نتیجهٔ بنچمارکی نیست / "No benchmark results yet" + بنچمارک را اجرا کنید تا پروتکل‌ها مقایسه شوند. / "Run a benchmark to compare protocols." | inbox | اجرای بنچمارک / Run benchmark (`state.benchmark.empty.action`, same label as wizard run control; cost/time confirm first); empty history `[]` never rendered as fake zero results | Frontend #1 |
+| 12 | benchmark filter-no-result | `state.shared.no_results.*` (same exact text as #4), only where a filter exists | magnifier-× | Clear filters; no Run-benchmark CTA; `partial_error` stays a distinct state | Frontend #1 |
+
+### 36.3 Wiring contract and acceptance
+
+Current wiring in the local snapshot, counted honestly: dashboard
+no-data wired compact via `stateEmpty({copyKey:
+'state.dashboard.empty', actionKey: 'addagent'})` (banner-level;
+per-widget still incomplete), agents no-data + filter-no-result
+wired via `entEmpty()` in the table (filtered icon still inbox —
+gap), topologies/tunnels/cores/benchmark empty copy defined in the
+69-key registry with section wiring still to verify in code. This
+section is the executable spec that closes that, not a claim it is
+done. Frontend #1/#2 implement per row: decide kind from unfiltered
+total in the loader, render only through `stateEmpty`/`entEmpty`
+with `copyKey`, one action with `data-state-action`, delete
+hardcoded empty strings outside the registry (grep = 0), no new
+icon dialect beyond inbox vs magnifier-×. Acceptance per state:
+1440-dark-fa + 375-light-en shots in the official 109 (empty E2
+already accepted 12/12 as shots; filter-no-result has no shot yet
+and is **without evidence**, never passed), DOM assert for
+`role="status"`, registry key, icon kind and exactly one action,
+keyboard reachability of the action, Clear filters restoring the
+populated list in place. QA verdict per shot is separate; green CI
+alone is not acceptance; merge with CEO Muse, PRs only to `dev`.
+
+Not executed, explicit: no fresh GitHub read, no live panel, no new
+screenshot, no Iran test server, no code change, no copy-wiring
+verification beyond the local snapshot. Specification only, not a
+visual acceptance verdict.
