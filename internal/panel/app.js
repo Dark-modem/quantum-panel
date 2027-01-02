@@ -223,6 +223,7 @@ const STATE_ACTIONS = {
   cores: () => loadCores(true),
   topologies: () => topologyReload(),
   dashboard: () => refreshDash(),
+  overview: () => { if (window.__dashOverviewRetry) window.__dashOverviewRetry(); },
   addagent: () => goTab('magt'),
   chart: () => { if (window.__dashChartRetry) window.__dashChartRetry(); },
 };
@@ -881,7 +882,8 @@ const I18N = {
     dash_agents: "Agents status",
     dash_view_all: "View all",
     dash_tunnels: "Tunnels",
-    dash_conns: "Active connections",
+    dash_conns: "Online agents",
+    dash_trf_total: "Agent traffic rate",
     dash_res: "Server resources",
     dash_events: "Activity log",
     dash_events_empty: "No events recorded yet.",
@@ -3255,7 +3257,7 @@ async function refreshDash() {
     const peers = d.peers || [];
     const nPeers = d.peer_count || peers.length;
     { const g0 = $('dashGrid'); if (g0) { g0.classList.remove('dash-loading'); g0.setAttribute('aria-busy', 'false'); g0.removeAttribute('aria-label'); delete g0.dataset.dashState; } }
-    { const de = $('dashError'); if (de) { de.hidden = true; de.innerHTML = ''; } }
+    { const de = $('dashError'); if (de && !window._ovStale) { de.hidden = true; de.innerHTML = ''; } }
     const multi = nPeers > 0;
     const bObj = d.bagher || {};
     window._lastBagher = bObj;
@@ -12441,7 +12443,8 @@ window.loadClusterStatus = loadClusterStatus;
   }
 
   // -- main poll: one pass fills every card from live APIs --
-  var trfPrev = null;
+  var trfPrev = null, ovLoaded = false;
+  window.__dashOverviewRetry = function () { refreshAll(); };
   async function refreshAll() {
     var btn = $('dashRefreshBtn');
     if (btn) btn.classList.add('spin');
@@ -12479,14 +12482,15 @@ window.loadClusterStatus = loadClusterStatus;
       // the counter delta between two polls instead of cumulative totals
       var now = Date.now();
       var rate = function (cur, prev) {
-        if (!prev) return null;
-        var dt = (now - prev.t) / 1000;
-        if (dt <= 0 || cur < prev.v) return null;
-        return (cur - prev.v) / dt;
+        if (!trfPrev || prev == null) return null;
+        var dt = (now - trfPrev.t) / 1000;
+        if (dt <= 0 || cur < prev) return null;
+        return (cur - prev) / dt;
       };
       var rIrDl = rate(irDl, trfPrev && trfPrev.irDl), rIrUl = rate(irUl, trfPrev && trfPrev.irUl);
-      var rFoDl = rate(allDl - irDl, trfPrev && trfPrev.foDl), rFoUl = rate(allUl - irUl, trfPrev && trfPrev.foUl);
-      trfPrev = { t: now, irDl: irDl, irUl: irUl, foDl: allDl - irDl, foUl: allUl - irUl };
+      var foDl = Math.max(0, allDl - irDl), foUl = Math.max(0, allUl - irUl);
+      var rFoDl = rate(foDl, trfPrev && trfPrev.foDl), rFoUl = rate(foUl, trfPrev && trfPrev.foUl);
+      trfPrev = { t: now, irDl: irDl, irUl: irUl, foDl: foDl, foUl: foUl };
       setTxt('trfIrDl', rIrDl == null ? NA : fmtRate(rIrDl));
       setTxt('trfIrUl', rIrUl == null ? NA : fmtRate(rIrUl));
       setTxt('trfFoDl', rFoDl == null ? NA : fmtRate(rFoDl));
@@ -12543,7 +12547,14 @@ window.loadClusterStatus = loadClusterStatus;
       setTxt('healthUp', uptime != null ? fmtSecs(uptime) : '—');
       // bell: live open-alert feed (null distinguishes a failed fetch)
       renderBell(alertsKnown ? open : null, alertsKnown && Array.isArray(al.history) ? al.history : []);
-    } catch (e) { /* keep last good values; the poll continues */ }
+      ovLoaded = true;
+      if (window._ovStale) { window._ovStale = false; var de2 = $('dashError'); if (de2) { de2.hidden = true; de2.innerHTML = ''; } }
+    } catch (e) {
+      // keep last good values, but label them: silent stale cards read as live
+      window._ovStale = true;
+      var de = $('dashError');
+      if (de) { de.hidden = false; de.innerHTML = stateError(e.message, 'overview', true, ovLoaded ? 'state.shared.partial' : 'state.dashboard.error'); }
+    }
     if (btn) setTimeout(function () { btn.classList.remove('spin'); }, 600);
   }
 
@@ -12562,7 +12573,7 @@ window.loadClusterStatus = loadClusterStatus;
     return { iran_dl: ir + ' · ' + dl, iran_ul: ir + ' · ' + ul, foreign_dl: fo + ' · ' + dl, foreign_ul: fo + ' · ' + ul }[key] || key;
   }
   function renderMtr(host, points) {
-    if (!points.length) { host.innerHTML = stateEmpty({ title: tr('', 'No traffic data in this range'), msg: mtrSub(), compact: true }); return; }
+    if (!points.length || points.every(function (p) { return SERIES.every(function (s) { return !(p[s.key] > 0); }); })) { host.innerHTML = stateEmpty({ title: tr('', 'No traffic data in this range'), msg: mtrSub(), compact: true }); return; }
     var Wc = Math.round(host.getBoundingClientRect().width) || 900, Hc = (window.innerWidth <= 640 ? 180 : 240), pad = { l: 46, r: 18, t: 12, b: 34 };
     var vis = SERIES.filter(function (s) { return !mtrHidden[s.key]; });
     var maxV = 1;
@@ -12652,10 +12663,19 @@ window.loadClusterStatus = loadClusterStatus;
       var d = await jget('api/ui/traffic-series?range=' + mtrRange);
       if (request !== mtrRequest) return;
       mtrPoints = d.points || [];
+      var staleEl = $('mtrStale'); if (staleEl) staleEl.remove();
       renderMtr(host, mtrPoints);
     } catch (e) {
       if (request !== mtrRequest) return;
-      mtrPoints = [];
+      if (mtrPoints.length) {
+        // keep the shown series and label it stale instead of discarding it
+        if (!$('mtrStale')) {
+          var banner = document.createElement('div'); banner.id = 'mtrStale';
+          banner.innerHTML = stateError(e.message, 'chart', true, 'state.shared.partial');
+          host.parentNode.insertBefore(banner, host);
+        }
+        return;
+      }
       host.innerHTML = stateError(e.message, 'chart', true);
     }
   }
