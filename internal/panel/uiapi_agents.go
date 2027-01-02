@@ -879,12 +879,12 @@ func handleUIAgentRename(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		uiErrWrite(w, r, "E-IN-04", map[string]any{"agent": id}, "bad body")
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"agent": id, "field": "name"}, "bad body")
 		return
 	}
 	name := agentValidText(body.Name, 120)
 	if name == "" {
-		uiErrWrite(w, r, "E-IN-04", map[string]any{"agent": id}, "name required")
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"agent": id, "field": "name"}, "name required")
 		return
 	}
 	name = strings.Join(strings.Fields(name), " ")

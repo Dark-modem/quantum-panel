@@ -578,12 +578,12 @@ func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 	}
 	name := r.PathValue("name")
 	if strings.TrimSpace(name) == "" || len(name) > 120 {
-		uiErrWrite(w, r, "E-IN-04", nil, "invalid topology name")
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "name"}, "invalid topology name")
 		return
 	}
 	var body uiTopoMemberBody
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		uiErrWrite(w, r, "E-IN-06", nil, "body must be a JSON object with agent_id")
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "agent_id"}, "body must be a JSON object with agent_id")
 		return
 	}
 	ag, err := h.GetAgent(body.AgentID)
@@ -592,7 +592,7 @@ func handleUITopoMember(w http.ResponseWriter, r *http.Request, add bool) {
 		return
 	}
 	if ag.ServerID == 0 {
-		uiErrWrite(w, r, "E-IN-06", map[string]any{"agent": ag.ID}, "agent is not linked to a server")
+		uiErrWrite(w, r, "E-AGENT-NO-SERVER", map[string]any{"agent": ag.ID}, "agent is not linked to a server")
 		return
 	}
 	topoID, err := uiTopoStoreID(h.Store, name, body.TopologyID, add)
