@@ -268,7 +268,7 @@ func handleMeshOverview(w http.ResponseWriter, r *http.Request) {
 	for _, tp := range topos {
 		members, _ := s.TopologyMembers(tp.ID)
 		tunnels, _ := s.ListTunnels(tp.ID)
-		views = append(views, topoView{Topology: tp, Members: members, TunnelCount: len(tunnels)})
+		views = append(views, topoView{Topology: tp, Members: nonNil(members), TunnelCount: len(tunnels)})
 	}
 	writeJSON(w, map[string]any{
 		"datacenters": nonNil(dcs), "servers": nonNil(servers),

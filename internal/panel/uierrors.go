@@ -15,6 +15,7 @@ package panel
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -226,13 +227,37 @@ func uiSanitizeDetails(details map[string]any) map[string]any {
 	return out
 }
 
+// uiStoreMaskedDetail is the only store-failure text a UI client sees:
+// raw store/driver errors carry table/column names and filesystem paths
+// (L1 — the same masking meshSafeDetail/meshStoreOr503 apply on the mesh
+// surface). The full raw detail goes to the durable log instead.
+const uiStoreMaskedDetail = "store operation failed (details in the panel error journal)"
+
 // uiErrWrite emits the full structured error envelope. `raw` is an
 // optional agent-provided reason string (redacted before inclusion).
+// For E-STORE the raw text is a store/driver error, never an agent
+// reason, so it is masked on the wire and logged in full.
 func uiErrWrite(w http.ResponseWriter, r *http.Request, code string, details map[string]any, raw string) {
 	e, ok := uiErrCatalog[code]
 	if !ok {
 		code = "E-ENGINE-UNKNOWN-ERROR"
 		e = uiErrCatalog[code]
+	}
+	if code == "E-STORE" {
+		rawDetail := raw
+		if rawDetail == "" && details != nil {
+			rawDetail, _ = details["raw"].(string)
+		}
+		if rawDetail != "" && rawDetail != uiStoreMaskedDetail {
+			log.Printf("[ui] store error behind E-STORE on %s %s (masked in the API response): %s",
+				r.Method, r.URL.Path, capReportString(rawDetail, maxReportString))
+		}
+		raw = uiStoreMaskedDetail
+		if details != nil {
+			if _, has := details["raw"]; has {
+				details["raw"] = uiStoreMaskedDetail
+			}
+		}
 	}
 	if raw != "" {
 		if details == nil {
