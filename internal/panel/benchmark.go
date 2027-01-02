@@ -900,10 +900,10 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 			"failure_cause":       "unknown",
 			"failure_detail":      scrubFailureDetail(loadErr.Error()),
 			"not_executed_reason": nil,
-			"metrics":          []carrierMetric{},
-			"error":            loadErr.Error(),
-			"error_code":       "E-SYS-01",
-			"hint":             errCatalog["E-SYS-01"].Hint,
+			"metrics":             []carrierMetric{},
+			"error":               loadErr.Error(),
+			"error_code":          "E-SYS-01",
+			"hint":                errCatalog["E-SYS-01"].Hint,
 		})
 		return
 	}
