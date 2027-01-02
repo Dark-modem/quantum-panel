@@ -386,7 +386,10 @@ func handleMeshDCPatch(w http.ResponseWriter, r *http.Request) {
 		PriceCoefficient *float64 `json:"price_coefficient"`
 		DatacenterEN     *string  `json:"datacenter_en"` // phase 26 §9: optional English name
 	}
-	if !meshReadBody(w, r, &body) || (body.PriceCoefficient == nil && body.DatacenterEN == nil) {
+	if !meshReadBody(w, r, &body) {
+		return // meshReadBody already wrote the single error envelope
+	}
+	if body.PriceCoefficient == nil && body.DatacenterEN == nil {
 		writeAPIError(w, r, "E-IN-02", "price_coefficient or datacenter_en is required")
 		return
 	}
@@ -754,7 +757,10 @@ func handleMeshWeightSet(w http.ResponseWriter, r *http.Request) {
 		TunnelID       *int64 `json:"tunnel_id"`
 		Weight         *int   `json:"weight"`
 	}
-	if !meshReadBody(w, r, &body) || body.Weight == nil {
+	if !meshReadBody(w, r, &body) {
+		return // meshReadBody already wrote the single error envelope
+	}
+	if body.Weight == nil {
 		writeAPIError(w, r, "E-IN-02", "weight is required")
 		return
 	}
@@ -1187,7 +1193,10 @@ func handleMeshPGPatch(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Coefficient *float64 `json:"coefficient"`
 	}
-	if !meshReadBody(w, r, &body) || body.Coefficient == nil {
+	if !meshReadBody(w, r, &body) {
+		return // meshReadBody already wrote the single error envelope
+	}
+	if body.Coefficient == nil {
 		writeAPIError(w, r, "E-IN-02", "coefficient is required")
 		return
 	}

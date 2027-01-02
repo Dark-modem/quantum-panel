@@ -406,7 +406,7 @@ func handleUITunnelWeight(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Weight *int `json:"weight"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Weight == nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil || body.Weight == nil {
 		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "weight"}, "body must be {\"weight\": 0-1000}")
 		return
 	}
