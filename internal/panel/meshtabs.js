@@ -435,7 +435,7 @@
     return (typeof window.stateCopy === 'function') ? window.stateCopy(key) : (fallback || key);
   }
   function entEmpty(msg, desc) {
-    return '<div class="ent-empty"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
+    return '<div class="ent-empty" role="status"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
   }
   function entError(err, retryFn, copyKey) {
     // SC9: a network failure is the shared offline state, whatever section
@@ -493,7 +493,9 @@
             var err = new Error((j && (j.error || j.error_code)) || ('HTTP ' + r.status));
             err.status = r.status;
             err.ui = j && j.ui;
-            if (r.status >= 500 || r.status === 0) err.net = true;
+            // Only a transport failure is offline; an HTTP 5xx means the
+            // panel answered and failed, so the section error copy applies.
+            if (r.status === 0) err.net = true;
             throw err;
           }
           return j;
@@ -2317,7 +2319,9 @@
     // state but no rendered body, so render it (the list never runs here).
     if (agtView.view === 'detail') { if (agtView.id) renderAgtDetail(agtView.id); return; }
     var my = (seq.magt = seq.magt + 1);
-    setBody('magt', '<div role="status" aria-label="' + esc(stateCopy('state.agents.loading.title', '')) + '"><span class="sr-only">' + esc(stateCopy('state.agents.loading.description', '')) + '</span>' + skel(3) + '</div>');
+    // A refresh over a shown list keeps the list (stale until fresh data
+    // lands); only the first load shows the skeleton.
+    if (!agtListLoaded) setBody('magt', '<div role="status" aria-label="' + esc(stateCopy('state.agents.loading.title', '')) + '"><span class="sr-only">' + esc(stateCopy('state.agents.loading.description', '')) + '</span>' + skel(3) + '</div>');
     apiGet('api/ui/agents').then(function (j) {
       if (seq.magt !== my) return;
       agtListLoaded = true;
@@ -2325,6 +2329,15 @@
       renderAgt();
     }).catch(function (e) {
       if (seq.magt !== my) return;
+      if (agtListLoaded && (cache.magt || []).length) {
+        // Failed refresh: keep the shown list, labelled stale (shared.partial)
+        // with retry, instead of replacing it with a bare error.
+        var stale = entError(e, loadAgt, 'state.shared.partial');
+        renderAgt();
+        var b = bodyOf('magt');
+        if (b) { b.insertAdjacentHTML('afterbegin', stale.html); wireRetry('magt', stale.wire); }
+        return;
+      }
       var card = entError(e, loadAgt, 'state.agents.error');
       setBody('magt', card.html); wireRetry('magt', card.wire);
     });
