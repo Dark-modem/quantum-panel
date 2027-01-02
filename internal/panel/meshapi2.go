@@ -450,6 +450,23 @@ func profilePendingRecord(agentID, kind string, timerSec int, note string) *prof
 	return p
 }
 
+// profilePendingRestore puts a resolved pending entry back after a
+// failed confirm attempt, preserving the ORIGINAL applied_at/deadline:
+// the agent armed its rollback timer at apply time and a failed
+// confirm does not restart it (fail-closed), so re-recording with the
+// full timer would extend the panel countdown past the agent's real
+// rollback moment.
+func profilePendingRestore(p *profilePending, note string) *profilePending {
+	if p == nil {
+		return nil
+	}
+	p.Note = note
+	profilePendingMu.Lock()
+	defer profilePendingMu.Unlock()
+	profilePendingBy[p.AgentID] = p
+	return p
+}
+
 func profilePendingResolve(agentID string) *profilePending {
 	profilePendingMu.Lock()
 	defer profilePendingMu.Unlock()
@@ -565,14 +582,15 @@ func handleMeshProfileConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := agentHubCommand(agentID, op, map[string]string{}, 30*time.Second)
 	if err != nil {
-		// Re-arm the pending entry: the window is still open, only the
-		// confirm attempt failed.
-		profilePendingRecord(agentID, pending.Kind, pending.TimerSec, "confirm attempt failed")
+		// Restore the pending entry with its original deadline: the
+		// window is still open, only the confirm attempt failed, and
+		// the agent's rollback timer was never restarted.
+		profilePendingRestore(pending, "confirm attempt failed")
 		writeAPIError(w, r, "E-AGENT-01", "confirm failed: "+err.Error())
 		return
 	}
 	if !res.OK {
-		profilePendingRecord(agentID, pending.Kind, pending.TimerSec, "agent rejected confirm: "+res.Error)
+		profilePendingRestore(pending, "agent rejected confirm: "+res.Error)
 		writeAPIError(w, r, "E-AGENT-02", "agent rejected confirm ("+res.Error+"); it will roll back at the deadline unless the protocol confirm op is available")
 		return
 	}
