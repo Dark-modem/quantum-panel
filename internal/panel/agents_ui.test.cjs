@@ -134,6 +134,12 @@ function row(html, id) {
   return match;
 }
 
+test('wizard form states: disabled reason, field error, submit loading', () => {
+  assert.ok(source.includes("wizNx.title = wizNx.disabled ? L('agNameReq') : '';"), 'disabled Next carries reason');
+  assert.ok(source.includes("setFieldError(this, this.value.trim() ? '' : L('agNameReq'))"), 'name field error wired');
+  assert.ok(source.includes("setBtnLoading(mintBtn, true)"), 'mint submit shows loading');
+  assert.ok(source.includes("setBtnLoading(mintBtn, false)"), 'mint submit loading clears');
+});
 test('opening Agents loads current status badges, contact ages, and agent actions', async () => {
   const agents = [
     { id: 'agt_a', name: 'East & West <lab>', role: 'iran', status: 'online', last_seen: now - 30 },
@@ -430,9 +436,3 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
 
-test('wizard form states: disabled reason, field error, submit loading', () => {
-  assert.ok(source.includes("wizNx.title = wizNx.disabled ? L('agNameReq') : '';"), 'disabled Next carries reason');
-  assert.ok(source.includes("setFieldError(this, this.value.trim() ? '' : L('agNameReq'))"), 'name field error wired');
-  assert.ok(source.includes("setBtnLoading(mintBtn, true)"), 'mint submit shows loading');
-  assert.ok(source.includes("setBtnLoading(mintBtn, false)"), 'mint submit loading clears');
-});
