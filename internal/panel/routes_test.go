@@ -141,7 +141,7 @@ var goldenRouteManifest = []routeRow{
 	{"GET {base}/api/agent/core-staged/{candidate}", "limitUnauth"},
 	{"GET {base}/api/agent/engine-artifacts", "limitUnauth"},
 	{"GET {base}/api/agent/engine-artifacts/file/{name}", "limitUnauth"},
-	{"GET {base}/api/agent/ws", "bare"},
+	{"GET {base}/api/agent/ws", "limitUnauth"},
 	{"GET {base}/api/agents", "requireAuth"},
 	{"GET {base}/api/agents/tokens", "requireAuth"},
 	{"GET {base}/api/agents/updates", "requireAuth"},

@@ -263,11 +263,18 @@ func panelBindAddr(port int) string {
 //   - panel.json bind_host (both listeners, pre-existing behavior).
 //
 // registerUnauthRoutes wires the endpoints reachable WITHOUT any
-// credential, each behind the per-IP limiter (audit M1).
+// credential, each behind the per-IP limiter (audit M1). The agent
+// WebSocket belongs here too: it authenticates with the agent key
+// inside the handler, so until that check passes it is an
+// unauthenticated surface — and as a stream route it is exempt from
+// the in-flight cap, so without the limiter failed agent-key attempts
+// (each loading the registry and writing an audit entry) were
+// unbounded per IP, unlike enroll.
 func registerUnauthRoutes(mux *http.ServeMux, base string) {
 	mux.HandleFunc("GET "+base+"/api/health", limitUnauth(handleHealth))
 	mux.HandleFunc("POST "+base+"/api/agent/enroll", limitUnauth(handleAgentEnroll))
 	mux.HandleFunc("GET "+base+"/api/agent/artifact/{name}", limitUnauth(handleAgentArtifactGet))
+	mux.HandleFunc("GET "+base+"/api/agent/ws", limitUnauth(handleAgentWS))
 }
 
 func panelHTTPBindAddr(port int) string {
@@ -888,9 +895,10 @@ func buildPanelMux(base string) *http.ServeMux {
 	mux.HandleFunc("POST "+base+"/api/matrix/register", requireLegacy(handleMatrixRegister))
 
 	// Agents: central controller <-> lightweight endpoint agents. The
-	// enroll + WS routes authenticate with agent credentials, not sessions.
+	// enroll + WS routes authenticate with agent credentials, not
+	// sessions, and are wired in registerUnauthRoutes behind the
+	// per-IP limiter.
 
-	mux.HandleFunc("GET "+base+"/api/agent/ws", handleAgentWS)
 	mux.HandleFunc("GET "+base+"/api/agents", requireAuth(handleAgentsGet))
 	mux.HandleFunc("POST "+base+"/api/agents/tokens", requireAuth(requireCSRF(handleAgentTokenPost)))
 	mux.HandleFunc("GET "+base+"/api/agents/tokens", requireAuth(handleAgentTokensGet))

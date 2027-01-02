@@ -4,7 +4,8 @@
 //
 //	GET  /api/agent/artifact/{name}          (release binaries)
 //	GET  /api/agent/engine-artifacts[/file]  (R5 manifest + bytes)
-//	POST /api/agents/enroll                  (token → identity trade)
+//	POST /api/agent/enroll                   (token → identity trade)
+//	GET  /api/agent/ws                       (agent-key auth, pre-upgrade)
 //	GET  /api/health
 //
 // A stolen/lucky token is still the only way through enroll, and

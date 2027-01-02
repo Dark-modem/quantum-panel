@@ -132,3 +132,54 @@ func TestLimitUnauthWrapsRealHealthRoute(t *testing.T) {
 	}
 	unauthLimiterResetForTest()
 }
+
+// TW-BACKEND1-46: the agent WebSocket authenticates inside the handler
+// and is exempt from the in-flight cap as a stream route, so its route
+// must carry the same per-IP limiter as enroll. Failed agent-key
+// attempts past the burst answer 429 + Retry-After and never reach the
+// handler (which would answer 403 and write an audit entry per try).
+func TestLimitUnauthWrapsRealAgentWSRoute(t *testing.T) {
+	unauthLimiterResetForTest()
+	oldDir := configDir
+	configDir = t.TempDir() // audit log of the 403 rejects stays in the sandbox
+	t.Cleanup(func() {
+		configDir = oldDir
+		unauthLimiterResetForTest()
+	})
+	mux := http.NewServeMux()
+	registerUnauthRoutes(mux, "") // the REAL unauth route wiring
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	saw403, saw429 := false, false
+	for i := 0; i < unauthRateBurst+50; i++ {
+		resp, err := http.Get(srv.URL + "/api/agent/ws") // no agent credentials
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		switch resp.StatusCode {
+		case http.StatusForbidden:
+			if saw429 {
+				t.Fatal("handler reached again after the limiter engaged")
+			}
+			saw403 = true
+		case http.StatusTooManyRequests:
+			if resp.Header.Get("Retry-After") == "" {
+				t.Fatal("429 must carry Retry-After")
+			}
+			saw429 = true
+		default:
+			t.Fatalf("unexpected status %d", resp.StatusCode)
+		}
+		if saw429 {
+			break
+		}
+	}
+	if !saw403 {
+		t.Fatal("burst never reached the agent WS handler")
+	}
+	if !saw429 {
+		t.Fatal("real agent WS route never rate-limited")
+	}
+}
