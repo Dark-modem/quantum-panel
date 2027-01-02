@@ -2974,3 +2974,70 @@ execution, no fresh GitHub read and no fresh CI read** (rate
 limit; execution belongs to the named owners, the DevOps rerun
 and QA). No Frontend, Backend or DevOps file was touched; no
 new PR was created.
+
+## 31. TW-UIUX-34 — DD1 agent drawer keyboard / screen-reader acceptance criteria for QA (UI/UX Lead, UI/UX)
+
+Manager order 2027-01-02, prepared locally with no fresh
+GitHub read (rate limit; old evidence is not fresh evidence).
+DD1 stands: agent detail is an inline-end detail drawer, no
+separate page, dialogs only for confirmation/bounded forms;
+Frontend #1 owns the drawer shell + agent connection (in
+progress as TW-FRONTEND1-19), UI/UX owns text/acceptance, QA
+verifies, DevOps reruns shot F2 (item 109). Recorded in place
+on existing PR #271 to `dev` only (never `main`, no new PR).
+Accepted stays 23/109, criteria 7/41/11, phase 1 53/56, **no
+visual sign-off**; green CI alone is not merge-ready, QA
+verdict + manager order required, manager does not merge (CEO
+Muse merges). Every criterion below is binary: QA records
+pass/fail per row with the named evidence; any fail keeps F2
+unaccepted and the row with its owner.
+
+### 31.1 Focus
+
+| # | Criterion | PASS (measurable) | FAIL | Owner |
+|---|---|---|---|---|
+| K1 | Open from row action (click, Enter, Space) | Drawer opens; focus moves into drawer (close button or heading `tabindex="-1"`), never stays on background | Focus lost to `body` or stays behind drawer | Frontend #1 |
+| K2 | Tab / Shift+Tab while open | Focus cycles only within drawer; background controls unreachable by keyboard and inert/`aria-hidden` to AT | Tab escapes to page behind | Frontend #1 |
+| K3 | Focus visible | Every focusable element shows a visible focus indicator in FA/RTL and EN/LTR, light and dark | Indicator absent, clipped by fixed header/footer, or colour-only below contrast | Frontend #1; UI/UX judge |
+| K4 | Close returns focus | Focus returns to the exact invoking row action; if row was removed, to the agents list heading | Focus to `body`, page top, or a different row | Frontend #1 |
+| K5 | Scroll containment | Keyboard scrolling inside drawer never scrolls the background page; focused element never hidden under fixed header/footer | Background scrolls; focus obscured | Frontend #1 |
+
+### 31.2 Escape, Back/Forward, close paths
+
+| # | Criterion | PASS | FAIL | Owner |
+|---|---|---|---|---|
+| K6 | Escape closes | One Escape closes the drawer from any focus position inside it, with K4 focus return; no unsaved-input loss without the bounded confirmation dialog | Escape ignored, needs two presses, or discards input silently | Frontend #1 |
+| K7 | Close button + backdrop | Both close with the same focus return; close button has exact registry label in active language | Any close path loses focus or label is synonym/hardcoded | Frontend #1; UI/UX text |
+| K8 | Browser Back | Back closes the drawer and restores the agents list state (page, filter, scroll) exactly as before opening; no full reload, no lost filter | Back leaves the panel, reloads, or resets list state | Frontend #1 |
+| K9 | Browser Forward | Forward after K8 reopens the same agent's drawer with the same content and K1 focus placement | Forward opens a different agent, empty drawer, or no drawer | Frontend #1 |
+| K10 | Deep state honesty | Drawer state is reflected consistently (URL/hash or history entry) so Back/Forward and reload agree; reload never shows a drawer for a deleted/unknown agent — exact `state.*` not-found text instead | Reload/back shows stale or wrong agent, or blank drawer | Frontend #1; UI/UX text |
+
+### 31.3 Screen reader and structure
+
+| # | Criterion | PASS | FAIL | Owner |
+|---|---|---|---|---|
+| S1 | Dialog semantics (closes §25 G8) | Drawer exposed as labelled dialog/drawer (`role="dialog"` + `aria-modal` or equivalent) with accessible name = agent name + exact registry title, in active language | Unlabelled region, or name in wrong language | Frontend #1; UI/UX text |
+| S2 | Announcement on open/close | Opening announces drawer name; closing announces return to agents list; loading inside drawer uses `aria-busy` + polite status with exact `state.*` text, errors use `role="alert"` with exact text | Silent open/close; spinner with no announcement; raw error text | Frontend #1; UI/UX text |
+| S3 | Heading and landmark order | Drawer heading is the first heading in DOM order inside drawer; sections use headings, not styled divs; fixed header/footer are not re-announced as page header/footer | Heading order skips/repeats page `h1`; header/footer duplicated in AT | Frontend #1 |
+| S4 | Status and badges | Agent status read as exact `badge.*` text, never colour/icon alone; decorative SVG `aria-hidden` (§25 G3) | Status conveyed by colour only; decorative icons announced | Frontend #1; UI/UX text |
+| S5 | RTL/LTR | FA: drawer at inline-end (left), reading order and Tab order follow visual order; EN mirrored; Latin identifiers (names, IDs) announced without bidi corruption | Drawer on wrong side; Tab order contradicts visual order; identifiers garbled | Frontend #1; UI/UX judge |
+
+### 31.4 Fixed header/footer and required screenshot evidence
+
+| # | Criterion | PASS | FAIL | Owner |
+|---|---|---|---|---|
+| V1 | Fixed header | Agent name + status + close stay visible while drawer body scrolls, at 1440 and 375, both languages/themes; header never overlaps body content | Header scrolls away, overlaps, or truncates name without ellipsis | Frontend #1 |
+| V2 | Fixed footer | Primary actions stay visible and reachable by Tab in DOM order after body; footer never covers the last body element or a focused control (K5) | Footer covers content/focus; actions scroll away | Frontend #1 |
+| V3 | Real screenshot (F2, item 109) | DevOps rerun PNG shows the open DD1 drawer with seeded agent data (§3), exact texts, fixed header/footer visible, in the shot's language/theme/viewport; QA accepts the PNG per shot | No PNG, empty/stale drawer, separate page, or wrong variant — F2 stays failed | DevOps rerun; QA verdict; UI/UX judge |
+| V4 | Keyboard evidence | QA records a keyboard-only run (K1–K10) and an SR run (S1–S5) with tool/browser named; screenshot alone never passes K/S rows | K/S rows passed from PNG or code reading only | QA; Frontend #1 fixes |
+
+### 31.5 Tests
+
+Tests run: document/count checks only — 19 criteria
+(K1–K10, S1–S5, V1–V4: 10 + 5 + 4 = 19 rows), each
+with measurable pass, fail and owner. **Not run, explicit: no
+panel, browser, keyboard, screen-reader, runner or screenshot
+execution, no fresh GitHub read and no fresh CI read** (rate
+limit; execution belongs to Frontend #1, the DevOps rerun and
+QA). No Frontend, Backend or DevOps file was touched; no new
+PR was created.
