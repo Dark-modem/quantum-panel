@@ -92,6 +92,18 @@ func backupKeyFiles() (map[string]string, error) {
 	if _, err := os.Stat(meshAlertSettingsPath()); err == nil {
 		files["mesh-alerts.json"] = meshAlertSettingsPath()
 	}
+	// TW-BACKEND1-73: the live agent/tunnel state files are not in
+	// quantum.db — agents.json (enrollment registry, token hashes),
+	// agent_tunnels.json (agent-tunnel assignments) and
+	// tunnel_links.json (peer links, TLS pins). Without them a
+	// backup/restore round trip silently lost that state, the same
+	// class of gap as mesh-alerts above (0600: token hashes at rest).
+	for _, name := range []string{"agents.json", "agent_tunnels.json", "tunnel_links.json"} {
+		p := filepath.Join(configDir, name)
+		if _, err := os.Stat(p); err == nil {
+			files[name] = p
+		}
+	}
 	return files, nil
 }
 
