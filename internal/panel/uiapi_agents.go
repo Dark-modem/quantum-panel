@@ -615,6 +615,8 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 			uiErrWrite(w, r, "E-VALIDATION", map[string]any{"agent": agentID, "engine": engine}, reason)
 			return
 		}
+		meshAudit(meshActor(r), "mesh.agent.engine_enable",
+			fmt.Sprintf(`{"agent":%q,"engine":%q}`, agentID, engine))
 		writeJSON(w, map[string]any{"status": "ok", "engine": engine, "desired": true, "agent": agentID, "push": push})
 		return
 	}
@@ -665,6 +667,10 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 		}
 		push = uiPushAgent(w, r, h.Store, agentID)
 	}
+	// The desired flag is already persisted, so record the enable even
+	// when the push below reports an error.
+	meshAudit(meshActor(r), "mesh.agent.engine_enable",
+		fmt.Sprintf(`{"agent":%q,"engine":%q}`, agentID, engine))
 	if push["error"] != nil {
 		return
 	} // uiPushAgent already wrote the error
@@ -760,6 +766,10 @@ func handleUIEngineDisable(w http.ResponseWriter, r *http.Request) {
 	// A forced push: the flag may already be off (an engine installed by an
 	// earlier run or by hand), so the document would look unchanged and the
 	// agent would never run the pass that deletes it.
+	// The desired flag is already persisted, so record the disable
+	// before the push, whose failure must not erase the audit entry.
+	meshAudit(meshActor(r), "mesh.agent.engine_disable",
+		fmt.Sprintf(`{"agent":%q,"engine":%q}`, agentID, engine))
 	push := uiPushAgentForce(w, r, h.Store, agentID)
 	if push["error"] != nil {
 		return
@@ -892,6 +902,8 @@ func handleUIAgentRename(w http.ResponseWriter, r *http.Request) {
 		uiAgentChangeError(w, r, id, err)
 		return
 	}
+	meshAudit(meshActor(r), "mesh.agent.rename",
+		fmt.Sprintf(`{"agent":%q,"name":%q}`, id, name))
 	writeJSON(w, map[string]any{"ok": true, "name": name})
 }
 

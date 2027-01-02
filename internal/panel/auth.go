@@ -312,14 +312,31 @@ func authed(r *http.Request) bool {
 	return true
 }
 
+// auditRejectedMutation records a state-changing request that was
+// refused before it reached a handler, so a rejected write attempt is
+// visible in the security audit log (actor unknown: no valid session
+// proved who sent it). Safe methods are not recorded, matching
+// auditMutation; only method and path are logged, never the query or
+// body.
+func auditRejectedMutation(r *http.Request, reason string) {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return
+	}
+	LogSecurityAudit("auth_rejected", "unknown", ClientIP(r),
+		"method="+r.Method+" path="+r.URL.Path+" reason="+reason)
+}
+
 func requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie("gre_session")
 		if err != nil || c.Value == "" {
+			auditRejectedMutation(r, "missing_session")
 			writeAPIError(w, r, "E-AUTH-01", "")
 			return
 		}
 		if !authed(r) {
+			auditRejectedMutation(r, "invalid_session")
 			writeAPIError(w, r, "E-AUTH-06", "")
 			return
 		}
