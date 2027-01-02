@@ -83,6 +83,12 @@ func requireCSRF(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		// A write precondition (If-Match / If-Unmodified-Since) we cannot
+		// honour is refused, never silently ignored (conditional_write.go).
+		if !precondOK(w, r) {
+			return
+		}
+
 		rec := &statusRecorder{ResponseWriter: w}
 		next(rec, r)
 		auditMutation(r, rec.status)
