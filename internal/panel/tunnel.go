@@ -77,7 +77,7 @@ type localView struct {
 }
 
 func splitLogLines(text string) []string {
-	var res []string
+	res := []string{}
 	for _, l := range strings.Split(strings.TrimSpace(text), "\n") {
 		trimmed := strings.TrimSpace(l)
 		if trimmed != "" {
@@ -87,12 +87,49 @@ func splitLogLines(text string) []string {
 	return res
 }
 
+// validLogSvc reports whether svc names a unit whose log may be served:
+// the fixed panel/agent/engine units, plus per-peer frps-N, GRE and
+// backhaul units. Prefix units must carry a plain unit-name suffix (no
+// path separators or dot segments) because svc also reaches the
+// fallback /var/log/<svc>.log read.
+func validLogSvc(svc string) bool {
+	switch svc {
+	case "frps", "frpc", "quantum-panel", "gre-panel", "quantum-agent", "gre-agent",
+		"gre-tunnel", "gre-tunnel.service", "quantum-watchdog",
+		"backhaul", "backhaul-server", "backhaul-client":
+		return true
+	}
+	if !strings.HasPrefix(svc, "frps-") && !strings.HasPrefix(svc, "gre-t") && !strings.HasPrefix(svc, "backhaul-") {
+		return false
+	}
+	if strings.Contains(svc, "..") {
+		return false
+	}
+	for _, c := range svc {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+			return false
+		}
+	}
+	return true
+}
+
 func handleLogs(w http.ResponseWriter, r *http.Request) {
 	svc := r.URL.Query().Get("svc")
-	n := r.URL.Query().Get("n")
 	lines := 100
-	if v, err := strconv.Atoi(n); err == nil && v >= 5 && v <= 1000 {
+	if n := r.URL.Query().Get("n"); n != "" {
+		v, err := strconv.Atoi(n)
+		if err != nil || v < 5 || v > 1000 {
+			writeAPIError(w, r, "E-IN-06", "n must be an integer between 5 and 1000")
+			return
+		}
 		lines = v
+	}
+	// An unknown unit is a client error, never a silent fallback to
+	// frps/frpc: the caller would read a different service's log with
+	// a 200 and could conclude the asked unit was clean.
+	if svc != "" && svc != "stream" && svc != "all" && !validLogSvc(svc) {
+		writeAPIError(w, r, "E-IN-06", "unknown log service: "+svc)
+		return
 	}
 
 	// Stream / All activity mode for right sidebar
@@ -120,22 +157,8 @@ func handleLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// allowed units: legacy frps/frpc, per-peer frps-N, GRE units, panel itself
-	allowed := map[string]bool{"frps": true, "frpc": true, "quantum-panel": true, "gre-panel": true, "quantum-agent": true, "gre-agent": true,
-		"gre-tunnel": true, "gre-tunnel.service": true, "quantum-watchdog": true,
-		"backhaul": true, "backhaul-server": true, "backhaul-client": true}
-	if !allowed[svc] {
-		if strings.HasPrefix(svc, "frps-") || strings.HasPrefix(svc, "gre-t") || strings.HasPrefix(svc, "backhaul-") {
-			allowed[svc] = true
-		}
-	}
-	if !allowed[svc] {
-		// unknown? fall back to whichever FRP side exists
-		svc = "frps"
-		if _, err := os.Stat(filepath.Join(frpDir, "frpc.toml")); err == nil {
-			svc = "frpc"
-		}
-	}
+	// svc was validated by validLogSvc above (stream/all/empty took the
+	// stream branch or fell back to the default unit there).
 	unit := svc
 	if _, err := exec.LookPath("journalctl"); err == nil {
 		out, err := exec.Command("journalctl", "-u", unit, "-n", strconv.Itoa(lines), "--no-pager").CombinedOutput()
