@@ -45,6 +45,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -580,6 +581,16 @@ func handleMeshServerDelete(w http.ResponseWriter, r *http.Request) {
 // is the store's own ListTunnels length, the same source the overview
 // uses (handleMeshOverview).
 func handleMeshTopoList(w http.ResponseWriter, r *http.Request) {
+	page, bad := parseMeshListQuery(r)
+	if bad != "" {
+		meshListBadParam(w, r, bad)
+		return
+	}
+	enabledFilter, filtered, okFilter := meshListFilter(r, "enabled")
+	if filtered && (!okFilter || (enabledFilter != "true" && enabledFilter != "false")) {
+		meshListBadParam(w, r, "enabled")
+		return
+	}
 	s := meshStoreOr503(w, r)
 	if s == nil {
 		return
@@ -595,10 +606,31 @@ func handleMeshTopoList(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]topoListView, 0, len(topos))
 	for _, tp := range topos {
+		if filtered && tp.Enabled != (enabledFilter == "true") {
+			continue
+		}
 		tunnels, _ := s.ListTunnels(tp.ID)
 		views = append(views, topoListView{Topology: tp, TunnelCount: len(tunnels)})
 	}
-	writeJSON(w, map[string]any{"topologies": nonNil(views)})
+	sort.SliceStable(views, func(i, j int) bool {
+		switch page.sort {
+		case "name":
+			if views[i].Name != views[j].Name {
+				return views[i].Name < views[j].Name
+			}
+		case "-name":
+			if views[i].Name != views[j].Name {
+				return views[i].Name > views[j].Name
+			}
+		case "-id":
+			return views[i].ID > views[j].ID
+		}
+		return views[i].ID < views[j].ID
+	})
+	rows, total := meshListPage(views, page)
+	resp := map[string]any{"topologies": nonNil(rows)}
+	meshListMeta(resp, page, total, filtered)
+	writeJSON(w, resp)
 }
 
 func handleMeshTopoGet(w http.ResponseWriter, r *http.Request) {

@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -261,6 +262,16 @@ func handleMeshCoefficient(w http.ResponseWriter, r *http.Request) {
 // ---- agents ------------------------------------------------------------------
 
 func handleMeshAgentsList(w http.ResponseWriter, r *http.Request) {
+	page, bad := parseMeshListQuery(r)
+	if bad != "" {
+		meshListBadParam(w, r, bad)
+		return
+	}
+	statusFilter, filtered, okFilter := meshListFilter(r, "status")
+	if filtered && (!okFilter || (statusFilter != "online" && statusFilter != "offline")) {
+		meshListBadParam(w, r, "status")
+		return
+	}
 	s := meshStoreOr503(w, r)
 	if s == nil {
 		return
@@ -269,6 +280,15 @@ func handleMeshAgentsList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		meshErr(w, r, err)
 		return
+	}
+	if filtered {
+		kept := make([]store.Agent, 0, len(agents))
+		for _, a := range agents {
+			if a.Status == statusFilter {
+				kept = append(kept, a)
+			}
+		}
+		agents = kept
 	}
 	type agentView struct {
 		store.Agent
@@ -296,7 +316,25 @@ func handleMeshAgentsList(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, v)
 	}
-	writeJSON(w, map[string]any{"agents": out})
+	sort.SliceStable(out, func(i, j int) bool {
+		switch page.sort {
+		case "name":
+			if out[i].Name != out[j].Name {
+				return out[i].Name < out[j].Name
+			}
+		case "-name":
+			if out[i].Name != out[j].Name {
+				return out[i].Name > out[j].Name
+			}
+		case "-id":
+			return out[i].ID > out[j].ID
+		}
+		return out[i].ID < out[j].ID
+	})
+	rows, total := meshListPage(out, page)
+	resp := map[string]any{"agents": rows}
+	meshListMeta(resp, page, total, filtered)
+	writeJSON(w, resp)
 }
 
 func handleMeshAgentLink(w http.ResponseWriter, r *http.Request) {
