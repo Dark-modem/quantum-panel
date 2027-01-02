@@ -2767,15 +2767,29 @@
       '<span class="mtb-cdd-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button>' +
       '<div class="mtb-cdd-pop" hidden>' + tp.map(function (t2) { return '<div class="mtb-cdd-opt mtb-topoitem">' + esc(t2) + '</div>'; }).join('') + '</div></div>';
   }
+  // Search text is normalized both sides: trim/collapse spaces, fold
+  // Arabic ي/ك/ة to Persian ی/ک/ه, drop ZWNJ, fold fa/ar digits to latin —
+  // a query typed on either keyboard layout still finds the agent.
+  function agtNorm(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+      .replace(/\u200c/g, '')
+      .replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); })
+      .replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })
+      .replace(/\s+/g, ' ').trim();
+  }
   function agtFilter(ags) {
+    var q = agtNorm(agtQuery);
     return ags.filter(function (a) {
       if (agtFilters.role && (a.role || '') !== agtFilters.role) return false;
       if (agtFilters.status && (a.status || '') !== agtFilters.status) return false;
       if (agtFilters.arch && (a.arch || '') !== agtFilters.arch) return false;
       if (agtFilters.topo && (a.topologies || []).indexOf(agtFilters.topo) < 0) return false;
-      if (agtQuery) {
-        var hay = ((a.name || '') + ' ' + (a.id || '')).toLowerCase();
-        if (hay.indexOf(agtQuery.toLowerCase()) < 0) return false;
+      if (q) {
+        // every visible column is searchable, not just name/id
+        var hay = agtNorm([a.name, a.id, a.arch, a.datacenter, a.version, a.role, a.status,
+          (a.topologies || []).join(' '), a.server && a.server.name].join(' '));
+        if (hay.indexOf(q) < 0) return false;
       }
       return true;
     });
@@ -2787,13 +2801,20 @@
     var fico = { role: MTB_ICO.frole, status: MTB_ICO.act, arch: MTB_ICO.chip, topo: MTB_ICO.mesh }[key];
     function valTxt(v) {
       if (key === 'role') return v === 'iran' ? L('roleIran') : L('roleForeign');
-      if (key === 'status') return v === 'online' ? L('agStatOn') : L('agStatOff');
+      if (key === 'status') return TXT['st_' + v] ? L('st_' + v) : v;
       return v;
     }
     var opts = ['<button type="button" class="mtb-cdd-opt' + (!cur ? ' on' : '') + '" data-cdd-opt="' + key + '" data-cc="">' + esc(allLbl) + '</button>'];
     var vals;
     if (key === 'role') vals = ['iran', 'foreign'];
-    else if (key === 'status') vals = ['online', 'offline'];
+    else if (key === 'status') {
+      // derived from the rows (like arch/topo) so a revoked/unknown agent
+      // present in the list is filterable, in a stable known-first order
+      vals = ['online', 'offline', 'revoked'].filter(function (v) {
+        return ags.some(function (a) { return a.status === v; });
+      });
+      ags.forEach(function (a) { if (a.status && vals.indexOf(a.status) < 0) vals.push(a.status); });
+    }
     else if (key === 'arch') {
       vals = [];
       ags.forEach(function (a) { if (a.arch && vals.indexOf(a.arch) < 0) vals.push(a.arch); });
@@ -2940,7 +2961,6 @@
         var si2 = document.getElementById('mtbAgSearch');
         if (si2) { si2.focus(); try { si2.setSelectionRange(pos, pos); } catch (e2) {} }
       });
-      if (agtQuery) { si.focus(); try { si.setSelectionRange(agtQuery.length, agtQuery.length); } catch (e2) {} }
     }
     agSumFill();
   }
@@ -4205,6 +4225,8 @@
       agtFilters[fk] = fop.getAttribute('data-cc') || '';
       agtPage = 1;
       renderAgt();
+      var ft2 = document.querySelectorAll('#tab-magt .mtb-fbtn')[['role', 'status', 'arch', 'topo'].indexOf(fk)];
+      if (ft2) ft2.focus();
       return;
     }
     var psz = e.target && e.target.closest ? e.target.closest('[data-psize]') : null;
@@ -4220,6 +4242,8 @@
       agtFilters = { role: '', status: '', arch: '', topo: '' };
       agtPage = 1;
       renderAgt();
+      var si3 = document.getElementById('mtbAgSearch');
+      if (si3) si3.focus();
       return;
     }
     var ftg = e.target && e.target.closest ? e.target.closest('[data-cdd-toggle]') : null;
