@@ -92,3 +92,11 @@ test('token contract: hue 202 accent and semantic z/shadow/motion/drawer familie
     assert.ok(css.includes('var(' + name + ')'), name + ' consumed in enterprise.css');
   }
 });
+
+test('component token consistency: chart-card/badge/card/kpi/pill use hue202 token scale (TW-FRONTEND1-31)', () => {
+  const html = read('index.html'), base = read('base.css'), mesh = read('quantum-mesh.css');
+  assert.match(html, /\.chart-card \{[\s\S]*?border-radius:var\(--r-lg\); padding:var\(--sp-5\);/);
+  assert.match(base, /\.badge\{[^}]*padding:var\(--sp-1\) var\(--sp-2\);/);
+  assert.equal((mesh.match(/border-radius: var\(--r-md\);/g) || []).length >= 2, true, 'card+kpi radius token');
+  assert.match(mesh, /\.pill \{\s*display: inline-block; padding: calc\(var\(--sp-1\) \/ 4\) calc\(var\(--sp-2\) \+ 1px\);/);
+});
