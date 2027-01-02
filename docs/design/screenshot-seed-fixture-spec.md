@@ -3041,3 +3041,34 @@ execution, no fresh GitHub read and no fresh CI read** (rate
 limit; execution belongs to Frontend #1, the DevOps rerun and
 QA). No Frontend, Backend or DevOps file was touched; no new
 PR was created.
+
+## 32. TW-UIUX-36 — hue-202 token contrast/readability audit, light + dark (2027-01-02, UI/UX Lead, UI/UX)
+
+Local audit only, **no fresh GitHub read** (rate limit + manager order; old evidence is not presented as fresh) and **no final visual sign-off** (QA-accepted screenshots stay 23/109, phase 1 53/56). Source: local `tokens.css` snapshot (md5 `22c5be0f519c24b0764547c174784553`, identical in two local copies; not re-read from GitHub, so a later token change would need a re-audit). Ratios computed with the WCAG 2.x relative-luminance formula, rounded to 2dp. Thresholds: normal text ≥4.5:1 (1.4.3), large text/UI boundaries ≥3:1 (1.4.3/1.4.11).
+
+Brand accent hue 202: dark text `--ac: hsl(202 90% 65%)` = `#55bbf6`, dark fill `--ac-fill: hsl(202 88% 38%)` = `#0c78b6`, light text+fill `hsl(202 88% 33%)` = `#0a689e`, `--ac-on: #ffffff`.
+
+### 32.1 Text pairs — all pass ≥4.5:1
+
+| Foreground | Dark bg `#09090b` | Dark s1 `#121214` | Dark s2 `#18181b` | Dark s3 `#222226` | Light bg `#f2f2f2` | Light s1 `#ffffff` | Light s2 `#fafafa` | Light s3 `#f4f4f4` |
+|---|---|---|---|---|---|---|---|---|
+| `--tx` | 18.10 | 17.02 | 16.12 | 14.42 | 15.83 | 17.72 | 16.97 | 16.11 |
+| `--tx2` (primary body) | 15.68 | 14.75 | 13.96 | 12.49 | 13.30 | 14.89 | 14.27 | 13.54 |
+| `--mu` (secondary) | 7.76 | 7.30 | 6.91 | 6.18 | 6.90 | 7.73 | 7.41 | 7.03 |
+| `--dim` (secondary) | 6.13 | 5.77 | 5.46 | 4.89 | 5.40 | 6.05 | 5.80 | 5.50 |
+| `--faint` (captions) | 5.67 | 5.34 | 5.05 | **4.52** | 4.77 | 5.34 | 5.11 | 4.85 |
+| `--ac` hue-202 text | 9.33 | 8.77 | 8.31 | 7.43 | 5.38 | 6.03 | 5.77 | 5.48 |
+
+- `--ac` on `--ac-soft` (12% tint over s1): dark 7.20, light 5.06 — pass. `--tx2` on same tint: dark 12.11, light 12.50 — pass.
+- White `--ac-on` on `--ac-fill`: dark 4.82, light 6.03 — pass; on `--ac-hover` (fill darkened 12%): dark 5.91, light 7.25 — pass.
+- Marginal, watch item (owner: UI/UX token spec, Frontend #1 implements): dark `--faint` on `--s3` = 4.52, only 0.02 above the floor; any surface lightening or font-weight reduction breaks it. Do not place `--faint` text on lighter-than-s3 dark surfaces, glass over bright content, or `--ac-soft` without recomputing. Light `--faint` on bg = 4.77 is the next-tightest.
+
+### 32.2 Below-threshold / forbidden pairs, with fix owner
+
+1. **White on dark text-accent `#55bbf6` = 2.13:1 — forbidden as a fill.** Dark `--ac` is a text/ring colour only; filled controls must use `--ac-fill` (4.82). Risk: `data-acc` presets set `--ac-fill: var(--ac)`, so a preset whose dark accent lightness is ~65% would inherit this failure. Fix owner: Frontend #1 (preset fills need their own darker fill step, like the default hue-202 split), UI/UX acceptance, QA verifies per preset. Not verified locally — preset values were not in the local snapshot, explicitly not executed.
+2. **Hairline borders below 3:1 non-text (1.4.11) if they are the sole component boundary:** `--ln` over s1 dark 1.19 / light 1.20; `--ln2` over s1 dark 1.39 / light 1.38; `--ln3` vs s1 dark 1.26 / light 1.27; `--ac-b30` over s1 dark 1.84 / light 1.58. These pass only as decoration where the component is identified by surface contrast, label, or a stronger state border. Fix owner: Frontend #1/#2 wherever an input/card boundary relies on `--ln`/`--ln2`/`--ac-b30` alone (raise to a ≥3:1 boundary token or add surface/label identification); QA checks in screenshots. Focus indication must not rely on these: solid `--ac` ring vs bg/s1 is dark 9.33/8.77, light 5.38/6.03 — pass, keep the solid ring.
+3. No other text pair in §32.1 is below 4.5:1; no token value change is required for the default hue-202 theme. Status colours were out of scope for this task (hue-202 + primary/secondary text only) and were not re-audited.
+
+### 32.3 Not executed, explicit
+
+No fresh GitHub read, no live panel, no screenshot, no Iran test server, no preset (`data-acc`) values, no glass/transparency compositing over real content, no status-colour pairs. This section is a computed token audit, not a visual acceptance verdict; QA verdict and real screenshots remain separate.
