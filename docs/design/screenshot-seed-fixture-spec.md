@@ -454,3 +454,212 @@ sign-off only after QA acceptance on real screenshots. Tests for
 this section: document/count checks only (86 + 23 = 109; group
 counts sum to 68/7/11); no panel, runner, or local test suite was
 run for TW-UIUX-11, and no implementation fix is claimed.
+
+## 13. TW-UIUX-14 visual-acceptance checklist (59) mapped to official screenshots (109) (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: before TW-UIUX-09 visual acceptance, map every one of the 59
+phase-1 visual criteria (merged `docs/design/visual-review-delta-4.md`,
+denominator 59 = 7 pass / 41 partial / 11 fail; recount unchanged under
+TW-UIUX-05) to the official 109-shot matrix in §11, list criteria with
+no or only partial screenshot coverage, and list text/label
+inconsistencies against TW-UIUX-10 (evidence:
+https://github.com/Dark-modem/quantum-panel/pull/190#issuecomment-8296344386).
+Live `dev` rechecked 2027-01-02: `7196200` (same head TW-UIUX-10 read).
+This section is updated in place on existing PR #271 to `dev` (never
+`main`); no new PR (stop/duplicate rule). It claims no implementation,
+no criterion movement and **no visual sign-off**: QA TW-QA-151 accepted
+23/109 (https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8269939846),
+UI/UX final visual verdict remains REJECT
+(https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8270615066).
+Green CI alone is not merge-ready; QA verdict and manager order are
+required, the manager does not merge, merge is by the CEO Muse.
+Denominators stay separate and are never summed: criteria 59,
+screenshots 109, `state.*` 69, `badge.*` 15, `form.*` 16.
+
+### 13.1 How to read the map (coverage is not a pass)
+
+Shot shorthand per section (§11.2): **P10** = the 10 populated variants
+(1024-dark-fa, 1440-dark-en/fa, 1440-light-en/fa, 375-dark-en/fa,
+375-light-en/fa, 768-dark-fa); **E2** = empty 1440-dark-fa +
+375-light-en; **Err2** = error 1440-dark-fa + 375-light-en; **L2** =
+loading 1440-dark-fa + 375-light-en; named specials are written out.
+Section totals: dashboard 18 (P10+E2+L2+Err2+chart-empty+chart-error),
+agents 19 (P10+E2+Err2+L2+wizard+delete-confirm+drawer item 109),
+topologies 18 (P10+E2+L2+wizard+Err2+graph-selected), tunnels 18
+(P10+E2+Err2+L2+row-spinner+disabled-reason), cores 18
+(P10+E2+Err2+L2+installing+checker-fail), benchmark 18
+(P10+E2+Err2+L2+results+summary); 18+19+18+18+18+18 = 109.
+
+Coverage class: **A** = a shot in the matrix can judge the criterion
+visually if that shot is QA-accepted; **B** = partial — a shot shows
+the surface but the criterion also needs DOM/code/AT/interaction
+evidence, or only some states/variants are shot; **C** = no shot in
+the 109 can judge it (code, document, keyboard/AT or media-emulation
+evidence only). Class counts: **A 8, B 41, C 10; 8+41+10 = 59.**
+
+Accepted evidence today is much narrower than matrix coverage: the 23
+QA-accepted shots are exactly empty×12 + error×10 (dashboard, agents,
+tunnels, cores, benchmark) + topologies wizard×1. Every populated shot
+(60) and every taken loading shot (6) was rejected, 6 loading shots
+failed, and 11 specials are blocked (§12.2). So any criterion whose
+covering shots are only P10, L2 or a blocked/failed special has
+**zero accepted screenshot evidence today**, whatever its class; the
+"accepted today" column says so explicitly instead of implying a pass.
+
+### 13.2 The 59-criterion map
+
+| ID | Verdict | Covering shots | Class | Accepted today | Gap / owner |
+|---|---|---|---|---|---|
+| 3.1.1 tokens, no h-scroll | partial | dashboard P10+E2+Err2+L2 | B | E2+Err2 only | h-scroll is a DOM measure, tokens are code; P10/L2 rejected — Backend/QA seed, Frontend #1, DevOps rerun |
+| 3.1.2 spacing tokens only | partial | none | C | none | code-only; no shot can prove token-only spacing — Frontend #1 |
+| 3.1.3 one H1, H4 titles, ≥12px | partial | dashboard P10+E2+Err2 | B | E2+Err2 only | heading count is DOM; two `<h1>` in delta-4 evidence — Frontend #1 |
+| 3.1.4 KPI row 4/2×2/1 | pass | dashboard P10 (1440/768/375) | A | none (P10 rejected) | pass rests on CSS, not an accepted shot; rerun must show seeded KPIs — Backend/QA seed S1/S3/S6 |
+| 3.1.5 chart height/axis/series/legend | pass | dashboard P10, chart-empty, chart-error | B | none | chart specials blocked (G4); axis labels need seeded 24h series — Frontend #1 (G4), Backend/QA seed S6 |
+| 3.2.1 KPI anatomy, tabular, unit once | partial | dashboard P10 | B | none | tabular/unit-once are DOM/text checks on a seeded shot — Frontend #1 |
+| 3.2.2 badge dot+text, colour discipline | partial | dashboard P10 | B | none | `badge.*` wiring 0/15 (TW-UIUX-10): visible labels are not yet the exact registry texts — Frontend #1 |
+| 3.2.3 chart empty range-aware | pass | chart-empty, dashboard E2 | B | E2 only | chart-empty blocked (G4); E2 is widget empty, not range-aware chart empty — Frontend #1 (G4) |
+| 3.2.4 loading skeletons final height | partial | dashboard L2 | A | none (L2 rejected) | no skeleton visible in PNG (§12.1.5) — Frontend #1, DevOps hold+rerun |
+| 3.3.1 first-load skeleton, no shift | partial | dashboard L2 | B | none | layout shift needs a sequence, one still cannot prove it — Frontend #1, QA |
+| 3.3.2 empty per-widget CTA | partial | dashboard E2 | A | E2 | accepted empty is banner-level; per-widget CTA still incomplete per delta-4 — Frontend #1 |
+| 3.3.3 API error per-widget + Retry | partial | dashboard Err2 | A | Err2 | accepted, but KPI-stale-under-banner part is not judged by the shot alone — Frontend #1 |
+| 3.3.4 zero vs empty vs pending distinct | pass | dashboard E2+Err2+L2+P10 | B | E2+Err2 | pending (L2 rejected) and true zero (P10 rejected, showed "No data yet"/N/A) unproven — Frontend #1, Backend/QA seed |
+| 3.3.5 loading buttons §2.1 | partial | none (no dashboard button-loading shot) | C | none | shadowed `setBtnLoading` is code/interaction evidence; tunnels row-spinner does not cover dashboard buttons — Frontend #1 |
+| 3.4.1 RTL logical properties | partial | dashboard fa shots (P10/E2/Err2) | B | E2+Err2 fa | logical properties are code; fa populated rejected — Frontend #1 |
+| 3.4.2 directional icons mirror | partial | dashboard fa vs en P10, E2, Err2 | B | E2+Err2 | accepted pair covers few icons; populated icon set unshot-accepted — Frontend #1 |
+| 3.4.3 numbers/IPs `<bdi>` tabular | partial | dashboard P10 | B | none | `<bdi>` coverage is DOM; seeded values absent in rejected P10 — Frontend #1 |
+| 3.4.4 icon-only named, name chain | partial | none | C | none | accessible-name evidence is AT/DOM only — Frontend #1, QA AT check |
+| 3.4.5 ellipsis 375px | partial | dashboard P10 375 variants, E2 375 | A | E2 375 only | populated long labels at 375 rejected — Frontend #1, Backend/QA seed |
+| 3.5.1 breakpoints + stacked data-label | partial | dashboard P10 375/768/1024/1440 | B | none | data-label is DOM; P10 rejected at every width — Frontend #1 |
+| 3.5.2 touch ≥44 coarse / 32 fine | partial | dashboard P10+E2+Err2 (scale only) | B | E2+Err2 | target size is a DOM measure; range segment 30px in delta-4 — Frontend #1 |
+| 3.5.3 keyboard, focus, trap/Esc | partial | none | C | none | no focus/trap shot in the 109; interaction evidence only — Frontend #1, QA keyboard pass |
+| 3.5.4 contrast ≥4.5 accent pairs | pass | dashboard dark/light P10, E2, Err2 | B | E2+Err2 | ratio is computed from tokens; light/dark populated rejected — Frontend #1 |
+| 3.5.5 reduced motion/transparency | partial | none | C | none | matrix has no reduced-motion/transparency variant — Frontend #1, QA emulation |
+| 3.5.6 no literals in new CSS/JS | partial | none | C | none | code-only (11 hex literals in delta-4) — Frontend #1 |
+| 3.6.1 screenshot set dashboard | fail | dashboard 18 | A | 4/18 (E2+Err2) | still fail: P10+L2 rejected, chart specials blocked — owners per §12.2 |
+| 3.6.2 non-passing listed | pass | none (document) | C | n/a | delta-4 list + this map; no shot involved — UI/UX |
+| 4.1.1 agents ent-tbl, no mtb | partial | agents P10 | B | none | P10 showed empty state, table dialect is DOM — Frontend #2 adoption, Frontend #1 shell |
+| 4.1.2 agents filter bar + pager | fail | agents P10 | B | none | no filtered-state shot exists; pager needs 12 seeded agents — Frontend #2, Backend/QA seed S1 |
+| 4.1.3 agents single modal + validation | fail | agents wizard, delete-confirm, drawer 109 | B | none | wizard rejected (step 1), delete-confirm blocked, drawer failed; validation text `form.*` wiring 0/16 and no validation-error shot — Frontend #1 shared modal, Frontend #2 adoption |
+| 4.1.4 agents states distinct | partial | agents E2+Err2+L2+P10 | B | E2+Err2 | loading rejected/failed; filtered-empty state has no shot — Frontend #1/#2, DevOps rerun |
+| 4.1.5 agents RTL/bdi/ellipsis | partial | agents P10 fa/en, 375 variants | B | E2+Err2 only | populated rows absent in rejected P10 — Frontend #2 |
+| 4.1.6 agents stacked data-label | fail | agents P10 375 variants | B | none | 0 `data-label` in `meshtabs.js` (delta-4); DOM + shot both needed — Frontend #2 |
+| 4.2.1 topologies list/hero/H1/badge | partial | topologies P10 | B | none | P10 showed 1 topology; `badge.*` 0/15 — Frontend #2, Backend/QA seed S2 |
+| 4.2.2 graph height/tokens/controls | fail | topologies P10, graph-selected | B | none | graph-selected blocked (T1); overflow contract is code+shot — Frontend #1/#2 |
+| 4.2.3 topologies stepper/cards | partial | topologies wizard, P10 | B | wizard step 1 | accepted wizard is step 1/4 only; cards in rejected P10 — Frontend #2 |
+| 4.2.4 topologies empty/error/skeleton | partial | topologies E2+Err2+L2 | B | E2 only | Err2 blocked (T4), L2 failed — Frontend #1 (T4), Frontend #2 skeleton |
+| 4.2.5 topologies RTL/bdi | partial | topologies P10 | B | E2 only | populated graph/list labels rejected — Frontend #2 |
+| 4.2.6 topologies responsive/graph 180 | partial | topologies P10 375/768 | B | none | graph height at 375 unproven while 4.2.2 fails — Frontend #1/#2 |
+| 4.3.1 tunnels ent-tbl, badge ≥12px | fail | tunnels P10 | B | none | P10 rejected: 11px spans, all statuses unknown, weights all 1; `badge.*` 0/15 — Frontend #1 text, Backend/QA seed S3 |
+| 4.3.2 tunnels single modal/form | fail | none (no tunnels modal shot; row-spinner only) | C | none | weight-edit modal is acted on for row-spinner but never captured; `form.*` 0/16 — Frontend #1 shared modal, Frontend #2 adoption; UI/UX: add modal capture to next matrix revision only by manager order |
+| 4.3.3 tunnels disabled with reason | partial | tunnels disabled-reason 375-dark-fa | A | none (blocked) | U4: no visible-reason pattern in code — Frontend #1 |
+| 4.3.4 tunnels states distinct | partial | tunnels E2+Err2+L2+row-spinner+disabled-reason | B | E2+Err2 | loading/pending rejected, disabled blocked — Frontend #1 |
+| 4.3.5 tunnels RTL/bdi/ellipsis | partial | tunnels P10 | B | E2+Err2 only | populated labels rejected (11px) — Frontend #1/#2 |
+| 4.3.6 tunnels stacked, single surface | fail | tunnels P10 375 variants | B | none | legacy `#tunnelsListCard` + 0 data-label are DOM evidence — Frontend #2 |
+| 4.4.1 cores shell/badge/chips | partial | cores P10 | B | none | P10 all unavailable/no-release; `badge.not_installed`/`badge.outdated` exact texts not shown, `badge.*` 0/15 — Frontend #2, Backend/QA fixture S4 |
+| 4.4.2 cores actions/install guard | partial | cores P10, installing | B | none | installing blocked (C4); guard behaviour is interaction — Frontend #1/#2 |
+| 4.4.3 cores artifact/checker rows | partial | cores P10, checker-fail | B | none | checker-fail blocked (C4) — Frontend #1/#2 |
+| 4.4.4 cores states/skeletons | partial | cores E2+Err2+L2+installing+checker-fail | B | E2+Err2 | L2 failed, specials blocked — Frontend #2 skeleton, Frontend #1 C4 |
+| 4.4.5 cores RTL/bdi/ellipsis | partial | cores P10 | B | E2+Err2 only | populated card labels rejected — Frontend #2 |
+| 4.4.6 cores grid 3/2/1, stacked | partial | cores P10 375/768/1024/1440 | B | none | grid judged on rejected catalog — Frontend #2, Backend/QA fixture S4 |
+| 4.5.1 benchmark stepper/cards | partial | benchmark P10, results | B | none | P10 is wizard step 1 only; results blocked (B1) — Frontend #1 |
+| 4.5.2 benchmark progress/cancel/consent | partial | none (no running/cancel/consent shot) | C | none | progress/cancel/consent are interaction states absent from the 109 — Frontend #1; UI/UX: matrix gap, add only by manager order |
+| 4.5.3 benchmark four-state results | fail | benchmark results, summary, P10 | B | none | results/summary blocked (B1); `badge.unmeasured` (سنجش‌نشده/Unmeasured) not rendered, backend `data_state` unrendered — Frontend #1, Backend semantics |
+| 4.5.4 benchmark empty/error/skeleton | partial | benchmark E2+Err2+L2 | B | E2+Err2 | L2 rejected/failed; partial_error state has no shot — Frontend #1 |
+| 4.5.5 benchmark RTL/bdi/ellipsis | partial | benchmark P10 | B | E2+Err2 only | results labels absent in rejected P10 — Frontend #1/#2 |
+| 4.5.6 benchmark stacked ≤640 | fail | benchmark P10 375 variants | B | none | `min-width: 620px` is code evidence; 375 shot rejected — Frontend #1/#2 |
+| 4.6.1 screenshot set five sections | fail | agents+topologies+tunnels+cores+benchmark 91 | A | 19/91 | still fail per §12.2 owners; no section signs off |
+| 4.6.2 non-passing listed | pass | none (document) | C | n/a | delta-4 list + this map — UI/UX |
+
+### 13.3 Uncovered and partially covered — exact list
+
+**No screenshot coverage at all (class C, 10):** 3.1.2 spacing
+tokens, 3.3.5 dashboard loading buttons, 3.4.4 icon-only names,
+3.5.3 keyboard/focus/trap/Esc, 3.5.5 reduced motion/transparency,
+3.5.6 no literals, 3.6.2 non-passing listed, 4.3.2 tunnels modal/form
+(no tunnels modal capture in the 109), 4.5.2 benchmark
+progress/cancel/consent (no such capture), 4.6.2 non-passing listed.
+These 10 can never pass on screenshots; each needs its named
+code/document/AT/interaction evidence, and TW-UIUX-09 must not treat
+an accepted shot as covering them. Two are matrix gaps (4.3.2, 4.5.2):
+UI/UX does not silently enlarge the 109 denominator — adding captures
+needs a manager order and a new denominator, otherwise the evidence
+stays interaction-based with owner Frontend #1 (4.5.2) and
+Frontend #1/#2 (4.3.2).
+
+**Partial coverage with a named missing state (class B subset):**
+filtered-empty agents (4.1.2/4.1.4, no filtered shot), validation-error
+forms (4.1.3, no shot + `form.*` 0/16), benchmark partial_error
+(4.5.4, no shot), layout-shift sequence (3.3.1), per-widget dashboard
+empty/error granularity (3.3.2/3.3.3 accepted shots are banner-level).
+Owners: Frontend #1 shared states/modal, Frontend #2 section adoption,
+QA interaction evidence.
+
+**Matrix-covered but zero accepted evidence today:** every criterion
+whose covering shots are only P10/L2/blocked/failed — in particular
+all 11 fails (3.6.1, 4.6.1 by count; 4.1.2, 4.1.3, 4.1.6, 4.2.2, 4.3.1,
+4.3.2, 4.3.6, 4.5.3, 4.5.6 by surface) and the populated-dependent
+partials. This is a seed/implementation/rerun problem (§12.2 owners),
+not a mapping problem: the map above shows exactly which accepted
+shot would judge each one after Backend/QA seed S1–S6+S8, Frontend
+#1/#2 fixes and a DevOps full-109 rerun, QA per-shot verdict, then
+UI/UX acceptance under TW-UIUX-09.
+
+### 13.4 Text/label inconsistencies against TW-UIUX-10
+
+1. **Stale checklist wording (UI/UX-owned, corrected here).**
+   Merged delta-4 still says screenshots 0/109 and SC9 `state.*`
+   0/69 wired, and criteria 3.6.1/4.6.1 fail with reason "0/109
+   screenshots exist". Superseded facts: QA accepted 23/109
+   (TW-QA-151) and TW-UIUX-10 verified all 69 `state.*` keys defined
+   in `STATE_COPY` with FA mapping and single resolver `stateCopy()`
+   on `dev` `7196200`. The fail verdicts stand, the reasons above
+   replace the stale ones; the merged delta-4 file itself is only
+   corrected through the index #190 (merges last) or a manager-ordered
+   docs change — no new PR is opened for it under the stop rule.
+2. **`badge.*` 15 exact FA/EN published, wiring 0/15.** Criteria
+   3.2.2, 4.2.1, 4.3.1, 4.4.1 judge badge labels, but no panel code
+   quotes a `badge.*` key, so labels visible in shots are hardcoded
+   or seed states, not the registry texts: tunnels P10 all "unknown"
+   (not the up/down/disabled mix; exact `badge.unknown`
+   نامشخص/Unknown), cores P10 all unavailable/no-release (exact
+   `badge.not_installed` نصب‌نشده/Not installed and `badge.outdated`
+   قدیمی/Outdated never shown), benchmark `badge.unmeasured`
+   سنجش‌نشده/Unmeasured not rendered (4.5.3). Stale wording must stay
+   split: `badge.stale_age` کهنه · {age} / Stale · {age} is the only
+   stale label, «قدیمی» is outdated only. Owners: Frontend #1
+   (dashboard/tunnels/benchmark badges), Frontend #2
+   (topologies/cores badges), QA verifies exact text in the rerun;
+   UI/UX owns the texts (TW-UIUX-10 table), no synonym copy.
+3. **`form.*` 16 exact FA/EN merged, wiring 0/16.** Criteria 4.1.3
+   and 4.3.2 cannot pass on labels until validation messages come
+   from the single registry; there is also no validation-error shot
+   (§13.3). Owners: Frontend #1 shared form/modal, Frontend #2
+   agents/tunnels adoption, QA verify.
+4. **`state.*` 69 defined, per-surface wiring unverified.** Accepted
+   empty/error shots (23) show state copy, but that does not prove
+   each surface resolves through `stateCopy()`; rejected dashboard
+   P10 text ("No data yet", 0 online/offline, tunnels 0/12, N/A
+   traffic) is exactly the state-honesty failure §12.1.1 rejects,
+   and the Q5 chart title must read «نرخ ترافیک ایجنت‌ها» / Agent
+   traffic rate in the rerun. Owners: Frontend #1/#2 per section,
+   QA verification, UI/UX text/acceptance; no superficial pass.
+5. **`tuNoVitals` approved text, no dictionary entry.** FA «دادهٔ
+   کیفیت اتصال و مصرف موتور هنوز ثبت نشده است.» / EN "No
+   connection-quality or engine-usage data recorded yet." has one
+   call site and no registry entry, so tunnels shots cannot yet
+   prove the exact label. Owner: Frontend #2 (tunnels), QA verifies.
+
+### 13.5 Result for TW-UIUX-09
+
+The 59 criteria are now each bound to named shots or explicitly to
+non-screenshot evidence: A 8 / B 41 / C 10 = 59, with 10 uncovered by
+design, 5 named partial-state gaps, and zero accepted populated or
+loading evidence today (23/109 accepted, all empty/error/wizard).
+TW-UIUX-09 visual acceptance still cannot sign off until the §12.2
+owners land seed and Frontend fixes, DevOps reruns the full 109, QA
+re-judges per shot, and the C-class criteria produce their
+code/AT/interaction evidence. Tests for this section: document/count
+checks only (59 rows; 8+41+10=59; section shots 18+19+18+18+18+18=109;
+accepted 12+10+1=23; five-section accepted 19/91, dashboard 4/18);
+no panel, runner or local test suite was run for TW-UIUX-14, and no
+implementation or label-wiring fix is claimed.
