@@ -97,12 +97,13 @@ const expectedRouteRegistrationSites = 377
 var unroutedHandlerExceptions = map[string]string{
 	// Handler-shaped helpers invoked BY routed handlers (transitively
 	// routed), never registered as routes themselves. No dead handler was
-	// found at freeze time — all five have live non-test call sites.
-	"uiOpen":           "shared /api/ui store-or-structured-error helper, invoked by the routed ui handlers",
-	"meshStoreOr503":   "shared mesh-api store-or-503 helper, invoked by the routed mesh handlers",
-	"termGuard":        "terminal session guard, invoked by the routed terminal handlers before every terminal action",
-	"sshFwdActDisable": "sshfwd action sub-handler, invoked by the routed POST /api/sshfwd handler",
-	"uiOverviewServe":  "S4 extraction body of handleUIOverview — the thin registered wrapper delegates to it",
+	// found at freeze time — all six have live non-test call sites.
+	"uiOpen":            "shared /api/ui store-or-structured-error helper, invoked by the routed ui handlers",
+	"meshStoreOr503":    "shared mesh-api store-or-503 helper, invoked by the routed mesh handlers",
+	"termGuard":         "terminal session guard, invoked by the routed terminal handlers before every terminal action",
+	"sshFwdActDisable":  "sshfwd action sub-handler, invoked by the routed POST /api/sshfwd handler",
+	"uiOverviewServe":   "S4 extraction body of handleUIOverview — the thin registered wrapper delegates to it",
+	"jsonContentTypeOK": "Content-Type gate invoked by requireCSRF before every mesh/UI mutation handler (TW-BACKEND1-92), never registered as a route itself",
 }
 
 // goldenRouteManifest is the frozen route → wrapper-class parity table,
