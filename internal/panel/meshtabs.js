@@ -2613,7 +2613,9 @@
       ov.querySelectorAll('.mtb-wline').forEach(function (ln, i2) { ln.classList.toggle('fill', i2 < wizStep - 1); });
       document.getElementById('mtbWizBack').hidden = wizStep === 1;
       document.getElementById('mtbWizNext').hidden = wizStep === 3;
-      document.getElementById('mtbWizNext').disabled = wizStep === 1 && !document.getElementById('mtbAgentLabel').value.trim();
+      var wizNx = document.getElementById('mtbWizNext');
+      wizNx.disabled = wizStep === 1 && !document.getElementById('mtbAgentLabel').value.trim();
+      wizNx.title = wizNx.disabled ? L('agNameReq') : '';
       document.getElementById('mtbMint').hidden = wizStep !== 3;
       var pg = ov.querySelector('.mtb-wpage:not([hidden])');
       if (pg) { var f = pg.querySelector('input:not([type=hidden])'); if (f) f.focus(); }
@@ -2668,9 +2670,12 @@
       var ok = document.getElementById('mtbNameOk');
       if (ok) ok.hidden = document.getElementById('mtbAgentLabel').value.trim().length < 2;
       var nx = document.getElementById('mtbWizNext');
-      if (nx) nx.disabled = !document.getElementById('mtbAgentLabel').value.trim(); // no name → Next not clickable
+      if (nx) { nx.disabled = !document.getElementById('mtbAgentLabel').value.trim(); nx.title = nx.disabled ? L('agNameReq') : ''; } // no name → Next disabled with reason
     }
-    document.getElementById('mtbAgentLabel').addEventListener('input', function () { nameOk(); wizSave(); });
+    document.getElementById('mtbAgentLabel').addEventListener('input', function () {
+      nameOk(); wizSave();
+      if (typeof setFieldError === 'function') setFieldError(this, this.value.trim() ? '' : L('agNameReq'));
+    });
     document.getElementById('mtbExpiry').addEventListener('input', wizSave);
     ov.addEventListener('click', function (e) {
       var t2 = e.target && e.target.closest ? e.target.closest('[data-tipopen]') : null;
@@ -2715,6 +2720,8 @@
       var dc = (document.getElementById('mtbDc') || {}).value.trim();
       if (!dc) { mtbToast(L('agDcReq'), 'err'); return; }
       var days = Math.max(1, Math.min(365, parseInt(document.getElementById('mtbExpiry').value, 10) || 365));
+      var mintBtn = document.getElementById('mtbMint');
+      if (typeof setBtnLoading === 'function') setBtnLoading(mintBtn, true);
       apiSend('POST', 'api/agents/tokens', { role: role, label: label, expires_days: days, country: country, datacenter: dc }).then(function (r) {
         var tok = (r && (r.token || (r.data && r.data.token))) || '';
         if (!tok) { mtbToast('no token in response', 'err'); return; }
@@ -2742,6 +2749,8 @@
         });
       }).catch(function (e2) {
         mtbToast((e2.body && (e2.body.error || e2.body.message)) || ('HTTP ' + e2.status), 'err');
+      }).finally(function () {
+        if (typeof setBtnLoading === 'function') setBtnLoading(mintBtn, false);
       });
     });
   }
