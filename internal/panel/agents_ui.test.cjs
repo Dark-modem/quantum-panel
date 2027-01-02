@@ -429,3 +429,10 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /\.ent-drawer-b\{flex:1;overflow:auto;/);
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
+
+test('wizard form states: disabled reason, field error, submit loading', () => {
+  assert.ok(source.includes("wizNx.title = wizNx.disabled ? L('agNameReq') : '';"), 'disabled Next carries reason');
+  assert.ok(source.includes("setFieldError(this, this.value.trim() ? '' : L('agNameReq'))"), 'name field error wired');
+  assert.ok(source.includes("setBtnLoading(mintBtn, true)"), 'mint submit shows loading');
+  assert.ok(source.includes("setBtnLoading(mintBtn, false)"), 'mint submit loading clears');
+});
