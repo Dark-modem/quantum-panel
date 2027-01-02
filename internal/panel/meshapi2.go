@@ -20,6 +20,7 @@ package panel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -282,7 +283,12 @@ func handleMeshAgentsList(w http.ResponseWriter, r *http.Request) {
 	out := []agentView{}
 	for _, a := range agents {
 		v := agentView{Agent: a}
-		if st, err := s.AgentV2(a.ID); err == nil {
+		st, err := s.AgentV2(a.ID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			meshErr(w, r, err)
+			return
+		}
+		if err == nil {
 			v.ProtoVersion = st.ProtoVersion
 			v.HasPending = st.DesiredV2 != ""
 			v.AppliedV2 = st.AppliedV2 != ""
