@@ -236,9 +236,16 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 		from, bucket = now-7*86400, 86400
 	case "30d":
 		from, bucket = now-30*86400, 86400
-	default:
+	case "", "24h":
 		rangeSel = "24h"
 		from, bucket = now-86400, 3600
+	default:
+		// A present-but-unrecognised range is a client error, never a
+		// silent 24h answer: the caller asked for one window and would
+		// render another with no error signal.
+		uiErrWrite(w, r, "E-VALIDATION", map[string]any{"field": "range"},
+			"range must be 24h, 7d or 30d")
+		return
 	}
 	points := []map[string]any{}
 	series, serr := h.UsageSeriesDetailed(t.ID, from, now, bucket)
