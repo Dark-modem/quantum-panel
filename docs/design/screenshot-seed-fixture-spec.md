@@ -2375,3 +2375,70 @@ or local test suite was run — stated explicitly, because this is
 a checklist-preparation task and the panel evidence belongs to
 the TW-UIUX-09 recount after the rerun.** No Frontend, Backend or
 DevOps file was touched; no new PR was created.
+
+## 25. TW-UIUX-27 — RTL/LTR + accessibility audit on fresh `dev` (UI/UX Lead, UI/UX)
+
+Audited live `dev` `9d980da` (rechecked this task) while TW-UIUX-09
+waits on Frontend + TW-QA-16. Method: static audit of the shipped
+phase-1 surfaces in `internal/panel/index.html`, `app.js`,
+`base.css`, `tokens.css`, `quantum-mesh.css`, `enterprise.css`
+(counts below are from those exact files at `9d980da`), plus
+`node --check app.js` (passed). **No visual sign-off**: accepted
+stays 23/109, criteria stay 7/41/11; this audit changes no
+denominator and passes no row by itself.
+
+### 25.1 What already holds (do not regress)
+
+- Language/direction switch is real: `app.js` sets
+  `documentElement` `dir=rtl/lang=fa` vs `dir=ltr/lang=en`;
+  terminal panel is pinned `dir=ltr lang=en`.
+- Logical properties dominate: `enterprise.css` has
+  inset-inline 45, margin-inline 51, padding-inline 24,
+  border-inline 4, zero margin/padding/border-left/right;
+  remaining physical `left/right` is confined to symmetric or
+  intentionally-LTR visuals (flow lanes/pulses, code/JSON blocks
+  with `direction:ltr; text-align:left`).
+- Static names are complete: 272 buttons, 0 without text or
+  aria-label; 143 inputs, 29 selects, 13 textareas, 0 without
+  aria-label/id; 140 `label for` with 0 dangling; aria-labelledby
+  36, aria-describedby 4, aria-controls 17, 0 dangling refs;
+  990 ids, 0 duplicates; no positive tabindex (14× `-1`, 2× `0`).
+- Keyboard contracts exist in code: modal Escape + Tab trap +
+  focus return to opener; nav tablist roving tabindex with
+  RTL-aware arrow keys and `aria-selected` sync; drawer Escape +
+  focus return; topology SVG nodes/edges are `role=button
+  tabindex=0` with aria-label and `:focus-visible` stroke
+  (their `outline:none` is compensated, stroke-only — see G5).
+- Live regions: 19 `aria-live` in static HTML plus toasts
+  `role=status`; `:focus-visible` rules: enterprise 34, base 4,
+  quantum-mesh 3.
+
+### 25.2 Real gaps, exact fix, owner (no fake change made)
+
+| # | Gap on `dev` `9d980da` | Binding fix + acceptance | Owner |
+|---|---|---|---|
+| G1 | No skip link; `<main class="page">` has no id — keyboard/SR users tab through the whole sidebar on every section | Add skip link as first focusable element to `#main` (id + `tabindex=-1` on main), visible on focus, exact FA/EN registry text; accept: first Tab in fa+en shows it, Enter moves focus to main heading area, screenshot + DOM evidence | Frontend #1 (shell), UI/UX text |
+| G2 | 17 `role=tabpanel` sections, 0 with `aria-labelledby`; tabs mostly have no id, so panels are unnamed to SR | Give each tab a stable id and each panel `aria-labelledby` to its tab (incl. drawer-cloned tabs); accept: DOM audit 17/17 labelled, SR announces section name on tab switch in fa+en | Frontend #1 |
+| G3 | 105 inline SVG, only 51 `aria-hidden`, 2 labelled — decorative nav/button icons (~52) are exposed unnamed beside visible text | `aria-hidden="true" focusable="false"` on every decorative SVG (nav, buttons, headings); keep labelled only where SVG alone carries meaning; accept: static count decorative-exposed = 0 | Frontend #1/#2 per surface |
+| G4 | Initial `<html lang="en">` with no `dir` — fa users get LTR/EN first paint and wrong SR language until JS runs | Server/template emits saved lang+dir on `<html>` before first paint (or inline pre-paint script); accept: fa reload shows RTL with no LTR flash, `lang=fa dir=rtl` in first HTML | Frontend #1, Backend template if server-rendered |
+| G5 | Topology focus is stroke-colour only (`.cl-n/.cl-e` `outline:none`, `:focus-visible` changes stroke) — weak vs the 2px focus ring elsewhere, invisible on some status colours | Add non-colour focus cue (stroke-width increase + dashed outer rect / drop-shadow ring) meeting the same visibility as buttons; accept: keyboard walk of nodes+edges in fa/en screenshots, focus identifiable in greyscale | Frontend #2 (topologies) |
+| G6 | One `href="#"` action link ("Show Kernel Rules", onclick) — announced as link, jumps/scrolls if JS fails | Convert to `<button type=button>` with same styling; accept: 0 `href="#"` in static HTML, keyboard Enter/Space both work | Frontend #2 (cores) |
+| G7 | Two `<h1>` in one document (login "Quantum Panel" + topbar "Quantum") and section titles are not headings (h2 only 2 in whole file) — heading navigation cannot reach sections | Exactly one h1 per visible surface (login vs app mutually exclusive in accessibility tree, `hidden`/inert the inactive one); each section title becomes h2; accept: heading outline per section = h1 + section h2, SR heading list reaches all six sections | Frontend #1 shell, #2 section titles |
+| G8 | Drawer `<aside aria-label="Menu">` has no dialog semantics/focus containment while open on mobile 375 | `role=dialog aria-modal=true` (or inert background) while open, Tab stays inside, Escape closes + focus returns (already coded); accept: 375 keyboard walk fa/en, focus never reaches page behind drawer | Frontend #1 |
+
+Flow-direction note (not a gap): tv-lane/route-viz pulses animate
+physical left→right in both languages; that is data-flow direction,
+not reading direction — keep, but QA must not reject it as an RTL
+mirror failure in the TW-UIUX-09 recount.
+
+### 25.3 Tests run / not run
+
+Run: static counts above on `dev` `9d980da` files;
+`node --check internal/panel/app.js` passed. **Not run, stated
+explicitly:** no panel/browser/SR session and no screenshot rerun —
+seeded populated fa/en evidence still belongs to TW-UIUX-09 after
+Frontend + TW-QA-16 prerequisites; G1–G8 are code/DOM-verifiable
+now and must be re-verified with DOM+AT evidence when fixed.
+UI/UX share delivered here is the binding audit + exact fix spec;
+all code fixes are Frontend-owned above, none was faked in docs.
+No new PR; this section rides the existing PR to `dev`.
