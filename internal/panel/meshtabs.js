@@ -435,7 +435,7 @@
     return (typeof window.stateCopy === 'function') ? window.stateCopy(key) : (fallback || key);
   }
   function entEmpty(msg, desc) {
-    return '<div class="ent-empty"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
+    return '<div class="ent-empty" role="status"><span class="ent-empty-ic" aria-hidden="true">' + ICO_EMPTY + '</span><b>' + esc(msg) + '</b>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
   }
   function entError(err, retryFn, copyKey) {
     // SC9: a network failure is the shared offline state, whatever section
