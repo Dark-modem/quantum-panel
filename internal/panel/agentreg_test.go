@@ -499,3 +499,48 @@ func TestAgentRegAPIViews(t *testing.T) {
 		t.Fatalf("detail view missing last_state key")
 	}
 }
+
+// Backend Developer #1 (TW-BACKEND1-109): expired unused enrollment
+// tokens can never enroll, so they must not fill the issuance cap
+// forever; minting prunes them. Live unused tokens still hit the cap.
+func TestAgentTokenExpiredUnusedDoNotFillCap(t *testing.T) {
+	withTempConfig(t)
+	seed := func(expiresAt int64) {
+		t.Helper()
+		tokens := make([]agentEnrollToken, 0, agentMaxTokens)
+		for i := 0; i < agentMaxTokens; i++ {
+			tokens = append(tokens, agentEnrollToken{
+				ID:          fmt.Sprintf("tok_seed%04d", i),
+				TokenHash:   agentSha256Hex(fmt.Sprintf("seed-%d", i)),
+				TokenPrefix: "enr_seed",
+				Role:        "iran",
+				CreatedAt:   1,
+				ExpiresAt:   expiresAt,
+			})
+		}
+		agentRegMu.Lock()
+		err := saveAgentRegistry(nil, tokens)
+		agentRegMu.Unlock()
+		if err != nil {
+			t.Fatalf("seed tokens: %v", err)
+		}
+	}
+
+	// A full cap of expired unused tokens must not block issuance.
+	seed(1)
+	agentTestCreateToken(t, "iran", 7)
+	_, tokens := agentTestLoadRegistry(t)
+	if len(tokens) != 1 {
+		t.Fatalf("expired unused tokens not pruned on mint: %d stored, want 1", len(tokens))
+	}
+
+	// A full cap of live unused tokens still blocks issuance with 409.
+	seed(4102444800) // 2100-01-01
+	req := httptest.NewRequest("POST", "/api/agents/tokens",
+		strings.NewReader(`{"role":"iran","expires_days":7}`))
+	rec := httptest.NewRecorder()
+	handleAgentTokenPost(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("live-token cap: got %d want 409: %s", rec.Code, rec.Body.String())
+	}
+}
