@@ -2908,3 +2908,69 @@ screenshot execution, and no fresh CI read** — execution
 belongs to the named owners, the DevOps rerun and QA. No
 Frontend, Backend or DevOps file was touched; no new PR was
 created.
+
+## 30. TW-UIUX-33 — phase-1 visual-acceptance denominator mapped to screenshot evidence (UI/UX Lead, UI/UX)
+
+Manager order 2027-01-02, done locally with no fresh GitHub
+read (GitHub API rate limit; old evidence is not presented as
+fresh). Basis: QA TW-QA-151 and §26–§29 in this existing PR
+#271 to `dev` only (never `main`, no new PR). Phase 1 is
+53/56, criteria 7/41/11 of 59, official screenshots accepted
+23/109, **no visual sign-off**, Iran test-server check still
+separate. Denominators stay separate and are never summed:
+109 screenshots / 59 criteria / 56 phase-1 items / `state.*`
+69 / `badge.*` 15 / `form.*` 16. Green CI alone is not
+merge-ready; QA verdict + manager order required, manager does
+not merge (CEO Muse merges).
+
+### 30.1 The denominator, by evidence class
+
+| Class | Count | Items | Fix / next owner |
+|---|---:|---|---|
+| Accepted (QA per-shot) | 23 | empty ×12, error ×10, topologies wizard ×1 | No fix; regression re-check on rerun, owner = owner of any regressed surface; QA re-verdict |
+| Rejected (shot taken, QA reject) | 68 | R1–R68 (§29.2): populated ×60, loading ×6, agents wizard ×1, tunnels row-spinner ×1 | Per §29.2 row: Backend/QA seed/fixtures S1–S6+S8, Frontend #1/#2, DevOps rerun |
+| No evidence — failed (no usable shot) | 7 | F1–F7 (§29.3): loading timeouts ×6, agents detail drawer ×1 | Frontend #1/#2 skeletons and DD1 drawer; DevOps rerun; QA verify |
+| No evidence — blocked (state not producible) | 11 | B1–B11 (§29.3): chart-empty/error, delete-confirm, topologies error/graph-selected, tunnels disabled-reason, cores installing/checker-fail, benchmark results/summary | Frontend #1 surfaces (G4/T4/T1/U4/C4/B1/A1), Backend/QA seed S2/S5/S6; DevOps rerun |
+| **Total** | **109** | 23 + 68 + 7 + 11 | Gap = 86 without accepted evidence |
+
+Taken 91 = 23 accepted + 68 rejected; not taken / no usable
+evidence 18 = 7 failed + 11 blocked; 91 + 18 = 109. The gap
+to visual sign-off is exactly the 86 in §29.2–§29.3, each row
+already carrying page/state, observable pass/fail criteria and
+fix owner; UI/UX's share of the 86 is 0 implementation defects
+and 0 specification gaps (§28.1) — UI/UX owns this mapping and
+the final judgement at TW-UIUX-09, nothing else.
+
+### 30.2 What closes each class
+
+- Accepted 23: stay accepted only if the §26 full-109 rerun
+  shows no regression under the §29.1 universal fail rules;
+  a regression moves the shot to rejected with the regressed
+  surface's owner, and the accepted count drops accordingly —
+  it is never carried forward silently.
+- Rejected 68: close only when the §29.2 row's fix has landed,
+  DevOps reran the full 109, and QA accepts the new PNG per
+  shot; a fix without a rerun PNG, or a PNG without a QA
+  verdict, leaves the row rejected.
+- No-evidence 18: close only when the state is producible
+  (seed/fixture/surface landed), the shot is actually taken in
+  the rerun, and QA accepts it; until then these 18 are gaps,
+  not passes, and must not be read as covered by the 23.
+- Sign-off: given only at TW-UIUX-09 when 109/109 are
+  QA-accepted on rerun PNGs (86 closed + 23 unregressed) and
+  the §27 59-criterion recount is recorded. Anything less
+  keeps sign-off withheld with the failing rows' owners named.
+  The Iran test-server check remains a separate manager-gated
+  step and is not claimed here.
+
+### 30.3 Tests
+
+Tests run: document/count checks only — 23 + 68 + 7 + 11 =
+109, 91 taken + 18 no-evidence = 109, gap 86 = 68 + 7 + 11,
+every class and item group above carries a fix/next owner, and
+the 109/59/56/69/15/16 denominators are stated separately.
+**Not run, explicit: no panel, browser, runner or screenshot
+execution, no fresh GitHub read and no fresh CI read** (rate
+limit; execution belongs to the named owners, the DevOps rerun
+and QA). No Frontend, Backend or DevOps file was touched; no
+new PR was created.
