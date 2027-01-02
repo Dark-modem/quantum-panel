@@ -238,7 +238,7 @@ func s2OldAgentTopologies(h uiStoreHandle, s *store.Store, ag store.Agent, withT
 		if withTunnels {
 			tunnels, _ := h.ListTunnels(topoID)
 			rows := []map[string]any{}
-			pcts := h.uiResolvedPercents(topoID, tunnels, verdicts)
+			pcts, _ := h.uiResolvedPercents(topoID, tunnels, verdicts)
 			for _, t := range tunnels {
 				if t.LocalServerID != ag.ServerID && t.RemoteServerID != ag.ServerID {
 					continue

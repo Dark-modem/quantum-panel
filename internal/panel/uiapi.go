@@ -313,7 +313,7 @@ var uiVerdictsFn = uiTunnelVerdicts
 
 // uiResolvedPercents computes each tunnel's share of its balancing scope
 // (the topology's enabled tunnels per local server): weight / Σweights.
-func (h uiStoreHandle) uiResolvedPercents(topoID int64, tunnels []store.Tunnel, verdicts map[string]string) map[int64]float64 {
+func (h uiStoreHandle) uiResolvedPercents(topoID int64, tunnels []store.Tunnel, verdicts map[string]string) (map[int64]float64, error) {
 	out := map[int64]float64{}
 	sums := map[int64]int{}      // localServerID -> Σweights (tunnels that are UP right now)
 	weights := map[int64]int{}   // tunnelID -> weight
@@ -334,7 +334,7 @@ func (h uiStoreHandle) uiResolvedPercents(topoID int64, tunnels []store.Tunnel, 
 		}
 		w, err := h.WeightFor(topoID, t.LocalServerID, t.RemoteServerID, t.ID)
 		if err != nil {
-			w = 1
+			return nil, err
 		}
 		weights[t.ID] = w
 		localOf[t.ID] = t.LocalServerID
@@ -348,7 +348,7 @@ func (h uiStoreHandle) uiResolvedPercents(topoID int64, tunnels []store.Tunnel, 
 		}
 		out[id] = float64(w) / float64(sums[localOf[id]]) * 100
 	}
-	return out
+	return out, nil
 }
 
 // uiTrafficWindowBlock is one cumulative traffic window (dashboard
