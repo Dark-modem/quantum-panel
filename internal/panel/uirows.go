@@ -107,6 +107,10 @@ func (h uiStoreHandle) uiTunnelRow(s *store.Store, topo store.Topology, t store.
 	if p := pcts[t.ID]; p > 0 {
 		row["resolved_percent"] = p
 	}
+	// TW-BACKEND1-113: additive status-contract fields (shared
+	// vocabulary status, observed_at/source, stale_after_s/stale,
+	// failure_cause, latency null reason) beside the legacy state.
+	statusContractTunnelFields(row, t, verdict, now)
 	return row
 }
 
