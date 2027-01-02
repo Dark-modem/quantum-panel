@@ -1123,6 +1123,52 @@ func mainServe(mux *http.ServeMux) int {
 	return 0
 }
 
+// acceptsGzip reports whether the request's Accept-Encoding permits a gzip
+// response (RFC 9110 section 12.5.3). The coding token must match exactly
+// (case-insensitively) or via the "*" wildcard; an explicit "gzip" entry
+// overrides the wildcard, and q=0 is a refusal that must never be served
+// gzip. Entries with a malformed qvalue are ignored. A substring test is
+// not enough: it served gzip to "gzip;q=0" and to unrelated tokens that
+// merely contain the letters, e.g. "xgzip".
+func acceptsGzip(r *http.Request) bool {
+	gzipQ, starQ := -1.0, -1.0
+	for _, line := range r.Header.Values("Accept-Encoding") {
+		for _, part := range strings.Split(line, ",") {
+			fields := strings.Split(part, ";")
+			token := strings.ToLower(strings.TrimSpace(fields[0]))
+			if token != "gzip" && token != "*" {
+				continue
+			}
+			q, valid := 1.0, true
+			for _, param := range fields[1:] {
+				kv := strings.SplitN(strings.TrimSpace(param), "=", 2)
+				if len(kv) == 2 && strings.EqualFold(strings.TrimSpace(kv[0]), "q") {
+					v, err := strconv.ParseFloat(strings.TrimSpace(kv[1]), 64)
+					if err != nil || v < 0 || v > 1 {
+						valid = false
+						break
+					}
+					q = v
+				}
+			}
+			if !valid {
+				continue
+			}
+			if token == "gzip" {
+				if q > gzipQ {
+					gzipQ = q
+				}
+			} else if q > starQ {
+				starQ = q
+			}
+		}
+	}
+	if gzipQ >= 0 {
+		return gzipQ > 0
+	}
+	return starQ > 0
+}
+
 func serveAsset(name, ctype string) http.HandlerFunc {
 	// Pre-compress text assets once at first request: on lossy Iran links,
 	// xterm.js (283KB) stalled mid-transfer while small files passed through.
@@ -1162,11 +1208,16 @@ func serveAsset(name, ctype string) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", ctype)
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-		if len(b.gz) > 0 && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
-			w.Header().Set("Content-Encoding", "gzip")
+		if len(b.gz) > 0 {
+			// Both variants negotiate on Accept-Encoding, so Vary belongs on
+			// the identity response too: without it a cache may store the
+			// uncompressed copy and reuse it for gzip-capable clients.
 			w.Header().Set("Vary", "Accept-Encoding")
-			_, _ = w.Write(b.gz)
-			return
+			if acceptsGzip(r) {
+				w.Header().Set("Content-Encoding", "gzip")
+				_, _ = w.Write(b.gz)
+				return
+			}
 		}
 		_, _ = w.Write(b.raw)
 	}
@@ -1225,15 +1276,17 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 	// The page carries the ?v= tags and its own CSS: it must revalidate so a
 	// rebuilt panel is visible on a normal reload, not served from a stale copy.
 	w.Header().Set("Cache-Control", "no-cache")
-	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") && len(body) > 1024 {
-		var buf bytes.Buffer
-		gw := gzip.NewWriter(&buf)
-		_, _ = gw.Write(body)
-		_ = gw.Close()
-		w.Header().Set("Content-Encoding", "gzip")
+	if len(body) > 1024 {
 		w.Header().Set("Vary", "Accept-Encoding")
-		_, _ = w.Write(buf.Bytes())
-		return
+		if acceptsGzip(r) {
+			var buf bytes.Buffer
+			gw := gzip.NewWriter(&buf)
+			_, _ = gw.Write(body)
+			_ = gw.Close()
+			w.Header().Set("Content-Encoding", "gzip")
+			_, _ = w.Write(buf.Bytes())
+			return
+		}
 	}
 	_, _ = w.Write(body)
 }
