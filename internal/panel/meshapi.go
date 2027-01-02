@@ -266,8 +266,16 @@ func handleMeshOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]topoView, 0, len(topos))
 	for _, tp := range topos {
-		members, _ := s.TopologyMembers(tp.ID)
-		tunnels, _ := s.ListTunnels(tp.ID)
+		members, err := s.TopologyMembers(tp.ID)
+		if err != nil {
+			meshErr(w, r, err)
+			return
+		}
+		tunnels, err := s.ListTunnels(tp.ID)
+		if err != nil {
+			meshErr(w, r, err)
+			return
+		}
 		views = append(views, topoView{Topology: tp, Members: members, TunnelCount: len(tunnels)})
 	}
 	writeJSON(w, map[string]any{
@@ -595,7 +603,11 @@ func handleMeshTopoList(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]topoListView, 0, len(topos))
 	for _, tp := range topos {
-		tunnels, _ := s.ListTunnels(tp.ID)
+		tunnels, err := s.ListTunnels(tp.ID)
+		if err != nil {
+			meshErr(w, r, err)
+			return
+		}
 		views = append(views, topoListView{Topology: tp, TunnelCount: len(tunnels)})
 	}
 	writeJSON(w, map[string]any{"topologies": nonNil(views)})
@@ -616,14 +628,26 @@ func handleMeshTopoGet(w http.ResponseWriter, r *http.Request) {
 		meshErr(w, r, err)
 		return
 	}
-	members, _ := s.TopologyMembers(id)
+	members, err := s.TopologyMembers(id)
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
 	tunnels, err := s.ListTunnels(id)
 	if err != nil {
 		meshErr(w, r, err)
 		return
 	}
-	weights, _ := s.ListWeights(id)
-	forwards, _ := s.ListForwardRules(id)
+	weights, err := s.ListWeights(id)
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
+	forwards, err := s.ListForwardRules(id)
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
 	// Phase 9 2a: SECRET engine_params fields are never echoed back.
 	for i := range tunnels {
 		tunnels[i].EngineParams = stripEngineSecrets(tunnels[i].Engine, tunnels[i].EngineParams)
