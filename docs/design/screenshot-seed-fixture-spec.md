@@ -1451,3 +1451,280 @@ error.
 Phase 2 starts only on manager order after phase-1 backlog
 (visual sign-off 23/109, Iran test server) closes. This
 section passes nothing by itself.
+
+## 19. TW-UIUX-20 cores/benchmark error/empty/loading precision (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: complement to Backend phase-2 preparation — the exact
+trigger, owner, transition, disabled-reason, badge/form,
+keyboard/screen-reader and visual-acceptance contract for every
+cores and benchmark state, continuing §17 (agents) and §18
+(topologies/tunnels) without repeating them. **Phase 2 execution
+is not started**; no implementation, wiring, screenshot or visual
+sign-off is claimed. Grounded in live `dev` `7196200` (last
+recheck 2027-01-02; a fresh `dev` branch read this run hit a
+GitHub API rate limit, so no newer `dev` head is claimed):
+`state-copy-fa-en.md` (SC9 single registry), §9/§10 endpoint and
+selector closure above (`#engList`, `#benchWizard`), §14.1.3 exact
+`badge.*` texts, §14.1.4 `form.*` 16. Recorded in this existing
+PR to `dev` (never `main`, no new PR under the stop/duplicate
+rule). Denominators separate, never summed: criteria 59
+(7/41/11), screenshots 109 (QA accepted 23, no sign-off),
+`state.*` 69, `badge.*` 15, `form.*` 16. Green CI alone is not
+merge-ready; QA verdict + manager order required, manager does
+not merge, merge by CEO Muse. Owners: UI/UX text/acceptance,
+Frontend #2 cores/benchmark implementation for this task, Backend
+state transitions and run/install lifecycle, QA verification.
+TW-UIUX-09 and TW-UIUX-13 remain waiting on prerequisites; this
+section does not unblock them by itself.
+
+### 19.1 State ownership and transitions (no UI-invented state)
+
+Cores — one card per core in `#engList`; each card owns its
+install/version state independently, the list owns
+empty/loading/error:
+
+| State | Trigger (only this) | Owner | Exit |
+|---|---|---|---|
+| populated | `GET {base}/api/ui/engines` succeeds, ≥1 core card | Backend data, Frontend render | install/update per card; refresh failure → stale-error, cards stay |
+| empty | fetch succeeds, no core installed, no filter active | Backend count | Install success → populated; never shown while a card exists |
+| filtered-empty | only if a search/filter exists and matches none | Frontend filter state | Clear filters → populated; no Install CTA in this state |
+| loading (first) | first engines fetch in flight, no cards yet | Frontend | success → populated/empty; failure → error-initial |
+| loading (refresh) | refetch with cards shown (Retry, poll, after install) | Frontend | cards stay, region `aria-busy`, no skeleton over data; failure → stale-error |
+| error (initial/stale) | first fetch fails / refresh fails with cards shown | Backend/network, Frontend render | Retry refetches engines only; stale cards stay marked `state.shared.partial.*` |
+| offline | panel unreachable (shared, not cores-specific) | network | `state.shared.offline.*` + Retry; never rendered as cores error copy |
+| pending (installing) | Backend reports install/update in progress for that card | **Backend** lifecycle; UI sets no timeout/progress estimate | Backend reports installed/failed; UI only re-renders API state, that card's actions disabled (§19.3) |
+| disabled (install) | no installable release for this platform | Backend release data | a release appearing re-enables in place with reason removed |
+| checker-fail | Backend checker reports the installed core failing verification | **Backend** checker | named per-card state, not list error; re-check/install action only if Backend semantics exist |
+
+Benchmark — wizard surface `#benchWizard` plus results/history;
+wizard, running run and history own their states independently
+(topologies data for the wizard is a separate fetch):
+
+| State | Trigger (only this) | Owner | Exit |
+|---|---|---|---|
+| populated | results/history fetch succeeds with ≥1 measured row | Backend data, Frontend render | new run appends/replaces per Backend; refresh failure → stale-error, results stay |
+| empty | fetch succeeds, zero results, no run in flight | Backend count | Run success → populated; wizard stays usable above the empty state |
+| filtered-empty | only if history filter/search exists and matches none | Frontend filter state | Clear filters → populated; no Run CTA duplicated inside |
+| loading (first) | first pair/results fetch in flight, nothing shown | Frontend | success → populated/empty; failure → error-initial (wizard only) |
+| loading (refresh) | refetch with results shown | Frontend | results stay, `aria-busy`, no skeleton over data; failure → stale-error |
+| error (initial/stale) | pair/results fetch fails; topologies fetch may still succeed | Backend/network | Retry (`data-state-action="benchwiz"`) refetches benchmark data only, keeps topology selection; partial data kept, no fake results |
+| offline | panel unreachable (shared) | network | `state.shared.offline.*` + Retry; never benchmark error copy |
+| pending (running) | Backend reports a run in progress | **Backend** run lifecycle; UI invents no progress %/ETA | Backend reports completed/failed rows; results appear only on completion, never partially invented |
+| disabled (run) | no connected agent | Backend agent state | first agent connecting re-enables in place, reason removed |
+| unmeasured row | protocol/pair never measured in a completed run | Backend data | shown as unmeasured (§19.2), never as `0`, never ranked |
+
+Rules both sections: exactly one list state at a time
+(populated, empty, filtered-empty, loading-first, error-initial
+mutually exclusive; stale/refresh are overlays on populated;
+pending is per-card/per-run, never a whole-page takeover). A
+state never changes on a UI-invented timer. Poll/refresh never
+moves focus, scroll or page, and never re-announces an unchanged
+state. Fixed order, no sorting, no `aria-sort` (D4) — benchmark
+ranking, if shown, is Backend order rendered as-is, not a
+sortable column.
+
+### 19.2 Empty / error / loading / pending precision + exact copy
+
+- **Empty vs filtered-empty are different states, never merged,
+  decided by unfiltered total.** Cores empty:
+  `state.cores.empty.*` هنوز کوری نصب نشده است / "No cores
+  installed yet" + یک کور نصب کنید تا تانل‌ها بتوانند اجرا شوند.
+  / "Install a core so tunnels can run." + CTA
+  `state.cores.empty.action` نصب کور / "Install core".
+  Benchmark empty: `state.benchmark.empty.*` هنوز نتیجهٔ
+  بنچمارکی نیست / "No benchmark results yet" + بنچمارک را اجرا
+  کنید تا پروتکل‌ها مقایسه شوند. / "Run a benchmark to compare
+  protocols." + `state.benchmark.empty.action` اجرای بنچمارک /
+  "Run benchmark" — same label as the wizard run control, one
+  run entry, not two competing buttons. Filtered-empty (either,
+  only where a filter exists): `state.shared.no_results.*`
+  نتیجه‌ای پیدا نشد / "No results found" + جستجو یا فیلترها را
+  تغییر دهید تا موارد بیشتری ببینید. / "Try a different search
+  or clear the filters to see more." + Clear filters
+  `state.shared.clear_filters` پاک‌کردن فیلترها / "Clear
+  filters", and **no** Install/Run CTA inside it.
+- **Error:** per-surface only; shell, header and sibling cards
+  stay usable. Cores verbatim `state.cores.error.*` بارگذاری
+  کورها ناموفق بود / "Could not load cores" + وضعیت کورها
+  دریافت نشد. / "Core status could not be loaded." in
+  `#engList .ent-error[role="alert"]`, Retry
+  `data-state-action="cores"`. Benchmark verbatim
+  `state.benchmark.error.*` بارگذاری بنچمارک ناموفق بود /
+  "Could not load benchmark results" + نتایج بنچمارک دریافت
+  نشد. / "Benchmark results could not be loaded." in
+  `#benchWizard .ent-error[role="alert"]`, Retry
+  `data-state-action="benchwiz"` — the handler must exist and
+  recover in place (§9/§10 F7/F8 gap, Frontend #1 originally,
+  Frontend #2 for this task's wiring); a Retry that does nothing
+  is a defect, not a state. Both + Retry `state.shared.retry`
+  تلاش دوباره / "Retry". Raw backend/network text, HTTP codes
+  and stack text are never shown. Retry refetches that surface
+  only, preserves wizard selection/filters/page, restores in
+  place without reload; repeated failure keeps the same pattern
+  — no stacked banners, no toast duplicate. A topologies-fetch
+  failure inside the wizard is partial (`state.shared.partial.*`
+  بخشی از داده‌ها بارگیری نشد / "Some data could not be loaded"),
+  never rendered as benchmark-results error, and vice versa.
+- **Loading:** first load = skeleton at final height (cores
+  `#engList .eng-skel` card skeletons, not `.ent-skel`;
+  benchmark `#benchWizard .ent-skel`), 0px shift on swap, copy
+  announced once: cores `state.cores.loading.*` در حال
+  بارگذاری کورها… / "Loading cores…" + در حال دریافت نسخه و
+  وضعیت کورها. / "Fetching core versions and status.";
+  benchmark `state.benchmark.loading.*` در حال بارگذاری
+  نتایج… / "Loading results…" + در حال دریافت آخرین نتایج
+  بنچمارک. / "Fetching the latest benchmark results." Refresh
+  keeps data, no skeleton flash; in-flight card/run action =
+  16px spinner + progress text on that control only,
+  double-submit impossible, other cards usable.
+- **Pending:** badge + text, never spinner alone, never an
+  invented percentage. Cores installing:
+  `state.cores.pending.*` در حال نصب کور… / "Installing core…"
+  + نصب در جریان است؛ تا پایان، اقدام‌های این کارت غیرفعال‌اند.
+  / "Installation is in progress; this card's actions are
+  disabled until it finishes." on that card only; other cards
+  stay fully usable. Benchmark running:
+  `state.benchmark.pending.*` در حال اجرای بنچمارک… /
+  "Benchmark running…" + سنجش در جریان است؛ نتایج پس از پایان
+  نمایش داده می‌شوند. / "Measurement is in progress; results
+  will appear when it finishes." Previous results stay visible
+  and marked as previous (stale age where shown), never
+  overwritten by partial numbers.
+- **Status words (dot + text, never colour alone, raw backend
+  string never rendered):** core Installed/نصب‌شده, Update
+  available/به‌روزرسانی موجود, Not installed/نصب‌نشده,
+  Installing/در حال نصب, Unknown/نامشخص `dim` hollow;
+  benchmark row Measured, Unmeasured/سنجش‌نشده, Running/در حال
+  اجرا, Failed. `badge.*` wiring uses §14.1.3 exact texts only
+  (`badge.not_installed`, `badge.outdated`, `badge.running`,
+  `badge.completed`, `badge.pending`, `badge.unknown`,
+  `badge.unmeasured` سنجش‌نشده / "Unmeasured", `badge.stale_age`
+  کهنه · {age} — «کهنه» never «قدیمی»). Unmeasured is never a
+  fake zero and never ranked; a failed run row is named failed,
+  not silently dropped from history. Version strings, core
+  names and protocol ids render `<bdi dir="ltr">` tabular.
+
+### 19.3 Disabled-reason taxonomy (visible reason, always)
+
+Every disabled control stays visible, is skipped by Tab, and
+carries visible reason text next to/under it (never tooltip-only,
+never title-only), wired with `aria-describedby`. Registered
+copy today: cores `state.cores.disabled.*` نصب در دسترس نیست /
+"Install unavailable" + نسخهٔ قابل نصبی برای این پلتفرم پیدا نشد.
+ / "No installable release was found for this platform.";
+benchmark `state.benchmark.disabled.*` اجرای بنچمارک در دسترس
+نیست / "Benchmark unavailable" + تا وقتی ایجنت متصلی نباشد،
+بنچمارک اجرا نمی‌شود. / "A benchmark needs at least one
+connected agent."
+
+| Case | Affected | Reason shown |
+|---|---|---|
+| core: no installable release | Install on that card | registered cores reason above |
+| core: installing/updating | that card's install/update/remove actions | registered pending description (§19.2) as the visible reason |
+| core: checker-fail | actions Backend forbids until re-verified | **gap:** proposed `state.cores.disabled.checker_fail` — FA/EN by UI/UX text, manager approval before it joins the 69; not counted, no synonym/hardcoded/borrowed copy until approved |
+| core: update while tunnels use it | update/remove | **gap:** proposed `state.cores.disabled.in_use`, same approval route; only if Backend really forbids it — otherwise the action stays enabled |
+| benchmark: no connected agent | Run | registered benchmark reason above |
+| benchmark: run in flight | Run (second run) + wizard inputs that would change the running pair | **gap:** proposed `state.benchmark.disabled.running`, same route; pending text (§19.2) stays visible meanwhile |
+| benchmark: wizard selection incomplete | Run | visible reason under wizard footer naming the missing choice; Run is not pre-disabled without that reason |
+| in-flight (either) | the acting control only | progress text on the control; card/row height unchanged, others interactive |
+| pager ends | prev/next | visibly disabled + unfocusable, no reason line needed |
+
+A disabled action is never hidden and never rendered as enabled;
+until a proposed key is approved Frontend wires nothing for that
+row — the gap is reported, not papered over. Cancel/stop for an
+install or run exists only if real Backend semantics exist —
+otherwise not shown at all, never a disabled placeholder.
+
+### 19.4 Form contract (install/update + benchmark wizard)
+
+Install/update confirm and any core settings form, and the
+benchmark wizard (pair/protocol selection → run), are shared
+`.ent-modal`/wizard + §2.5 form; no section-specific dialect.
+Validation text only from `form.*` 16 (§14.1.4):
+`form.error.required` {field} اجباری است. / "{field} is
+required.", `form.error.choice` for agent/protocol card groups,
+`form.error.range`/`min_value`/`max_value` for any numeric run
+parameter (never silent clamp), `form.summary.title` +
+`form.error.server` ذخیره‌سازی ناموفق بود. مقادیر شما حفظ شده
+است؛ دوباره تلاش کنید. / "Saving failed. Your values are kept;
+try again." on server/network failure with selection preserved.
+Inline error under the field/group, `aria-invalid` +
+`aria-describedby`, focus to first error; toast only for
+server/network. Submit = spinner + `form.pending.saving` در حال
+ذخیره‌سازی… / "Saving…" (run start uses the §19.2 pending copy,
+not saving copy), fields disabled in flight, double-submit
+starts exactly one install/run. Install/update confirm names the
+core + from/to version; remove confirm names the core +
+consequence (tunnels using it); destructive button never
+default focus; failed remove restores the card with inline
+error. A benchmark suggestion/recommendation chip, where shown,
+never pre-fills or locks the wizard selection (§18.4 rule).
+
+### 19.5 Keyboard + screen-reader contract per state
+
+- One `<h1>` per section; cores cards in DOM order with named
+  actions ("Install <core>", "Update <core>"); benchmark results
+  table captioned/`aria-label` in active language,
+  `<th scope="col">`, row values as text (unmeasured read as
+  سنجش‌نشده/"Unmeasured", never "0"); wizard selectable cards
+  `aria-pressed`/radio semantics, DOM order = visual order in
+  FA and EN, visible focus ring at every stop.
+- Announcements: loading-first and pending (installing/running)
+  via `aria-live="polite"` with §19.2 titles, once per
+  transition; per-surface error `role="alert"` once on entry,
+  not per Retry; install/run completion or failure announced
+  once with the entity named, not per poll; refresh/stale/poll
+  silent unless the state changes; Retry success announced
+  politely, focus stays on the region heading/caption — never
+  dropped to `<body>`.
+- Empty CTA / Clear filters reachable by Tab in DOM order;
+  after clearing, focus moves to the search input with rows
+  restored. Modal/wizard focus trap + restore to invoker,
+  Escape closes (not mid-flight install/run start). Disabled
+  controls skipped by Tab, reason in reading order. FA mirrors
+  chrome via logical properties; version/protocol strings stay
+  LTR. Contrast ≥4.5:1, min font 12px, touch ≥44px coarse,
+  `prefers-reduced-motion`: no shimmer beyond a static progress
+  label, no animated ranking bars.
+
+### 19.6 Visual-acceptance criteria per state (pass only with real QA-accepted evidence)
+
+1. Populated 1440/1024/768/375 FA dark + 1440/375 EN, light
+   populated, both sections: fixed order, dot+word per status
+   incl. not-installed/update-available (cores) and
+   measured/unmeasured/failed rows (benchmark), no raw backend
+   string, no horizontal scroll, stacked cards `data-label`
+   every cell, 768 column drop loses no data.
+2. Empty vs filtered-empty shots distinct in both sections:
+   empty has Install core / Run benchmark and no Clear filters;
+   filtered-empty (where a filter exists) has Clear filters and
+   no install/run CTA; §19.2 copy verbatim FA + EN.
+3. Error: forced engines failure = `#engList` per-surface error
+   + Retry, shell/sibling surfaces usable; forced pair failure
+   with topologies succeeding = `#benchWizard` error + working
+   `benchwiz` Retry recovering without reload (recorded, not
+   screenshot alone), partial topology data kept, no fake
+   results; stale variants keep data marked
+   `state.shared.partial.*`; offline shot uses shared offline
+   copy, not section error copy.
+4. Loading/pending: `.eng-skel`/`.ent-skel`→data 0px shift
+   measured; refresh keeps data (no skeleton flash); installing
+   card = pending badge + §19.2 text with only that card
+   disabled; running benchmark = pending text, previous results
+   still visible marked previous, no invented progress %;
+   in-flight action disables only itself, height unchanged.
+5. Disabled: no-release install and no-agent run visible
+   disabled + visible registered reason FA/EN; Tab walk skips
+   them while the reason is read; checker-fail/in-use/running
+   reasons pass only after their proposed keys are approved and
+   registered — until then recorded gaps, not passes.
+6. Form/keyboard/SR recorded walk: install/update/remove and
+   wizard run keyboard-only with visible focus; missing choice
+   shows `form.*` inline error + focus to first error; double
+   submit = one install/run; announcements once per transition;
+   zero critical axe-equivalent violations populated + empty +
+   error in both sections.
+
+Phase 2 starts only on manager order after phase-1 backlog
+(visual sign-off 23/109, Iran test server) closes. This section
+passes nothing by itself.
