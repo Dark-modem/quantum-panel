@@ -1,5 +1,21 @@
 # Design docs index
 
+> **TW-UIUX-15 correction (2027-01-02, UI/UX Lead, UI/UX) — supersedes
+> the dated counts below where they conflict.** Official screenshots:
+> QA accepted **23/109** (TW-QA-151, run 52890204999: taken 91 =
+> accepted 23 + rejected 68, failed 7, blocked 11); dashboard 4/18,
+> five sections 19/91; **no visual sign-off**. Criteria stay
+> **7 pass / 41 partial / 11 fail of 59**; criteria 3.6.1/4.6.1 remain
+> fail until seed/Frontend owners land and a full-109 rerun is
+> QA-accepted (map: #271 §13, A 8 / B 41 / C 10 = 59). SC9: `state.*`
+> 69 defined in `STATE_COPY` with FA mapping and single resolver
+> `stateCopy()` (TW-UIUX-10, live `dev` `7196200`), per-surface wiring
+> QA verification still required; `badge.*` 15 exact FA/EN now in #271
+> §14.1.3, wiring 0/15; `form.*` 16 exact FA/EN merged, wiring 0/16;
+> Frontend-dependent items F-1–F-7 with owners in #271 §14.2. This
+> index still merges last after fresh recount, full green CI and
+> QA/manager verdict; green CI alone is not merge-ready.
+
 > **TW-UIUX-07 final visual verdict (2026-12-30, UI/UX Lead, UI/UX): REJECTED / no sign-off.**
 > QA acceptance of a complete official 109 count has not been recorded;
 > latest official evidence remains taken=73, failed=9, blocked=15,
