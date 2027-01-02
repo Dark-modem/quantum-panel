@@ -1849,3 +1849,130 @@ that only a manager order can add to the denominator.
   UI/UX} and one exact-evidence cell). No panel, runner or
   local test suite was run; no implementation, wiring or
   criterion movement is claimed.
+
+## 21. TW-UIUX-23 UI/UX-owned fixes for unmapped/inconsistent items + probable-reject list for TW-UIUX-09 (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: after the section 20 audit, fix only the UI/UX-owned share
+of the unmapped/inconsistent items (text, label, `badge.*`/`form.*`,
+error/empty-state copy). Frontend #1/#2 share is not touched.
+Recorded in this existing PR to `dev` (never `main`, no new PR
+under the stop/duplicate rule; head before this section `7bbe561`,
+live `dev` rechecked `9d980da`). **No visual sign-off**: QA-accepted
+23/109, criteria 7/41/11 unchanged. Denominators separate, never
+summed: 59, 109, `state.*` 69, `badge.*` 15, `form.*` 16. Green CI
+alone is not merge-ready; QA verdict + manager order required,
+manager does not merge, merge by CEO Muse.
+
+### 21.1 UI/UX-owned share — what was inconsistent, what is fixed here
+
+1. **Ten disabled-reason copy gaps had no UI/UX text at all**
+   (sections 17.3, 18.3, 19.3 proposed the keys and left FA/EN
+   "by UI/UX text"). That is the UI/UX-owned defect; the exact
+   texts are now supplied in section 21.2. They are **proposed**:
+   each joins the `state.*` registry only after manager approval,
+   is **not counted in the 69**, and Frontend wires nothing for
+   that row until approval (no synonym/hardcoded/borrowed copy).
+   Approval is the manager's, wiring is Frontend's; neither is
+   claimed here.
+2. **Document criteria 3.6.2 / 4.6.2 (UNMAPPED, UI/UX-owned)**:
+   kept current by sections 13, 20 and this section; the
+   non-passing list is the 41 partial + 11 fail in section 20,
+   each with owner and exact TW-UIUX-09 evidence. No criterion
+   is moved.
+3. **Text/label inconsistencies from section 13.4**: rechecked,
+   no further UI/UX change is correct. QA TW-QA-175 accepted the
+   text pack with no UI/UX rejects (comment 8298149110 on #190):
+   `state.*` 69 exact FA/EN + single resolver, `badge.*` 15 exact
+   FA/EN (section 14.1.3, stale «کهنه» only for `badge.stale_age`,
+   «قدیمی» only outdated), `form.*` 16 exact FA/EN, Q5 chart
+   title «نرخ ترافیک ایجنت‌ها» / Agent traffic rate, `tuNoVitals`
+   approved text. Inventing a rewording now would break the
+   accepted single-registry rule. Remaining badge/form defects
+   are wiring (0/15, 0/16), owned by Frontend #1/#2, listed in
+   section 21.3 — not edited here.
+4. **Error/empty-state copy**: registered `state.*` empty/error
+   texts per section (sections 17–19) are exact and unchanged;
+   the only missing state copy was the disabled-reason set in
+   section 21.2.
+
+### 21.2 Exact proposed FA/EN for the ten disabled-reason keys
+
+Style matches the registered reasons (one sentence, state first,
+then what to do / when it clears). Title for every row stays
+`state.shared.action_unavailable` این اقدام در دسترس نیست /
+"Action unavailable" where sections 17–19 already specify it;
+the texts below are the description line, shown visibly and
+wired with `aria-describedby`, never tooltip/title only.
+
+| Proposed key | FA (exact, proposed) | EN (exact, proposed) |
+|---|---|---|
+| `state.agents.disabled.pending` | ایجنت هنوز متصل نشده است؛ پس از اولین اتصال دوباره تلاش کنید. | The agent has not connected yet; try again after its first connection. |
+| `state.agents.disabled.revoked` | دسترسی این ایجنت لغو شده است؛ فقط حذف آن ممکن است. | This agent's access has been revoked; it can only be deleted. |
+| `state.agents.disabled.unknown` | وضعیت اتصال ایجنت نامشخص است؛ پس از مشخص‌شدن وضعیت دوباره تلاش کنید. | The agent's connection status is unknown; try again once the status is known. |
+| `state.topologies.disabled.probing` | سنجش پیوندها در جریان است؛ پس از پایان سنجش دوباره تلاش کنید. | Link probing is in progress; try again once probing finishes. |
+| `state.tunnels.disabled.pending` | وضعیت تانل در حال تغییر است؛ پس از پایدارشدن وضعیت دوباره تلاش کنید. | The tunnel state is changing; try again once it settles. |
+| `state.tunnels.disabled.down` | تانل در دسترس نیست؛ ابتدا علت قطع را برطرف کنید. | The tunnel is unavailable; fix the cause of the outage first. |
+| `state.tunnels.disabled.unknown` | وضعیت تانل نامشخص است؛ پس از مشخص‌شدن وضعیت دوباره تلاش کنید. | The tunnel status is unknown; try again once the status is known. |
+| `state.cores.disabled.checker_fail` | راستی‌آزمایی این هسته ناموفق بوده است؛ تا تأیید دوباره در دسترس نیست. | This core failed verification; it is unavailable until it is verified again. |
+| `state.cores.disabled.in_use` | این هسته در حال استفادهٔ تانل‌هاست؛ ابتدا تانل‌های وابسته را متوقف کنید. | This core is in use by tunnels; stop the dependent tunnels first. |
+| `state.benchmark.disabled.running` | بنچمارک در حال اجراست؛ پس از پایان اجرا دوباره تلاش کنید. | A benchmark is running; try again once it finishes. |
+
+Rules that travel with these texts: `state.cores.disabled.in_use`
+is used only if Backend really forbids update/remove while in use
+(otherwise the action stays enabled, section 19.3); degraded
+tunnels keep Edit/Delete present (section 18.3); no text invents
+progress, ETA, cancel or stop semantics. If the manager approves
+the set, the registry denominator becomes 69 + 10 by that order
+only, and Frontend #1/#2 wire each key in its section with QA
+verification; until then these rows stay recorded gaps at
+TW-UIUX-09, not passes and not Frontend rejects.
+
+### 21.3 Probable rejects at TW-UIUX-09, by owner (prepared, not prejudged)
+
+"Probable" = will reject on today's evidence unless the section 20
+exact evidence lands before TW-UIUX-09. Counts overlap where a
+criterion is shared; denominators are not summed.
+
+**Frontend #1 (sole or shared)** — dashboard set 3.1.1–3.6.1
+except document 3.6.2 (seeded P10/L2 rerun, token/h-scroll/DOM
+measures, `badge.*` wiring, skeleton visibility, class-C code/AT
+evidence 3.1.2/3.3.5/3.4.4/3.5.3/3.5.5/3.5.6); shared modal/form
+4.1.3, 4.3.2 (`form.*` 0/16, no validation-error or tunnels-modal
+capture); tunnels 4.3.1 (11px, all-unknown, `badge.*`), 4.3.3
+(U4 visible reason), 4.3.4, 4.3.5 shared; benchmark 4.5.1–4.5.4,
+4.5.6 shared (B1 results/summary, `badge.unmeasured`, 620px
+min-width, UNMAPPED 4.5.2 interaction evidence); shared
+4.1.4, 4.2.2, 4.2.4, 4.2.6, 4.4.2–4.4.4, 4.5.5, 4.6.1.
+
+**Frontend #2 (sole or shared)** — agents 4.1.1, 4.1.2 (filter/
+pager, seed S1), 4.1.5, 4.1.6 (0 data-label), adoption share of
+4.1.3/4.1.4; topologies 4.2.1 (`badge.*`, seed S2), 4.2.3, 4.2.5,
+shared 4.2.2/4.2.4/4.2.6; tunnels 4.3.6 (legacy surface +
+data-label), adoption share of 4.3.2, shared 4.3.5, `tuNoVitals`
+dictionary entry; cores 4.4.1 (`badge.*` exact texts, fixture
+S4), 4.4.5, 4.4.6, shared 4.4.2–4.4.4; shared 4.5.5, 4.5.6,
+4.6.1.
+
+**UI/UX** — no text reject is expected on the accepted pack
+(TW-QA-175); the UI/UX-owned exposure at TW-UIUX-09 is only:
+(a) the ten proposed keys above if manager approval has not
+landed (recorded gap, section 21.2), (b) keeping 3.6.2/4.6.2
+documents current, and (c) the acceptance judgement itself —
+sign-off stays withheld until section 20 evidence exists, so
+TW-UIUX-09 rejecting today is the correct outcome, not a defect.
+
+**Prerequisites owned by neither Frontend nor UI/UX** (named so
+they are not misfiled as Frontend/UI/UX rejects): Backend/QA
+seed S1–S6+S8, DevOps full-109 rerun, QA per-shot verdict,
+manager approval of the ten proposed keys.
+
+### 21.4 Tests
+
+Document/count checks only: ten proposed keys parsed from
+sections 17.3/18.3/19.3 each given exactly one FA and one EN
+text; no key counted in the 69; owner lists in section 21.3
+derived from the section 20 table (59 rows, verdicts 7/41/11,
+A/B/C 8/41/10 unchanged). No panel, runner or local test suite
+was run — stated explicitly, because this task is text/document
+only and the panel evidence belongs to the rerun. No Frontend
+file, wiring or implementation was touched.
