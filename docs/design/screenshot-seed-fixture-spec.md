@@ -2442,3 +2442,119 @@ now and must be re-verified with DOM+AT evidence when fixed.
 UI/UX share delivered here is the binding audit + exact fix spec;
 all code fixes are Frontend-owned above, none was faked in docs.
 No new PR; this section rides the existing PR to `dev`.
+
+## 26. TW-UIUX-28 final 109 runner map — page/state/data/owner (UI/UX Lead, UI/UX)
+For the next official DevOps runner (TW-DEVOPS-08/09): every one of the 109 shots mapped below, generated from §11.1+§11.2 and cross-checked 109 unique = 94 shootable + 15 originally-blocked, 0 overlap. Runner executes without guessing: populated = §3 seed/fixture named in the row (assert seed before shooting, S8; empty-looking populated = reject §12.1), error = intercept only the exact §9.1 endpoint, loading = hold exact §9.2 endpoint with skeleton visible in PNG, mobile 375 path `#menuBtn`→`#drawer.open`→`#drawerNav button[data-tab]`, base from `data-base` (never hardcoded `/ui`). Blocked/no-data rows are explicit below with owner — runner reports them blocked, never drops or fakes them. Accepted stays 23/109, no visual sign-off; denominators 109/59/56/20 separate.
+| # | Shot | Page | State | View | Data needed | Fix owner | Last-run status |
+|---:|---|---|---|---|---|---|---|
+| 1 | `agents-empty-1440-dark-fa.png` | agents | empty | 1440/dark/fa | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 2 | `agents-empty-375-light-en.png` | agents | empty | 375/light/en | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 3 | `agents-error-1440-dark-fa.png` | agents | error | 1440/dark/fa | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 4 | `agents-error-375-light-en.png` | agents | error | 375/light/en | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 5 | `agents-loading-1440-dark-fa.png` | agents | loading | 1440/dark/fa | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 6 | `agents-populated-1024-dark-fa.png` | agents | populated | 1024/dark/fa | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 7 | `agents-populated-1440-dark-en.png` | agents | populated | 1440/dark/en | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 8 | `agents-populated-1440-dark-fa.png` | agents | populated | 1440/dark/fa | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 9 | `agents-populated-1440-light-en.png` | agents | populated | 1440/light/en | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 10 | `agents-populated-1440-light-fa.png` | agents | populated | 1440/light/fa | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 11 | `agents-populated-375-dark-en.png` | agents | populated | 375/dark/en | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 12 | `agents-populated-375-dark-fa.png` | agents | populated | 375/dark/fa | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 13 | `agents-populated-375-light-en.png` | agents | populated | 375/light/en | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 14 | `agents-populated-375-light-fa.png` | agents | populated | 375/light/fa | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 15 | `agents-populated-768-dark-fa.png` | agents | populated | 768/dark/fa | §3 seed S1 (12 agents) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 16 | `agents-loading-375-light-en.png` | agents | loading | 375/light/en | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 17 | `benchmark-empty-1440-dark-fa.png` | benchmark | empty | 1440/dark/fa | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 18 | `benchmark-empty-375-light-en.png` | benchmark | empty | 375/light/en | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 19 | `benchmark-error-1440-dark-fa.png` | benchmark | error | 1440/dark/fa | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 20 | `benchmark-error-375-light-en.png` | benchmark | error | 375/light/en | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 21 | `benchmark-loading-1440-dark-fa.png` | benchmark | loading | 1440/dark/fa | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 22 | `benchmark-populated-1024-dark-fa.png` | benchmark | populated | 1024/dark/fa | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 23 | `benchmark-populated-1440-dark-en.png` | benchmark | populated | 1440/dark/en | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 24 | `benchmark-populated-1440-dark-fa.png` | benchmark | populated | 1440/dark/fa | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 25 | `benchmark-populated-1440-light-en.png` | benchmark | populated | 1440/light/en | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 26 | `benchmark-populated-1440-light-fa.png` | benchmark | populated | 1440/light/fa | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 27 | `benchmark-populated-375-dark-en.png` | benchmark | populated | 375/dark/en | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 28 | `benchmark-populated-375-dark-fa.png` | benchmark | populated | 375/dark/fa | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 29 | `benchmark-populated-375-light-en.png` | benchmark | populated | 375/light/en | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 30 | `benchmark-populated-375-light-fa.png` | benchmark | populated | 375/light/fa | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 31 | `benchmark-populated-768-dark-fa.png` | benchmark | populated | 768/dark/fa | fixture S5 (history rows) | Backend/QA fixture + Frontend #1 B1; DevOps | rejected last run (§12.2) |
+| 32 | `benchmark-loading-375-light-en.png` | benchmark | loading | 375/light/en | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 33 | `cores-empty-1440-dark-fa.png` | cores | empty | 1440/dark/fa | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 34 | `cores-empty-375-light-en.png` | cores | empty | 375/light/en | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 35 | `cores-error-1440-dark-fa.png` | cores | error | 1440/dark/fa | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 36 | `cores-error-375-light-en.png` | cores | error | 375/light/en | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 37 | `cores-populated-1024-dark-fa.png` | cores | populated | 1024/dark/fa | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 38 | `cores-populated-1440-dark-en.png` | cores | populated | 1440/dark/en | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 39 | `cores-populated-1440-dark-fa.png` | cores | populated | 1440/dark/fa | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 40 | `cores-populated-1440-light-en.png` | cores | populated | 1440/light/en | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 41 | `cores-populated-1440-light-fa.png` | cores | populated | 1440/light/fa | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 42 | `cores-populated-375-dark-en.png` | cores | populated | 375/dark/en | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 43 | `cores-populated-375-dark-fa.png` | cores | populated | 375/dark/fa | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 44 | `cores-populated-375-light-en.png` | cores | populated | 375/light/en | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 45 | `cores-populated-375-light-fa.png` | cores | populated | 375/light/fa | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 46 | `cores-populated-768-dark-fa.png` | cores | populated | 768/dark/fa | fixture S4 (4 card states) | Backend/QA fixture; DevOps rerun | rejected last run (§12.2) |
+| 47 | `cores-loading-1440-dark-fa.png` | cores | loading | 1440/dark/fa | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #2 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 48 | `cores-loading-375-light-en.png` | cores | loading | 375/light/en | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #2 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 49 | `dashboard-empty-1440-dark-fa.png` | dashboard | empty | 1440/dark/fa | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 50 | `dashboard-empty-375-light-en.png` | dashboard | empty | 375/light/en | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 51 | `dashboard-loading-1440-dark-fa.png` | dashboard | loading | 1440/dark/fa | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 52 | `dashboard-loading-375-light-en.png` | dashboard | loading | 375/light/en | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 53 | `dashboard-populated-1024-dark-fa.png` | dashboard | populated | 1024/dark/fa | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 54 | `dashboard-populated-1440-dark-en.png` | dashboard | populated | 1440/dark/en | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 55 | `dashboard-populated-1440-dark-fa.png` | dashboard | populated | 1440/dark/fa | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 56 | `dashboard-populated-1440-light-en.png` | dashboard | populated | 1440/light/en | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 57 | `dashboard-populated-1440-light-fa.png` | dashboard | populated | 1440/light/fa | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 58 | `dashboard-populated-375-dark-en.png` | dashboard | populated | 375/dark/en | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 59 | `dashboard-populated-375-dark-fa.png` | dashboard | populated | 375/dark/fa | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 60 | `dashboard-populated-375-light-en.png` | dashboard | populated | 375/light/en | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 61 | `dashboard-populated-375-light-fa.png` | dashboard | populated | 375/light/fa | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 62 | `dashboard-populated-768-dark-fa.png` | dashboard | populated | 768/dark/fa | §3 seed S1/S3/S6+S8 assert | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 63 | `topologies-empty-1440-dark-fa.png` | topologies | empty | 1440/dark/fa | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 64 | `topologies-empty-375-light-en.png` | topologies | empty | 375/light/en | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 65 | `topologies-populated-1024-dark-fa.png` | topologies | populated | 1024/dark/fa | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 66 | `topologies-populated-1440-dark-en.png` | topologies | populated | 1440/dark/en | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 67 | `topologies-populated-1440-dark-fa.png` | topologies | populated | 1440/dark/fa | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 68 | `topologies-populated-1440-light-en.png` | topologies | populated | 1440/light/en | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 69 | `topologies-populated-1440-light-fa.png` | topologies | populated | 1440/light/fa | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 70 | `topologies-populated-375-dark-en.png` | topologies | populated | 375/dark/en | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 71 | `topologies-populated-375-dark-fa.png` | topologies | populated | 375/dark/fa | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 72 | `topologies-populated-375-light-en.png` | topologies | populated | 375/light/en | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 73 | `topologies-populated-375-light-fa.png` | topologies | populated | 375/light/fa | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 74 | `topologies-populated-768-dark-fa.png` | topologies | populated | 768/dark/fa | §3 seed S2 (3 topologies) | Backend/QA seed; DevOps rerun | rejected last run (§12.2) |
+| 75 | `topologies-wizard-1440-dark-fa.png` | topologies | wizard | 1440/dark/fa | seeded section, open wizard step shown | Frontend #1; DevOps action | taken, in QA-accepted pool check |
+| 76 | `topologies-loading-1440-dark-fa.png` | topologies | loading | 1440/dark/fa | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #2 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 77 | `topologies-loading-375-light-en.png` | topologies | loading | 375/light/en | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #2 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 78 | `tunnels-empty-1440-dark-fa.png` | tunnels | empty | 1440/dark/fa | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 79 | `tunnels-empty-375-light-en.png` | tunnels | empty | 375/light/en | clean/no seed for section | DevOps runner; QA verify | taken, in QA-accepted pool check |
+| 80 | `tunnels-error-1440-dark-fa.png` | tunnels | error | 1440/dark/fa | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 81 | `tunnels-error-375-light-en.png` | tunnels | error | 375/light/en | intercept exact data endpoint only (§9.1) | Frontend #1 error+Retry; DevOps | taken, in QA-accepted pool check |
+| 82 | `tunnels-loading-1440-dark-fa.png` | tunnels | loading | 1440/dark/fa | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 83 | `tunnels-loading-375-light-en.png` | tunnels | loading | 375/light/en | hold exact endpoint, visible skeleton (§9.2 selector) | Frontend #1 skeleton; DevOps hold | rejected/failed last run (§12.2) |
+| 84 | `tunnels-populated-1024-dark-fa.png` | tunnels | populated | 1024/dark/fa | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 85 | `tunnels-populated-1440-dark-en.png` | tunnels | populated | 1440/dark/en | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 86 | `tunnels-populated-1440-dark-fa.png` | tunnels | populated | 1440/dark/fa | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 87 | `tunnels-populated-1440-light-en.png` | tunnels | populated | 1440/light/en | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 88 | `tunnels-populated-1440-light-fa.png` | tunnels | populated | 1440/light/fa | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 89 | `tunnels-populated-375-dark-en.png` | tunnels | populated | 375/dark/en | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 90 | `tunnels-populated-375-dark-fa.png` | tunnels | populated | 375/dark/fa | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 91 | `tunnels-populated-375-light-en.png` | tunnels | populated | 375/light/en | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 92 | `tunnels-populated-375-light-fa.png` | tunnels | populated | 375/light/fa | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 93 | `tunnels-populated-768-dark-fa.png` | tunnels | populated | 768/dark/fa | §3 seed S3 (9 tunnels) | Frontend #1 text≥12px + Backend/QA seed; DevOps | rejected last run (§12.2) |
+| 94 | `tunnels-row-spinner-1440-dark-fa.png` | tunnels | row-spinner | 1440/dark/fa | §3 tunnels + held same-weight POST | Frontend #1 row pending; DevOps | rejected last run |
+| 95 | `dashboard-error-1440-dark-fa.png` | dashboard | error | 1440/dark/fa | G3 KPI error+Retry | Frontend #1 | taken QA ACCEPT |
+| 96 | `dashboard-error-375-light-en.png` | dashboard | error | 375/light/en | G3 KPI error+Retry | Frontend #1 | taken QA ACCEPT |
+| 97 | `dashboard-chart-empty-1440-dark-fa.png` | dashboard | chart-empty | 1440/dark/fa | G4 chart empty state | Frontend #1 | BLOCKED no-data |
+| 98 | `dashboard-chart-error-1440-dark-fa.png` | dashboard | chart-error | 1440/dark/fa | G4 chart error state | Frontend #1 | BLOCKED |
+| 99 | `agents-wizard-1440-dark-fa.png` | agents | wizard step2 | 1440/dark/fa | A1 step-2 capture | Frontend #1/DevOps runner | taken QA REJECT step1 only |
+| 100 | `agents-delete-confirm-1440-dark-fa.png` | agents | delete-confirm | 1440/dark/fa | A1 confirm dialog | Frontend #1 | BLOCKED |
+| 101 | `agents-agent-detail-drawer-1440-dark-fa.png` | agents | detail drawer item109 | 1440/dark/fa | DD1 drawer + [data-agd] trigger | Frontend #1; UI/UX text; QA | failed click timeout |
+| 102 | `topologies-error-1440-dark-fa.png` | topologies | error | 1440/dark/fa | T4 | Frontend #1 | BLOCKED |
+| 103 | `topologies-error-375-light-en.png` | topologies | error | 375/light/en | T4 | Frontend #1 | BLOCKED |
+| 104 | `topologies-graph-selected-1440-dark-fa.png` | topologies | graph-selected | 1440/dark/fa | T1 selected node | Frontend #1 | BLOCKED |
+| 105 | `tunnels-disabled-reason-375-dark-fa.png` | tunnels | disabled-reason | 375/dark/fa | U4 visible reason | Frontend #1 | BLOCKED |
+| 106 | `cores-installing-1440-dark-fa.png` | cores | installing | 1440/dark/fa | C4 installing state | Frontend #1 | BLOCKED |
+| 107 | `cores-checker-fail-1440-dark-fa.png` | cores | checker-fail | 1440/dark/fa | C4 checker fail | Frontend #1 | BLOCKED |
+| 108 | `benchmark-results-1440-dark-fa.png` | benchmark | results | 1440/dark/fa | B1 results surface | Frontend #1 | BLOCKED |
+| 109 | `benchmark-summary-1440-dark-fa.png` | benchmark | summary | 1440/dark/fa | B1 summary surface | Frontend #1 | BLOCKED |
+
+Count check (run before publish): 109 rows, 109 unique filenames, 94 shootable + 15 blocked-class, populated 60, blocked/no-data explicit 11 still-blocked + 1 failed drawer + 1 rejected wizard + 2 accepted dashboard-error. **Not run:** no runner/panel execution — execution is DevOps TW-DEVOPS-08/09 after Backend/QA seed S1–S6+S8 and Frontend fixes land; this section is the map, not a rerun claim. No new PR; rides existing PR to `dev`.
