@@ -435,4 +435,3 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /\.ent-drawer-b\{flex:1;overflow:auto;/);
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
-
