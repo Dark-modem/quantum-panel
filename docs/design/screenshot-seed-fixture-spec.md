@@ -3739,3 +3739,118 @@ browser/keyboard run, no new screenshot, no Iran test server, no
 code change. Contrast is computed from local token values, not
 measured on rendered pixels. Specification only, not a visual
 acceptance verdict.
+
+## 39. TW-UIUX-45 — numbers, dates, percent and units consistency, six sections, fa-RTL/en-LTR (2027-01-02, UI/UX Lead, UI/UX)
+
+Local audit/spec only, **no fresh GitHub read** (rate limit + manager
+order; basis is the local TW-UIUX-39 code snapshot `app.js` +
+`meshtabs.js`, §25, §34, §38). Old evidence is not presented as fresh
+and **no final visual sign-off** is claimed (QA-accepted screenshots
+stay 23/109, phase 1 53/56). Denominator, explicit: **6 sections**
+(dashboard, agents, topologies, tunnels, cores, benchmark) × **5
+value kinds** (count/integer, decimal/percent, bytes/rate,
+date/time, duration/relative) × **2 locales** (fa-RTL, en-LTR) =
+**60 cells**, all governed by the one registry in §39.2 — no section
+formats a value its own way.
+
+### 39.1 Audit findings in the snapshot (counts, not impressions)
+
+- **Locale-less formatting: 9 call sites in `app.js`** use the
+  browser/host locale instead of the UI language
+  (`toLocaleTimeString()` ×4 incl. dashboard checked-at and
+  watchdog saved/done, `toLocaleDateString()` ×3, bare
+  `toLocaleString()` ×2 for conntrack/packets). On an en host the fa
+  shot shows Gregorian/Latin dates; on a fa host the en shot shows
+  Jalali — the official 109 shots become host-dependent. `meshtabs.js`
+  is consistent (`isFa() ? 'fa-IR' : 'en-US'`, 8 sites) and is the
+  pattern to keep. 3 further sites pass `document.documentElement.lang`
+  (correct source, keep).
+- **Two calendars inside en**: `meshtabs fmtDate` renders en as
+  `en-US-u-ca-persian-nu-latn` (Jalali, Latin digits, Asia/Tehran)
+  while every other en date is Gregorian `en-US`. Same panel, two
+  en calendars — a user cannot tell which is shown. Per §3/Q4 the
+  calendar follows the dashboard verdict, never host defaults:
+  **fa = Jalali (`fa-IR`), en = Gregorian (`en-US`)** everywhere,
+  billing month excepted only where explicitly labelled Jalali.
+- **Timezone**: only `fmtDate` pins `Asia/Tehran`; all other
+  date/time rendering uses the viewer's browser timezone silently.
+  Spec: absolute timestamps render in the panel timezone with the
+  zone shown once per surface (header/footer), never mixed per cell.
+- **Four byte formatters, three precisions**: `formatBytes`
+  (B–GB only, `parseFloat(toFixed(1))` — ≥1 TB overflows the unit
+  list), `fmtGB`/`fmtRate` (B–TB, 1 decimal), `fmtTot` (MB floor,
+  GB integer ≥100, TB), `meshtabs bytes` (0 decimals ≥100). Same
+  value, different text per section. All divide by 1024 but label
+  KB/MB/GB — keep the established labels (do not rename to KiB in
+  phase 1), one precision rule (§39.2).
+- **Digits**: 101 `toFixed` sites emit Latin digits in both
+  languages; Persian digits appear only inside `fa-IR` dates.
+  Percent is ASCII `%` in both languages (0 uses of `٪`), durations
+  are Latin `d/h/m` in both. Mixed digit systems inside one fa
+  screen (Jalali date in Persian digits beside Latin-digit counts)
+  is the current state — §39.2 fixes one rule per value kind.
+- **Missing-value rendering is mostly right**: `—` for
+  null/NaN in `bytes/num/pct/dur/fmtDate/ago`; keep it, and never
+  render `0`, `NaN`, `Invalid Date` or ISO strings as a fallback
+  (`fmtDate` catch returns `toISOString()` — replace with `—`).
+
+### 39.2 One formatting registry (binding, Frontend #1/#2)
+
+Exactly one module, keyed by UI language only (`currentLang` /
+`isFa()`), never host locale; sections call it, never
+`toLocale*`/`toFixed` directly (grep gate in QA, §39.4):
+
+| Kind | fa-RTL | en-LTR | Precision / rule |
+|---|---|---|---|
+| Count/integer | `fa-IR` grouping, Persian digits | `en-US` grouping | 0 decimals; ≥10,000 grouped both |
+| Decimal | `fa-IR` decimal separator `٫` | `.` | 1 decimal default, 2 only latency ms |
+| Percent | Persian digits + `٪` before-number placement per fa convention, value LTR-island | `42.5%` | 1 decimal; 0/100 exact, never `100.0%` |
+| Bytes | Latin-digit value + unit, LTR island (`1.5 GB`) | same | 1024-based, B/KB/MB/GB/TB; 0 dec ≥100 or B, else 1 dec; `0 B` only for true zero, `—` for unknown |
+| Rate | same island, `KB/s` etc. | same | as bytes; ping `ms` integer, loss as percent |
+| Date | Jalali `fa-IR`, medium | Gregorian `en-US`, medium | panel timezone, zone labelled once per surface |
+| Time | `fa-IR` HH:MM 24h | `en-US` HH:MM 24h | seconds only live/checked-at stamps |
+| Duration | registry words (روز/ساعت/دقیقه) | `d/h/m` | two largest units max (`2d 3h`) |
+| Relative | `Intl.RelativeTimeFormat('fa')` | `('en')` | `numeric:'auto'`; absolute date in title/tooltip |
+
+Rationale for the digit split: counts/percent/dates are prose and
+follow the language; bytes/rate/IP/port/version are technical
+identifiers and stay Latin-digit LTR islands in both languages
+(§25, §38.4) so values compare across screenshots. A value is never
+half-converted. Numbers inside registry copy (`state.*`, SC9) are
+formatted by this registry and interpolated, never baked into the
+copy strings.
+
+### 39.3 Per-section cells (60) — what must use the registry
+
+| Section | Counts | Decimal/% | Bytes/rate | Date/time | Duration/relative | Owner |
+|---|---|---|---|---|---|---|
+| dashboard | agent/tunnel totals | CPU/mem % | traffic totals + rate | checked-at (fix locale-less), chart axis/tooltip | uptime, range labels | Frontend #1 |
+| agents | fleet counts, packets, conntrack (fix bare `toLocaleString`) | load %, loss % | per-agent traffic | last-seen, cert expiry (`limDate`) | ago, uptime | Frontend #1 |
+| topologies | node/link counts | health % | link rate | snapshot time | ago | Frontend #1 |
+| tunnels | tunnel counts, port | weight, loss % | up/down totals + rate, chart tooltip bytes | created, last handshake | handshake ago, duration | Frontend #1 |
+| cores | core counts, conntrack | CPU/mem % | download size, traffic | release date (fix calendar), published-at | ago | Frontend #2 |
+| benchmark | run counts | score, improvement % | throughput MB/s | run date/time | elapsed (`Intl` unit second — keep, via registry) | Frontend #1 |
+
+Each of the 60 cells passes only when the same underlying value
+renders identically in every section that shows it, in fa-RTL
+1440-dark and en-LTR 375 shots, with no host-locale dependence
+(runner host locale deliberately opposite to UI language in one
+pass to prove it).
+
+### 39.4 QA acceptance
+
+Static gate: grep for `toLocaleString()`, `toLocaleDateString()`,
+`toLocaleTimeString()` with empty/locale-less args and for direct
+`toFixed` outside the registry = 0. DOM/PNG: seed one known value
+per kind (count 12,345; 42.5%; 1.5 GB; fixed timestamp; 2d 3h) and
+assert exact rendered text in both locales; calendar assert (fa
+Jalali, en Gregorian, same instant); timezone label present once
+per surface. QA verdict separate; green CI alone is not acceptance;
+implementation Frontend #1/#2 per row, DevOps runner, QA verdict,
+UI/UX acceptance; merge with CEO Muse, PRs only to `dev`, never
+`main`.
+
+Not executed, explicit: no fresh GitHub read, no live panel, no
+browser run, no new screenshot, no Iran test server, no code
+change. Audit is static over the local snapshot; rendered output
+not verified. Specification only, not a visual acceptance verdict.
