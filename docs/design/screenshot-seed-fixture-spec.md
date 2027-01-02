@@ -2558,3 +2558,163 @@ For the next official DevOps runner (TW-DEVOPS-08/09): every one of the 109 shot
 | 109 | `benchmark-summary-1440-dark-fa.png` | benchmark | summary | 1440/dark/fa | B1 summary surface | Frontend #1 | BLOCKED |
 
 Count check (run before publish): 109 rows, 109 unique filenames, 94 shootable + 15 blocked-class, populated 60, blocked/no-data explicit 11 still-blocked + 1 failed drawer + 1 rejected wizard + 2 accepted dashboard-error. **Not run:** no runner/panel execution — execution is DevOps TW-DEVOPS-08/09 after Backend/QA seed S1–S6+S8 and Frontend fixes land; this section is the map, not a rerun claim. No new PR; rides existing PR to `dev`.
+
+## 27. TW-UIUX-29 — 59-criterion visual-acceptance checklist ready for TW-UIUX-09 (UI/UX Lead, UI/UX)
+
+Manager order 2027-01-02 09:01 Tehran: prepare the 59 acceptance
+checklist so TW-UIUX-09 runs the moment its prerequisites land.
+This section is the executable form: it consolidates §24 (59-row
+map), §25 (RTL/a11y gaps G1–G8 on `dev` `9d980da`) and §26 (final
+109 runner map) into one tick-box sheet. **No final visual
+sign-off is claimed**: official screenshots stay QA-accepted
+23/109 (TW-QA-151), criteria stay 7 pass / 41 partial / 11 fail of
+59, phase 1 stays 53/56, TW-UIUX-09 still waits on prerequisites,
+and the QA verdict on TW-UIUX-27/28 (TW-QA-325) is still queued.
+Denominators stay separate, never summed: 59 criteria, 109
+screenshots, 56 phase-1, `state.*` 69, `badge.*` 15, `form.*` 16.
+Recorded in place on existing PR #271 to `dev` only (never `main`,
+no new PR); green CI alone is not merge-ready, QA verdict +
+manager order required, manager does not merge (CEO Muse merges).
+GitHub API rate limit is in force: no fresh GitHub read was made
+for this section beyond the write that publishes it, and no fresh
+CI/dev state is claimed — `dev` `9d980da` and head `493d2f2` are
+the last verified values from TW-UIUX-27/28, not a new read.
+
+### 27.1 Entry gate — TW-UIUX-09 starts only when all hold
+
+1. Backend/QA seed S1–S6 + S8 assert landed (populated shots are
+   really populated; empty-looking populated = reject, §26).
+2. Frontend #1/#2 fixes landed, including §25 gaps G1–G8 mapped
+   in §27.3 and the §22/§23 reject owners (68 rejected + 7 failed
+   + 11 blocked, each with owner; UI/UX share closed, sign-off
+   withheld).
+3. DevOps reran the full official 109 exactly per §26 (error =
+   intercept only the exact §9.1 endpoint, loading = hold §9.2
+   endpoint with skeleton visible, mobile 375
+   `#menuBtn`→`#drawer.open`→`#drawerNav button[data-tab]`, base
+   from `data-base`, never hardcoded `/ui`; blocked rows reported
+   blocked, never dropped or faked).
+4. QA issued a per-shot verdict on that rerun; the 23 currently
+   accepted shots must not regress.
+5. Iran test-server check and final sign-off remain separate
+   manager-gated steps after the recount, not part of this sheet.
+
+Until 1–4 all hold, every ☐ below stays unticked and no row moves.
+
+### 27.2 Evidence rule per row
+
+Class A (8 rows): official QA-accepted screenshot alone can pass
+the row. Class B (41 rows): screenshot **plus** DOM/code/AT
+evidence named in the row. Class C (10 rows): no official shot
+can judge the row — code/document/AT/interaction evidence only,
+and an accepted shot never covers them. Exact registry texts
+only (`state.*` 69 / `badge.*` 15 / `form.*` 16, §21); a synonym
+or hardcoded label is a reject owned by the wiring owner. On
+reject, the row's fix owner owns the correction and UI/UX
+re-judges only on new accepted evidence.
+
+**Rows with no screenshot evidence at all (class C, explicit):**
+3.1.2, 3.3.5, 3.4.4, 3.5.3, 3.5.5, 3.5.6, 3.6.2, 4.3.2, 4.5.2, 4.6.2 — these 10 must be judged from
+code/document/AT/interaction evidence at recount time; today
+their accepted-screenshot evidence is none, by design, and they
+must not be silently passed from the 23/109 pool.
+
+### 27.3 §25 gaps G1–G8 folded into the 59 (fix owner unchanged)
+
+| Gap | Blocks criterion row(s) | Owner |
+|---|---|---|
+| G1 no skip link / main has no id | 3.5.3 | Frontend #1 (shell), UI/UX text |
+| G2 17 tabpanels unnamed (`aria-labelledby` 0/17) | 3.4.4, 3.5.3 | Frontend #1 |
+| G3 ~52 decorative SVG exposed unnamed | 3.4.4 | Frontend #1/#2 per surface |
+| G4 initial `<html lang=en>` no `dir` (fa LTR first paint) | 3.4.1 | Frontend #1, Backend template if server-rendered |
+| G5 topology focus stroke-colour only | 4.2.2, 3.5.3 | Frontend #2 (topologies) |
+| G6 one `href="#"` action link (cores) | 4.4.2 | Frontend #2 (cores) |
+| G7 two `<h1>`, section titles not headings | 3.1.3 | Frontend #1 shell, #2 section titles |
+| G8 mobile drawer no dialog semantics/containment | 3.5.3, 4.1.3 | Frontend #1 |
+
+Flow-direction note from §25 stands: tv-lane/route-viz pulses are
+data-flow direction, not reading direction — QA must not reject
+them as an RTL mirror failure in the recount.
+
+### 27.4 The 59-row tick sheet (criterion, evidence from the 109, owner)
+
+| ID | Acceptance criterion (today's status) | Page/path | Required evidence (official 109 shot where named; accepted today) | Fix owner on reject | ☐ pass on accepted evidence |
+|---|---|---|---|---|---|
+| 3.1.1 | tokens, no h-scroll (today: partial) | dashboard | dashboard P10+E2+Err2+L2 + DOM/code/AT evidence; accepted today: E2+Err2 only | Backend/QA seed, Frontend #1, DevOps rerun | ☐ |
+| 3.1.2 | spacing tokens only (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 | ☐ |
+| 3.1.3 | one H1, H4 titles, ≥12px (today: partial) | dashboard | dashboard P10+E2+Err2 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #1 | ☐ |
+| 3.1.4 | KPI row 4/2×2/1 (today: pass) | dashboard | dashboard P10 (1440/768/375) (official shot, QA-accepted); accepted today: none (P10 rejected) | Backend/QA seed S1/S3/S6 | ☐ |
+| 3.1.5 | chart height/axis/series/legend (today: pass) | dashboard | dashboard P10, chart-empty, chart-error + DOM/code/AT evidence; accepted today: none | Frontend #1 (G4), Backend/QA seed S6 | ☐ |
+| 3.2.1 | KPI anatomy, tabular, unit once (today: partial) | dashboard | dashboard P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 | ☐ |
+| 3.2.2 | badge dot+text, colour discipline (today: partial) | dashboard | dashboard P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 | ☐ |
+| 3.2.3 | chart empty range-aware (today: pass) | dashboard | chart-empty, dashboard E2 + DOM/code/AT evidence; accepted today: E2 only | Frontend #1 (G4) | ☐ |
+| 3.2.4 | loading skeletons final height (today: partial) | dashboard | dashboard L2 (official shot, QA-accepted); accepted today: none (L2 rejected) | Frontend #1, DevOps hold+rerun | ☐ |
+| 3.3.1 | first-load skeleton, no shift (today: partial) | dashboard | dashboard L2 + DOM/code/AT evidence; accepted today: none | Frontend #1, QA | ☐ |
+| 3.3.2 | empty per-widget CTA (today: partial) | dashboard | dashboard E2 (official shot, QA-accepted); accepted today: E2 | Frontend #1 | ☐ |
+| 3.3.3 | API error per-widget + Retry (today: partial) | dashboard | dashboard Err2 (official shot, QA-accepted); accepted today: Err2 | Frontend #1 | ☐ |
+| 3.3.4 | zero vs empty vs pending distinct (today: pass) | dashboard | dashboard E2+Err2+L2+P10 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1, Backend/QA seed | ☐ |
+| 3.3.5 | loading buttons §2.1 (today: partial) | dashboard | none (no dashboard button-loading shot) (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 | ☐ |
+| 3.4.1 | RTL logical properties (today: partial) | dashboard | dashboard fa shots (P10/E2/Err2) + DOM/code/AT evidence; accepted today: E2+Err2 fa | Frontend #1 | ☐ |
+| 3.4.2 | directional icons mirror (today: partial) | dashboard | dashboard fa vs en P10, E2, Err2 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 | ☐ |
+| 3.4.3 | numbers/IPs `<bdi>` tabular (today: partial) | dashboard | dashboard P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 | ☐ |
+| 3.4.4 | icon-only named, name chain (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1, QA AT check | ☐ |
+| 3.4.5 | ellipsis 375px (today: partial) | dashboard | dashboard P10 375 variants, E2 375 (official shot, QA-accepted); accepted today: E2 375 only | Frontend #1, Backend/QA seed | ☐ |
+| 3.5.1 | breakpoints + stacked data-label (today: partial) | dashboard | dashboard P10 375/768/1024/1440 + DOM/code/AT evidence; accepted today: none | Frontend #1 | ☐ |
+| 3.5.2 | touch ≥44 coarse / 32 fine (today: partial) | dashboard | dashboard P10+E2+Err2 (scale only) + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 | ☐ |
+| 3.5.3 | keyboard, focus, trap/Esc (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1, QA keyboard pass | ☐ |
+| 3.5.4 | contrast ≥4.5 accent pairs (today: pass) | dashboard | dashboard dark/light P10, E2, Err2 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 | ☐ |
+| 3.5.5 | reduced motion/transparency (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1, QA emulation | ☐ |
+| 3.5.6 | no literals in new CSS/JS (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 | ☐ |
+| 3.6.1 | screenshot set dashboard (today: fail) | dashboard | dashboard 18 (official shot, QA-accepted); accepted today: 4/18 (E2+Err2) | owners per §12.2 | ☐ |
+| 3.6.2 | non-passing listed (today: pass) | dashboard | none (document) (no shot; code/document/AT/interaction evidence); accepted today: n/a | UI/UX | ☐ |
+| 4.1.1 | agents ent-tbl, no mtb (today: partial) | agents | agents P10 + DOM/code/AT evidence; accepted today: none | Frontend #2 adoption, Frontend #1 shell | ☐ |
+| 4.1.2 | agents filter bar + pager (today: fail) | agents | agents P10 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA seed S1 | ☐ |
+| 4.1.3 | agents single modal + validation (today: fail) | agents | agents wizard, delete-confirm, drawer 109 + DOM/code/AT evidence; accepted today: none | Frontend #1 shared modal, Frontend #2 adoption | ☐ |
+| 4.1.4 | agents states distinct (today: partial) | agents | agents E2+Err2+L2+P10 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1/#2, DevOps rerun | ☐ |
+| 4.1.5 | agents RTL/bdi/ellipsis (today: partial) | agents | agents P10 fa/en, 375 variants + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #2 | ☐ |
+| 4.1.6 | agents stacked data-label (today: fail) | agents | agents P10 375 variants + DOM/code/AT evidence; accepted today: none | Frontend #2 | ☐ |
+| 4.2.1 | topologies list/hero/H1/badge (today: partial) | topologies | topologies P10 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA seed S2 | ☐ |
+| 4.2.2 | graph height/tokens/controls (today: fail) | topologies | topologies P10, graph-selected + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 | ☐ |
+| 4.2.3 | topologies stepper/cards (today: partial) | topologies | topologies wizard, P10 + DOM/code/AT evidence; accepted today: wizard step 1 | Frontend #2 | ☐ |
+| 4.2.4 | topologies empty/error/skeleton (today: partial) | topologies | topologies E2+Err2+L2 + DOM/code/AT evidence; accepted today: E2 only | Frontend #1 (T4), Frontend #2 skeleton | ☐ |
+| 4.2.5 | topologies RTL/bdi (today: partial) | topologies | topologies P10 + DOM/code/AT evidence; accepted today: E2 only | Frontend #2 | ☐ |
+| 4.2.6 | topologies responsive/graph 180 (today: partial) | topologies | topologies P10 375/768 + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 | ☐ |
+| 4.3.1 | tunnels ent-tbl, badge ≥12px (today: fail) | tunnels | tunnels P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 text, Backend/QA seed S3 | ☐ |
+| 4.3.2 | tunnels single modal/form (today: fail) | tunnels | none (no tunnels modal shot; row-spinner only) (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 shared modal, Frontend #2 adoption; UI/UX: add modal capture to next matrix revision only by manager order | ☐ |
+| 4.3.3 | tunnels disabled with reason (today: partial) | tunnels | tunnels disabled-reason 375-dark-fa (official shot, QA-accepted); accepted today: none (blocked) | Frontend #1 | ☐ |
+| 4.3.4 | tunnels states distinct (today: partial) | tunnels | tunnels E2+Err2+L2+row-spinner+disabled-reason + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 | ☐ |
+| 4.3.5 | tunnels RTL/bdi/ellipsis (today: partial) | tunnels | tunnels P10 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #1/#2 | ☐ |
+| 4.3.6 | tunnels stacked, single surface (today: fail) | tunnels | tunnels P10 375 variants + DOM/code/AT evidence; accepted today: none | Frontend #2 | ☐ |
+| 4.4.1 | cores shell/badge/chips (today: partial) | cores | cores P10 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA fixture S4 | ☐ |
+| 4.4.2 | cores actions/install guard (today: partial) | cores | cores P10, installing + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 | ☐ |
+| 4.4.3 | cores artifact/checker rows (today: partial) | cores | cores P10, checker-fail + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 | ☐ |
+| 4.4.4 | cores states/skeletons (today: partial) | cores | cores E2+Err2+L2+installing+checker-fail + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #2 skeleton, Frontend #1 C4 | ☐ |
+| 4.4.5 | cores RTL/bdi/ellipsis (today: partial) | cores | cores P10 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #2 | ☐ |
+| 4.4.6 | cores grid 3/2/1, stacked (today: partial) | cores | cores P10 375/768/1024/1440 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA fixture S4 | ☐ |
+| 4.5.1 | benchmark stepper/cards (today: partial) | benchmark | benchmark P10, results + DOM/code/AT evidence; accepted today: none | Frontend #1 | ☐ |
+| 4.5.2 | benchmark progress/cancel/consent (today: partial) | benchmark | none (no running/cancel/consent shot) (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1; UI/UX: matrix gap, add only by manager order | ☐ |
+| 4.5.3 | benchmark four-state results (today: fail) | benchmark | benchmark results, summary, P10 + DOM/code/AT evidence; accepted today: none | Frontend #1, Backend semantics | ☐ |
+| 4.5.4 | benchmark empty/error/skeleton (today: partial) | benchmark | benchmark E2+Err2+L2 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 | ☐ |
+| 4.5.5 | benchmark RTL/bdi/ellipsis (today: partial) | benchmark | benchmark P10 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #1/#2 | ☐ |
+| 4.5.6 | benchmark stacked ≤640 (today: fail) | benchmark | benchmark P10 375 variants + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 | ☐ |
+| 4.6.1 | screenshot set five sections (today: fail) | agents+topologies+tunnels+cores+benchmark | agents+topologies+tunnels+cores+benchmark 91 (official shot, QA-accepted); accepted today: 19/91 | still fail per §12.2 owners; no section signs off | ☐ |
+| 4.6.2 | non-passing listed (today: pass) | agents+topologies+tunnels+cores+benchmark | none (document) (no shot; code/document/AT/interaction evidence); accepted today: n/a | UI/UX | ☐ |
+
+### 27.5 Recount result rule and tests
+
+The TW-UIUX-09 recount reports pass/partial/fail of 59 from this
+sheet alone, each ticked row citing its QA-accepted evidence;
+rows without accepted evidence stay partial/fail and are listed,
+never dropped. Sign-off requires the manager's phase-1 rule on
+top of the recount plus the Iran test-server check — this sheet
+grants neither. Tests run for this section: document/count
+checks only — 59 rows parsed and re-emitted (7/41/11 unchanged,
+27 dashboard + 32 five-sections/sign-off), 10 class-C no-shot
+rows named explicitly, G1–G8 each mapped to a criterion row and
+owner, every row carries page/path, required evidence and fix
+owner. **Not run, stated explicitly: no panel, browser, SR,
+runner or screenshot execution, and no fresh GitHub/CI read
+(rate limit; last verified values cited as such above)** —
+execution belongs to DevOps/QA/Frontend prerequisites and the
+TW-UIUX-09 recount itself. No Frontend, Backend or DevOps file
+was touched; no new PR was created.
