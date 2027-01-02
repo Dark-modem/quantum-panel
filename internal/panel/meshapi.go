@@ -991,7 +991,19 @@ func handleMeshForwardsList(w http.ResponseWriter, r *http.Request) {
 	if s == nil {
 		return
 	}
-	topoID, _ := meshQueryInt64(r, "topology_id")
+	// TW-BACKEND1-75: an explicitly supplied topology_id filter must
+	// be a positive id. Silently treating a bad value as "no filter"
+	// returned every forward rule, unlike the usage list which
+	// rejects a bad topology_id with E-IN-06.
+	var topoID int64
+	if r.URL.Query().Get("topology_id") != "" {
+		id, ok := meshQueryInt64(r, "topology_id")
+		if !ok || id <= 0 {
+			writeAPIError(w, r, "E-IN-06", "bad topology_id")
+			return
+		}
+		topoID = id
+	}
 	forwards, err := s.ListForwardRules(topoID)
 	if err != nil {
 		meshErr(w, r, err)
