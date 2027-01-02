@@ -2157,3 +2157,100 @@ No panel, runner or local test suite was run — stated explicitly,
 because this task is a register/contract task and the panel evidence
 belongs to the rerun. No Frontend, Backend or DevOps file was
 touched.
+
+## 23. TW-UIUX-25 UI/UX share advanced to QA-ready evidence — current status, exact owner and required evidence for every remaining item (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: follow-up to §22 (TW-UIUX-24). The UI/UX share of the 68
+rejects from QA TW-QA-151 is advanced here to the furthest point
+UI/UX can take it without other owners' implementation: the
+acceptance contracts and copy are frozen as QA-judgeable evidence
+rules (§23.1), and every remaining item (R1–R68, F1–F7, B1–B11 =
+86) is re-stated with its current status after the latest QA
+verdicts, its exact owner, and the exact evidence QA must see
+(§23.2). Recorded in place on existing PR #271 to `dev` (never
+`main`, no new PR under the stop/duplicate rule; head before this
+section `ffbf556`, live `dev` rechecked `9d980da`, PR read open,
+base `dev`, 1 file, mergeable_state clean, registered checks on
+`ffbf556` all completed success: build-vet-test ×2, govulncheck,
+ui-smoke). **No visual sign-off**: accepted stays 23/109, criteria
+7/41/11 unchanged; denominators separate, never summed (109, 59,
+`state.*` 69, `badge.*` 15, `form.*` 16). Green CI alone is not
+merge-ready; QA verdict + manager order required, manager does
+not merge, merge by CEO Muse. TW-UIUX-09 and TW-UIUX-13 remain
+waiting on other owners' prerequisites; this section does not
+start either.
+
+### 23.1 What UI/UX has now fixed/closed (QA-judgeable, no further UI/UX input needed)
+
+1. **Verdict basis frozen.** QA re-judges the rerun only against
+   §12.1 contracts + §22.2–§22.4 rows + §21 copy. No new UI/UX
+   interpretation will be introduced at TW-UIUX-09; if a rerun PNG
+   meets its §22 row evidence, UI/UX has no remaining objection
+   to that shot. This removes UI/UX judgement ambiguity as a
+   cause of any future reject.
+2. **Copy evidence closed.** `state.*` 69 / `badge.*` 15 /
+   `form.*` 16 exact FA/EN stand QA-accepted (TW-QA-175). The ten
+   disabled-reason texts (§21.2) still wait only on manager
+   approval; they caused none of the 68 and enter the 69 only
+   after approval. Any owner wiring a row below must use the
+   exact registry text; a synonym/hardcoded string is itself a
+   reject cause owned by the wiring owner, not a UI/UX gap.
+3. **Latest QA verdicts change nothing in the 68.** TW-QA-189
+   (team-workspace message 613) and TW-QA-190 (message 624)
+   accepted Frontend/Network snapshots only; they explicitly keep
+   phase 1 at 53/56, screenshots 23/109, no visual sign-off, and
+   the ready queue at 67 (tail …#903 (65) → #901 (66) → #902
+   (67), #190 last). Their corrections — #897 not merge-ready
+   (duplicate of #893, owner Frontend #1), #172 dirty and #218
+   unstable without QA verdict — are merge-queue items owned by
+   Frontend #1 / QA, not UI/UX screenshot fixes, and they do not
+   move any R/F/B row. UI/UX claims no credit for them and does
+   not touch those PRs.
+4. **UI/UX remaining share is final judgement only**: sign-off on
+   real, QA-accepted screenshots at TW-UIUX-09, withheld until
+   the §23.2 evidence exists. A rerun before the prerequisites
+   land rejecting is the correct outcome, not a UI/UX defect.
+
+### 23.2 Every remaining item — current status, exact owner, evidence QA must see
+
+Status key: **open-prereq** = prerequisite not yet landed, row
+cannot pass today; no row below is a pass, and none is relabelled
+one. Per-shot detail (shot name, owner, evidence) is §22.2–§22.4;
+this table adds the current status of each item group after
+TW-QA-189/190 and is the checklist QA/TW-UIUX-09 runs against.
+
+| Items | Current status | Exact owner(s) | Evidence required for QA acceptance |
+|---|---|---|---|
+| R1–R10 dashboard populated ×10 | open-prereq; unchanged by TW-QA-189/190 | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart (peak/zero/gap), exact `badge.*` texts, no "No data yet"/0/N/A; duplicate-hash guard; QA per-shot accept |
+| R11–R20 agents populated ×10 | open-prereq | Backend/QA seed S1 + S8 assertions; DevOps rerun | Seeded agent rows with real statuses/counts per §22.2, exact `state.*`/`badge.*` texts; hash guard; QA per-shot accept |
+| R21–R30 topologies populated ×10 | open-prereq | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Seeded topologies (not 1), graph/list populated per §22.2, exact texts; hash guard; QA per-shot accept |
+| R31–R40 tunnels populated ×10 | open-prereq | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | Seeded tunnels with mixed `unknown`/weights (not all-`unknown`/all-weight-1), exact texts; hash guard; QA per-shot accept |
+| R41–R50 cores populated ×10 | open-prereq | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Populated catalog (not all-unavailable), exact texts per §22.2; hash guard; QA per-shot accept |
+| R51–R60 benchmark populated ×10 | open-prereq | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.*` wiring; DevOps rerun | Measured/unmeasured results + summary consistent, exact badge texts; hash guard; QA per-shot accept |
+| R61–R66 loading taken ×6 | open-prereq | Frontend #1 skeleton (per §22.2 rows); DevOps exact-endpoint rerun | §9.2 skeleton visible in the PNG itself (not empty/blank), exact texts; hash guard; QA per-shot accept |
+| R67 agents wizard | open-prereq | Frontend #1 (A1); DevOps runner action | Wizard beyond step 1 with seeded data per §22.2, exact `form.*` texts; hash guard; QA per-shot accept |
+| R68 tunnels row-spinner | open-prereq | Frontend #1 row-pending UI; DevOps rerun | Real row spinner/pending state visible in PNG, exact texts; hash guard; QA per-shot accept |
+| F1–F7 failed ×7 | open-prereq | Per §22.3 rows: Frontend #1 fixes + Backend/QA seed/fixtures; DevOps rerun | Each failed shot actually taken on the rerun and meeting its §22.3 evidence; hash guard; QA per-shot accept |
+| B1–B11 blocked ×11 | open-prereq | Per §22.4 rows: Frontend #1 (G4/A1/T4/T1/U4/C4/B1) + Backend/QA seed S2/S5 where named; DevOps rerun | Each blocked surface implemented and visible with exact registry texts (incl. B7 visible disabled reason, not tooltip-only, `aria-describedby` wired); hash guard; QA per-shot accept |
+| 23 accepted (empty ×12, error ×10, topologies wizard ×1) | accepted, must not regress | DevOps rerun; QA re-judge | Same shots re-taken and still accepted on the rerun; any regression reopens that row under its §22 owner |
+
+Remaining total **86 = 68 + 7 + 11**; 86 + 23 accepted = 109,
+disjoint. Next official runner stays **NOT READY** until
+Backend/QA seed S1–S6 + S8 and the Frontend #1/#2 fixes land;
+DevOps then reruns the full official 109 and QA re-judges per
+shot. Iran test-server verification also remains outstanding
+(phase 1, 53/56) and is not claimed here.
+
+### 23.3 Tests
+
+Document/count checks only, run on this section before publish:
+R1–R68, F1–F7, B1–B11 ranges in §23.2 sum to 86 unique remaining
+items (60 populated = 6 sections × 10 variants, + 6 loading +
+wizard + row-spinner = 68; + 7 + 11 = 86), 86 + 23 = 109, and
+§22 shot names re-parsed as 86 unique, disjoint from the 23
+accepted. Live reads this task: `dev` `9d980da`, PR #271 open /
+clean / 1 file / base `dev`, checks on `ffbf556` success (above).
+**No panel, runner or local test suite was run — stated
+explicitly, because this task is a register/evidence task and the
+panel evidence belongs to the DevOps rerun.** No Frontend,
+Backend or DevOps file was touched; no new PR was created.
