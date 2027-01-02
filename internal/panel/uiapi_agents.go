@@ -470,7 +470,11 @@ func handleUIAgentEngines(w http.ResponseWriter, r *http.Request) {
 	}
 	list := h.uiEngineList(ag, h.uiCatalogOf(ag.ID), h.uiCatalogSchemas(ag.ID))
 	// Enrich with artifact availability + can_enable/block_reason.
-	artifacts, _ := h.ListEngineArtifacts()
+	artifacts, aerr := h.ListEngineArtifacts()
+	if aerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list engine artifacts"}, aerr.Error())
+		return
+	}
 	arch := ag.Arch
 	if arch == "" {
 		arch = "amd64" // the panel build default; honest when unreported
@@ -587,7 +591,11 @@ func handleUIEngineEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	if uiArtifactEngines[engine] {
 		arch := agentArchForArtifacts(ag)
-		artifacts, _ := h.ListEngineArtifacts()
+		artifacts, aerr := h.ListEngineArtifacts()
+		if aerr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list engine artifacts"}, aerr.Error())
+			return
+		}
 		found := false
 		for _, a := range artifacts {
 			if a.Engine == engine && a.Goarch == arch {
