@@ -3439,3 +3439,139 @@ Not executed, explicit: no fresh GitHub read, no live panel, no new
 screenshot, no Iran test server, no code change, no copy-wiring
 verification beyond the local snapshot. Specification only, not a
 visual acceptance verdict.
+
+## 37. TW-UIUX-42 — unified loading skeletons + error display, six sections, official 109 (2027-01-02, UI/UX Lead, UI/UX)
+
+Local spec only, **no fresh GitHub read** (rate limit + manager order;
+basis is the local TW-UIUX-39 code snapshot: `.ent-skel`/`skel()`,
+`.dash-loading`, `stateError()`/`entError()`, `STATE_COPY` 69 keys,
+§15/§18/§19/§33). Old evidence is not presented as fresh and **no
+final visual sign-off** is claimed (QA-accepted screenshots stay
+23/109, phase 1 53/56). Denominator, explicit: **6 sections**
+(dashboard, agents, topologies, tunnels, cores, benchmark) ×
+**2 states** (loading skeleton, error) = **12 states**, shot as
+L2 + Err2 (1440-dark-fa + 375-light-en) = **24 of the official
+109**. Evidence today, counted honestly per §33/TW-QA-151: **error
+10/12 shots accepted** (topologies Err2 blocked, T4), **loading
+0/12 accepted** (6 rejected + 6 failed) — every loading state below
+is **without accepted evidence**, never passed. Loading ≠ empty
+(§36) ≠ error ≠ pending/refresh-over-data ≠ row-spinner.
+
+### 37.1 One skeleton system, fixed dimensions, 0px shift
+
+Exactly one skeleton primitive: `.ent-skel` (background `--sunk`,
+radius `--r-sm`, min-height 14px, shimmer `::after` gradient
+transparent → `color-mix(--tx 9%)` → transparent, `entShimmer`
+1.4s ease-in-out infinite), composed only through `skel(n)` (n bars
+of 14px, grid gap 8px) or the dashboard in-place variant
+`.dash-loading` (value/label blocks masked at their final size,
+chart block `--sunk` at final chart height 240px, 180px ≤640px).
+No second skeleton dialect, no spinner-as-page-loading (`.ent-spinner`
+16px is row/form pending only), no blank page, no empty-state flash
+before data resolves. Rules for all six sections:
+
+- **Same box as populated**: skeleton occupies the exact container,
+  grid, column widths and block heights the populated surface will
+  use; heading, toolbar, search/filter controls stay rendered and
+  usable-looking (disabled only with visible reason). Swap to
+  populated/empty/error moves no element: **0px layout shift**,
+  asserted by comparing container height before/after in the runner.
+- **Bar count is fixed per section** (table in §37.3), never
+  data-dependent: it must not leak or invent a row count. Table
+  sections render skeleton rows at real row height/cell inset
+  (`.topo-list-skel` pattern: cell padding `--ent-tbl-py/px`, bar
+  14px full cell width).
+- **First load only**: refresh/poll over shown data keeps the data
+  and uses the pending copy (`state.<section>.pending.*`) + stale
+  marking, never a skeleton flash; a section never re-skeletons on
+  a timer.
+- **Announcement**: region `aria-busy="true"` while loading (removed
+  on settle, win or lose), `role="status"` with the section loading
+  title as `aria-label` and description sr-only, announced once;
+  skeleton bars themselves `aria-hidden`. Focus/scroll never move.
+- **RTL/LTR**: bars and grid use logical properties; shimmer travels
+  inline-start → inline-end, so in RTL (`dir="rtl"`, fa) the
+  `entShimmer` direction is mirrored (`[dir="rtl"] .ent-skel::after`
+  reversed keyframe) — a left-to-right shimmer in the fa shot is a
+  reject. Text alignment follows direction; no `transform` hacks on
+  text.
+- **Light/dark**: tokens only (`--sunk` bar, 9% `--tx` shimmer) —
+  the same rule resolves in both themes, no new colour literals, no
+  pure-white/black bars; skeleton must remain visible against card
+  `--s1` in the 375-light-en shot and not glow in 1440-dark-fa.
+- **Reduced motion**: `prefers-reduced-motion: reduce` stops
+  shimmer and spinner (already in CSS) leaving a static skeleton —
+  still a valid, distinguishable loading shot.
+
+### 37.2 One error display, aligned with the API error contract
+
+Exactly one error component: `.ent-empty.ent-error` (`role="alert"`,
+border `--er-badge-b`, background `--er-soft`, alert icon tile
+`--er`, title `--er`, description `--dim`, optional detail line
+`.ent-err-text`, one Retry button) via `stateError()`/`entError()`.
+Copy only from the single `state.*` registry (SC9). The display
+contract, mapped to what the API layer actually surfaces
+(`err.net`, `err.status`, `err.ui.title.{fa,en}`, `err.message`):
+
+| API outcome | Shown copy key | Detail line | Action |
+|---|---|---|---|
+| Panel unreachable / network failure (`err.net`, offline, `TypeError`) | `state.shared.offline.*` «شما آفلاین هستید» / "You're offline" + «پنل در دسترس نیست؛ اتصال را بررسی و دوباره تلاش کنید.» / "The panel is unreachable — check your connection and retry." | none | Retry |
+| Session expired (HTTP 401) | section error title + session-expired description (existing `expired` text) | none | Retry → re-auth flow, never a silent empty |
+| Reachable panel, section fetch failed (first load) | `state.<section>.error.*` exact text §37.3 | only `err.ui.title` in active language if present | Retry refetches that surface only |
+| Refresh failed over shown data | `state.shared.partial.*` «برخی داده‌ها بارگذاری نشد» / "Some data could not be loaded" + «آنچه نمایش داده می‌شود ممکن است ناقص یا قدیمی باشد.» / "What's shown may be incomplete or out of date."; stale values stay, marked stale, never presented as fresh | only `err.ui.title` if present | Retry |
+| Any other failure | section error copy | sanitized first line only, ≤200 chars | Retry |
+
+Hard rules: raw endpoint, HTTP code, stack, token, raw backend JSON
+and fake zero/`N/A` data are **never** shown; the detail line is the
+API's user-facing `ui.title` (fa/en by active language) or nothing —
+`err.message` free text is a fallback to migrate away from, capped
+at first line/200 chars and escaped. Error is per-surface: shell,
+heading, toolbar and sibling cards stay usable; no page banner
+duplicate, no stacked banners, no toast duplicate of the same error.
+Retry is a real handler (`data-state-action`/`data-mtb-retry`) that
+refetches only that surface, preserves search/filter/page/scroll/
+selection/zoom, sets `aria-busy` in flight, and recovers in place
+without reload; a Retry that does nothing is a defect, not a state
+(benchmark handler is the known blocker). Repeated failure keeps the
+same single block. RTL fa / LTR en: icon tile inline-start, text
+start-aligned, Retry after description; light/dark via `--er`/
+`--er-soft`/`--er-badge-b` tokens only, title+icon+text together —
+never colour alone (§32/§35).
+
+### 37.3 The 12 states — skeleton shape, exact copy, owner, evidence
+
+| # | Section / state | Skeleton shape (fixed) / error copy (FA / EN) | Owner | Evidence today |
+|---|---|---|---|---|
+| 1 | dashboard loading | `.dash-loading` in place: KPI value/label blocks masked at final size + chart block 240px (180px ≤640px); `state.dashboard.loading.*` «در حال بارگذاری داشبورد…» / "Loading dashboard…" + «در حال دریافت آخرین وضعیت سرور و ایجنت‌ها.» / "Fetching the latest server and agent status." | Frontend #1 | L2 rejected/failed — no evidence |
+| 2 | dashboard error | `state.dashboard.error.*` «بارگذاری داشبورد ناموفق بود» / "Could not load the dashboard" + «دادهٔ تازه دریافت نشد؛ مقادیر نمایش‌داده‌شده ممکن است کهنه باشند.» / "Fresh data could not be loaded; shown values may be stale." Per-widget error + Retry (3.3.3); stale KPI under banner marked partial, never fresh | Frontend #1 | Err2 accepted; per-widget part unproven by shot alone |
+| 3 | agents loading | Skeleton table rows at real row height/column widths, `skel(3)` minimum in table body; `state.agents.loading.*` «در حال بارگذاری ایجنت‌ها…» / "Loading agents…" + «در حال دریافت وضعیت ایجنت‌ها.» / "Fetching agent status." | Frontend #2 + #1 shell | L2 rejected/failed — no evidence |
+| 4 | agents error | `state.agents.error.*` «بارگذاری ایجنت‌ها ناموفق بود» / "Could not load agents" + «فهرست ایجنت‌ها دریافت نشد.» / "The agent list could not be loaded." No stale rows as current | Frontend #1/#2 | Err2 accepted |
+| 5 | topologies loading | Skeleton list rows (`.topo-list-skel .ent-skel`, 14px bars, cell inset) + graph area reserved 240/200/180px by width; `state.topologies.loading.*` «در حال بارگذاری توپولوژی…» / "Loading topology…" + «در حال دریافت گره‌ها و لینک‌ها.» / "Fetching nodes and links." Managed endpoint continuing must not flash empty | Frontend #1/#2 | L2 failed — no evidence |
+| 6 | topologies error | `state.topologies.error.*` «بارگذاری توپولوژی ناموفق بود» / "Could not load the topology" + «نقشهٔ اتصال‌ها دریافت نشد.» / "The connection map could not be loaded." Both managed + legacy failing must surface this, not silent empty; Retry refetches both | Frontend #1 (T4) | Err2 **blocked** — no evidence |
+| 7 | tunnels loading | Skeleton rows `skel(5–6)` at row height; whole-list loading ≠ row-spinner (F9 separate); `state.tunnels.loading.*` «در حال بارگذاری تانل‌ها…» / "Loading tunnels…" + «در حال دریافت وضعیت تانل‌ها.» / "Fetching tunnel status." | Frontend #1 | L2 rejected/failed — no evidence |
+| 8 | tunnels error | `state.tunnels.error.*` «بارگذاری تانل‌ها ناموفق بود» / "Could not load tunnels" + «فهرست تانل‌ها دریافت نشد.» / "The tunnel list could not be loaded." | Frontend #1 | Err2 accepted |
+| 9 | cores loading | Skeleton cards/rows at card height; `state.cores.loading.*` «در حال بارگذاری کورها…» / "Loading cores…" + «در حال دریافت نسخه و وضعیت کورها.» / "Fetching core versions and status." | Frontend #2 | L2 rejected/failed — no evidence |
+| 10 | cores error | `state.cores.error.*` «بارگذاری کورها ناموفق بود» / "Could not load cores" + «وضعیت کورها دریافت نشد.» / "Core status could not be loaded." in `#engList .ent-error[role="alert"]`, Retry `data-state-action="cores"` | Frontend #2 | Err2 accepted |
+| 11 | benchmark loading | Skeleton summary block + history rows; running-benchmark progress (elapsed time) is a separate pending state, not this skeleton; `state.benchmark.loading.*` «در حال بارگذاری نتایج…» / "Loading results…" + «در حال دریافت آخرین نتایج بنچمارک.» / "Fetching the latest benchmark results." | Frontend #1 | L2 rejected/failed — no evidence |
+| 12 | benchmark error | `state.benchmark.error.*` «بارگذاری بنچمارک ناموفق بود» / "Could not load benchmark results" + «نتایج بنچمارک دریافت نشد.» / "Benchmark results could not be loaded." in `#benchWizard .ent-error[role="alert"]`, Retry `data-state-action="benchwiz"` with real handler; `partial_error` distinct, not merged | Frontend #1 | Err2 accepted; partial_error no shot |
+
+### 37.4 Runner/QA acceptance for the 24 shots
+
+Loading shot: hold only the section's exact data endpoint, assert
+DOM `aria-busy="true"` + `.ent-skel`/`.dash-loading` present +
+registry loading copy before capture; PNG must show skeleton (not
+blank, not empty, hash ≠ same section's empty/error shots), shimmer
+direction correct for fa RTL, container height equal to populated
+(0px shift on release). Error shot: intercept only the exact data
+endpoint with the fixture error, assert `role="alert"` + exact
+registry title/description + Retry present, no raw endpoint/code/
+stack text in DOM, then click Retry with the endpoint restored and
+assert in-place recovery without reload. QA verdict per shot is
+separate; green CI alone is not acceptance; implementation owners
+per row, DevOps runner, QA verdict, UI/UX copy/acceptance; merge
+with CEO Muse, PRs only to `dev`, never `main`.
+
+Not executed, explicit: no fresh GitHub read, no live panel, no new
+screenshot, no Iran test server, no code change, no wiring
+verification beyond the local snapshot. Specification only, not a
+visual acceptance verdict.
