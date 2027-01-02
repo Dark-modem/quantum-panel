@@ -2718,3 +2718,86 @@ runner or screenshot execution, and no fresh GitHub/CI read
 execution belongs to DevOps/QA/Frontend prerequisites and the
 TW-UIUX-09 recount itself. No Frontend, Backend or DevOps file
 was touched; no new PR was created.
+
+## 28. TW-UIUX-30 — UI/UX share split from the 68 rejects + blocked, fix-ready list for the next DevOps runner (UI/UX Lead, UI/UX)
+
+Manager order 2027-01-02 09:01 Tehran. Basis: QA TW-QA-151 on
+run 52890204999 — taken 91 = accepted 23 + rejected 68, failed 7,
+blocked 11, denominator 109; per-shot register §22 (R1–R68,
+F1–F7, B1–B11), status §23, runner map §26, 59 tick sheet §27.
+**No visual sign-off**: accepted stays 23/109, criteria 7/41/11,
+phase 1 53/56; denominators separate, never summed. Recorded in
+place on existing PR #271 to `dev` only (never `main`, no new
+PR); green CI alone is not merge-ready, QA verdict + manager
+order required, manager does not merge (CEO Muse merges). GitHub
+API rate limit is in force: no fresh GitHub/CI read is claimed
+here — `dev` `9d980da` (TW-UIUX-27/28) is the last verified
+value, cited as such, not a new read. Nothing below that is not
+done is written as done.
+
+### 28.1 The split — UI/UX share vs other owners
+
+**UI/UX share of the 68 rejects + 7 failed + 11 blocked = 0
+implementation defects and 0 specification gaps.** Closed UI/UX
+inputs, frozen for the rerun: §12.1 acceptance contracts
+(populated automatic rejects, loading only with §9.2 skeleton
+visible in the PNG, duplicate-hash guard), §21 copy (`state.*`
+69 / `badge.*` 15 / `form.*` 16 exact FA/EN, QA-accepted
+TW-QA-175; ten disabled-reason texts supplied, waiting only on
+manager approval, counted in no denominator until approved),
+§22 per-shot register, §26 runner map, §27 59 tick sheet, §25
+G1–G8 binding fix specs. UI/UX remaining share is judgement
+only: final visual acceptance at TW-UIUX-09 on real QA-accepted
+screenshots, sign-off withheld until then. A synonym/hardcoded
+label wired by another owner is that owner's reject, not a UI/UX
+gap; UI/UX introduces no new interpretation at recount time.
+
+Everything else is other owners', split in §28.2. UI/UX does not
+claim, fake or relabel any of it, and no row is a pass today:
+all 86 remaining items are **open-prereq**.
+
+### 28.2 Fix-ready list for DevOps TW-DEVOPS-08/09, by owner
+
+DevOps runs the full official 109 per §26 only after the rows
+below land; runner reports blocked rows blocked, never drops or
+fakes them. Every row also needs the duplicate-hash guard and a
+QA per-shot accept on the rerun PNG; the 23 accepted (empty ×12,
+error ×10, topologies wizard ×1) must not regress.
+
+| Items | Fix that must land before the runner | Owner | Evidence QA must see |
+|---|---|---|---|
+| R1–R10 dashboard populated ×10 | Seed S1/S3/S6 + S8 assert; `badge.*` wiring | Backend/QA; Frontend #1; DevOps rerun | §3 totals (12 agents, 9 tunnels, mixes), 24h chart peak/zero/gap, exact badge texts, no "No data yet"/0/N/A |
+| R11–R20 agents populated ×10 | Seed S1 (12 agents, status/role variety, pager) + S8 | Backend/QA; DevOps rerun | Seeded rows, real statuses/counts, exact `state.*`/`badge.*` texts |
+| R21–R30 topologies populated ×10 | Seed S2 (3 topologies) + S8; `badge.*` wiring | Backend/QA; Frontend #2; DevOps rerun | Not 1 topology; graph/list populated, exact texts |
+| R31–R40 tunnels populated ×10 | Seed S3 (9 tunnels, mixed status/weight) + S8; text ≥12px, `badge.*` wiring | Backend/QA; Frontend #1; DevOps rerun | Not all-`unknown`/all-weight-1; exact texts |
+| R41–R50 cores populated ×10 | Fixture S4 (4 card states) + S8; `badge.*` wiring | Backend/QA; Frontend #2; DevOps rerun | Catalog not all-unavailable; exact texts |
+| R51–R60 benchmark populated ×10 | Fixture S5 (history) + S8; B1 surface, `badge.*` wiring | Backend/QA; Frontend #1; DevOps rerun | Measured/unmeasured rows, summary consistent, exact badge texts |
+| R61–R66 loading ×6 | Skeleton per §9.2 on exact held endpoint | Frontend #1 (cores Frontend #2 per §26); DevOps hold+rerun | Skeleton visible in PNG itself, not blank/empty |
+| R67 agents wizard | Wizard beyond step 1 (A1) | Frontend #1; DevOps runner action | Seeded wizard step >1, exact `form.*` texts |
+| R68 tunnels row-spinner | Real row-pending UI | Frontend #1; DevOps rerun | Row spinner/pending visible in PNG, exact texts |
+| F1–F7 failed ×7 | Per §22.3 rows (Frontend #1 fixes + seed/fixtures) | Frontend #1; Backend/QA; DevOps rerun | Each shot actually taken and meeting its §22.3 evidence |
+| B1–B2 dashboard chart ×2 (G4) | Chart empty/error surfaces | Frontend #1; Backend/QA S6; DevOps rerun | Chart states visible, exact texts |
+| B3 agents delete-confirm (A1) | Delete-confirm dialog, danger focus | Frontend #1; DevOps rerun | Dialog visible, focus correct, exact texts |
+| B4–B5 topologies error ×2 (T4) | Error + Retry surface | Frontend #1; DevOps rerun | Error + Retry, exact `state.*` text |
+| B6 topologies graph-selected (T1) | Selected-graph state + seed S2 | Frontend #1; Backend/QA; DevOps rerun | Selected state on seeded topology |
+| B7 tunnels disabled-reason (U4) | Visible reason, `aria-describedby` | Frontend #1; DevOps rerun | Reason visible (not tooltip-only), exact registry text |
+| B8–B9 cores installing/checker-fail (C4) | Installing + checker-fail states | Frontend #1; DevOps rerun | States visible, honest progress, exact texts |
+| B10–B11 benchmark results/summary (B1) | Results/summary surfaces + fixture S5 | Frontend #1; Backend/QA; DevOps rerun | Measured/unmeasured rows, summary consistent, exact texts |
+| Item-109 drawer (failed) + §25 G1–G8 | Drawer dialog semantics; skip link, tabpanel labels, decorative SVG, initial lang/dir, topology focus, `href="#"`, headings | Frontend #1/#2 per §27.3; DevOps rerun | Per §25 acceptance (DOM/AT + screenshot), judged in §27 rows |
+
+### 28.3 Runner readiness verdict and tests
+
+**Next official runner: NOT READY** until Backend/QA seed
+S1–S6 + S8 and the Frontend #1/#2 fixes above land; then DevOps
+reruns the full 109 per §26, QA re-judges per shot against §22,
+and UI/UX recounts the 59 on §27 — sign-off and the Iran
+test-server check remain separate manager-gated steps, neither
+claimed here. Tests run: document/count checks only — §22 rows
+re-parsed (R68 + F7 + B11 = 86 unique shot names, disjoint from
+the 23 accepted, 86 + 23 = 109; populated 60 = 6 × 10), every
+§28.2 row carries owner + required evidence, UI/UX share stated
+as 0 with its closed inputs named. **Not run, explicit: no
+panel, browser, runner or screenshot execution, and no fresh
+GitHub/CI read (rate limit)** — execution belongs to the owners
+above and the DevOps rerun. No Frontend, Backend or DevOps file
+was touched; no new PR was created.
