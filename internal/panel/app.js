@@ -874,7 +874,7 @@ const I18N = {
     dash_server_system: "Server System",
     dash_last_update: "Last update",
     dash_health: "System health",
-    dash_uptime: "Uptime",
+    dash_uptime: "Agent uptime",
     dash_cpu: "CPU",
     dash_ram: "RAM",
     dash_disk: "Disk",
