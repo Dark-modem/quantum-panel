@@ -429,3 +429,18 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /\.ent-drawer-b\{flex:1;overflow:auto;/);
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
+
+
+test('TW-FRONTEND1-35 network vs 500 vs stale agents states', () => {
+  // An HTTP 5xx is a reachable panel failing, not offline: only a transport
+  // failure (status 0 / TypeError) may set err.net.
+  assert.ok(!source.includes('r.status >= 500'), 'HTTP 500 is not marked as network-offline');
+  assert.ok(source.includes('if (r.status === 0) err.net = true;'), 'transport failure stays offline');
+  // A failed refresh keeps the shown list, labelled stale via shared.partial.
+  assert.ok(source.includes("entError(e, loadAgt, 'state.shared.partial')"), 'stale list uses shared.partial copy');
+  assert.ok(source.includes('if (!agtListLoaded) setBody('), 'refresh does not wipe the shown list with a skeleton');
+  // The fa stale wording uses only the word «کهنه».
+  const fa = fs.readFileSync(path.join(__dirname, 'i18n-fa.js'), 'utf8');
+  assert.ok(fa.includes('ممکن است کهنه یا ناقص باشند'), 'fa partial copy says کهنه');
+  assert.ok(fa.includes('ممکن است کهنه باشند'), 'fa dashboard error copy says کهنه');
+});
