@@ -39,7 +39,11 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 	verdicts := uiVerdictsFn()
 	lat := uiLatencyMap()
 	members, _ := h.TopologyMembers(topoID)
-	tunnels := mustListTunnels(h.Store, topoID)
+	tunnels, err := h.ListTunnels(topoID)
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list tunnels"}, err.Error())
+		return
+	}
 	pcts := h.uiResolvedPercents(topoID, tunnels, verdicts) // once, not per row
 
 	iranRows, foreignRows := []map[string]any{}, []map[string]any{}
