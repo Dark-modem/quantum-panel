@@ -3575,3 +3575,167 @@ Not executed, explicit: no fresh GitHub read, no live panel, no new
 screenshot, no Iran test server, no code change, no wiring
 verification beyond the local snapshot. Specification only, not a
 visual acceptance verdict.
+
+## 38. TW-UIUX-44 — unified focus-visible / hover / active for controls, six sections (2027-01-02, UI/UX Lead, UI/UX)
+
+Local spec only, **no fresh GitHub read** (rate limit + manager order;
+basis is the local TW-UIUX-39 code snapshot: `base.css`,
+`enterprise.css`, `quantum-mesh.css`, `tokens.css`, §25 G1–G8, §31,
+§36/§37). Old evidence is not presented as fresh and **no final
+visual sign-off** is claimed (QA-accepted screenshots stay 23/109,
+phase 1 53/56). Denominator, explicit: **6 sections** (dashboard,
+agents, topologies, tunnels, cores, benchmark) × **3 interaction
+states** (`:focus-visible`, `:hover`, `:active`) = **18 section-state
+cells**, over 4 control families (buttons incl. primary/danger/icon;
+inputs/select/textarea/search; links/tabs/segmented/row-actions;
+clickable rows/cards/graph nodes). Contrast denominator: **8 pairs**
+(focus ring × `--bg/--s1/--s2/--s3` × light/dark), computed locally
+from token values, not measured in a browser.
+
+### 38.1 One focus system (keyboard), all six sections
+
+Exactly one focus indicator: `outline: 2px solid var(--ent-focus)`
+(`--ent-focus: var(--ac)`, hue 202) with `outline-offset: 2px`
+(1px for input/select/textarea, −2px only for full-bleed rows/table
+headers where an outside ring would be clipped: `.ent-tbl
+th[data-sort]`, `.topo-list-row`). Rules, binding for Frontend #1/#2:
+
+- **`:focus-visible` only, never bare `:focus` styling that removes
+  the ring.** Mouse/touch activation must not leave a persistent ring;
+  keyboard Tab/Shift-Tab, arrow-key roving focus (§31 drawer, tabs,
+  segmented, graph) must always show it. Programmatic focus after a
+  dialog/drawer opens or closes (§31 K-criteria) counts as keyboard
+  focus and shows the ring.
+- **Never `outline: none/0` without an equal replacement.** Snapshot
+  audit: 41 `:focus-visible` mentions (base 4, enterprise 34,
+  quantum-mesh 3), exactly **2 `outline: none`** — SVG `.cl-n` and
+  `.cl-e[data-sel]` (cores graph) — both replaced by accent stroke on
+  `:focus-visible` (`.cl-n:focus-visible > .cl-n-bg`,
+  `.cl-e[data-sel]:focus-visible .cl-e-line`), which is the approved
+  pattern for SVG: stroke `--ac`, width ≥2px equivalent, plus the
+  selected state must differ from focus (selection = fill/badge,
+  focus = stroke) so the two are never confused.
+- **Ring is outline, not shadow-only** (forced-colors/high-contrast
+  suppresses shadows; already the stated rationale in `base.css`).
+  The input focus shadow (`0 0 0 3px color-mix(--ac 18%)`,
+  `.quantum-input:focus`) is an addition, never the sole indicator;
+  `.eng-search input:focus` / `.ctun-search input:focus` border-only
+  changes must keep the global outline on top.
+- **Ring never clipped**: scroll containers (`.ent-tbl-wrap`,
+  drawer, modal, topology/cores map scroll) keep ≥2px inset or use
+  the −2px inside variant; a half-cut ring in the 375 shot is a
+  reject. Focus order = visual order in both directions (see §38.4).
+- **Disabled ≠ focusable-looking**: `:disabled`/`[aria-disabled]`
+  controls take no ring, no hover, no active (already gated with
+  `:not(:disabled, [aria-disabled="true"])` on buttons — extend the
+  same gate to links/row-actions/segmented), keep the visible
+  disabled reason (§17.3/§18.3/§19.3 taxonomy), `cursor: not-allowed`
+  only where the control is actually inert.
+
+### 38.2 Focus-ring contrast, computed (light/dark)
+
+`--ac` dark = hsl(202 90% 65%), light = hsl(202 88% 33%). Ring
+contrast vs adjacent surface (WCAG non-text minimum 3:1):
+
+| Theme | vs `--bg` | vs `--s1` | vs `--s2` | vs `--s3` |
+|---|---|---|---|---|
+| Dark | 9.31 | 8.75 | 8.29 | 7.42 |
+| Light | 5.38 | 6.02 | 5.77 | 5.48 |
+
+**8/8 pairs ≥ 3:1** — the ring passes on every surface in both
+themes with margin. Two binding cautions: (1) on an accent-filled
+primary button the ring colour equals the fill (dark 1.00, light
+1.26 vs `--ac-fill`), so the 2px offset gap showing the page surface
+is load-bearing — offset must never collapse to 0 on primary/danger
+filled buttons, and the gap must not be filled by a hover shadow;
+(2) accent presets (`data-acc`, §32) re-derive `--ac`, so any preset
+whose ring drops below 3:1 on `--s3` in either theme is rejected at
+preset level, not patched per section.
+
+### 38.3 One hover / active system, all six sections
+
+Snapshot audit: 151 `:hover` mentions, only **3 `:active`** rules
+(global button `scale(0.97)`, terminal keys `translateY(1px)` ×2),
+hover gated behind `@media (hover: hover)` in only 9 places. Spec:
+
+- **Hover = surface/border step, never colour-only meaning.**
+  Default button/row-action: background one surface step
+  (`--s2`→`--sunk`/`--s3`), border `--ln`→`--ln2`; primary:
+  `--ac-fill`→`--ac-btn-dark`; danger: error tint 10%→20%; table
+  row: `--s2` (dark) / `--s3` (light) on `tr:hover` **and**
+  `tr:focus-within` identically, so keyboard and mouse users see the
+  same row emphasis; icon/row actions: `--ac` text on `--ac-soft`.
+  Hover must not move layout (no size/padding/border-width change),
+  must not reveal the only copy of an action (touch has no hover —
+  row actions stay reachable/visible at 375, §34), and must not be
+  the sole signal of clickability (cursor + affordance at rest).
+- **Gate hover to real hover devices**: wrap section hover rules in
+  `@media (hover: hover)` (the `.mtb-act` pattern) so a tap on
+  375-light-en does not leave a stuck hover state in the shot or in
+  use; `:active` gives the touch feedback instead.
+- **Active = pressed, immediate, reversible**: buttons
+  `transform: scale(0.97)` (existing global rule), inputs/segmented/
+  tabs: background one step darker than hover (`--s3`/`--ac-soft`
+  deepened) with no transform on text-bearing fields; graph nodes:
+  stroke `--ac` at full opacity. Active applies only while pressed,
+  never persists as a fake "selected" state — selected/current
+  (tab, segmented, nav, graph selection) uses its own persistent
+  token (`aria-selected`/`aria-current` + fill), visually distinct
+  from both hover and active. Pending/loading buttons (§37) show
+  spinner + `aria-busy` and take no hover/active response.
+- **Motion**: state transitions ≤200ms on background/border/colour
+  only; `transition: all` (base button, 2 token rules) is narrowed
+  to those properties so focus-ring appearance is instant, never
+  animated in. `prefers-reduced-motion: reduce` already zeroes
+  transitions/animations globally — scale/translate active feedback
+  becomes colour-only under it, still distinguishable.
+
+### 38.4 RTL/LTR
+
+Ring, offset and hover/active surfaces are direction-neutral by
+construction (outline, background) — no mirrored variant needed and
+none may be added. What must mirror: focus **order** follows the
+inline direction (first Tab target is inline-start in fa RTL),
+roving-focus arrow keys invert (ArrowLeft = next in RTL for
+tabs/segmented/graph, §25/§31), and any directional hover cue
+(chevron shift, drawer edge highlight) flips with `dir`. Latin
+identifiers inside fa controls (agent names, IPs, versions) keep
+`dir="ltr"` islands (§25) and the ring wraps the whole control, not
+the island. A ring/hover that only works in one direction is a
+reject in the other direction's shot.
+
+### 38.5 Per-section cells (18) — controls and owner
+
+| # | Section | Focus-visible must cover | Hover/active notes | Owner |
+|---|---|---|---|---|
+| 1 | dashboard | range/segmented, chart legend toggles, KPI card links, refresh | KPI hover = surface step only, no lift/shadow growth | Frontend #1 |
+| 2 | agents | search, filter segmented, row actions, add wizard fields, DD1 drawer controls (§31) | row hover = focus-within row; drawer close ring unclipped | Frontend #1 |
+| 3 | topologies | list rows (−2px ring), graph nodes/edges (stroke pattern), wizard fields | node hover brightens, focus stroke distinct from selected fill | Frontend #1 |
+| 4 | tunnels | search/select (border+outline), row actions, edit dialog fields, weight input | disabled-reason controls: no hover/active (§18.3) | Frontend #1 |
+| 5 | cores | card actions, `.cl-n`/`.cl-e` SVG focus stroke, search | SVG hover stroke = focus stroke; selected ≠ focused | Frontend #2 |
+| 6 | benchmark | wizard steps, run/cancel, history rows, Retry (§37 blocker) | running state: no hover/active on disabled run; cancel danger hover tint | Frontend #1 |
+
+Each cell passes only with: keyboard-only traversal reaching every
+control with a visible unclipped ring in fa-RTL dark and en-LTR
+light, hover gated to `(hover: hover)`, active feedback on press,
+disabled controls inert in all three states, and QA evidence (DOM
+`:focus-visible` assert + PNG), not code reading alone.
+
+### 38.6 QA acceptance
+
+Runner/QA: Tab through each section at 1440-dark-fa and 375-light-en
+(375: keyboard via external/emu, hover absent — assert no stuck
+hover after tap), assert computed outline `2px solid` + offset on
+the focused control (SVG: accent stroke), screenshot one focused
+primary button (offset gap visible), one focused input, one focused
+graph node per applicable section; contrast pairs §38.2 re-derived
+if tokens/presets change. QA verdict separate; green CI alone is not
+acceptance; implementation Frontend #1/#2 per row, DevOps runner,
+QA verdict, UI/UX acceptance; merge with CEO Muse, PRs only to
+`dev`, never `main`.
+
+Not executed, explicit: no fresh GitHub read, no live panel, no
+browser/keyboard run, no new screenshot, no Iran test server, no
+code change. Contrast is computed from local token values, not
+measured on rendered pixels. Specification only, not a visual
+acceptance verdict.
