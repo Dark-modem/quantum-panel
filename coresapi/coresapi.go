@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
+	"time"
 )
 
 var forbidden = map[string]bool{
@@ -95,24 +97,97 @@ func ValidateContract(contract map[string]interface{}) []string {
 	return errors
 }
 
-// ValidatePayload checks one cores payload against the contract.
-func ValidatePayload(contract, payload map[string]interface{}) []string {
-	var errors []string
-	scan(payload, &errors)
-	statuses := map[string]bool{}
-	if list, ok := contract["core_status"].([]interface{}); ok {
+func enumSet(contract map[string]interface{}, key string) map[string]bool {
+	set := map[string]bool{}
+	if list, ok := contract[key].([]interface{}); ok {
 		for _, item := range list {
 			if s, ok := item.(string); ok {
-				statuses[s] = true
+				set[s] = true
 			}
 		}
 	}
-	if status, _ := payload["core_status"].(string); !statuses[status] {
+	return set
+}
+
+// ValidatePayload checks one cores payload against the contract,
+// including the dashboard empty/error states: a payload must identify
+// a known core, carry a real RFC3339 UTC observed_at and a non-empty
+// source, use only canonical tunnel/benchmark/failure enums, explain
+// error/down states with a failure_cause, and carry metrics only in
+// up/degraded/failover (null metric values stay null, never zero).
+func ValidatePayload(contract, payload map[string]interface{}) []string {
+	var errors []string
+	scan(payload, &errors)
+	if len(payload) == 0 {
+		return append(errors, "payload must not be empty")
+	}
+	knownCores := map[string]bool{}
+	if cores, ok := contract["cores"].([]interface{}); ok {
+		for _, raw := range cores {
+			if core, ok := raw.(map[string]interface{}); ok {
+				if name, ok := core["core"].(string); ok {
+					knownCores[name] = true
+				}
+			}
+		}
+	}
+	if core, _ := payload["core"].(string); !knownCores[core] {
+		errors = append(errors, "core must be one of the contract cores")
+	}
+	coreStatus, _ := payload["core_status"].(string)
+	if !enumSet(contract, "core_status")[coreStatus] {
 		errors = append(errors, "core_status must be canonical (PR #40)")
 	}
-	for _, field := range []string{"observed_at", "source"} {
-		if _, ok := payload[field]; !ok {
-			errors = append(errors, fmt.Sprintf("missing field: %s", field))
+	tunnelStatus, hasTunnel := payload["tunnel_status"].(string)
+	if _, present := payload["tunnel_status"]; present &&
+		(!hasTunnel || !enumSet(contract, "tunnel_status")[tunnelStatus]) {
+		errors = append(errors, "tunnel_status must be canonical (PR #40)")
+	}
+	if value, present := payload["benchmark_status"]; present {
+		if status, ok := value.(string); !ok ||
+			!enumSet(contract, "benchmark_status")[status] {
+			errors = append(errors, "benchmark_status must be canonical (PR #40)")
+		}
+	}
+	failureCause, hasCause := payload["failure_cause"].(string)
+	if _, present := payload["failure_cause"]; present &&
+		(!hasCause || !enumSet(contract, "failure_cause")[failureCause]) {
+		errors = append(errors, "failure_cause must be canonical (PR #40)")
+	}
+	needsCause := coreStatus == "error" || tunnelStatus == "down" ||
+		tunnelStatus == "degraded" || tunnelStatus == "failover"
+	if needsCause && !hasCause {
+		errors = append(errors,
+			"failure_cause required for error/down/degraded/failover states")
+	}
+	observedAt, _ := payload["observed_at"].(string)
+	if observedAt == "" || !strings.HasSuffix(observedAt, "Z") {
+		errors = append(errors, "observed_at must be RFC3339 UTC")
+	} else if _, err := time.Parse(time.RFC3339, observedAt); err != nil {
+		errors = append(errors, "observed_at must be RFC3339 UTC")
+	}
+	if source, _ := payload["source"].(string); strings.TrimSpace(source) == "" {
+		errors = append(errors, "source must be a non-empty string")
+	}
+	if rawMetrics, present := payload["metrics"]; present {
+		metrics, ok := rawMetrics.(map[string]interface{})
+		if !ok {
+			errors = append(errors, "metrics must be an object or absent")
+		} else {
+			if tunnelStatus != "up" && tunnelStatus != "degraded" &&
+				tunnelStatus != "failover" {
+				errors = append(errors,
+					"metrics only in up/degraded/failover")
+			}
+			for name, value := range metrics {
+				if value == nil {
+					continue // null is not zero
+				}
+				if _, isNumber := value.(float64); !isNumber {
+					errors = append(errors,
+						fmt.Sprintf("metric %s must be a number or null", name))
+				}
+			}
 		}
 	}
 	return errors

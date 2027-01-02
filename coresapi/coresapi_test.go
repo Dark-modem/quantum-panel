@@ -55,7 +55,7 @@ func TestOnlyCtunnelEnabled(t *testing.T) {
 
 func TestIPRejected(t *testing.T) {
 	payload := map[string]interface{}{
-		"core_status": "running", "observed_at": "2026-12-28T04:20:00Z",
+		"core": "ctunnel", "core_status": "running", "observed_at": "2026-12-28T04:20:00Z",
 		"source": "agent", "endpoint_label": "192.0.2.1",
 	}
 	if len(ValidatePayload(loadContract(t), payload)) == 0 {
@@ -65,10 +65,66 @@ func TestIPRejected(t *testing.T) {
 
 func TestNoncanonicalStatusRejected(t *testing.T) {
 	payload := map[string]interface{}{
-		"core_status": "online", "observed_at": "2026-12-28T04:20:00Z",
+		"core": "ctunnel", "core_status": "online", "observed_at": "2026-12-28T04:20:00Z",
 		"source": "agent",
 	}
 	if len(ValidatePayload(loadContract(t), payload)) == 0 {
 		t.Fatal("expected error")
+	}
+}
+
+func validPayload() map[string]interface{} {
+	return map[string]interface{}{
+		"core": "ctunnel", "core_status": "running",
+		"tunnel_status": "up", "observed_at": "2026-12-28T04:20:00Z",
+		"source": "agent", "metrics": map[string]interface{}{"rtt_ms": nil},
+	}
+}
+
+func TestValidPayloadEmptyAndErrorStates(t *testing.T) {
+	contract := loadContract(t)
+	if errors := ValidatePayload(contract, validPayload()); len(errors) != 0 {
+		t.Fatalf("valid payload rejected: %v", errors)
+	}
+	if len(ValidatePayload(contract, map[string]interface{}{})) == 0 {
+		t.Fatal("empty payload accepted")
+	}
+	errorState := validPayload()
+	errorState["core_status"] = "error"
+	errorState["tunnel_status"] = "down"
+	delete(errorState, "metrics")
+	if len(ValidatePayload(contract, errorState)) == 0 {
+		t.Fatal("error/down without failure_cause accepted")
+	}
+	errorState["failure_cause"] = "process_died"
+	if errors := ValidatePayload(contract, errorState); len(errors) != 0 {
+		t.Fatalf("explained error state rejected: %v", errors)
+	}
+}
+
+func TestPayloadMissingAndBadFieldsRejected(t *testing.T) {
+	contract := loadContract(t)
+	for name, mutate := range map[string]func(map[string]interface{}){
+		"unknown core": func(p map[string]interface{}) { p["core"] = "nope" },
+		"bad observed_at": func(p map[string]interface{}) {
+			p["observed_at"] = "yesterday"
+		},
+		"empty source": func(p map[string]interface{}) { p["source"] = " " },
+		"bad tunnel_status": func(p map[string]interface{}) {
+			p["tunnel_status"] = "online"
+		},
+		"metrics while down": func(p map[string]interface{}) {
+			p["tunnel_status"] = "down"
+			p["failure_cause"] = "link_down"
+		},
+		"string metric": func(p map[string]interface{}) {
+			p["metrics"] = map[string]interface{}{"rtt_ms": "fast"}
+		},
+	} {
+		payload := validPayload()
+		mutate(payload)
+		if len(ValidatePayload(contract, payload)) == 0 {
+			t.Fatalf("%s accepted", name)
+		}
 	}
 }
