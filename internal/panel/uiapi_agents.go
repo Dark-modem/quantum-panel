@@ -93,10 +93,13 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	}
 	// agent -> topology names (via the agent's server membership)
 	topoName := map[int64]string{}
-	if topos, err := h.ListTopologies(); err == nil {
-		for _, tp := range topos {
-			topoName[tp.ID] = tp.Name
-		}
+	topos, err := h.ListTopologies()
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list topologies"}, err.Error())
+		return
+	}
+	for _, tp := range topos {
+		topoName[tp.ID] = tp.Name
 	}
 	serverTopos := map[int64][]int64{}
 	seenSrv := map[int64]bool{}
@@ -105,9 +108,12 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		seenSrv[a.ServerID] = true
-		if ids, err := h.TopologyMemberships(a.ServerID); err == nil {
-			serverTopos[a.ServerID] = ids
+		ids, err := h.TopologyMemberships(a.ServerID)
+		if err != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "topology memberships"}, err.Error())
+			return
 		}
+		serverTopos[a.ServerID] = ids
 	}
 	out := []map[string]any{}
 	for _, a := range agents {
