@@ -429,3 +429,17 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /\.ent-drawer-b\{flex:1;overflow:auto;/);
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
+
+test('agents search/filter edge cases: normalization, visible fields, revoked, focus', () => {
+  // query and haystack share one normalizer (trim, Arabic->Persian letters,
+  // ZWNJ dropped, fa/ar digits folded)
+  assert.ok(source.includes('function agtNorm(s)'), 'search normalizer exists');
+  assert.ok(source.includes('var q = agtNorm(agtQuery);'), 'query normalized before matching');
+  assert.ok(source.includes('[a.name, a.id, a.arch, a.datacenter, a.version, a.role, a.status,'), 'visible columns searchable');
+  // status options come from the rows so revoked agents are filterable
+  assert.ok(source.includes("vals = ['online', 'offline', 'revoked'].filter"), 'status options derived from data');
+  assert.ok(source.includes("return TXT['st_' + v] ? L('st_' + v) : v;"), 'status label from st_* keys, no new text');
+  // a filter/page re-render must not steal focus into the search box
+  assert.ok(!source.includes('si.setSelectionRange(agtQuery.length'), 'render does not refocus search');
+  assert.ok(source.includes("['role', 'status', 'arch', 'topo'].indexOf(fk)"), 'filter pick returns focus to its toggle');
+});
