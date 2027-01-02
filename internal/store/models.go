@@ -375,15 +375,25 @@ func (s *Store) SetWeightPolicy(topologyID, localServerID, remoteServerID, tunne
 	// and WeightFor's smaller-weight tie-break then keeps the OLD value
 	// (phase-10 regression: re-running the wizard would never change a
 	// tunnel weight upward). Delete the exact scope (IS = NULL-safe) first.
-	if _, err := s.db.Exec(`DELETE FROM weight_policies
+	// TW-BACKEND1-79: DELETE+INSERT run in one transaction — as two
+	// statements, concurrent sets of the same scope could both delete
+	// and then both insert, leaving duplicate rows.
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM weight_policies
 		WHERE topology_id = ? AND local_server_id IS ? AND remote_server_id IS ? AND tunnel_id IS ?`,
 		topologyID, nullInt(localServerID), nullInt(remoteServerID), nullInt(tunnelID)); err != nil {
 		return err
 	}
-	_, err := s.db.Exec(`INSERT INTO weight_policies (topology_id, local_server_id, remote_server_id, tunnel_id, weight)
+	if _, err := tx.Exec(`INSERT INTO weight_policies (topology_id, local_server_id, remote_server_id, tunnel_id, weight)
 		VALUES (?, ?, ?, ?, ?)`,
-		topologyID, nullInt(localServerID), nullInt(remoteServerID), nullInt(tunnelID), weight)
-	return err
+		topologyID, nullInt(localServerID), nullInt(remoteServerID), nullInt(tunnelID), weight); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // WeightFor resolves the effective weight for a tunnel: the most specific
