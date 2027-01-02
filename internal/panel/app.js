@@ -3,6 +3,7 @@ const at = p => BASE + p;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const escapeHtml = esc;
+const bdi = s => '<bdi dir="ltr">' + esc(s) + '</bdi>';
 // IP literals, the same rules as the panel's ipFamily: no brackets, zone or prefix.
 const isIPv4 = ip => /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(o => +o <= 255);
 const isIPv6 = ip => {
@@ -5146,7 +5147,7 @@ function updRenderChannel() {
   chip.textContent = name;
   chip.className = 'upd-chip' + (channel === 'beta' ? '' : ' ' + channel);
   $('verRowsUpd').innerHTML = updRow(tr('', 'Release channel'), esc(name)) +
-    (c ? updRow(tr('', 'Asset'), '<bdi dir="ltr">' + esc(c.name) + '</bdi>') : '') +
+    (c ? updRow(tr('', 'Asset'), bdi(c.name)) : '') +
     '<div class="ver-row" id="updPeerRow" hidden></div>';
   if (updPeerInfo) updRenderPeerVersion(updPeerInfo);
   $('updSwitchWarn').hidden = true;
@@ -5241,7 +5242,7 @@ function updRender() {
   $('updChannelWarn').classList.toggle('hidden', !isDev);
 
   let rows = updRow(tr('', 'Latest release'), ok
-    ? '<bdi dir="ltr">' + esc(updState.latest) + '</bdi>'
+    ? bdi(updState.latest)
     : '<span class="qs-hint">' + esc(tr('', 'Unknown: the release could not be fetched')) + '</span>');
   if (ok) rows += updRow(tr('', 'Last successful check'), esc(updAgo(updState.checkedAt)));
   else if (updState.checkedAt) rows += updRow(tr('', 'Last attempted check'), esc(updAgo(updState.checkedAt)));
@@ -5345,7 +5346,7 @@ function updOpenChannelReview() {
     if (d && !releaseChannels.fresh(d)) $('updateMsg').textContent = releaseChannels.stale();
     return;
   }
-  const value = s => '<bdi dir="ltr">' + esc(s || '—') + '</bdi>';
+  const value = s => bdi(s || '—');
   $('updReviewTitle').textContent = docTpl('Update to {0}', [c.version]);
   $('updReviewFacts').innerHTML =
     updRow(tr('', 'Installed version'), value(d.current)) +
@@ -5378,8 +5379,8 @@ function updOpenReview() {
     'switch-dev': 'Channel switch — stable release to development build',
   }[cls.state] || '—';
   $('updReviewFacts').innerHTML =
-    row(tr('', 'Installed version'), '<bdi dir="ltr">' + esc(updState.current) + '</bdi>') +
-    row(tr('', 'Target version'), '<bdi dir="ltr">' + esc(updState.latest) + '</bdi>') +
+    row(tr('', 'Installed version'), bdi(updState.current)) +
+    row(tr('', 'Target version'), bdi(updState.latest)) +
     row(tr('', 'Installed channel'), esc(updKindLabel(updState.current))) +
     row(tr('', 'Target channel'), esc(updKindLabel(updState.latest))) +
     row(tr('', 'Classification'), esc(kindText)) +
@@ -5871,7 +5872,7 @@ function perfAgo(ts) {
 function onOff(v) { return tr('', v ? 'On' : 'Off'); }
 function perfSetText(id, v) { const el = $(id); if (el) el.textContent = v; }
 // Numbers, ports and units keep left-to-right order inside Persian text.
-function perfSetLtr(id, v) { const el = $(id); if (el) el.innerHTML = '<bdi dir="ltr">' + esc(v) + '</bdi>'; }
+function perfSetLtr(id, v) { const el = $(id); if (el) el.innerHTML = bdi(v); }
 
 // Checkbox values as typed, and whether they differ from the saved ones.
 function perfForm() {
@@ -10109,7 +10110,7 @@ function bwAgentCard(m, side, picked, disabled, reason) {
   const country = String(ag.country || '').toLowerCase();
   const flag = side === 'iran' ? topologyFlagSvg('ir') : topologyFlagSvg(country);
   const ip = ag.effective_public_ip || ag.public_ip || '';
-  const sub = [m.datacenter_en || m.datacenter || '—', country || '', ip ? '<bdi dir="ltr">' + esc(ip) + '</bdi>' : '']
+  const sub = [m.datacenter_en || m.datacenter || '—', country || '', ip ? bdi(ip) : '']
     .filter(Boolean).map(x => String(x)).join(' · ');
   return '<button type="button" class="pbw-card pbw-agent' + (picked ? ' on' : '') + (disabled ? ' disabled' : '') + '" data-bw-agent="' + side + '" data-bw-v="' + esc(String(m.id)) + '"' + (disabled ? ' disabled' : '') + ' aria-pressed="' + picked + '">' +
     '<span class="pbw-card-ico">' + flag + '</span>' +
@@ -10525,7 +10526,7 @@ function ctbRow(r) {
   const lat = (r.latency_ms != null && r.latency_ms !== '') ? '<bdi dir="ltr">' + esc(String(Math.round(Number(r.latency_ms) * 100) / 100)) + ' ms</bdi>' : '—';
   const thr = (r.throughput != null && r.throughput !== '' && Number(r.throughput) > 0) ? '<bdi dir="ltr">' + esc(ctbRate(Number(r.throughput))) + '</bdi>' : '—';
   const pmtu = (r.pmtu != null && r.pmtu !== '') ? esc(String(r.pmtu)) : '—';
-  const score = (r.score != null && r.score !== '') ? '<bdi dir="ltr">' + esc(String(r.score)) + '</bdi>' : '—';
+  const score = (r.score != null && r.score !== '') ? bdi(String(r.score)) : '—';
   const bestMark = r.recommended === true ? '<span class="ctun-yes" title="' + esc(tr('', 'Recommended by the board')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/></svg></span>' : '';
   return '<tr>' +
     '<td><b>' + esc(r.method || r.name || '—') + '</b>' + bestMark + '</td>' +
@@ -13007,7 +13008,7 @@ function coresMethodLine(g, installed, total) {
     // one method reads as singular — three cores publish exactly one
     const count = mc.n === 1
       ? esc(tr('', '1 tunnel method'))
-      : tr('', '{n} tunnel methods').replace('{n}', '<bdi dir="ltr">' + esc(String(mc.n)) + '</bdi>');
+      : tr('', '{n} tunnel methods').replace('{n}', bdi(String(mc.n)));
     return '<span class="eng-installed eng-installed-n" title="' + esc(tr('', 'Methods published in the core manifest')) + '">' + count + '</span>';
   }
   if (mc) {
@@ -13380,7 +13381,7 @@ function ctunStatsCards(g, repo, methods) {
   if (!known) instVal = '<span class="ctun-stat-na">' + esc(tr('', 'Not available')) + '</span>';
   else if (installedCount === 0) instVal = '<span class="ctun-stat-na">' + esc(tr('', 'Not installed')) + '</span>';
   else {
-    instVal = '<bdi dir="ltr">' + esc(String(installedCount)) + '</bdi>';
+    instVal = bdi(String(installedCount));
     instSub = esc(tr('', 'of {m} agents').replace('{m}', String(agents.length))) +
       (installedVer ? ' · <bdi dir="ltr">v' + esc(installedVer) + '</bdi>' : '');
     if (outdated === true && repo && repo.latest_version) {
@@ -13393,7 +13394,7 @@ function ctunStatsCards(g, repo, methods) {
   const stat = (ico, val, sub) => '<div class="ctun-stat"><span class="ctun-stat-ic" aria-hidden="true">' + ico + '</span>' +
     '<div class="ctun-stat-tx"><b>' + val + '</b><span>' + sub + '</span></div></div>';
   return '<div class="ctun-stats">' +
-    stat(CTUN_ICO_CUBE, methods ? '<bdi dir="ltr">' + esc(String(methods.length)) + '</bdi>' : '<span class="ctun-stat-na">—</span>', esc(tr('', 'Total methods'))) +
+    stat(CTUN_ICO_CUBE, methods ? bdi(String(methods.length)) : '<span class="ctun-stat-na">—</span>', esc(tr('', 'Total methods'))) +
     stat(CTUN_ICO_AGENT, instVal, instSub) +
     stat(CTUN_ICO_VER, repo && repo.latest_version ? '<bdi dir="ltr">v' + esc(repo.latest_version) + '</bdi>' : '<span class="ctun-stat-na">—</span>', esc(tr('', 'Latest repo version'))) +
     '</div>';
@@ -13624,8 +13625,8 @@ function ctunDetailOpen(m) {
     row(tr('', 'Method'), esc(nd.name)) +
     row(tr('', 'Layer'), ctunLayerBadge(m.layer)) +
     row(tr('', 'Transport'), ctunTextBadge(m.transport)) +
-    row(tr('', 'IP version'), '<bdi dir="ltr">' + esc(ctunIpver(m.ipver)) + '</bdi>') +
-    row(tr('', 'Overhead'), (m.overhead != null && m.overhead !== '') ? '<bdi dir="ltr">' + esc(String(m.overhead)) + '</bdi>' : '—') +
+    row(tr('', 'IP version'), bdi(ctunIpver(m.ipver))) +
+    row(tr('', 'Overhead'), (m.overhead != null && m.overhead !== '') ? bdi(String(m.overhead)) : '—') +
     '<p class="qs-hint u-m-0 ctun-oh-note">' + esc(tr('', 'The upstream manifest defines no unit for this number yet.')) + '</p>' +
     row(tr('', 'Port required'), ctunPill(m.needs_port)) +
     row(tr('', 'Userspace'), ctunPill(m.userspace)) +
@@ -14431,7 +14432,7 @@ function chkStatusBadge(status) {
 }
 function chkNumCell(v) {
   if (typeof v !== 'number') return '<span class="art-dash">—</span>';
-  return '<bdi dir="ltr">' + esc(String(v)) + '</bdi>';
+  return bdi(String(v));
 }
 function renderChecker() {
   const body = $('chkBody'), feed = $('chkFeed');
@@ -14476,8 +14477,8 @@ function renderChecker() {
   const sumLine =
     '<div class="chk-sum">' +
     '<span class="chk-sum-bit"><b>' + esc(String(projects.length)) + '</b> ' + esc(tr('', 'source projects')) + '</span>' +
-    '<span class="chk-sum-bit">' + esc(tr('', 'Methods found')) + ': <b>' + (sum.found == null ? '—' : '<bdi dir="ltr">' + esc(sum.found) + '</bdi>') + '</b></span>' +
-    '<span class="chk-sum-bit">' + esc(tr('', 'Methods added')) + ': <b>' + (sum.added == null ? '—' : '<bdi dir="ltr">' + esc(sum.added) + '</bdi>') + '</b></span>' +
+    '<span class="chk-sum-bit">' + esc(tr('', 'Methods found')) + ': <b>' + (sum.found == null ? '—' : bdi(sum.found)) + '</b></span>' +
+    '<span class="chk-sum-bit">' + esc(tr('', 'Methods added')) + ': <b>' + (sum.added == null ? '—' : bdi(sum.added)) + '</b></span>' +
     gen + '</div>' + tew;
   const rows = projects.map(p => {
     const name = p && p.name != null ? String(p.name) : '—';
