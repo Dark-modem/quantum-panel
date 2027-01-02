@@ -628,8 +628,9 @@
   .drawer-ov.open { opacity:1; pointer-events:auto; }
   .drawer { position:fixed; top:0; bottom:0; inset-inline-start:0; z-index:61; width:min(84vw,300px);
     background:var(--s1); border-inline-end:1px solid var(--ln2); box-shadow:var(--lift);
-    display:flex; flex-direction:column; transform:translateX(-102%); transition:transform .25s var(--spring); }
-  .drawer.open { transform:none; }
+    display:flex; flex-direction:column; transform:translateX(-102%); visibility:hidden;
+    transition:transform .25s var(--spring), visibility 0s .25s; }
+  .drawer.open { transform:none; visibility:visible; transition:transform .25s var(--spring), visibility 0s; }
   html[dir="rtl"] .drawer { transform:translateX(102%); }
   html[dir="rtl"] .drawer.open { transform:none; }
   .drawer-head { display:flex; align-items:center; gap:10px; padding:16px; border-bottom:1px solid var(--ln); }

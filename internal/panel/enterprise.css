@@ -3424,3 +3424,25 @@ html[dir="ltr"] .mtb-pg-navbtn svg{transform:scaleX(-1)}
 [data-tu-pending]{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
 [data-tu-disabled-reason]{display:block;font-size:12px}
 .ent-drawer-b .dcard-title svg{width:20px;height:20px;flex:none}
+
+/* TW-FRONTEND1-25 mobile/zoom reflow: at 375px @200% zoom (188 CSS px) the
+   topbar controls were clipped off-canvas (doc scrollWidth 232 > 188).
+   Wrap the actions under the title instead of overflowing. */
+@media (max-width:400px){
+  .topbar{flex-wrap:wrap;row-gap:8px}
+  .topbar .tb-head{flex:1 1 120px}
+  .topbar h1.tb-title{max-width:100%}
+  .topbar .acts{flex-wrap:wrap}
+  .mtb-search{min-width:0}
+  body .page{padding-inline:12px}
+  #dashGrid{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .dash-grid>*{min-width:0}
+  .ring-wrap,.donut-wrap{max-width:100%}
+  .hc-main{flex-wrap:wrap}
+  .hc-txt{min-width:0;overflow-wrap:anywhere}
+  body .donut-wrap.big{width:104px;height:104px;flex:none}
+  body .donut-wrap.big svg{width:100%;height:100%}
+  #dashGrid .dsum>*{min-width:0}
+  .dsum-body,.mc-main{flex-wrap:wrap}
+  .ag-legend,.cx-badges{min-width:0}
+}
