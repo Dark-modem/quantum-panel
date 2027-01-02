@@ -674,25 +674,30 @@ func handleMeshTopoPatch(w http.ResponseWriter, r *http.Request) {
 	if !meshReadBody(w, r, &body) {
 		return
 	}
-	if body.Enabled != nil {
-		tp.Enabled = *body.Enabled
-	}
-	if _, err := s.UpsertTopology(store.Topology{Name: tp.Name, Enabled: tp.Enabled, CreatedAt: tp.CreatedAt}); err != nil {
-		meshErr(w, r, err)
+	if body.Enabled == nil && body.HealthCheck == nil && body.Failover == nil {
+		// TW-BACKEND1-64: a body with no recognised field ({}, null, a
+		// typo such as {"enable":false}, or a field this endpoint does
+		// not edit) must not answer ok:true while changing nothing.
+		// Unknown extra fields beside a recognised one stay accepted.
+		writeAPIError(w, r, "E-IN-02", "at least one of enabled, health_check, failover is required")
 		return
 	}
-	if body.HealthCheck != nil || body.Failover != nil {
-		hc, fo := tp.HealthCheck, tp.Failover
-		if body.HealthCheck != nil {
-			hc = string(*body.HealthCheck)
-		}
-		if body.Failover != nil {
-			fo = string(*body.Failover)
-		}
-		if err := s.SetTopologyBalancing(id, hc, fo); err != nil {
-			meshErr(w, r, err)
-			return
-		}
+	_ = tp // existence checked above; the patch itself is one atomic
+	// update of only the provided fields, so a concurrent PATCH of a
+	// different field is never overwritten with a stale read and a
+	// mid-write failure cannot leave partial state behind the error.
+	var hc, fo *string
+	if body.HealthCheck != nil {
+		v := string(*body.HealthCheck)
+		hc = &v
+	}
+	if body.Failover != nil {
+		v := string(*body.Failover)
+		fo = &v
+	}
+	if err := s.PatchTopology(id, body.Enabled, hc, fo); err != nil {
+		meshErr(w, r, err)
+		return
 	}
 	meshAudit(meshActor(r), "mesh.topology.update", fmt.Sprintf(`{"id":%d}`, id))
 	writeJSON(w, map[string]any{"ok": true})
@@ -912,6 +917,14 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 	if !meshReadBody(w, r, &body) {
 		return
 	}
+	if body.Engine == nil && body.EngineParams == nil && body.Enabled == nil &&
+		body.TopologyID == nil && body.LocalServerID == nil &&
+		body.RemoteServerID == nil && body.TunnelKey == nil {
+		// TW-BACKEND1-64: same no-recognised-field rule as the topology
+		// PATCH above — never ok:true for a typo-only or null body.
+		writeAPIError(w, r, "E-IN-02", "at least one recognised tunnel field is required")
+		return
+	}
 	if (body.TopologyID != nil && *body.TopologyID != t.TopologyID) || (body.LocalServerID != nil && *body.LocalServerID != t.LocalServerID) || (body.RemoteServerID != nil && *body.RemoteServerID != t.RemoteServerID) || (body.TunnelKey != nil && *body.TunnelKey != t.TunnelKey) {
 		meshErr(w, r, fmt.Errorf("%w: tunnel key, topology and endpoints are immutable", store.ErrRelationship))
 		return
@@ -929,6 +942,7 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		t.Engine = *body.Engine
 	}
+	var paramsPtr *string
 	if body.EngineParams != nil {
 		if !json.Valid(*body.EngineParams) || len(*body.EngineParams) > 16<<10 {
 			writeAPIError(w, r, "E-IN-06", "engine_params must be valid JSON <= 16 KiB")
@@ -936,6 +950,7 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		np := mergeEngineSecrets(t.Engine, t.EngineParams, string(*body.EngineParams))
 		t.EngineParams = np
+		paramsPtr = &t.EngineParams
 	}
 	if t.Engine == "matrix" {
 		np, nerr := normalizeMatrixInstanceParam(t.TunnelKey, json.RawMessage(t.EngineParams))
@@ -943,12 +958,17 @@ func handleMeshTunnelPatch(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, r, "E-IN-06", nerr.Error())
 			return
 		}
-		t.EngineParams = string(np)
+		if string(np) != t.EngineParams {
+			t.EngineParams = string(np)
+			paramsPtr = &t.EngineParams
+		}
 	}
 	if body.Enabled != nil {
 		t.Enabled = *body.Enabled
 	}
-	if err := s.UpdateTunnel(t); err != nil {
+	// One atomic update of only the provided fields: a concurrent
+	// PATCH of the other field is never overwritten with a stale read.
+	if err := s.PatchTunnel(t, paramsPtr, body.Enabled); err != nil {
 		meshErr(w, r, err)
 		return
 	}
