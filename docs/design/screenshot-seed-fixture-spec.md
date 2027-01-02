@@ -1728,3 +1728,124 @@ never pre-fills or locks the wizard selection (§18.4 rule).
 Phase 2 starts only on manager order after phase-1 backlog
 (visual sign-off 23/109, Iran test server) closes. This section
 passes nothing by itself.
+
+## 20. TW-UIUX-22 acceptance-readiness audit of the 59 (owner + exact TW-UIUX-09 evidence) (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: audit of the section 13 checklist (TW-UIUX-14/15) so that
+TW-UIUX-09 can judge each of the 59 criteria without guessing:
+for every criterion, the corresponding official shot(s) from the
+109 matrix (section 11), the fix owner restricted to Frontend #1,
+Frontend #2 or UI/UX, and the exact evidence required for
+acceptance. Backend/QA seed (S1-S6+S8), DevOps rerun and QA
+per-shot verdict are prerequisites named inside the evidence
+column, not fix owners here. Live `dev` rechecked 2027-01-02:
+`9d980da`; this PR head at audit `582d0fe`, base `dev`, updated
+in place, no new PR (stop/duplicate rule), PRs only to `dev`,
+never `main`. **No visual sign-off is given**: QA-accepted
+screenshots remain 23/109 (TW-QA-151), criteria remain
+7 pass / 41 partial / 11 fail, and coverage classes remain
+A 8 / B 41 / C 10 = 59. A criterion passes at TW-UIUX-09 only
+when its named evidence below exists and QA has accepted the
+named shots on the rerun; an accepted shot never covers a
+class-C (UNMAPPED) criterion. Denominators separate, never
+summed: 59, 109, `state.*` 69, `badge.*` 15, `form.*` 16.
+Green CI alone is not merge-ready; QA verdict + manager order
+required, manager does not merge, merge by CEO Muse.
+
+Shot shorthand as in section 13.1: P10 populated variants, E2
+empty, Err2 error, L2 loading, named specials written out.
+**UNMAPPED** = no shot in the 109 can judge the criterion
+(class C, 10 criteria: 3.1.2, 3.3.5, 3.4.4, 3.5.3, 3.5.5,
+3.5.6, 3.6.2, 4.3.2, 4.5.2, 4.6.2); two of them (4.3.2 tunnels
+modal, 4.5.2 benchmark running/cancel/consent) are matrix gaps
+that only a manager order can add to the denominator.
+
+| Criterion | Verdict | Official shot(s) in 109 | Class | Fix owner | Exact evidence required at TW-UIUX-09 |
+|---|---|---|---|---|---|
+| 3.1.1 tokens, no h-scroll | partial | dashboard P10+E2+Err2+L2 | B | Frontend #1 | Seeded dashboard P10 accepted + DOM: scrollWidth<=clientWidth at 375/768/1024/1440, token audit of dashboard CSS |
+| 3.1.2 spacing tokens only | partial | **UNMAPPED** — none | C | Frontend #1 | UNMAPPED: code audit listing every dashboard spacing declaration resolving to a token (no literal px), QA spot-check |
+| 3.1.3 one H1, H4 titles, ≥12px | partial | dashboard P10+E2+Err2 | B | Frontend #1 | Seeded P10 accepted + DOM count exactly one h1, widget titles h4, computed font-size >=12px |
+| 3.1.4 KPI row 4/2×2/1 | pass | dashboard P10 (1440/768/375) | A | Frontend #1 | Seeded P10 at 1440/768/375 accepted showing 4 / 2x2 / 1 KPI layout with real seeded values (seed S1/S3/S6 prerequisite) |
+| 3.1.5 chart height/axis/series/legend | pass | dashboard P10, chart-empty, chart-error | B | Frontend #1 | Seeded P10 + chart-empty + chart-error accepted; seeded 24h series, axis/legend labels, Q5 title exact FA/EN (G4 fix prerequisite) |
+| 3.2.1 KPI anatomy, tabular, unit once | partial | dashboard P10 | B | Frontend #1 | Seeded P10 accepted + DOM/text check: KPI value tabular-nums, unit rendered once per KPI |
+| 3.2.2 badge dot+text, colour discipline | partial | dashboard P10 | B | Frontend #1 | Seeded P10 accepted with badge dot+text using exact badge.* registry texts (wiring 15/15 proven in code), colour not sole signal |
+| 3.2.3 chart empty range-aware | pass | chart-empty, dashboard E2 | B | Frontend #1 | chart-empty accepted (range-aware copy for selected range) + E2; E2 alone does not pass it |
+| 3.2.4 loading skeletons final height | partial | dashboard L2 | A | Frontend #1 | L2 accepted with visible skeleton at final widget height (hold+rerun), no blank/short placeholder |
+| 3.3.1 first-load skeleton, no shift | partial | dashboard L2 | B | Frontend #1 | L2 accepted + recorded load sequence / CLS measure 0 shift skeleton->data |
+| 3.3.2 empty per-widget CTA | partial | dashboard E2 | A | Frontend #1 | E2 accepted + per-widget empty states each with its own CTA (not banner only), DOM check per widget |
+| 3.3.3 API error per-widget + Retry | partial | dashboard Err2 | A | Frontend #1 | Err2 accepted + per-widget error with working Retry recorded; stale KPI under banner marked partial |
+| 3.3.4 zero vs empty vs pending distinct | pass | dashboard E2+Err2+L2+P10 | B | Frontend #1 | E2+Err2+L2+seeded P10 all accepted, zero vs empty vs pending visibly/textually distinct, no N/A-as-zero |
+| 3.3.5 loading buttons §2.1 | partial | **UNMAPPED** — none (no dashboard button-loading shot) | C | Frontend #1 | UNMAPPED: interaction recording of dashboard button loading (aria-busy, disabled, height kept) + code proof setBtnLoading not shadowed |
+| 3.4.1 RTL logical properties | partial | dashboard fa shots (P10/E2/Err2) | B | Frontend #1 | fa P10/E2/Err2 accepted + code audit: logical properties only in dashboard CSS (no left/right literals) |
+| 3.4.2 directional icons mirror | partial | dashboard fa vs en P10, E2, Err2 | B | Frontend #1 | fa vs en P10 pair accepted, directional icons mirrored, non-directional unchanged |
+| 3.4.3 numbers/IPs `<bdi>` tabular | partial | dashboard P10 | B | Frontend #1 | Seeded P10 accepted + DOM: every number/IP wrapped in bdi, tabular-nums, no bidi reordering in fa |
+| 3.4.4 icon-only named, name chain | partial | **UNMAPPED** — none | C | Frontend #1 | UNMAPPED: AT/DOM accessible-name list for every icon-only control, name chain documented, QA AT check |
+| 3.4.5 ellipsis 375px | partial | dashboard P10 375 variants, E2 375 | A | Frontend #1 | 375 P10 variants accepted with seeded long labels ellipsised, no overflow/clipping of actions |
+| 3.5.1 breakpoints + stacked data-label | partial | dashboard P10 375/768/1024/1440 | B | Frontend #1 | P10 at 375/768/1024/1440 accepted + DOM data-label on every stacked cell |
+| 3.5.2 touch ≥44 coarse / 32 fine | partial | dashboard P10+E2+Err2 (scale only) | B | Frontend #1 | P10/E2/Err2 accepted + DOM target-size measure >=44px coarse / >=32px fine, range segment fixed from 30px |
+| 3.5.3 keyboard, focus, trap/Esc | partial | **UNMAPPED** — none | C | Frontend #1 | UNMAPPED: recorded keyboard-only walk (visible focus, trap in modal/drawer, Esc closes and returns focus), QA pass |
+| 3.5.4 contrast ≥4.5 accent pairs | pass | dashboard dark/light P10, E2, Err2 | B | Frontend #1 | Dark+light P10/E2/Err2 accepted + computed contrast ratios >=4.5 for accent pairs from tokens |
+| 3.5.5 reduced motion/transparency | partial | **UNMAPPED** — none | C | Frontend #1 | UNMAPPED: media-emulation evidence (prefers-reduced-motion / reduced-transparency) screenshots or recording, QA check |
+| 3.5.6 no literals in new CSS/JS | partial | **UNMAPPED** — none | C | Frontend #1 | UNMAPPED: code grep/audit zero colour/spacing literals in new dashboard CSS/JS (11 hex literals removed) |
+| 3.6.1 screenshot set dashboard | fail | dashboard 18 | A | Frontend #1 | All dashboard 18 accepted by QA (currently 4/18); P10+L2 seeded rerun + chart specials unblocked |
+| 3.6.2 non-passing listed | pass | **UNMAPPED** — none (document) | C | UI/UX | UNMAPPED (document): delta-4 non-passing list + section 13 map + this section 20 kept current by UI/UX |
+| 4.1.1 agents ent-tbl, no mtb | partial | agents P10 | B | Frontend #2 (shell Frontend #1) | Seeded agents P10 accepted + DOM: ent-tbl table, no mtb dialect remnants |
+| 4.1.2 agents filter bar + pager | fail | agents P10 | B | Frontend #2 | Seeded P10 (12 agents, seed S1 prerequisite) accepted + recorded filter+pager interaction; filtered-empty state shown (no dedicated shot in 109 - named gap) |
+| 4.1.3 agents single modal + validation | fail | agents wizard, delete-confirm, drawer 109 | B | Frontend #1 shared modal + Frontend #2 adoption | wizard + delete-confirm + drawer 109 accepted + validation-error evidence with exact form.* texts (wiring 16/16), single modal only |
+| 4.1.4 agents states distinct | partial | agents E2+Err2+L2+P10 | B | Frontend #1 + Frontend #2 | E2+Err2+L2+seeded P10 accepted, empty/filtered-empty/error/loading/populated mutually distinct |
+| 4.1.5 agents RTL/bdi/ellipsis | partial | agents P10 fa/en, 375 variants | B | Frontend #2 | Seeded fa/en P10 + 375 variants accepted, bdi on IPs/numbers, ellipsis without action loss |
+| 4.1.6 agents stacked data-label | fail | agents P10 375 variants | B | Frontend #2 | 375 P10 variants accepted + DOM data-label on every stacked agents cell (currently 0) |
+| 4.2.1 topologies list/hero/H1/badge | partial | topologies P10 | B | Frontend #2 | Seeded topologies P10 accepted (seed S2 prerequisite), list/hero/one H1, badge exact badge.* texts |
+| 4.2.2 graph height/tokens/controls | fail | topologies P10, graph-selected | B | Frontend #1 + Frontend #2 | P10 + graph-selected accepted (T1 unblocked), graph height/token/controls per contract, no overflow |
+| 4.2.3 topologies stepper/cards | partial | topologies wizard, P10 | B | Frontend #2 | wizard all steps + seeded P10 cards accepted (accepted wizard today is step 1/4 only) |
+| 4.2.4 topologies empty/error/skeleton | partial | topologies E2+Err2+L2 | B | Frontend #1 + Frontend #2 | E2+Err2+L2 accepted (Err2 T4 unblocked, L2 rerun), skeleton at final height |
+| 4.2.5 topologies RTL/bdi | partial | topologies P10 | B | Frontend #2 | Seeded fa/en P10 accepted, graph/list labels bdi-correct, no mirrored-graph breakage |
+| 4.2.6 topologies responsive/graph 180 | partial | topologies P10 375/768 | B | Frontend #1 + Frontend #2 | 375/768 P10 accepted, graph height 180 at 375 proven in shot + DOM measure |
+| 4.3.1 tunnels ent-tbl, badge ≥12px | fail | tunnels P10 | B | Frontend #1 | Seeded tunnels P10 accepted (seed S3 prerequisite): ent-tbl, badge >=12px exact badge.* texts, real status/weight mix not all unknown/1 |
+| 4.3.2 tunnels single modal/form | fail | **UNMAPPED** — none (no tunnels modal shot; row-spinner only) | C | Frontend #1 shared modal + Frontend #2 adoption | UNMAPPED in 109 (no tunnels modal capture): interaction recording of single weight-edit modal + exact form.* validation (16/16); adding a capture needs manager order + new denominator |
+| 4.3.3 tunnels disabled with reason | partial | tunnels disabled-reason 375-dark-fa | A | Frontend #1 | disabled-reason 375-dark-fa accepted: disabled control + visible reason (not tooltip-only), aria-describedby (U4 fix) |
+| 4.3.4 tunnels states distinct | partial | tunnels E2+Err2+L2+row-spinner+disabled-reason | B | Frontend #1 | E2+Err2+L2+row-spinner+disabled-reason accepted, all states distinct incl. pending row |
+| 4.3.5 tunnels RTL/bdi/ellipsis | partial | tunnels P10 | B | Frontend #1 + Frontend #2 | Seeded fa/en P10 + 375 accepted, >=12px labels, bdi, ellipsis; tuNoVitals exact text from registry entry (Frontend #2) |
+| 4.3.6 tunnels stacked, single surface | fail | tunnels P10 375 variants | B | Frontend #2 | 375 P10 variants accepted + DOM: single surface (legacy #tunnelsListCard gone), data-label on stacked cells |
+| 4.4.1 cores shell/badge/chips | partial | cores P10 | B | Frontend #2 | Seeded cores P10 accepted (fixture S4 prerequisite), shell/badge/chips with exact badge.not_installed / badge.outdated texts shown |
+| 4.4.2 cores actions/install guard | partial | cores P10, installing | B | Frontend #1 + Frontend #2 | P10 + installing accepted (C4 unblocked) + recorded install-guard interaction (double-submit = one install) |
+| 4.4.3 cores artifact/checker rows | partial | cores P10, checker-fail | B | Frontend #1 + Frontend #2 | P10 + checker-fail accepted (C4 unblocked), artifact/checker rows named per card |
+| 4.4.4 cores states/skeletons | partial | cores E2+Err2+L2+installing+checker-fail | B | Frontend #1 + Frontend #2 | E2+Err2+L2+installing+checker-fail accepted, skeleton final height, per-card pending independent |
+| 4.4.5 cores RTL/bdi/ellipsis | partial | cores P10 | B | Frontend #2 | Seeded fa/en P10 + 375 accepted, bdi/ellipsis on card labels |
+| 4.4.6 cores grid 3/2/1, stacked | partial | cores P10 375/768/1024/1440 | B | Frontend #2 | P10 at 375/768/1024/1440 accepted showing grid 3/2/1 + stacked data-label |
+| 4.5.1 benchmark stepper/cards | partial | benchmark P10, results | B | Frontend #1 | P10 + results accepted (B1 unblocked), stepper/cards beyond wizard step 1 |
+| 4.5.2 benchmark progress/cancel/consent | partial | **UNMAPPED** — none (no running/cancel/consent shot) | C | Frontend #1 | UNMAPPED in 109 (no running/cancel/consent capture): interaction recording progress/cancel/consent with Backend lifecycle, no invented %/ETA; adding captures needs manager order + new denominator |
+| 4.5.3 benchmark four-state results | fail | benchmark results, summary, P10 | B | Frontend #1 | results + summary accepted (B1 unblocked), four-state rows incl. badge.unmeasured exact text, backend data_state rendered, unmeasured never fake zero/ranked |
+| 4.5.4 benchmark empty/error/skeleton | partial | benchmark E2+Err2+L2 | B | Frontend #1 | E2+Err2+L2 accepted + partial_error evidence (no dedicated shot - named gap), benchwiz Retry recorded working |
+| 4.5.5 benchmark RTL/bdi/ellipsis | partial | benchmark P10 | B | Frontend #1 + Frontend #2 | Seeded fa/en P10 + results labels accepted, bdi/ellipsis |
+| 4.5.6 benchmark stacked ≤640 | fail | benchmark P10 375 variants | B | Frontend #1 + Frontend #2 | 375 P10 variants accepted + code proof min-width:620px removed, stacked <=640 with data-label |
+| 4.6.1 screenshot set five sections | fail | agents+topologies+tunnels+cores+benchmark 91 | A | Frontend #1 + Frontend #2 | All five-section 91 accepted by QA (currently 19/91); no section signs off alone |
+| 4.6.2 non-passing listed | pass | **UNMAPPED** — none (document) | C | UI/UX | UNMAPPED (document): delta-4 non-passing list + section 13 map + this section 20 kept current by UI/UX |
+
+### 20.1 Readiness summary (counts, no movement claimed)
+
+- Ready to judge on already-accepted shots alone: **0/59**.
+  The 23 accepted shots (empty x12, error x10, topologies
+  wizard x1) are necessary but never sufficient evidence for
+  any single criterion above; every row still needs its named
+  rerun shot, DOM/code/AT/interaction evidence, or both.
+- Blocked on seeded populated/loading rerun (P10/L2/specials
+  rejected, failed or blocked): all A/B rows whose accepted
+  evidence today is none or E2/Err2 only — prerequisite chain
+  Backend/QA seed S1-S6+S8, Frontend #1/#2 fixes per row,
+  DevOps full-109 rerun, QA per-shot verdict, then TW-UIUX-09.
+- Blocked on non-screenshot evidence only: the 10 UNMAPPED
+  class-C rows; owners Frontend #1 (3.1.2, 3.3.5, 3.4.4,
+  3.5.3, 3.5.5, 3.5.6, 4.5.2), Frontend #1+#2 (4.3.2), UI/UX
+  documents (3.6.2, 4.6.2).
+- Text-registry wiring gates inside the evidence: `badge.*`
+  0/15 and `form.*` 0/16 today (TW-UIUX-10/15, TW-QA-175);
+  rows 3.2.2, 4.1.3, 4.2.1, 4.3.1, 4.3.2, 4.4.1, 4.5.3 cannot
+  pass until the exact registry texts are what the shots show.
+- Tests for this section: document/count checks only (59 rows
+  parsed from section 13.2; A 8 + B 41 + C 10 = 59; verdicts
+  7/41/11 unchanged; 10 UNMAPPED rows explicitly marked;
+  every row has one fix owner in {Frontend #1, Frontend #2,
+  UI/UX} and one exact-evidence cell). No panel, runner or
+  local test suite was run; no implementation, wiring or
+  criterion movement is claimed.
