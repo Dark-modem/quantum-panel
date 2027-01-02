@@ -78,8 +78,6 @@ EXTRAS = [
 # pack §5 blocked shots: (section, state-or-slug) -> (blocker, owner).
 # Reported in JSON, not shot, until the fixing PR lands (wave 2).
 BLOCKED = {
-    ("dashboard", "chart-empty"): ("G4", "Frontend #1"),
-    ("dashboard", "chart-error"): ("G4", "Frontend #1"),
     ("agents", "delete-confirm"): ("A1", "Frontend #1"),
     ("topologies", "graph-selected"): ("T1", "Frontend #1"),
     ("topologies", "error"): ("T4", "Frontend #1"),
@@ -172,8 +170,32 @@ def seed(page):
         "foreign_servers": [servers["hz-1"], servers["hz-2"]],
         "tunnels_per_pair": 3, "engines": ["matrix"] * 3, "enabled": True})
     assert r["status"] < 300, f"generate: {r}"
-    return {"datacenters": 3, "servers": 4,
-            "tunnels": len(r["body"].get("tunnels", []))}
+    tunnels = len(r["body"].get("tunnels", []))
+    # Mint pending agents through the real token API so the agents
+    # list/drawer shots have real rows ([data-agd] trigger). Without
+    # this the seeded panel has servers but zero agents and the
+    # drawer shot can never find its trigger (TW-QA-151 failed).
+    agents = 0
+    for label, role, dc, country in [
+            ("ir-1", "iran", "drak", ""), ("ir-2", "iran", "chekavak", ""),
+            ("hz-1", "foreign", "hetzner", "DE"),
+            ("hz-2", "foreign", "hetzner", "NL")]:
+        r = page.evaluate(
+            """async ([label, role, dc, country]) => {
+                const tok = (document.cookie.match(
+                    /(?:^|; )gre_csrf=([^;]+)/) || [])[1] || '';
+                const resp = await fetch('/ui/api/agents/tokens', {
+                    method: 'POST',
+                    headers: {'X-CSRF-Token': tok,
+                              'Content-Type': 'application/json'},
+                    body: JSON.stringify({role, label, expires_days: 365,
+                                          country, datacenter: dc})});
+                return resp.status;
+            }""", [label, role, dc, country])
+        if r < 300:
+            agents += 1
+    return {"datacenters": 3, "servers": 4, "agents_minted": agents,
+            "tunnels": tunnels}
 
 
 def shot_checks(page, lang):
@@ -221,6 +243,24 @@ SELECTOR_ACTIONS = {
 
 
 def extra_action(page, shot):
+    if (shot["section"], shot["state"]) == ("agents", "wizard"):
+        # pack §2 requires add-wizard STEP 2, not the name step:
+        # fill the name, advance, wait for page 2 to be visible.
+        page.click("#mtbNewAgent", timeout=10000)
+        page.fill("#mtbAgentLabel", "screenshot-agent")
+        page.click("#mtbWizNext", timeout=10000)
+        page.wait_for_selector(
+            '#mtbAgentModal .mtb-wpage[data-pg="2"]:not([hidden])',
+            timeout=10000)
+        page.wait_for_timeout(300)
+        return
+    if (shot["section"], shot["state"]) in (
+            ("dashboard", "chart-empty"), ("dashboard", "chart-error")):
+        # route intercept was installed in take_shot; just wait for
+        # the real chart state surface inside #mtrChart.
+        wait_for_state(page, shot)
+        page.wait_for_timeout(300)
+        return
     selector = SELECTOR_ACTIONS.get((shot["section"], shot["state"]))
     if selector:
         page.click(selector, timeout=10000)
@@ -241,14 +281,21 @@ def extra_action(page, shot):
 # for the real state surface instead of a fixed sleep alone. A missing
 # selector is an honest failed shot, never a faked one.
 STATE_SELECTORS = {
-    ("dashboard", "loading"): '#dashGrid[aria-busy="true"]',
+    ("dashboard", "loading"): "#dashGrid.dash-loading",
+    ("dashboard", "chart-empty"): "#mtrChart .ent-empty",
+    ("dashboard", "chart-error"): "#mtrChart .ent-error",
     ("dashboard", "error"): "#dashError:not([hidden]) .ent-error",
     ("dashboard", "empty"): "#dashError:not([hidden]) .ent-empty, .ent-empty",
     ("agents", "loading"): "#tab-magt .ent-skel",
     ("agents", "error"): "#tab-magt .ent-error",
     ("agents", "empty"): "#tab-magt .ent-empty",
     ("agents", "agent-detail-drawer"): "#mtbAgtDrawer:not([hidden]) .ent-drawer",
-    ("agents", "wizard"): "#mtbAgentModal .mtb-modal",
+    ("agents", "wizard"):
+        '#mtbAgentModal .mtb-wpage[data-pg="2"]:not([hidden])',
+    ("topologies", "loading"): "#tab-tunnel .ent-skel",
+    ("tunnels", "loading"): "#tab-mtun .ent-skel",
+    ("cores", "loading"): "#tab-cores .ent-skel",
+    ("benchmark", "loading"): "#tab-benchmark .ent-skel",
 }
 
 
@@ -284,16 +331,35 @@ def take_shot(browser, state, shot, errors, intercept=None):
                 status=500, content_type="application/json",
                 body='{"error":"screenshot fixture: backend cut"}'))
         elif intercept == "loading":
-            # delayed responses so the real skeleton renders (pack §2)
+            # Delayed DATA responses so the real skeleton renders
+            # (pack §2). Boot/session endpoints must NOT be delayed:
+            # delaying /api/status keeps #app hidden behind the login
+            # surface and the shot shows no skeleton at all
+            # (TW-QA-151: every taken loading shot rejected).
             def delay(route):
-                time.sleep(4)
+                if any(k in route.request.url for k in
+                       ("/api/status", "/api/login", "/api/version")):
+                    route.continue_()
+                    return
+                time.sleep(12)
                 route.continue_()
             p.route("**/ui/api/**", delay)
+        if (shot["section"], shot["state"]) == ("dashboard", "chart-empty"):
+            p.route("**/ui/api/ui/traffic-series**", lambda r: r.fulfill(
+                status=200, content_type="application/json",
+                body='{"points":[]}'))
+        elif (shot["section"], shot["state"]) == ("dashboard", "chart-error"):
+            p.route("**/ui/api/ui/traffic-series**", lambda r: r.fulfill(
+                status=500, content_type="application/json",
+                body='{"error":"screenshot fixture: chart cut"}'))
         p.goto(BASE + "/", wait_until="commit", timeout=30000)
         if intercept == "loading":
-            p.wait_for_timeout(1200)  # skeleton visible, API pending
+            p.wait_for_selector("#app:not(.hidden)", timeout=15000)
             open_section(p, shot["section"])
-            p.wait_for_timeout(800)
+            # bounded wait for the real skeleton surface, then shoot
+            # while the delayed data request is still pending
+            wait_for_state(p, shot)
+            p.wait_for_timeout(300)
         else:
             p.wait_for_selector("#app:not(.hidden)", timeout=15000)
             open_section(p, shot["section"])
@@ -399,6 +465,12 @@ def self_test():
     assert any(s["file"] ==
                "agents-agent-detail-drawer-1440-dark-fa.png"
                for s in shots), "drawer shot defined"
+    assert not any(s["blocked"] for s in shots
+                   if s["state"] in ("chart-empty", "chart-error")), \
+        "chart states unblocked (G4)"
+    assert ("dashboard", "loading") in STATE_SELECTORS
+    assert STATE_SELECTORS[("dashboard", "loading")] == \
+        "#dashGrid.dash-loading"
     blocked = [s for s in shots if s["blocked"]]
     assert blocked and all(s["blocked"]["owner"] for s in blocked)
     b_states = {(s["section"], s["state"]) for s in shots
