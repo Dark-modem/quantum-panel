@@ -966,7 +966,12 @@ func handleMeshTunnelDelete(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-IN-04", "")
 		return
 	}
-	if t, terr := s.GetTunnel(id); terr == nil {
+	t, terr := s.GetTunnel(id)
+	if terr != nil {
+		meshErr(w, r, terr)
+		return
+	}
+	{
 		h := uiStoreHandle{s}
 		if dep := h.tunnelDependencies(t); len(dep) > 0 {
 			if !requireConfirm(w, r, "tunnel", t.TunnelKey,
