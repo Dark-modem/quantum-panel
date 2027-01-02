@@ -16,6 +16,7 @@ package panel
 //   - registry file mutations all go through agentRegMu (agentreg.go).
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -864,13 +865,36 @@ func agentHubDeliverDesired(id string, d agentDesired) error {
 // result (or the timeout). Offline agents fail immediately; the pending
 // entry is always cleaned up, whatever the outcome.
 func agentHubCommand(id, op string, params map[string]string, timeout time.Duration) (agentCommandResult, error) {
+	return agentHubCommandContext(context.Background(), id, op, params, timeout)
+}
+
+// agentHubCommandContext is agentHubCommand bounded by ctx as well as the
+// timeout: when ctx ends (e.g. the HTTP client disconnected) the wait
+// stops promptly and the pending entry is dropped. Cancelling the wait
+// does NOT recall a command already sent to the agent — the agent may
+// still execute it; callers must not report the outcome as known. A ctx
+// that is already done before dispatch sends nothing at all, so a
+// pre-cancelled request never dispatches a (mutating) command.
+func agentHubCommandContext(ctx context.Context, id, op string, params map[string]string, timeout time.Duration) (agentCommandResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return agentCommandResult{}, err
+	}
 	agentHubMu.Lock()
 	conn := agentHubConns[id]
 	agentHubMu.Unlock()
 	if conn == nil {
 		return agentCommandResult{}, errors.New("agent is offline")
 	}
-	return conn.command(op, params, timeout, false)
+	return conn.commandContext(ctx, op, params, timeout, false)
+}
+
+// agentCommandCanceled reports whether err is ctx ending (client
+// disconnect / request deadline), as opposed to an agent-side failure.
+func agentCommandCanceled(ctx context.Context, err error) bool {
+	return ctx != nil && ctx.Err() != nil && errors.Is(err, ctx.Err())
 }
 
 // coreSelectiveConn pins a command to this exact authenticated v2 session.
@@ -891,6 +915,16 @@ func coreSelectiveConn(id, arch string) *agentConn {
 }
 
 func (conn *agentConn) command(op string, params map[string]string, timeout time.Duration, scoped bool) (agentCommandResult, error) {
+	return conn.commandContext(context.Background(), op, params, timeout, scoped)
+}
+
+func (conn *agentConn) commandContext(ctx context.Context, op string, params map[string]string, timeout time.Duration, scoped bool) (agentCommandResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return agentCommandResult{}, err
+	}
 	cmdID := "cmd_" + randHex(4)
 	send := conn.send
 	if scoped {
@@ -926,6 +960,9 @@ func (conn *agentConn) command(op string, params map[string]string, timeout time
 	case <-conn.closed:
 		conn.takePending(cmdID)
 		return agentCommandResult{}, errors.New("agent connection closed")
+	case <-ctx.Done():
+		conn.takePending(cmdID)
+		return agentCommandResult{}, ctx.Err()
 	}
 }
 
