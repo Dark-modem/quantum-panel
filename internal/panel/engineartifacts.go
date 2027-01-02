@@ -165,6 +165,9 @@ func handleEngineTab(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, "E-SYS-01", "cannot list artifacts: "+err.Error())
 		return
 	}
+	if arts == nil {
+		arts = []store.EngineArtifact{}
+	}
 	enabled, err := s.EngineEnabledCounts()
 	if err != nil {
 		writeAPIError(w, r, "E-SYS-01", "cannot count enabled tunnels: "+err.Error())
@@ -320,6 +323,9 @@ func handleEngineArtifactList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeAPIError(w, r, "E-SYS-01", "cannot list artifacts: "+err.Error())
 		return
+	}
+	if arts == nil {
+		arts = []store.EngineArtifact{}
 	}
 	writeJSON(w, map[string]any{"artifacts": arts})
 }

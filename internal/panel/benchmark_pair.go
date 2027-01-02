@@ -248,6 +248,9 @@ func handleBenchmarkPairGet(w http.ResponseWriter, r *http.Request) {
 		out["history_unavailable"] = true
 	}
 	h := append(j.History, old...)
+	if h == nil {
+		h = []pairSummary{}
+	}
 	if len(h) > 10 {
 		h = h[:10]
 	}
@@ -261,8 +264,17 @@ func handleBenchmarkPairGet(w http.ResponseWriter, r *http.Request) {
 		out["topo_name"] = p.Name
 		out["peers"] = p.Peers
 		out["methods"] = p.Methods
+		if p.Methods == nil {
+			out["methods"] = []string{}
+		}
 		out["resources"] = p.Resources
+		if p.Resources == nil {
+			out["resources"] = []pairResource{}
+		}
 		out["results"] = p.Results
+		if p.Results == nil {
+			out["results"] = []pairBenchResult{}
+		}
 		out["running"] = !p.terminal()
 		out["cleanup_confirmed"] = p.terminal() && p.CleanupConfirmed()
 		out["done"] = p.terminal()
