@@ -112,7 +112,11 @@ func handleUIAgentsList(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, a := range agents {
 		f := facts[a.ID]
-		ref := h.uiServerRef(a.ServerID)
+		ref, rerr := h.uiServerRefErr(a.ServerID)
+		if rerr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "server ref", "server": a.ServerID}, rerr.Error())
+			return
+		}
 		dcName := f.EnrollmentDC
 		var dcID any
 		if f.EnrollmentDCID > 0 {
@@ -161,16 +165,31 @@ func uiAgentStatus(a store.Agent) string {
 }
 
 func (h uiStoreHandle) uiServerRef(serverID int64) any {
+	ref, _ := h.uiServerRefErr(serverID)
+	return ref
+}
+
+// uiServerRefErr is uiServerRef with the store error surfaced: a
+// missing server/datacenter row stays a nil ref, any other store
+// failure is an error the caller must not render as "no server".
+func (h uiStoreHandle) uiServerRefErr(serverID int64) (any, error) {
 	if serverID == 0 {
-		return nil
+		return nil, nil
 	}
 	sv, err := h.GetServer(serverID)
 	if err != nil {
-		return nil
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
 	}
 	dcName, dcEn := "", ""
 	if sv.DatacenterID != 0 {
-		if dc, err := h.GetDatacenter(sv.DatacenterID); err == nil {
+		dc, err := h.GetDatacenter(sv.DatacenterID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
 			dcName = dc.Name
 			dcEn = dc.DatacenterEN // phase 26 §9: English display name (empty = unset)
 		}
@@ -180,7 +199,7 @@ func (h uiStoreHandle) uiServerRef(serverID int64) any {
 		dcID = sv.DatacenterID
 	}
 	return map[string]any{"id": sv.ID, "name": sv.Name, "role": sv.Role, "datacenter_id": dcID,
-		"datacenter": dcName, "datacenter_en": dcEn}
+		"datacenter": dcName, "datacenter_en": dcEn}, nil
 }
 
 func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +231,12 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	if f.EnrollmentDCID > 0 {
 		dcID = f.EnrollmentDCID
 	}
-	if ref := h.uiServerRef(ag.ServerID); ref != nil {
+	agRef, rerr := h.uiServerRefErr(ag.ServerID)
+	if rerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "server ref", "server": ag.ServerID}, rerr.Error())
+		return
+	}
+	if ref := agRef; ref != nil {
 		if m, ok := ref.(map[string]any); ok {
 			dcID = m["datacenter_id"]
 			dcName, _ = m["datacenter"].(string)
@@ -323,7 +347,7 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 			"applied_revision":   ag.AppliedRevision,
 			"public_ip":          ag.PublicIP,
 			"public_ip_override": nilIfEmpty(ag.PublicIPOverride),
-			"addresses":          f.addresses(), "datacenter_id": dcID, "enrollment_datacenter": nilIfEmpty(f.EnrollmentDC), "server": h.uiServerRef(ag.ServerID),
+			"addresses":          f.addresses(), "datacenter_id": dcID, "enrollment_datacenter": nilIfEmpty(f.EnrollmentDC), "server": agRef,
 			"effective_public_ip": effective,
 			"cpu":                 cpu, "mem": mem, "disk": disk,
 			"uptime_s": ag.UptimeS, "virt": nilIfEmpty(ag.Virt),
