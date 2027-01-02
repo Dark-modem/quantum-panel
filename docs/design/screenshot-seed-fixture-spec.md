@@ -1011,3 +1011,166 @@ strings never rendered.
 Phase 3 starts only on manager order after phase-1 backlog (visual
 sign-off 23/109, Iran test server) closes; F03/F14 remain entry
 points. This section passes nothing by itself.
+
+## 17. TW-UIUX-18 agents error/empty/loading precision (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: complement to Backend phase-2 preparation — the exact
+trigger, owner, transition, disabled-reason, keyboard/screen-reader
+and visual-acceptance contract for every agents state, refining
+§15 (surfaces A1–A5, state matrix, copy) without repeating it.
+**Phase 2 execution is not started**; no implementation, wiring,
+screenshot or visual sign-off is claimed. Grounded in live `dev`
+`7196200` (rechecked 2027-01-02): `agents-design-spec.md` §2–§7,
+`state-copy-fa-en.md` (SC9 single registry), §15 above. Recorded
+in this existing PR to `dev` (never `main`, no new PR under the
+stop/duplicate rule). Denominators separate, never summed:
+criteria 59 (7/41/11), screenshots 109 (QA accepted 23, no
+sign-off), `state.*` 69, `badge.*` 15, `form.*` 16. Green CI
+alone is not merge-ready; QA verdict + manager order required,
+manager does not merge, merge by CEO Muse. Owners: UI/UX
+text/acceptance, Frontend #1 agents/drawer implementation,
+Backend state transitions, QA verification.
+
+### 17.1 State ownership and transitions (no UI-invented state)
+
+| State | Trigger (only this) | Owner | Exit |
+|---|---|---|---|
+| populated | list fetch succeeds with ≥1 row | Backend data, Frontend render | filter/search may yield filtered-empty; refresh failure → stale-error, rows stay |
+| empty | fetch succeeds, total = 0, no filter/search active | Backend count | Add-agent success → populated with Pending row; never shown while a filter is active |
+| filtered-empty | fetch succeeds, total > 0, filtered result = 0 | Frontend filter state | Clear filters → populated page 1; changing filter re-evaluates, never flashes empty |
+| loading (first) | first list fetch in flight, no rows yet | Frontend | success → populated/empty/filtered-empty; failure → error (no stale rows exist) |
+| loading (refresh) | refetch with rows already shown (filter, pager, Retry, poll) | Frontend | rows stay visible, region `aria-busy`, no skeleton replacing data; failure → stale-error |
+| error (initial) | first fetch fails | Backend/network, Frontend render | Retry refetches list only → loading (first) → populated/empty or error again |
+| error (stale) | refresh fails with rows shown | Backend/network | rows stay, marked stale (`state.shared.partial.*` wording), Retry in place; success clears stale mark in place |
+| offline | panel unreachable (shared state, not agents-specific) | network | `state.shared.offline.*` + Retry; never rendered as agents error copy |
+| pending (row) | agent created, no first connection yet | **Backend** transition (D2); UI sets no timeout/threshold | Backend reports Online/Offline/Unknown/Revoked; UI only re-renders API state |
+| disabled (action) | row/drawer action unavailable for that agent's status (§17.3) | Backend status, Frontend render | status change re-enables in place; reason text updates with it |
+| not-found (drawer) | deep-link/deleted agent opened | Backend | named state + route back to A1; no silent dashboard redirect (§15.2) |
+
+Rules: exactly one list state at a time (populated, empty,
+filtered-empty, loading-first, error-initial are mutually
+exclusive; stale/refresh are overlays on populated, never a
+second competing pattern). A state never changes on a timer
+invented by the UI. Poll/refresh never moves focus, scroll or
+page, and never re-announces an unchanged state.
+
+### 17.2 Populated / empty / error / loading precision
+
+- **Populated:** fixed order status → name (D4, no sorting, no
+  `aria-sort`); each row one status word only — Online/آنلاین
+  `ok`, Offline/آفلاین `err` (fault only), Pending/در انتظار
+  `info`, Unknown/نامشخص `dim` hollow (never-read and unknown
+  backend values; raw backend string never rendered),
+  Revoked/باطل‌شده `err` — dot + text, never colour alone.
+  Count sub-caption reflects filtered total; pager ends visible
+  disabled and unfocusable.
+- **Empty vs filtered-empty are different states, never merged:**
+  empty shows `state.agents.empty.*` + Add-agent CTA
+  (`state.shared.add_agent`); filtered-empty shows
+  `state.shared.no_results.*` + Clear filters
+  (`state.shared.clear_filters`) and **no** Add-agent CTA.
+  Decision is by unfiltered total, not by visible row count.
+- **Error:** per-card only; shell, filter bar and other cards
+  stay usable. Copy verbatim `state.agents.error.*` +
+  `state.shared.retry`; raw backend/network text, HTTP codes and
+  stack text are never shown. Retry refetches the list only,
+  preserves filter/search/page, and on success restores rows in
+  place without reload. Repeated Retry failure keeps the same
+  error pattern (no stacked banners, no toast duplicate).
+- **Loading:** first load = skeleton rows at final row height,
+  count = page size, 0px shift on swap, copy
+  `state.agents.loading.*` announced once. Refresh = existing
+  rows stay, no skeleton, no spinner replacing the table;
+  in-flight row/form action = 16px spinner + progress text on
+  that control only, double-submit impossible, other rows usable.
+  Pending is badge + `state.agents.pending.*` text, never a
+  spinner alone.
+
+### 17.3 Disabled-reason taxonomy (visible reason, always)
+
+Every disabled action stays visible, is skipped by Tab, and
+carries visible reason text next to/under it (never tooltip-only,
+never title-only), wired with `aria-describedby` to that reason.
+Exact registered copy today: title
+`state.shared.action_unavailable` این اقدام در دسترس نیست /
+"Action unavailable"; offline reason
+`state.agents.disabled.description` ایجنت آفلاین است؛ پس از
+اتصال دوباره تلاش کنید. / "The agent is offline; try again once
+it reconnects."
+
+| Agent status | Actions affected | Reason shown |
+|---|---|---|
+| Offline | connection-dependent row/drawer actions | registered offline reason above |
+| Pending | connection-dependent actions until first connection | **gap:** no registered key — proposed `state.agents.disabled.pending` (FA/EN by UI/UX text, manager approval before it joins the 69; not counted, not wired until approved) |
+| Revoked | all mutating actions except Delete | **gap:** proposed `state.agents.disabled.revoked`, same approval route |
+| Unknown | connection-dependent actions | **gap:** proposed `state.agents.disabled.unknown`, same approval route |
+| in-flight (any) | the acting control only | progress text on the control itself; no separate reason line |
+| pager ends / wizard Next invalid | prev/next; Next stays **enabled** for validation (P2 A4) | pager: visibly disabled, no reason needed; Next: inline field errors on activation, never pre-disabled |
+
+Edit and Delete stay present for every status (spec §2); a
+disabled action is never hidden and never rendered as enabled.
+Until a proposed key is approved, Frontend wires no synonym,
+hardcoded or borrowed tunnels copy for that row — the gap is
+reported, not papered over.
+
+### 17.4 Keyboard + screen-reader contract per state
+
+- One `<h1>` (A1), table captioned/`aria-label` in active
+  language, `<th scope="col">`, row activation is a named
+  control ("View agent …"), row actions named in active language
+  and do not trigger navigation; visible `--ac` focus ring at
+  every stop, DOM order = visual order in FA and EN.
+- State announcements: loading-first and pending via
+  `aria-live="polite"` with the §15.3 titles, once per
+  transition; error via `role="alert"` once on entry, not per
+  Retry; refresh/stale and poll updates are silent unless the
+  state actually changes; success after Retry is announced
+  politely and focus stays on Retry's replacement region heading
+  or returns to the list caption — never dropped to `<body>`.
+- Empty: Add-agent CTA reachable by Tab in DOM order after the
+  heading; filtered-empty: Clear filters likewise, and after
+  clearing, focus moves to the search input with rows restored.
+  Drawer/modal: focus trap + restore to invoker, Escape closes
+  (not mid-flight), delete destructive button never default
+  focus, form errors `aria-invalid`/`aria-describedby` with
+  focus to first error (§15.2).
+- Disabled controls are skipped by Tab but their reason text is
+  in reading order; status is read as dot-label text, never
+  colour; names/IP/host/version in `<bdi dir="ltr">` tabular so
+  SR order stays correct in FA. Contrast ≥4.5:1 text pairs both
+  themes, min font 12px, touch targets ≥44px coarse,
+  `prefers-reduced-motion`: no shimmer/spinner animation beyond
+  a static progress label.
+
+### 17.5 Visual-acceptance criteria per state (pass only with real QA-accepted evidence)
+
+1. Populated 1440/1024/768/375 FA dark + 1440/375 EN, light
+   populated: fixed order, dot+word per status incl. Unknown
+   `dim` hollow and Revoked, no raw backend string, no
+   horizontal scroll, stacked cards `data-label` every cell
+   ≤640px, 768 column drop loses no data.
+2. Empty and filtered-empty shots side by side are visibly
+   distinct: empty has Add-agent and no Clear filters;
+   filtered-empty has Clear filters and no Add-agent; §15.3
+   copy verbatim FA + EN.
+3. Error: forced list failure = per-card error + Retry, shell/
+   filters usable; stale variant keeps rows marked stale with
+   `state.shared.partial.*`; Retry recovers without reload
+   (recorded, not screenshot alone); offline shot uses shared
+   offline copy, not agents error copy.
+4. Loading: skeleton→data 0px shift measured; refresh keeps
+   rows (no skeleton flash); pending row = `info` badge + text,
+   not spinner alone; in-flight action disables only itself.
+5. Disabled: offline row action visible disabled + visible
+   registered reason FA/EN; Tab walk skips it while reason is
+   read; pending/revoked/unknown reasons pass only after their
+   proposed keys are approved and registered — until then they
+   are recorded gaps, not passes.
+6. Keyboard/SR recorded walk: filter → pager → add/edit/delete
+   → drawer open/close keyboard-only with visible focus;
+   announcements heard once per transition; zero critical
+   axe-equivalent violations populated + empty + error.
+
+Phase 2 starts only on manager order after phase-1 backlog
+(visual sign-off 23/109, Iran test server) closes. This section
+passes nothing by itself; F01/F07/F09 remain entry points.
