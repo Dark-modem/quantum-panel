@@ -609,16 +609,34 @@ function tabKeyNav(e) {
 let _drawerOpener = null;
 function drawerOpen() {
   _drawerOpener = document.activeElement;
-  drawerSync(); $('drawer').classList.add('open'); $('drawerOv').classList.add('open');
+  drawerSync();
+  const dr = $('drawer'); dr.inert = false; dr.removeAttribute('aria-hidden');
+  dr.classList.add('open'); $('drawerOv').classList.add('open');
+  $('menuBtn').setAttribute('aria-expanded', 'true');
   const cur = $('drawerNav').querySelector('[role="tab"][aria-selected="true"]') || $('drawerX');
   if (cur) cur.focus();
 }
 function drawerClose() {
-  const wasOpen = $('drawer').classList.contains('open');
-  $('drawer').classList.remove('open'); $('drawerOv').classList.remove('open');
+  const dr = $('drawer');
+  const wasOpen = dr.classList.contains('open');
+  dr.classList.remove('open'); $('drawerOv').classList.remove('open');
+  $('menuBtn').setAttribute('aria-expanded', 'false');
   if (wasOpen && _drawerOpener && _drawerOpener.focus && document.contains(_drawerOpener)) { try { _drawerOpener.focus(); } catch (_) { /* opener gone */ } }
+  // Closed drawer is off-canvas only by transform: inert + aria-hidden keep
+  // its controls out of the tab order and the accessibility tree.
+  dr.inert = true; dr.setAttribute('aria-hidden', 'true');
   _drawerOpener = null;
 }
+// Focus trap for the open mobile drawer: Tab/Shift+Tab cycle inside it.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !$('drawer').classList.contains('open')) return;
+  const f = Array.from($('drawer').querySelectorAll('button, [href], input, select, textarea, [tabindex]'))
+    .filter(el => el.tabIndex >= 0 && !el.classList.contains('hidden') && el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 $('menuBtn').onclick = drawerOpen;
 $('drawerX').onclick = drawerClose;
 $('drawerOv').onclick = drawerClose;

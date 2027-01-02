@@ -92,3 +92,14 @@ test('token contract: hue 202 accent and semantic z/shadow/motion/drawer familie
     assert.ok(css.includes('var(' + name + ')'), name + ' consumed in enterprise.css');
   }
 });
+
+test('mobile drawer: closed is inert, menu button reports expanded, Tab is trapped', () => {
+  const html = read('index.html');
+  assert.match(html, /id="menuBtn"[^>]*aria-expanded="false" aria-controls="drawer"/);
+  assert.match(html, /<aside class="drawer" id="drawer"[^>]*aria-hidden="true" inert>/);
+  assert.match(app, /dr\.inert = false; dr\.removeAttribute\('aria-hidden'\);/);
+  assert.match(app, /\$\('menuBtn'\)\.setAttribute\('aria-expanded', 'true'\);/);
+  assert.match(app, /\$\('menuBtn'\)\.setAttribute\('aria-expanded', 'false'\);/);
+  assert.match(app, /dr\.inert = true; dr\.setAttribute\('aria-hidden', 'true'\);/);
+  assert.match(app, /e\.key !== 'Tab' \|\| !\$\('drawer'\)\.classList\.contains\('open'\)/);
+});
