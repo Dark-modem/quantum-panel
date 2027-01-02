@@ -245,10 +245,11 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 					}
 					state := uiTunnelVerdict(tn, verdicts)
 					usage, _, uerr := h.RangeUsageDetailed([]int64{tn.ID}, now-now%86400, now)
-					var todayBytes uint64
-					if uerr == nil {
-						todayBytes = usage.WireRx + usage.WireTx
+					if uerr != nil {
+						uiErrWrite(w, r, "E-STORE", map[string]any{"op": "range usage"}, uerr.Error())
+						return
 					}
+					todayBytes := usage.WireRx + usage.WireTx
 					row := map[string]any{
 						"tunnel_key": tn.TunnelKey, "engine": tn.Engine, "topology": tp.Name,
 						"local": h.uiServerRef(tn.LocalServerID), "remote": h.uiServerRef(tn.RemoteServerID),
@@ -270,9 +271,17 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	// Recent per-tunnel errors on this agent's tunnels (translated).
 	recent := []map[string]any{}
 	if ag.ServerID != 0 {
-		tunnels, _ := h.TunnelsForServer(ag.ServerID)
+		tunnels, terr := h.TunnelsForServer(ag.ServerID)
+		if terr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnels for server"}, terr.Error())
+			return
+		}
 		for _, t := range tunnels {
-			events, _ := h.TunnelEvents(t.ID, 20)
+			events, eerr := h.TunnelEvents(t.ID, 20)
+			if eerr != nil {
+				uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel events"}, eerr.Error())
+				return
+			}
 			for _, ev := range events {
 				if ev.Kind != "error" {
 					continue
@@ -297,13 +306,25 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 		lo := nowHour - 24
 		trows, terr := h.Store.DB().Query(`SELECT hour, SUM(MAX(last_rx - first_rx, 0)) + SUM(MAX(last_tx - first_tx, 0))
 			FROM traffic_hourly WHERE agent_id = ? AND hour >= ? AND hour < ? GROUP BY hour`, ag.ID, lo, nowHour)
-		if terr == nil {
+		if terr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "traffic hourly"}, terr.Error())
+			return
+		}
+		{
 			byHour := map[int64]int64{}
 			for trows.Next() {
 				var hour, v int64
-				if trows.Scan(&hour, &v) == nil {
-					byHour[hour] = v
+				if err := trows.Scan(&hour, &v); err != nil {
+					trows.Close()
+					uiErrWrite(w, r, "E-STORE", map[string]any{"op": "traffic hourly"}, err.Error())
+					return
 				}
+				byHour[hour] = v
+			}
+			if err := trows.Err(); err != nil {
+				trows.Close()
+				uiErrWrite(w, r, "E-STORE", map[string]any{"op": "traffic hourly"}, err.Error())
+				return
 			}
 			trows.Close()
 			for hh := lo; hh < nowHour; hh++ {
