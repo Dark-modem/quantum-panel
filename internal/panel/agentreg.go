@@ -546,12 +546,22 @@ func handleAgentTokenPost(w http.ResponseWriter, r *http.Request) {
 		agentPlainError(w, http.StatusInternalServerError, "cannot read agent registry")
 		return
 	}
+	// Expired unused tokens can never enroll (handleAgentEnroll rejects
+	// them), so prune them instead of letting them fill the issuance
+	// cap forever. Same expiry semantics as enroll: ExpiresAt == 0
+	// never expires.
+	kept := tokens[:0]
 	live := 0
 	for _, t := range tokens {
+		if !t.Revoked && t.UsedBy == "" && t.ExpiresAt > 0 && now.Unix() >= t.ExpiresAt {
+			continue
+		}
+		kept = append(kept, t)
 		if !t.Revoked && t.UsedBy == "" {
 			live++
 		}
 	}
+	tokens = kept
 	if live >= agentMaxTokens {
 		agentPlainError(w, http.StatusConflict, "too many unused enrollment tokens")
 		return
