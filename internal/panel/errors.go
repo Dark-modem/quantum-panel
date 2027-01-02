@@ -355,7 +355,7 @@ func handleErrors(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	errMu.Lock()
-	mem := append([]errEvent(nil), errEvents...)
+	mem := append([]errEvent{}, errEvents...) // empty is [], never null
 	errMu.Unlock()
 	// merge with on-disk journal (dedupe by full line, keep last 200)
 	seen := map[string]bool{}
