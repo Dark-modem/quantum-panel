@@ -176,10 +176,13 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	// NOW: state, proc metrics, rates, latency/loss, uptime.
 	state := uiTunnelVerdict(t, verdicts)
 	cpu, rss := any(nil), any(nil)
-	if tp, err := h.TunnelProcFor([]int64{t.ID}); err == nil {
-		if p, ok := tp[t.ID]; ok {
-			cpu, rss = p.CPUPct, p.RSSBytes
-		}
+	tp, perr := h.TunnelProcFor([]int64{t.ID})
+	if perr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel proc"}, perr.Error())
+		return
+	}
+	if p, ok := tp[t.ID]; ok {
+		cpu, rss = p.CPUPct, p.RSSBytes
 	}
 	latency, loss, uptime := any(nil), any(nil), any(nil)
 	var lastErr any
@@ -216,14 +219,21 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	for _, tt := range topoTunnels {
 		topoIDs = append(topoIDs, tt.ID)
 	}
-	_, topoBillable := mustRange(h.Store, topoIDs, now-now%86400, now)
-	_, myBillable := mustRange(h.Store, []int64{t.ID}, now-now%86400, now)
+	_, topoBillable, uerr := h.RangeUsageDetailed(topoIDs, now-now%86400, now)
+	if uerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel usage"}, uerr.Error())
+		return
+	}
+	allToday, myBillable, uerr := h.RangeUsageDetailed([]int64{t.ID}, now-now%86400, now)
+	if uerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel usage"}, uerr.Error())
+		return
+	}
 	topoShare := any(nil)
 	if topoBillable.WireRx > 0 {
 		topoShare = float64(myBillable.WireRx) / float64(topoBillable.WireRx) * 100
 	}
 	overhead := any(nil)
-	allToday, _ := mustRange(h.Store, []int64{t.ID}, now-now%86400, now)
 	if allToday.PayloadRx > 0 && allToday.WireRx > 0 {
 		overhead = float64(allToday.WireRx) / float64(allToday.PayloadRx)
 	}
