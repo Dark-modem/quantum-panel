@@ -6,6 +6,7 @@ Exit 0 = valid, 1 = invalid (one FAIL line per violation).
 """
 import json
 import re
+from datetime import datetime
 import sys
 from pathlib import Path
 
@@ -50,13 +51,47 @@ def validate_contract(contract):
 
 
 def validate_payload(contract, payload):
+    """Dashboard empty/error states: known core, real RFC3339 UTC
+    observed_at, non-empty source, canonical tunnel/benchmark/failure
+    enums, failure_cause for error/down/degraded/failover, metrics
+    only in up/degraded/failover (null stays null, never zero)."""
     errors = []
     _scan(payload, errors)
+    if not payload:
+        return errors + ["payload must not be empty"]
+    if payload.get("core") not in {c["core"] for c in contract["cores"]}:
+        errors.append("core must be one of the contract cores")
     if payload.get("core_status") not in contract["core_status"]:
         errors.append("core_status must be canonical (PR #40)")
-    for field in ("observed_at", "source"):
-        if field not in payload:
-            errors.append(f"missing field: {field}")
+    for field in ("tunnel_status", "benchmark_status", "failure_cause"):
+        if field in payload and payload[field] not in contract[field]:
+            errors.append(f"{field} must be canonical (PR #40)")
+    needs_cause = payload.get("core_status") == "error" or \
+        payload.get("tunnel_status") in ("down", "degraded", "failover")
+    if needs_cause and "failure_cause" not in payload:
+        errors.append(
+            "failure_cause required for error/down/degraded/failover states")
+    observed_at = payload.get("observed_at")
+    try:
+        if not isinstance(observed_at, str) or not observed_at.endswith("Z"):
+            raise ValueError
+        datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except ValueError:
+        errors.append("observed_at must be RFC3339 UTC")
+    source = payload.get("source")
+    if not isinstance(source, str) or not source.strip():
+        errors.append("source must be a non-empty string")
+    if "metrics" in payload:
+        metrics = payload["metrics"]
+        if not isinstance(metrics, dict):
+            errors.append("metrics must be an object or absent")
+        else:
+            if payload.get("tunnel_status") not in ("up", "degraded", "failover"):
+                errors.append("metrics only in up/degraded/failover")
+            for name, value in metrics.items():
+                if value is not None and not isinstance(value, (int, float)) \
+                        or isinstance(value, bool):
+                    errors.append(f"metric {name} must be a number or null")
     return errors
 
 
