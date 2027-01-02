@@ -2321,6 +2321,7 @@
     apiGet('api/ui/agents').then(function (j) {
       if (seq.magt !== my) return;
       agtListLoaded = true;
+      agSumCache = null;
       cache.magt = (j && j.agents) || [];
       renderAgt();
     }).catch(function (e) {
@@ -2354,17 +2355,23 @@
   }
   // Fleet resource totals for the intro strip: the overview endpoint
   // aggregates every agent (server-cached, cheap) — disk/RAM/cores.
-  // Called after every renderAgt so the strip refills on rerenders.
+  // Called after every renderAgt so the strip refills on rerenders, but the
+  // totals only change when the agent list reloads: cache them and repaint
+  // from cache on search/filter/page rerenders instead of refetching the
+  // overview on every keystroke (TW-FRONTEND1-36 measurement).
+  var agSumCache = null;
   function agSumFill() {
     var fields = ['agSumDisk', 'agSumRam', 'agSumCores'].map(function (id) { return document.getElementById(id); });
     function paint(values) {
       fields.forEach(function (field, i) { if (field) field.textContent = values[i] == null ? '—' : values[i]; });
     }
+    if (agSumCache) { paint(agSumCache); return Promise.resolve(); }
     return fetch('api/ui/overview').then(function (r) { if (!r.ok) throw new Error('overview unavailable'); return r.json(); }).then(function (ov) {
       var rr = ov.resources || {}, mem = rr.mem || {}, dk = rr.disk || {};
       function capacity(n, format) { return rr.agent_count > 0 && Number.isFinite(n) && n > 0 ? format(n) : null; }
-      paint([capacity(dk.sum_total_gb, function (n) { return bytes(n * 1073741824); }),
-        capacity(mem.sum_total_mb, function (n) { return bytes(n * 1048576); }), capacity(rr.cores_total, num0)]);
+      agSumCache = [capacity(dk.sum_total_gb, function (n) { return bytes(n * 1073741824); }),
+        capacity(mem.sum_total_mb, function (n) { return bytes(n * 1048576); }), capacity(rr.cores_total, num0)];
+      paint(agSumCache);
     }).catch(function () { paint([]); });
   }
   // Embedded 40px flag PNGs (flagcdn, public domain) — Chrome on Windows

@@ -471,6 +471,15 @@ window.addEventListener('hashchange', function () {
 window.topTitleSync = topTitleSync;
 try { topTitleSync(); } catch (e) {} // sync now — no static «Quantum» flash
 window.addEventListener('load', function () { try { topTitleSync(); } catch (e) {} });
+let _setupDefaultsLoaded = false;
+// Settings-only data (access, TLS state is boot-loaded for its expiry warning,
+// 2FA, idle, terminal allowlist, alerts, metrics, history, carrier advisor)
+// loads on first entry to the settings tab, like every other tab's loader in
+// goTab — not eagerly at boot, where it competed with the dashboard.
+function loadSettingsView() {
+  accessRefresh(); twofaRefresh(); idleRefresh(); termAllowRefresh();
+  alertsRefresh(); metricsRefresh(); histRefresh(); advisorRefresh();
+}
 function goTab(name) {
   if (name === 'topology') name = 'tunnel';
   if (name === 'mtopo') name = 'tunnel'; // the mesh topologies view was removed
@@ -499,7 +508,8 @@ function goTab(name) {
   if (dr) dr.querySelectorAll('[data-tab]').forEach(markTab);
   tabHashWrite(name);
   topTitleSync(name);
-  if (name === 'setup' || name === 'tunnel') { loadSSHFwd(); loadMatrix(); }
+  if (name === 'setup' || name === 'tunnel') { loadSSHFwd(); loadMatrix(); if (!_setupDefaultsLoaded) { _setupDefaultsLoaded = true; loadSetupDefaults(); } }
+  if (name === 'settings') loadSettingsView();
   if (name === 'cores') { loadCores(); loadCoresAvailable(); coresViewSync(); if (ctunOpen) renderCtunPage(); }
   if (name === 'cluster') {
     loadClusterStatus();
@@ -3199,46 +3209,7 @@ function drawChart(hist, isDown) {
     startLoop();
   }
 }
-// Controller fleet (M-skeleton): real data from the agent registry, the
-// agent-tunnel orchestrator and the security audit log. Nothing simulated:
-// an unreachable source renders as —, never as a guess.
-async function refreshControllerFleet() {
-  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-  const setSub = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
-  try {
-    const a = await api('/api/agents');
-    const agents = (a && a.agents) || [];
-    const online = agents.filter(x => x.status === 'online').length;
-    const revoked = agents.filter(x => x.revoked).length;
-    set('fleetAgents', agents.length ? (online + '/' + agents.length) : '0');
-    const vers = {};
-    agents.forEach(x => { if (x.version) vers[x.version] = (vers[x.version] || 0) + 1; });
-    setSub('fleetAgentsSub', esc(agents.length ? (Object.keys(vers).map(v => v + ' ×' + vers[v]).join(' · ') + (revoked ? ' · ' + revoked + ' ' + tr('', 'revoked') : '')) : tr('', 'No agents enrolled yet')));
-  } catch (e) { set('fleetAgents', '—'); }
-  try {
-    const t = await api('/api/agent-tunnels');
-    const tunnels = (t && t.tunnels) || [];
-    const active = tunnels.filter(x => x.state === 'active').length;
-    const err = tunnels.filter(x => x.state === 'error').length;
-    set('fleetTunnels', tunnels.length ? (active + '/' + tunnels.length) : '0');
-    setSub('fleetTunnelsSub', esc(tunnels.length ? (err ? err + ' ' + tr('', 'in error') : tr('', 'all healthy')) : tr('', 'No agent tunnels yet')));
-  } catch (e) { set('fleetTunnels', '—'); }
-  try {
-    const agents = ((await api('/api/agents')).agents) || [];
-    const vers = Array.from(new Set(agents.map(x => x.version).filter(Boolean)));
-    set('fleetVersions', vers.join(' · ') || '—');
-  } catch (e) { /* second call failures stay silent; first call rendered */ }
-  try {
-    const ev = await api('/api/audit?n=4');
-    const entries = (ev && ev.entries) || [];
-    setSub('fleetEvents', esc(entries.length ? entries[0].slice(0, 140) : tr('', 'No recent events')));
-  } catch (e) { set('fleetEvents', '—'); }
-  const seen = $('fleetSeen');
-  if (seen) seen.textContent = tr('', 'live') + ' · ' + new Date().toLocaleTimeString();
-}
-
 async function refreshDash() {
-  refreshControllerFleet();
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   const setHTML = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
   const chip = (txt, cls) => '<span class="badge ' + (cls || '') + '"><span class="dot"></span>' + esc(txt) + '</span>';
@@ -4513,7 +4484,7 @@ function doLogin() {
     try {
       await api('/api/login', {username: $('u').value, password: $('p').value, code: $('totpCode').value.trim()});
       $('p').value = ''; $('totpCode').value = ''; $('codeField').classList.add('hidden'); $('loginErr').textContent = '';
-      showApp(); bootRestoreTab(); refresh(); loadSetupDefaults(); loadVersion(); accessRefresh(); termFlagRefresh(); tlsRefresh(); twofaRefresh(); idleRefresh(); termAllowRefresh(); alertsRefresh(); metricsRefresh(); histRefresh(); advisorRefresh();
+      showApp(); bootRestoreTab(); refresh(); loadVersion(); termFlagRefresh(); tlsRefresh();
     } catch(e) {
       if (e.code === 'E-AUTH-09') { $('codeField').classList.remove('hidden'); $('totpCode').focus(); }
       $('loginErr').textContent = e.message;
@@ -8987,7 +8958,7 @@ if ($('docCopyBtn')) $('docCopyBtn').onclick = () => { if (doctorData) copyTextS
 
 // boot: if already logged in, status works; else show login
 (async () => {
-  try { await api('/api/status'); showApp(); bootRestoreTab(); refresh(); loadSetupDefaults(); loadVersion(); termFlagRefresh(); tlsRefresh(); twofaRefresh(); idleRefresh(); termAllowRefresh(); alertsRefresh(); metricsRefresh(); histRefresh(); advisorRefresh(); }
+  try { await api('/api/status'); showApp(); bootRestoreTab(); refresh(); loadVersion(); termFlagRefresh(); tlsRefresh(); }
   catch(e) { showLogin(); }
 })();
 // light pollers: skip when the tab is in the background (background tabs

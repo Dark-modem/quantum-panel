@@ -429,3 +429,9 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /\.ent-drawer-b\{flex:1;overflow:auto;/);
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
+
+test('perf: agents resource totals are cached across rerenders', () => {
+  assert.ok(source.includes('var agSumCache = null;'), 'totals cache exists');
+  assert.ok(source.includes('if (agSumCache) { paint(agSumCache);'), 'rerenders repaint from cache, no overview refetch per keystroke');
+  assert.ok(source.includes('agSumCache = null;\n      cache.magt'), 'list reload invalidates the totals cache');
+});
