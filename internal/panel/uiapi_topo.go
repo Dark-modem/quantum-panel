@@ -6,6 +6,7 @@ package panel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -284,16 +285,34 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 	// The detail page's endpoint cards need the same real-relation stamps the
 	// topology rows carry: the agent country (flag) and agent id (deep link).
 	// The header strip also reports the tunnel's weight and resolved share.
-	stampRef := func(serverID int64) map[string]any {
-		ref, _ := h.uiServerRef(serverID).(map[string]any)
-		if ref == nil {
-			return nil
+	stampRef := func(serverID int64) (map[string]any, error) {
+		refAny, rerr := h.uiServerRefErr(serverID)
+		if rerr != nil {
+			return nil, rerr
 		}
-		if ag, aerr := h.AgentByServer(serverID); aerr == nil {
+		ref, _ := refAny.(map[string]any)
+		if ref == nil {
+			return nil, nil
+		}
+		ag, aerr := h.AgentByServer(serverID)
+		if aerr != nil && !errors.Is(aerr, store.ErrNotFound) {
+			return nil, aerr
+		}
+		if aerr == nil {
 			ref["agent_id"] = ag.ID
 			ref["country"] = ag.Country
 		}
-		return ref
+		return ref, nil
+	}
+	localRef, rerr := stampRef(t.LocalServerID)
+	if rerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "server stamp", "server": t.LocalServerID}, rerr.Error())
+		return
+	}
+	remoteRef, rerr := stampRef(t.RemoteServerID)
+	if rerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "server stamp", "server": t.RemoteServerID}, rerr.Error())
+		return
 	}
 	tw, werr := h.WeightFor(topo.ID, t.LocalServerID, t.RemoteServerID, t.ID)
 	if werr != nil {
@@ -308,8 +327,8 @@ func handleUITunnelDetail(w http.ResponseWriter, r *http.Request) {
 		"tunnel": map[string]any{
 			"id": t.ID, "tunnel_key": t.TunnelKey,
 			"topology":      map[string]any{"id": topo.ID, "name": topo.Name},
-			"local_server":  stampRef(t.LocalServerID),
-			"remote_server": stampRef(t.RemoteServerID),
+			"local_server":  localRef,
+			"remote_server": remoteRef,
 			"engine":        t.Engine, "enabled": t.Enabled, "created_at": t.CreatedAt,
 			"weight": tw, "resolved_percent": resolved,
 		},

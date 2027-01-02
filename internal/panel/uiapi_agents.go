@@ -161,16 +161,31 @@ func uiAgentStatus(a store.Agent) string {
 }
 
 func (h uiStoreHandle) uiServerRef(serverID int64) any {
+	ref, _ := h.uiServerRefErr(serverID)
+	return ref
+}
+
+// uiServerRefErr is uiServerRef with the store error surfaced: a
+// missing server/datacenter row stays a nil ref, any other store
+// failure is an error the caller must not render as "no server".
+func (h uiStoreHandle) uiServerRefErr(serverID int64) (any, error) {
 	if serverID == 0 {
-		return nil
+		return nil, nil
 	}
 	sv, err := h.GetServer(serverID)
 	if err != nil {
-		return nil
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
 	}
 	dcName, dcEn := "", ""
 	if sv.DatacenterID != 0 {
-		if dc, err := h.GetDatacenter(sv.DatacenterID); err == nil {
+		dc, err := h.GetDatacenter(sv.DatacenterID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
 			dcName = dc.Name
 			dcEn = dc.DatacenterEN // phase 26 §9: English display name (empty = unset)
 		}
@@ -180,7 +195,7 @@ func (h uiStoreHandle) uiServerRef(serverID int64) any {
 		dcID = sv.DatacenterID
 	}
 	return map[string]any{"id": sv.ID, "name": sv.Name, "role": sv.Role, "datacenter_id": dcID,
-		"datacenter": dcName, "datacenter_en": dcEn}
+		"datacenter": dcName, "datacenter_en": dcEn}, nil
 }
 
 func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
