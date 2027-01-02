@@ -165,7 +165,11 @@ func handleMeshOverhead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The engines table is small; expose every engine we have seen.
-	dcs, _ := s.ListDatacenters()
+	dcs, err := s.ListDatacenters()
+	if err != nil {
+		meshErr(w, r, err)
+		return
+	}
 	type engineView struct {
 		Engine  string  `json:"engine"`
 		Ratio   float64 `json:"ratio"`    // rx direction; 0 = unknown (never guessed)
