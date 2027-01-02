@@ -20,3 +20,22 @@ test('chart height is 240 desktop and 180 mobile, axis is muted 12px', () => {
   assert.match(app, /Hc = \(window\.innerWidth <= 640 \? 180 : 240\)/);
   assert.match(css, /#mtrChart \.mtr-axis, #agtConnChart \.mtr-axis \{ fill:var\(--mu\); font-size:12px;/);
 });
+
+test('traffic card rate calc uses counter delta over poll interval (TW-FRONTEND1-39)', () => {
+  const index = read('index.html'), fa = read('i18n-fa.js');
+  // prev is a plain counter; the timestamp lives on trfPrev (prev.t/prev.v was NaN -> 0 B/s)
+  assert.match(app, /if \(!trfPrev \|\| prev == null\) return null;/);
+  assert.match(app, /var dt = \(now - trfPrev\.t\) \/ 1000;/);
+  assert.doesNotMatch(app, /prev\.v/);
+  // per-second values carry a rate title; connection card counts online agents
+  assert.match(app, /dash_trf_total: "Agent traffic rate"/);
+  assert.match(app, /dash_conns: "Online agents"/);
+  assert.match(index, /data-i18n="dash_trf_total">Agent traffic rate</);
+  assert.match(fa, /"Agent traffic rate": "نرخ ترافیک ایجنت‌ها"/);
+  // stale chart/overview keep shown data with the partial (کهنه) banner + retry
+  assert.match(app, /banner\.id = 'mtrStale'/);
+  assert.match(app, /stateError\(e\.message, 'overview', true, ovLoaded \? 'state\.shared\.partial'/);
+  assert.match(fa, /ناقص یا کهنه باشند/);
+  // all-zero chart points render the empty state, not a flat chart
+  assert.match(app, /points\.every\(function \(p\) \{ return SERIES\.every/);
+});
