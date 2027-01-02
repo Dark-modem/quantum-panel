@@ -753,3 +753,126 @@ only with its owner's merged fix plus QA evidence. Tests for this
 section: document/count checks only (badge table 15 rows; F-1–F-7
 owners named; denominators unchanged); no panel, runner or local
 test suite was run for TW-UIUX-15.
+
+## 15. TW-UIUX-16 agents phase-2 design preparation (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: preparation only — the exact surfaces, states, FA/EN copy and
+visual-acceptance criteria the agents section needs for phase 2.
+**Phase 2 execution is not started by this section** and no
+implementation, wiring or visual sign-off is claimed. It consolidates
+merged `dev` `7196200` (rechecked 2027-01-02):
+`agents-design-spec.md` (normative spec, authored on older base
+`f44a535` — its §10 sign-off tally is superseded by §13/§14 here),
+`detail-drawer-dialog-ux.md` (DD1 drawer), `state-copy-fa-en.md`
+(SC9 single registry; binding wiring wording is §14.2 above, not the
+merged file's older "0/69 wired" line), and
+`status-badge-standard.md` §4/§7. Recorded in this existing PR to
+`dev` (never `main`, no new PR under the stop/duplicate rule; the only
+other open PR touching `agents-design-spec.md` is Frontend #2's #851,
+not edited here). Denominators stay separate and are never summed:
+criteria 59 (7/41/11), official screenshots 109 (QA accepted 23, no
+visual sign-off), `state.*` 69, `badge.*` 15, `form.*` 16. Green CI
+alone is not merge-ready; QA verdict + manager order required, manager
+does not merge, merge by CEO Muse. Owners: UI/UX text/acceptance,
+Frontend #1 drawer shell + agent connection and agents implementation,
+Backend pending transition, QA verification.
+
+### 15.1 Surfaces (complete list — no other agents surface in phase 2)
+
+| ID | Surface | Form | Entry |
+|---|---|---|---|
+| A1 | Agents list | page (header, optional KPI strip, filter bar, table/stacked cards, pager) | sidebar tab |
+| A2 | Agent detail | inline-end drawer only (DD1); no detail page, no dialog-only detail, no expandable row | named row control "View agent …" |
+| A3 | Add agent | `.ent-modal` wizard 640px, incl. enrollment result step | header CTA / A1 empty CTA, one name everywhere |
+| A4 | Edit agent | `.ent-modal` 520px, single step, prefilled | row edit action |
+| A5 | Delete agent | danger confirm in `.ent-modal` 520px, names the agent, destructive button never default focus | row delete action |
+
+Explicitly out of phase 2 (decided, not gaps): bulk actions/selection
+(D1), sortable columns (D4 — fixed order status, then name), a second
+list/card grid, `.mtb-*` components (deleted, not restyled).
+
+### 15.2 State matrix per surface
+
+| State | A1 list | A2 drawer | A3/A4 form | A5 delete |
+|---|---|---|---|---|
+| loading | skeleton rows at final height, count = page size, 0px shift on swap; shell/filter usable after first load | skeleton shaped like final blocks, `aria-busy`, header identity from row shown at once | submit: 16px spinner + progress text, fields disabled, double-submit impossible | confirm button loading, dialog not dismissible mid-flight |
+| empty | empty pattern replaces table body, Add-agent CTA (§15.3) | n/a — a drawer always has an agent; missing agent = not-found below | n/a | n/a |
+| filtered-empty | distinct from empty: `state.shared.no_results.*` + Clear filters, never Add-agent CTA | n/a | n/a | n/a |
+| error | per-card error, Retry refetches list only, stale rows stay visible marked stale; no page reload | failed block retryable in place, loaded blocks stay (partial), raw backend text never shown | inline field errors (`form.*`, focus to first); toast/banner only for server/network failure, values preserved | failure banner in dialog, agent not removed, retry possible |
+| pending | row-level Pending `info` badge + provisioning text until first connection; Backend owns transition, UI sets no timeout (D2) | same badge + text in drawer head | result step shows code/commands once, each with own Copy, warning above code | n/a |
+| disabled | row action visible disabled + visible reason text, skipped by Tab | unavailable drawer actions same pattern | Next/Save stays enabled for validation (P2 A4); disabled only in flight | n/a |
+| not-found | n/a | stale deep-link/deleted agent: named state + route back to list, no silent dashboard redirect | n/a | agent already deleted: named message, list refreshes |
+| ready/populated | §2 table, status dot + text, never colour alone | all blocks labelled, partial never presented as complete | — | — |
+
+### 15.3 Exact FA/EN copy (single registry — wire these keys, no new/hardcoded/synonym copy)
+
+| Key | FA | EN |
+|---|---|---|
+| `state.shared.add_agent` | افزودن ایجنت | Add agent |
+| `state.agents.empty.title` | هنوز ایجنتی نیست | No agents yet |
+| `state.agents.empty.description` | اولین ایجنت را اضافه کنید تا اتصال و ترافیک آن را ببینید. | Add your first agent to see its connection and traffic. |
+| `state.shared.no_results.title` | نتیجه‌ای پیدا نشد | No results found |
+| `state.shared.no_results.description` | جستجو یا فیلترها را تغییر دهید تا موارد بیشتری ببینید. | Try a different search or clear the filters to see more. |
+| `state.shared.clear_filters` | پاک‌کردن فیلترها | Clear filters |
+| `state.agents.error.title` | بارگذاری ایجنت‌ها ناموفق بود | Could not load agents |
+| `state.agents.error.description` | فهرست ایجنت‌ها دریافت نشد. | The agent list could not be loaded. |
+| `state.shared.retry` | تلاش دوباره | Retry |
+| `state.agents.loading.title` | در حال بارگذاری ایجنت‌ها… | Loading agents… |
+| `state.agents.loading.description` | در حال دریافت وضعیت ایجنت‌ها. | Fetching agent status. |
+| `state.agents.pending.title` | در حال آماده‌سازی ایجنت… | Provisioning agent… |
+| `state.agents.pending.description` | ایجنت ساخته شده و منتظر اولین اتصال است. | The agent is created and waiting for its first connection. |
+| `state.shared.action_unavailable` | این اقدام در دسترس نیست | Action unavailable |
+| `state.agents.disabled.description` | ایجنت آفلاین است؛ پس از اتصال دوباره تلاش کنید. | The agent is offline; try again once it reconnects. |
+
+Status words (one word per section, badge standard §4/§7): agents say
+**Online/آنلاین** (`badge.healthy` key, `ok`), **Offline/آفلاین**
+(`badge.down` key, `err`, offline-by-fault only), **Pending/در انتظار**
+(`badge.pending`, `info`), **Unknown/نامشخص** (`badge.unknown`, `dim`
+hollow dot, never-read and unknown backend values — raw backend string
+never shown), **Revoked/باطل‌شده** (`badge.revoked`, `err`). Delete
+confirm: «حذف ایجنت «نام»؟» / "Delete agent “name”?" with the real agent
+name in the active language. Loading/pending have no action button.
+Any agents text not in this table or the merged `form.*` 16 does not
+exist yet: it is registered in the same single registry by UI/UX text
+first, never hardcoded by Frontend.
+
+### 15.4 Visual-acceptance criteria (measurable; each needs a real screenshot or grep/keyboard evidence)
+
+1. Surfaces: exactly A1–A5 exist; grep for a second agents list
+   container, `.mtb-`, `mtb-modal`, `mtbAgentModal` = 0; no agents
+   detail route/page.
+2. States: A1 empty vs filtered-empty vs error vs loading vs pending
+   row are visually distinct shots at 1440 dark FA; filtered-empty
+   shows Clear filters and no Add-agent CTA; skeleton→data swap moves
+   no element (0px); error Retry recovers without reload; pending is
+   badge + text, not spinner alone; Unknown renders `dim` hollow dot.
+3. Copy: every §15.3 string appears verbatim FA and EN in its state
+   shot; status shots show dot + §15.3 word, never colour alone, no
+   raw backend status string; delete-confirm FA/EN shots contain the
+   agent name.
+4. Layout/responsive: populated shots 1440/1024/768/375 FA dark and
+   1440/375 EN, dark + light for populated and empty; no horizontal
+   page scroll at any width; ≤640px stacked cards with `data-label`
+   on every cell; 768 column drop loses no data (location + version in
+   name-cell secondary line); min font-size 12px (grep <12px = 0).
+5. RTL/i18n: FA/EN mirror (columns, filters, pager, modal footer);
+   names/IP/host/version/enrollment in `<bdi dir="ltr">` tabular;
+   grep physical `left:`/`right:` in agents CSS = 0; FA Jalali / EN
+   Gregorian dates (Q4).
+6. Accessibility: one `<h1>`, `<th scope="col">`, no `aria-sort`;
+   keyboard-only filter + pager + add + edit + delete + drawer
+   open/close with visible `--ac` focus, trap + restore to invoker,
+   disabled controls skipped; every icon action named in active
+   language; `aria-live` polite for loading/pending, `role="alert"`
+   once for error; reduced-motion respected; zero critical
+   axe-equivalent violations on populated + empty.
+7. Drawer (shot 109 family): A2 loading/partial/error/not-found/ready
+   each captured; header identity visible during loading; partial
+   blocks labelled, never shown as complete.
+
+Pass rule: a criterion passes only with its real screenshot/evidence
+QA-accepted in a full rerun — preparation in this section passes
+nothing. Phase 2 starts only on manager order after phase-1 backlog
+(visual sign-off 23/109, Iran test server) is closed; until then this
+is the binding preparation pack and F01/F07/F09 remain the
+implementation entry points.
