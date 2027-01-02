@@ -2801,3 +2801,110 @@ panel, browser, runner or screenshot execution, and no fresh
 GitHub/CI read (rate limit)** — execution belongs to the owners
 above and the DevOps rerun. No Frontend, Backend or DevOps file
 was touched; no new PR was created.
+
+## 29. TW-UIUX-32 — phase-1 visual-acceptance checklist from the screenshot rejects (UI/UX Lead, UI/UX)
+
+Manager order 2027-01-02. Basis: §28 (TW-UIUX-30) and QA
+TW-QA-151 — taken 91 = accepted 23 + rejected 68, failed 7,
+blocked 11, denominator 109; phase 1 53/56, criteria 7/41/11,
+**no visual sign-off**, Iran test-server check still separate.
+Recorded in place on existing PR #271 to `dev` only (never
+`main`, no new PR); green CI alone is not merge-ready, QA verdict
++ manager order required, manager does not merge (CEO Muse
+merges). Denominators separate, never summed (109 / 59 /
+`state.*` 69 / `badge.*` 15 / `form.*` 16). UI/UX share of the
+86 remaining shots is 0 implementation defects and 0
+specification gaps (§28.1); UI/UX's share is this checklist and
+the final judgement at TW-UIUX-09. Nothing below is a pass
+today: every row is open-prereq until its fix lands, DevOps
+reruns the full official 109 per §26, and QA accepts the rerun
+PNG per shot. This section is the tick sheet TW-UIUX-09 runs
+with no new interpretation and no delay.
+
+### 29.1 Entry gate and universal pass/fail rules
+
+TW-UIUX-09 starts only when all hold: (a) Backend/QA seed
+S1–S6 + S8 assertions landed; (b) Frontend #1/#2 fixes in §28.2
+landed; (c) DevOps reran the full 109 per §26 and published the
+PNG set with hashes; (d) QA issued a per-shot verdict on the
+rerun. Until then the runner stays NOT READY (§28.3) and
+sign-off stays withheld.
+
+Every row below also fails automatically, whatever else is
+visible, if any of these is observed in the PNG: duplicate PNG
+hash with another shot (§12.1.8); text language/direction not
+matching the shot variant (FA = RTL, EN = LTR); theme or
+viewport not matching the shot name; clipped, overlapped or
+truncated-without-ellipsis content; any visible text under
+12px; a synonym, hardcoded or reworded label instead of the
+exact §21 registry text (`state.*` / `badge.*` / `form.*`); an
+empty/error/loading surface standing in for a populated shot;
+stale data shown without its stale label. Tick procedure per
+shot: record shot name, PNG hash, QA verdict, and ☐ pass /
+☐ fail against the row's observable criteria; a fail names the
+row's fix owner, never a new UI/UX interpretation.
+
+### 29.2 Checklist — rejected 68 (R1–R68)
+
+| Items | Page / state | PASS — observable in the PNG | FAIL — observable | Fix owner |
+|---|---|---|---|---|
+| R1–R10 | dashboard / populated ×10 variants | §3 totals: 12 agents, 9 tunnels with status mixes; 24h chart with peak, zero stretch and gap; exact `badge.*` texts | "No data yet", 0 or N/A totals; flat/absent chart; wrong badge text | Backend/QA seed S1/S3/S6+S8; Frontend #1 `badge.*` wiring; DevOps rerun |
+| R11–R20 | agents / populated ×10 | 12 seeded agents, pager page 1 full, §3 status/role mix, long-name truncation visible | Empty state; fewer/uniform rows; no pager | Backend/QA seed S1+S8; DevOps rerun |
+| R21–R30 | topologies / populated ×10 | 3 topologies (multi-member graph, small, disabled member), exact `badge.*` texts | 1 topology, or 0 with tunnels; wrong badge text | Backend/QA seed S2+S8; Frontend #2 `badge.*` wiring; DevOps rerun |
+| R31–R40 | tunnels / populated ×10 | 9 tunnels, up/down/disabled mix and weight range, exact `badge.*` texts, all text ≥12px | All-`unknown` or all-weight-1; any 11px text | Frontend #1 (≥12px, `badge.*`); Backend/QA seed S3+S8; DevOps rerun |
+| R41–R50 | cores / populated ×10 | 4 card states (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts | All-unavailable catalog; missing state | Backend/QA fixture S4+S8; Frontend #2 `badge.*` wiring; DevOps rerun |
+| R51–R60 | benchmark / populated ×10 | History rows measured + unmeasured + pending + error, exact badge texts incl. `badge.unmeasured` | Wizard step 1 alone as populated evidence; missing row kind | Backend/QA fixture S5+S8; Frontend #1 B1 surface + wiring; DevOps rerun |
+| R61–R62 | dashboard / loading ×2 | `#dashGrid.dash-loading[aria-busy="true"]` skeleton visible in the PNG, exact endpoint held | Blank, empty or populated surface; skeleton absent | Frontend #1 skeleton; DevOps hold+rerun |
+| R63 | agents / loading | `#tab-magt .ent-skel` visible in the PNG, exact endpoint held | Blank/empty/populated surface | Frontend #1 skeleton; DevOps hold+rerun |
+| R64–R65 | tunnels / loading ×2 | `#tab-mtun .ent-skel` visible in the PNG, exact endpoint held | Blank/empty/populated surface | Frontend #1 skeleton; DevOps hold+rerun |
+| R66 | benchmark / loading | `#benchWizard .ent-skel` visible in the PNG, exact endpoint held | Blank/empty/populated surface | Frontend #1 skeleton; DevOps hold+rerun |
+| R67 | agents / wizard | Wizard step 2 captured with §3 agent data, exact `form.*` texts | Step 1 only | Frontend #1 (A1); DevOps runner action |
+| R68 | tunnels / row-spinner | `tr[data-tu-row][aria-busy="true"] [data-tu-pending] .ent-spinner` visible during held same-weight POST; actions disabled, dimensions stable, text ≥12px, release = one POST, weight unchanged | No row pending; layout shift; weight changed | Frontend #1 row-pending UI; DevOps rerun |
+
+Rejected subtotal: **68** = 60 populated + 6 loading + 1 wizard
++ 1 row-spinner.
+
+### 29.3 Checklist — failed 7 (F1–F7) and blocked 11 (B1–B11)
+
+| Items | Page / state | PASS — observable in the PNG | FAIL — observable | Fix owner |
+|---|---|---|---|---|
+| F1 | agents / loading 375 light EN | Shot taken without timeout; `#tab-magt .ent-skel` visible, exact endpoint held | Timeout/no shot; skeleton absent | Frontend #1 skeleton; DevOps rerun |
+| F2 (item 109) | agents / detail drawer | DD1 inline-end drawer open with exact UI/UX texts, no separate page | Drawer absent; separate page; wrong text | Frontend #1 drawer shell + `[data-agd]`; UI/UX text/acceptance; QA verify; DevOps rerun |
+| F3–F4 | cores / loading ×2 | Shot taken; `#engList .eng-skel` visible, exact endpoint held | No shot; skeleton absent | Frontend #2 `.eng-skel`; DevOps rerun |
+| F5–F6 | topologies / loading ×2 | Shot taken; `#tab-tunnel .topo-list-skel .ent-skel` visible, exact endpoint held | No shot; skeleton absent | Frontend #2 skeleton; DevOps rerun |
+| F7 | benchmark / loading 375 light EN | Shot taken; `#benchWizard .ent-skel` visible, exact endpoint held | No shot; skeleton absent | Frontend #1 skeleton; DevOps rerun |
+| B1 | dashboard / chart-empty | Range-aware chart-empty state, exact `state.*` text | Chart absent/blank; wrong text | Frontend #1 (G4); Backend/QA S6; DevOps rerun |
+| B2 | dashboard / chart-error | Chart error + Retry, exact `state.*` text | No Retry; wrong text | Frontend #1 (G4); DevOps rerun |
+| B3 | agents / delete-confirm | Dialog visible, danger focus correct, exact texts | Dialog absent; focus on danger action by default | Frontend #1 (A1); DevOps rerun |
+| B4–B5 | topologies / error ×2 | Error + Retry, exact `state.*` text | Blank/empty surface; no Retry | Frontend #1 (T4); DevOps rerun |
+| B6 | topologies / graph-selected | Selected graph state on seeded topology | No selection state; unseeded graph | Frontend #1 (T1); Backend/QA seed S2; DevOps rerun |
+| B7 | tunnels / disabled-reason | Visible reason (not tooltip-only), exact registry text, `aria-describedby` wired | Tooltip-only or absent reason | Frontend #1 (U4); DevOps rerun |
+| B8 | cores / installing | Installing state, honest progress semantics, exact texts | Fake/complete progress; state absent | Frontend #1 (C4); DevOps rerun |
+| B9 | cores / checker-fail | Checker-fail state, exact `state.*` text | State absent; wrong text | Frontend #1 (C4); DevOps rerun |
+| B10 | benchmark / results | Results surface, measured + unmeasured rows, exact badge texts | Surface absent; missing row kind | Frontend #1 (B1); Backend/QA fixture S5; DevOps rerun |
+| B11 | benchmark / summary | Summary consistent with results, exact texts | Summary contradicts results | Frontend #1 (B1); Backend/QA fixture S5; DevOps rerun |
+
+Failed + blocked subtotal: **18** = 7 + 11. Remaining total
+**86 = 68 + 7 + 11**; 86 + 23 accepted = 109. The 23 accepted
+(empty ×12, error ×10, topologies wizard ×1) are re-checked on
+the rerun for regression only: any regression is a fail with
+the same universal rules, owner = the owner of the regressed
+surface. §25 gaps G1–G8 are judged inside the §27 59 tick
+sheet, not double-counted here.
+
+### 29.4 Sign-off rule and tests
+
+UI/UX sign-off is given only when every §29.2–§29.3 row passes
+on a real rerun PNG with a QA per-shot accept, the 23 accepted
+have not regressed, and the §27 59 recount is recorded;
+anything less keeps sign-off withheld and each failing row with
+its named owner. The Iran test-server check remains a separate
+manager-gated step and is not claimed here. Tests run:
+document/count checks only — §29 rows cover R1–R68, F1–F7,
+B1–B11 exactly once (68 + 18 = 86; 86 + 23 = 109), every row
+carries page/state, observable pass and fail criteria, and a
+fix owner. **Not run, explicit: no panel, browser, runner or
+screenshot execution, and no fresh CI read** — execution
+belongs to the named owners, the DevOps rerun and QA. No
+Frontend, Backend or DevOps file was touched; no new PR was
+created.
