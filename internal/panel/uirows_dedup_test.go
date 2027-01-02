@@ -406,7 +406,6 @@ func TestUIRowsSideIdentityByteCompare(t *testing.T) {
 	s2CompareJSON(t, "side identity nil-view foreign", nilForeignOld, nilForeignNew)
 }
 
-
 // stripStatusContractFields removes the TW-BACKEND1-113 additive
 // status-contract keys (pinned by TestStatusContractTunnelRowFields)
 // from a payload tree before a frozen pre-S2 byte-compare.
