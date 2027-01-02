@@ -14,7 +14,6 @@ function section(start, end) {
 const code = section('function engLabel(e)', 'function latBadge(ms)')
   + section('function setTraffic(', '// Canvas cannot read CSS variables')
   + section('function linkStrip()', '// Engine of the base tunnel:')
-  + section('async function refreshControllerFleet()', 'async function refreshDash()')
   + section('function hydrateCachedTraffic()', 'try { hydrateCachedTraffic();')
   + section('async function refreshDash()', 'function drawActivityChart(')
   + section('function usageCols(d, tot)', 'async function loadUsage()')
@@ -125,5 +124,19 @@ const legacy = { online: false, health: 'DOWN', local_pub: '203.0.113.7', role: 
   const fa = JSON.parse(faJSON);
   const dict = section('const I18N = {','\n};');
   for (const m of dict.matchAll(/\b(?:dash_server_\w+|dash_this_server|dash_unknown|usage_\w+): "([^"]+)"/g)) assert.ok(fa[m[1]],'Persian phrase '+m[1]);
+  // Perf (TW-FRONTEND1-36): the dead controller-fleet refresh wrote only to
+  // element ids that no longer exist, yet fetched the full agents list twice
+  // plus agent-tunnels and audit on every dashboard refresh. It stays gone,
+  // and settings/setup data loads lazily on tab entry, not eagerly at boot.
+  assert.ok(!source.includes('refreshControllerFleet'), 'dead fleet refresh removed');
+  assert.ok(!source.includes('fleetAgents'), 'no writes to removed fleet ids');
+  assert.match(source, /if \(name === 'settings'\) loadSettingsView\(\);/, 'settings loads on tab entry');
+  assert.match(source, /_setupDefaultsLoaded/, 'setup defaults load on setup/tunnel entry');
+  const bootLines = source.split('\n').filter(l => l.includes('bootRestoreTab(); refresh();'));
+  assert.equal(bootLines.length, 2, 'login + boot restore lines');
+  for (const l of bootLines) {
+    assert.ok(!/advisorRefresh|histRefresh|metricsRefresh|alertsRefresh|twofaRefresh|loadSetupDefaults/.test(l),
+      'boot does not eagerly load settings/setup: ' + l.trim());
+  }
   console.log('Server dashboard rendering, unknown isolation, cache, detail hooks, topology usage, ranges and FA: passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
