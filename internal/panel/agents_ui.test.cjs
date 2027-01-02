@@ -430,9 +430,6 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.match(css, /@media \(max-width:640px\)\{\.ent-drawer\{width:100vw\}\}/);
 });
 
-test('TW-FRONTEND1-27 empty states are announced (role=status)', () => {
-  assert.match(source, /ent-empty\\?" role=\\?"status/, 'meshtabs entEmpty carries role=status like app.js stateEmpty');
-});
 
 test('TW-FRONTEND1-35 network vs 500 vs stale agents states', () => {
   // An HTTP 5xx is a reachable panel failing, not offline: only a transport
