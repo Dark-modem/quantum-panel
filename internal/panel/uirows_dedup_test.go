@@ -423,7 +423,7 @@ func TestUIRowsAgentTopologiesPayloadByteCompare(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, withTunnels := range []bool{true, false} {
-		newRows := h.uiAgentTopologies(s, ag, withTunnels)
+		newRows, _ := h.uiAgentTopologies(s, ag, withTunnels)
 		oldRows := s2OldAgentTopologies(h, s, ag, withTunnels)
 		s2CompareJSON(t, "agent topologies payload (withTunnels)", oldRows, newRows)
 	}

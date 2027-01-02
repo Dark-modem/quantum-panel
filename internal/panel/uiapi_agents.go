@@ -221,7 +221,11 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Topologies this agent is a member of, via its server.
-	topos := h.uiAgentTopologies(h.Store, ag, false)
+	topos, terr := h.uiAgentTopologies(h.Store, ag, false)
+	if terr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent topologies"}, terr.Error())
+		return
+	}
 
 	// Tunnels terminating on this agent's server (compact rows, live state).
 	tunRows := []map[string]any{}
@@ -229,12 +233,18 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	// agent enrolled against it does) — feeds the destination flag cell.
 	tnCountry := h.uiAgentCountries()
 	if ag.ServerID != 0 {
-		if allTopos, err := h.ListTopologies(); err == nil {
+		allTopos, lerr := h.ListTopologies()
+		if lerr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list topologies"}, lerr.Error())
+			return
+		}
+		{
 			verdicts := uiVerdictsFn()
 			for _, tp := range allTopos {
 				tunnels, terr := h.ListTunnels(tp.ID)
 				if terr != nil {
-					continue
+					uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list tunnels"}, terr.Error())
+					return
 				}
 				pcts := h.uiResolvedPercents(tp.ID, tunnels, verdicts)
 				lat := uiLatencyMap()
@@ -339,14 +349,17 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 
 // uiAgentTopologies lists the topologies the agent's server belongs to.
 // withTunnels adds the per-topology tunnel rows (the detail view).
-func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTunnels bool) []map[string]any {
+func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTunnels bool) ([]map[string]any, error) {
 	out := []map[string]any{}
 	if ag.ServerID == 0 {
-		return out
+		return out, nil
 	}
 	members, err := h.TopologyMemberships(ag.ServerID)
-	if err != nil || len(members) == 0 {
-		return out
+	if err != nil {
+		return nil, err
+	}
+	if len(members) == 0 {
+		return out, nil
 	}
 	verdicts := uiVerdictsFn()
 	lat := uiLatencyMap()
@@ -357,9 +370,15 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 	for _, topoID := range members {
 		topo, err := h.GetTopology(topoID)
 		if err != nil {
-			continue
+			if errors.Is(err, store.ErrNotFound) {
+				continue
+			}
+			return nil, err
 		}
-		memberServers, _ := h.TopologyMembers(topoID)
+		memberServers, err := h.TopologyMembers(topoID)
+		if err != nil {
+			return nil, err
+		}
 		// Per-side summary: distinct servers on the agent's side vs the
 		// peers' side, and the country representing each side (the client
 		// renders the flag; iran sides are always ir).
@@ -415,7 +434,10 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 			"peer_side": map[string]any{"role": peerRole, "servers": peerServers, "country": peerCountry},
 		}
 		if withTunnels {
-			tunnels, _ := h.ListTunnels(topoID)
+			tunnels, err := h.ListTunnels(topoID)
+			if err != nil {
+				return nil, err
+			}
 			rows := []map[string]any{}
 			pcts := h.uiResolvedPercents(topoID, tunnels, verdicts)
 			for _, t := range tunnels {
@@ -428,7 +450,10 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 			entry["tunnel_count"] = tunnelCount
 			entry["tunnels"] = rows
 		} else {
-			tunnels, _ := h.ListTunnels(topoID)
+			tunnels, err := h.ListTunnels(topoID)
+			if err != nil {
+				return nil, err
+			}
 			for _, t := range tunnels {
 				if t.LocalServerID == ag.ServerID || t.RemoteServerID == ag.ServerID {
 					tunnelCount++
@@ -439,7 +464,7 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 		out = append(out, entry)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i]["name"].(string) < out[j]["name"].(string) })
-	return out
+	return out, nil
 }
 
 func handleUIAgentTopologies(w http.ResponseWriter, r *http.Request) {
@@ -452,9 +477,14 @@ func handleUIAgentTopologies(w http.ResponseWriter, r *http.Request) {
 		uiDetailGetErr(w, r, err, map[string]any{"agent": r.PathValue("id")})
 		return
 	}
+	topos, terr := h.uiAgentTopologies(h.Store, ag, true)
+	if terr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent topologies"}, terr.Error())
+		return
+	}
 	writeJSON(w, map[string]any{
 		"agent_id":   ag.ID,
-		"topologies": h.uiAgentTopologies(h.Store, ag, true),
+		"topologies": topos,
 	})
 }
 
