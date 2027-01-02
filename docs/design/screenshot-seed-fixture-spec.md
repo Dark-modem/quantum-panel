@@ -876,3 +876,138 @@ nothing. Phase 2 starts only on manager order after phase-1 backlog
 (visual sign-off 23/109, Iran test server) is closed; until then this
 is the binding preparation pack and F01/F07/F09 remain the
 implementation entry points.
+
+## 16. TW-UIUX-17 topologies phase-3 design preparation (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: preparation only — exact surfaces, states, keyboard/screen-reader
+accessibility and visual-acceptance criteria for topologies phase 3.
+**Phase 3 execution is not started** and no implementation, wiring or
+visual sign-off is claimed. Consolidates merged `dev` `7196200`
+(rechecked 2027-01-02): `topologies-design-spec.md` (normative, older
+base `f44a535`; its §11 tally superseded by §13/§14 here),
+`state-copy-fa-en.md` (SC9 single registry, binding wording §14.2),
+`status-badge-standard.md` §4/§7. Recorded in this existing PR to
+`dev` (never `main`, no new PR under stop/duplicate rule; only other
+open PR touching the spec is Frontend #2's #851, not edited).
+Denominators separate, never summed: criteria 59 (7/41/11), screenshots
+109 (QA accepted 23, no sign-off), `state.*` 69, `badge.*` 15,
+`form.*` 16. Green CI alone is not merge-ready; QA verdict + manager
+order required, manager does not merge, merge by CEO Muse. Owners:
+UI/UX text/acceptance, Frontend #2 topologies implementation (F03/F14),
+Backend pending transition, QA verification. Standing decisions stand
+until a new manager verdict: force-directed graph (D6), weights
+wizard-only (D7), no templates/presets, blank wizard (D8), Backend owns
+pending threshold, no UI threshold (D2), fixed order/no sorting (D4).
+
+### 16.1 Surfaces (complete list — no other topologies surface)
+
+| ID | Surface | Form |
+|---|---|---|
+| T1 | Topologies list | page: header (one `<h1>`, count sub-caption, Create CTA inline-end), shared `.ent-tbl` (status, name, members, tunnels, health, updated, actions), pager |
+| T2 | Topology detail | back action, header (one `<h1>`, badge dot+text, Edit primary, Delete ghost), hero stats, graph card, members card, related-tunnels read-only sub-list + "View all tunnels" to `#tab-mtun` filtered |
+| T3 | Create/edit wizard | shared stepper, steps identity → members (selectable agent cards) → links (pairing/weights) → review; edit prefilled at step 1 |
+| T4 | Delete confirm | danger `.ent-modal`, names topology + member/tunnel consequence counts, destructive button never default focus |
+
+Out of scope (decided): third surface, templates/presets, inline
+membership or weight editing in detail/graph edge, `.mtb-*`/`.topo-*`/
+`.tu-*` dialects (deleted, not restyled), page banner `#topologyError`,
+legacy `#tunnelsListCard`.
+
+### 16.2 State matrix (per-card failure: list/detail/graph/members/tunnels retry independently)
+
+| State | T1 list | T2 detail/graph | T3 wizard | T4 delete |
+|---|---|---|---|---|
+| loading | skeleton rows final height, 0px shift | skeleton stats/graph at final height (240/200/180px by width), other cards usable | submit spinner + progress, fields disabled, double-submit impossible | confirm loading, not dismissible mid-flight |
+| empty | empty pattern, CTA `state.shared.add_agent` (built from agents) | no tunnels: empty inside tunnels card only, header/stats/graph stay; no nodes: graph controls disabled + reason | no agents to select: named empty in members step, Next disabled with visible reason | n/a |
+| filtered-empty | `state.shared.no_results.*` + Clear filters, never Create/Add CTA | members/tunnels sub-list filtered-empty keeps card + clear action | member search no-results inside step, selection preserved | n/a |
+| error | per-card error + Retry refetches that card only, stale rows visible marked stale | failed graph never blanks page; each card own Retry; raw backend text never shown | inline field errors, focus first; banner/toast only server/network, values preserved | banner in dialog, nothing deleted, retry possible |
+| pending | health Checking `info` badge + text while links probed | graph + stats Checking badge, nodes/links render, values update in place, no height change; Backend owns transition (D2) | links step shows probing state per link, review not blocked silently — state named | n/a |
+| disabled | row action visible disabled + visible reason, Tab skips | graph Zoom/Pan/Fit visible disabled + reason until a node exists | Next disabled until step valid **with visible reason** under footer | n/a |
+| not-found | n/a | stale deep-link/deleted topology: named state + route back to T1, no silent redirect | edit target deleted: named message, wizard closes to T1 refreshed | already deleted: named message, list refreshes |
+| ready | status dot+text, never colour alone | legend dot+label always in populated graph; selection ring + check/label | selected card `--ac` 2px border + check, distinguishable in grayscale | — |
+
+Exact copy (single registry, wire verbatim, no new/hardcoded/synonym):
+`state.topologies.empty.title` هنوز توپولوژی‌ای نیست / "No topologies
+yet"; `.empty.description` با افزودن ایجنت‌ها، نقشهٔ اتصال‌ها اینجا
+ساخته می‌شود. / "The connection map will be built here once agents are
+added."; `.error.title` بارگذاری توپولوژی ناموفق بود / "Could not load
+the topology"; `.error.description` نقشهٔ اتصال‌ها دریافت نشد. / "The
+connection map could not be loaded."; `.loading.title` در حال
+بارگذاری توپولوژی… / "Loading topology…"; `.loading.description` در
+حال دریافت گره‌ها و لینک‌ها. / "Fetching nodes and links.";
+`.pending.title` در حال بررسی لینک‌ها… / "Probing links…";
+`.pending.description` وضعیت لینک‌ها در حال سنجش است؛ نتیجه به‌زودی
+به‌روز می‌شود. / "Link status is being measured; results will update
+shortly."; `.disabled.title` کنترل‌های نقشه غیرفعال‌اند / "Map controls
+disabled"; `.disabled.description` تا وقتی گره‌ای نباشد، بزرگ‌نمایی و
+جابه‌جایی در دسترس نیست. / "Zoom and pan are unavailable until there
+is a node."; shared: `state.shared.add_agent` افزودن ایجنت / "Add
+agent", `state.shared.retry` تلاش دوباره / "Retry",
+`state.shared.no_results.*` نتیجه‌ای پیدا نشد / "No results found",
+`state.shared.clear_filters` پاک‌کردن فیلترها / "Clear filters".
+Status words: topology **Active/فعال** `ok`, **Degraded/افت‌کرده**
+`warn`, **Down/قطع** `err`, **Unknown/نامشخص** `dim` hollow,
+**No tunnels/بدون تونل** `dim`; members use agents words
+(Online/Offline/Unknown/Revoked), tunnels sub-list tunnels words
+(Active/Degraded/Down/Checking) — one word per section, raw backend
+strings never rendered.
+
+### 16.3 Keyboard + screen-reader contract (binding for phase 3)
+
+- Graph region focusable, visible `--ac` ring, accessible name +
+  instructions in active language; arrows pan, `+`/`-` zoom (clamp
+  0.5×–2×), `0` fit; Tab reaches nodes in DOM order with labels;
+  Enter/Space selects, selection announces name + status via
+  `aria-live` polite; Escape returns focus to graph region. Zoom in /
+  Zoom out / Fit buttons named in active language, same clamp.
+- Visually-hidden text summary before graph (node count, link count,
+  health counts), updated on data change; graph is never the only
+  source — members + tunnels tables carry the same entities as text.
+- One `<h1>` per surface; tables captioned/`aria-label` active
+  language, `<th scope="col">`, no `aria-sort` (D4); row activation is
+  a named control, row actions named and do not trigger navigation.
+- Wizard/modal: focus trap + restore to invoker, step announced,
+  selectable cards `aria-pressed`/radio semantics, fields §2.5
+  label+hint/error (`aria-invalid`/`aria-describedby`), focus to first
+  error; disabled controls skipped by Tab, reason still visible text.
+- Live regions: loading/pending `aria-live` polite with §16.2 titles;
+  per-card error `role="alert"` once, not per retry; probing updates
+  do not spam announcements (announce completion, not each link).
+- Status/selection/validation never colour-only; contrast ≥4.5:1 text
+  pairs, graph labels ≥12px both themes; `prefers-reduced-motion`:
+  instant pan/zoom, no shimmer/transitions. Touch targets ≥44px
+  coarse, graph controls included; pinch zoom, one-finger pan after
+  movement threshold, Ctrl/⌘+wheel zoom, plain wheel scrolls page.
+
+### 16.4 Visual-acceptance criteria (pass only with real QA-accepted evidence)
+
+1. Surfaces T1–T4 only; grep `.mtb-`, `.topo-list`, `.topo-hero`,
+   `.topo-map-scroll`, `.tu-cards`, `.topo-dd-`, `#tunnelsListCard`,
+   `#topologyError` = 0; hex in `topology.js` outside flag artwork = 0.
+2. States: empty vs filtered-empty vs error vs loading vs pending
+   distinct at 1440 dark FA; forced graph failure = per-card error +
+   Retry, page intact, Retry refetches graph only; skeleton→data 0px
+   shift; pending = Checking badge + text, not spinner alone; Unknown
+   `dim` hollow; §16.2 copy verbatim FA + EN in state shots.
+3. Graph: populated 1440/375 dark FA + selected 1440 show contract
+   height, legend dot+label, selection ring+check, no horizontal
+   scrollbar; computed colours equal tokens both themes; identical
+   geometry FA/EN (canvas not mirrored, chrome mirrored, grep physical
+   `left:`/`right:` = 0, no `direction:ltr` hack).
+4. Responsive: populated 1440/1024/768/375 FA dark, 1440/375 EN dark +
+   light populated/empty; stats equal height (2×2 at 768, stacked
+   pairs 375), wizard cards 3/2/1-up, stacked cards `data-label` every
+   cell, 768 column drop loses no data, min font 12px.
+5. Keyboard/SR evidence (recorded walk, not screenshot alone):
+   list → detail → graph pan/zoom/fit/select/Escape → create/edit/
+   delete keyboard-only with visible focus at every stop; SR pass
+   names every control/node, reads graph summary, hears selection and
+   state announcements once; zero critical axe-equivalent violations
+   populated + empty; grayscale selected-card shot distinguishable.
+6. Large topology: no cap/clustering claimed until a large-topology
+   fixture with Frontend #2 evidence passes; that fixture is a phase-3
+   entry item, not assumed here.
+
+Phase 3 starts only on manager order after phase-1 backlog (visual
+sign-off 23/109, Iran test server) closes; F03/F14 remain entry
+points. This section passes nothing by itself.
