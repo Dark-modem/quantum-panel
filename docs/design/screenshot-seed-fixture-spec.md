@@ -1976,3 +1976,184 @@ A/B/C 8/41/10 unchanged). No panel, runner or local test suite
 was run — stated explicitly, because this task is text/document
 only and the panel evidence belongs to the rerun. No Frontend
 file, wiring or implementation was touched.
+
+## 22. TW-UIUX-24 the 68 rejects split item by item — UI/UX share fixed, owner + acceptance evidence for every remaining item (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: QA TW-QA-151 on run 52890204999 (taken 91 = accepted 23 +
+rejected 68, failed 7, blocked 11; denominator 109;
+https://github.com/Dark-modem/quantum-panel/pull/271#issuecomment-8269939846).
+This section replaces the §12.2 group summary with an item-by-item
+register so TW-UIUX-09 can run without delay once prerequisites land:
+every rejected shot (R1–R68), plus the failed (F1–F7) and blocked
+(B1–B11) shots that are still remaining, each with its exact owner
+and the exact evidence QA must see to accept it. Recorded in place on
+existing PR #271 to `dev` (never `main`, no new PR under the
+stop/duplicate rule; head before this section `bb253ae`, live `dev`
+rechecked `9d980da`). **No visual sign-off**: accepted stays 23/109,
+criteria 7/41/11 unchanged; denominators separate, never summed
+(109, 59, `state.*` 69, `badge.*` 15, `form.*` 16). Green CI alone is
+not merge-ready; QA verdict + manager order required, manager does
+not merge, merge by CEO Muse.
+
+### 22.1 UI/UX share of the 68 — fixed, and what is not UI/UX-owned
+
+None of the 68 rejects is a UI/UX implementation defect, and after
+§12.1 + §21 none is a UI/UX specification gap either:
+
+1. **Acceptance contracts (§12.1) stand as the binding rule** for
+   TW-UIUX-09: dashboard judged on §3-derived totals (12 agents /
+   9 tunnels, not the old 4/6 fixture), populated automatic rejects
+   (empty state, all-unavailable catalog, 1 topology, wizard step 1,
+   all-`unknown`/all-weight-1 tunnels, any 11px text), loading
+   passes only with the §9.2 skeleton visible in the PNG itself,
+   duplicate-PNG-hash automatic reject. QA judges the rerun against
+   these, not against a new interpretation.
+2. **Copy share closed (§21)**: `state.*` 69 / `badge.*` 15 /
+   `form.*` 16 exact FA/EN accepted by QA TW-QA-175 with no UI/UX
+   rejects; the ten disabled-reason texts are supplied (§21.2) and
+   wait only on manager approval — they caused none of the 68 and
+   are not counted in the 69 until approved. No rewording, synonym
+   or hardcoded text is to be introduced by any owner to close a
+   row below; wiring uses the exact registry texts only.
+3. **UI/UX remaining share is judgement, not production**: final
+   visual acceptance on real, QA-accepted screenshots at
+   TW-UIUX-09, plus keeping this register current. Sign-off stays
+   withheld until the evidence in §22.2–§22.4 exists; a rerun today
+   rejecting is the correct outcome, not a UI/UX defect.
+4. Everything else in the tables is owned as named: Backend/QA
+   seed/fixtures S1–S6 + S8 assertions, Frontend #1/#2
+   implementation and wiring, DevOps full-109 rerun, QA per-shot
+   verdict. UI/UX does not claim, fake or relabel any of it.
+
+### 22.2 Rejected 68 — item, owner, acceptance evidence
+
+Populated rows are the 10 P10 variants per section (60); loading
+rows are the 6 taken-but-rejected loading shots; then wizard and
+row-spinner. Every row also requires the duplicate-hash guard
+(§12.1.8) and a QA per-shot accept on the rerun PNG.
+
+| # | Shot | Owner | Evidence required for acceptance |
+|---|---|---|---|
+| R1 | `dashboard-populated-1024-dark-fa.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R2 | `dashboard-populated-1440-dark-en.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R3 | `dashboard-populated-1440-dark-fa.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R4 | `dashboard-populated-1440-light-en.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R5 | `dashboard-populated-1440-light-fa.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R6 | `dashboard-populated-375-dark-en.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R7 | `dashboard-populated-375-dark-fa.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R8 | `dashboard-populated-375-light-en.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R9 | `dashboard-populated-375-light-fa.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R10 | `dashboard-populated-768-dark-fa.png` | Backend/QA seed S1/S3/S6 + S8 assertions; Frontend #1 `badge.*` wiring; DevOps rerun | Seeded §3 totals in shot (12 agents, 9 tunnels, status mixes), visible 24h chart with peak/zero stretch/gap, exact `badge.*` texts; no "No data yet"/0/N/A; QA per-shot accept |
+| R11 | `agents-populated-1024-dark-fa.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R12 | `agents-populated-1440-dark-en.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R13 | `agents-populated-1440-dark-fa.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R14 | `agents-populated-1440-light-en.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R15 | `agents-populated-1440-light-fa.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R16 | `agents-populated-375-dark-en.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R17 | `agents-populated-375-dark-fa.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R18 | `agents-populated-375-light-en.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R19 | `agents-populated-375-light-fa.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R20 | `agents-populated-768-dark-fa.png` | Backend/QA seed S1 + S8 assertions; DevOps rerun | 12 seeded agents, pager page 1 full, §3 status/role mix + long-name truncation visible; empty state absent; QA per-shot accept |
+| R21 | `topologies-populated-1024-dark-fa.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R22 | `topologies-populated-1440-dark-en.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R23 | `topologies-populated-1440-dark-fa.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R24 | `topologies-populated-1440-light-en.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R25 | `topologies-populated-1440-light-fa.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R26 | `topologies-populated-375-dark-en.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R27 | `topologies-populated-375-dark-fa.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R28 | `topologies-populated-375-light-en.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R29 | `topologies-populated-375-light-fa.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R30 | `topologies-populated-768-dark-fa.png` | Backend/QA seed S2 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | Three §3 topologies (multi-member graph, small, disabled member) with exact `badge.*` texts; not 1 topology/0 with tunnels; QA per-shot accept |
+| R31 | `tunnels-populated-1024-dark-fa.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R32 | `tunnels-populated-1440-dark-en.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R33 | `tunnels-populated-1440-dark-fa.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R34 | `tunnels-populated-1440-light-en.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R35 | `tunnels-populated-1440-light-fa.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R36 | `tunnels-populated-375-dark-en.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R37 | `tunnels-populated-375-dark-fa.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R38 | `tunnels-populated-375-light-en.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R39 | `tunnels-populated-375-light-fa.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R40 | `tunnels-populated-768-dark-fa.png` | Frontend #1 (text ≥12px, `badge.*` wiring); Backend/QA seed S3 + S8; DevOps rerun | §3 up/down/disabled mix + weight range, exact `badge.*` texts, every visible text ≥12px (no 11px span); QA per-shot accept |
+| R41 | `cores-populated-1024-dark-fa.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R42 | `cores-populated-1440-dark-en.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R43 | `cores-populated-1440-dark-fa.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R44 | `cores-populated-1440-light-en.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R45 | `cores-populated-1440-light-fa.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R46 | `cores-populated-375-dark-en.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R47 | `cores-populated-375-dark-fa.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R48 | `cores-populated-375-light-en.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R49 | `cores-populated-375-light-fa.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R50 | `cores-populated-768-dark-fa.png` | Backend/QA fixture S4 + S8 assertions; Frontend #2 `badge.*` wiring; DevOps rerun | All four §3 card states visible (installed-current, update-available, not-installed, no-release), ctunnel first, exact `badge.*` texts; not all-unavailable; QA per-shot accept |
+| R51 | `benchmark-populated-1024-dark-fa.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R52 | `benchmark-populated-1440-dark-en.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R53 | `benchmark-populated-1440-dark-fa.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R54 | `benchmark-populated-1440-light-en.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R55 | `benchmark-populated-1440-light-fa.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R56 | `benchmark-populated-375-dark-en.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R57 | `benchmark-populated-375-dark-fa.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R58 | `benchmark-populated-375-light-en.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R59 | `benchmark-populated-375-light-fa.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R60 | `benchmark-populated-768-dark-fa.png` | Backend/QA fixture S5 + S8 assertions; Frontend #1 B1 surface + `badge.unmeasured` wiring; DevOps rerun | §3 history rows visible (measured, unmeasured, pending, error) with exact badge texts; wizard step 1 alone absent as populated evidence; QA per-shot accept |
+| R61 | `dashboard-loading-1440-dark-fa.png` | Frontend #1 skeleton; DevOps exact-endpoint hold + rerun | Visible `#dashGrid.dash-loading[aria-busy="true"]` skeleton in PNG while exact §9.2 endpoint held; QA accept |
+| R62 | `dashboard-loading-375-light-en.png` | Frontend #1 skeleton; DevOps exact-endpoint hold + rerun | Visible `#dashGrid.dash-loading[aria-busy="true"]` skeleton in PNG while exact §9.2 endpoint held; QA accept |
+| R63 | `agents-loading-1440-dark-fa.png` | Frontend #1 skeleton; DevOps exact-endpoint hold + rerun | Visible `#tab-magt .ent-skel` in PNG while exact §9.2 endpoint held; QA accept |
+| R64 | `tunnels-loading-1440-dark-fa.png` | Frontend #1 skeleton; DevOps exact-endpoint hold + rerun | Visible `#tab-mtun .ent-skel` in PNG while exact §9.2 endpoint held; QA accept |
+| R65 | `tunnels-loading-375-light-en.png` | Frontend #1 skeleton; DevOps exact-endpoint hold + rerun | Visible `#tab-mtun .ent-skel` in PNG while exact §9.2 endpoint held; QA accept |
+| R66 | `benchmark-loading-1440-dark-fa.png` | Frontend #1 skeleton; DevOps exact-endpoint hold + rerun | Visible `#benchWizard .ent-skel` in PNG while exact §9.2 endpoint held; QA accept |
+| R67 | `agents-wizard-1440-dark-fa.png` | Frontend #1 (A1); DevOps runner action | Wizard step 2 captured (not step 1 only) with §3 agent data; QA accept |
+| R68 | `tunnels-row-spinner-1440-dark-fa.png` | Frontend #1 row-pending UI; DevOps rerun | §9.1 F9: `tr[data-tu-row][aria-busy="true"] [data-tu-pending] .ent-spinner` visible during held same-weight POST, actions disabled, dimensions stable, text ≥12px, release = one POST, weight unchanged; QA accept |
+
+Rejected subtotal: **68** (60 populated + 6 loading + 1 wizard +
+1 row-spinner).
+
+### 22.3 Failed 7 — item, owner, acceptance evidence
+
+| # | Shot | Owner | Evidence required for acceptance |
+|---|---|---|---|
+| F1 | `agents-loading-375-light-en.png` | Frontend #1 skeleton; DevOps rerun | Shot taken without timeout; visible `#tab-magt .ent-skel` in PNG, exact endpoint held; QA accept |
+| F2 | `agents-agent-detail-drawer-1440-dark-fa.png` | Frontend #1 drawer shell + `[data-agd]` trigger; UI/UX text/acceptance; QA verify; DevOps rerun | Item 109: DD1 inline-end drawer open in shot with exact UI/UX texts, no separate page; QA accept |
+| F3 | `cores-loading-1440-dark-fa.png` | Frontend #2 `.eng-skel`; DevOps rerun | Shot taken; visible `#engList .eng-skel` in PNG, exact endpoint held; QA accept |
+| F4 | `cores-loading-375-light-en.png` | Frontend #2 `.eng-skel`; DevOps rerun | Shot taken; visible `#engList .eng-skel` in PNG, exact endpoint held; QA accept |
+| F5 | `topologies-loading-1440-dark-fa.png` | Frontend #2 `.topo-list-skel .ent-skel`; DevOps rerun | Shot taken; visible `#tab-tunnel .topo-list-skel .ent-skel` in PNG, exact endpoint held; QA accept |
+| F6 | `topologies-loading-375-light-en.png` | Frontend #2 `.topo-list-skel .ent-skel`; DevOps rerun | Shot taken; visible `#tab-tunnel .topo-list-skel .ent-skel` in PNG, exact endpoint held; QA accept |
+| F7 | `benchmark-loading-375-light-en.png` | Frontend #1 `#benchWizard .ent-skel`; DevOps rerun | Shot taken; visible `#benchWizard .ent-skel` in PNG, exact endpoint held; QA accept |
+
+Failed subtotal: **7**.
+
+### 22.4 Blocked 11 — item, owner, acceptance evidence
+
+| # | Shot | Owner | Evidence required for acceptance |
+|---|---|---|---|
+| B1 | `dashboard-chart-empty-1440-dark-fa.png` | Frontend #1 (G4); DevOps rerun | Range-aware chart-empty state visible with exact `state.*` text; QA accept |
+| B2 | `dashboard-chart-error-1440-dark-fa.png` | Frontend #1 (G4); DevOps rerun | Chart error + Retry visible with exact `state.*` text; QA accept |
+| B3 | `agents-delete-confirm-1440-dark-fa.png` | Frontend #1 (A1); DevOps rerun | Delete-confirm dialog visible, danger focus correct, exact texts; QA accept |
+| B4 | `topologies-error-1440-dark-fa.png` | Frontend #1 (T4); DevOps rerun | Topologies error + Retry visible with exact `state.*` text; QA accept |
+| B5 | `topologies-error-375-light-en.png` | Frontend #1 (T4); DevOps rerun | Topologies error + Retry visible with exact `state.*` text; QA accept |
+| B6 | `topologies-graph-selected-1440-dark-fa.png` | Frontend #1 (T1); Backend/QA seed S2; DevOps rerun | Selected graph state visible on seeded topology; QA accept |
+| B7 | `tunnels-disabled-reason-375-dark-fa.png` | Frontend #1 (U4); DevOps rerun | Visible disabled reason (not tooltip-only) with exact registry/`state.*` text, `aria-describedby` wired; QA accept |
+| B8 | `cores-installing-1440-dark-fa.png` | Frontend #1 (C4); DevOps rerun | Installing state visible with honest progress semantics, exact texts; QA accept |
+| B9 | `cores-checker-fail-1440-dark-fa.png` | Frontend #1 (C4); DevOps rerun | Checker-fail state visible with exact `state.*` text; QA accept |
+| B10 | `benchmark-results-1440-dark-fa.png` | Frontend #1 (B1); Backend/QA fixture S5; DevOps rerun | Results surface with measured/unmeasured rows + exact badge texts; QA accept |
+| B11 | `benchmark-summary-1440-dark-fa.png` | Frontend #1 (B1); Backend/QA fixture S5; DevOps rerun | Summary surface consistent with results, exact texts; QA accept |
+
+Blocked subtotal: **11**. Remaining total **86 = 68 + 7 + 11**;
+86 + 23 accepted = 109. The 23 accepted shots (empty ×12, error ×10
+for dashboard/agents/tunnels/cores/benchmark, topologies wizard ×1)
+are not re-listed and must not regress on the rerun.
+
+### 22.5 TW-UIUX-09 entry rule and tests
+
+TW-UIUX-09 starts only when, per row above, the named prerequisite
+has landed (seed/fixtures, Frontend fix, manager approval where
+§21.2 applies) and DevOps has rerun the full official 109; QA then
+re-judges per shot against §22.2–§22.4 and UI/UX signs off only on
+real accepted screenshots. Until then the next official runner
+stays NOT READY and no row is a pass.
+
+Tests: document/count checks only — R1–R68, F1–F7, B1–B11 parsed
+from this section (86 unique shot names, disjoint from the 23
+accepted, 86 + 23 = 109; populated 60 = 6 sections × 10 variants).
+No panel, runner or local test suite was run — stated explicitly,
+because this task is a register/contract task and the panel evidence
+belongs to the rerun. No Frontend, Backend or DevOps file was
+touched.
