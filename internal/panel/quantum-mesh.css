@@ -85,8 +85,8 @@
 
 /* ---- cards / KPI grid ---------------------------------------------------- */
 .card {
-  background: var(--s1); border: 1px solid var(--s3); border-radius: 12px;
-  padding: 14px 16px; margin: 0 0 14px;
+  background: var(--s1); border: 1px solid var(--s3); border-radius: var(--r-md);
+  padding: calc(var(--sp-4) - 2px) var(--sp-4); margin: 0 0 14px;
   min-width: 0;
 }
 /* wide tables scroll inside their card on phones instead of the page */
@@ -97,8 +97,8 @@
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi {
-  background: var(--s1); border: 1px solid var(--s3); border-radius: 12px;
-  padding: 12px 14px; cursor: pointer; text-align: start; color: var(--mu);
+  background: var(--s1); border: 1px solid var(--s3); border-radius: var(--r-md);
+  padding: var(--sp-3) calc(var(--sp-4) - 2px); cursor: pointer; text-align: start; color: var(--mu);
   font: inherit; min-width: 0;
 }
 .kpi:hover { border-color: var(--ac-b30); }
@@ -112,7 +112,7 @@
 
 /* ---- badges / pills ------------------------------------------------------ */
 .pill {
-  display: inline-block; padding: 1px 9px; border-radius: 999px;
+  display: inline-block; padding: calc(var(--sp-1) / 4) calc(var(--sp-2) + 1px); border-radius: 999px;
   font-size: var(--fs-caption); font-weight: 600; white-space: nowrap;
 }
 .pill.ok   { background: var(--ok-soft);   color: var(--ok); }

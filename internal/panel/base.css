@@ -15,7 +15,7 @@
   .mono{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
   /* Status badge — one component for Online/Offline/Up/Down pills */
-  .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:var(--sp-1) var(--sp-2);border-radius:999px;
     font-size:var(--fs-small);font-weight:600;line-height:1.6;border:1px solid transparent;white-space:nowrap}
   .badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;margin:0;flex:none}
   .badge.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok-badge-b)}
