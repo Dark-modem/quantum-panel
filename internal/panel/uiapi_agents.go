@@ -283,9 +283,16 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 				}
 				recent = append(recent, map[string]any{"at": ev.At, "code": code, "text": ev.Text})
 			}
-			if len(recent) >= 10 {
-				break
-			}
+		}
+		// TW-BACKEND1-77: the cap is exactly 10, newest first across
+		// all of the agent's tunnels. Checking the cap only between
+		// tunnels let one tunnel return up to 20 rows, grouped by
+		// tunnel instead of by time.
+		sort.Slice(recent, func(i, j int) bool {
+			return recent[i]["at"].(int64) > recent[j]["at"].(int64)
+		})
+		if len(recent) > 10 {
+			recent = recent[:10]
 		}
 	}
 
