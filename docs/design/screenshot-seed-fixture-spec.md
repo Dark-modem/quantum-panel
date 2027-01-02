@@ -663,3 +663,93 @@ checks only (59 rows; 8+41+10=59; section shots 18+19+18+18+18+18=109;
 accepted 12+10+1=23; five-section accepted 19/91, dashboard 4/18);
 no panel, runner or local test suite was run for TW-UIUX-14, and no
 implementation or label-wiring fix is claimed.
+
+## 14. TW-UIUX-15 text/label fixes owned by UI/UX + Frontend-dependent list (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: fix, in UI/UX ownership, the text/label inconsistencies found
+in §13.4, in this existing PR to `dev` (never `main`, no new PR under
+the stop/duplicate rule); list every Frontend-dependent item separately
+with owner and evidence so TW-UIUX-09 is not held up by ambiguity.
+Live `dev` rechecked 2027-01-02: `7196200`. No implementation, wiring
+or visual sign-off is claimed: QA accepted 23/109, criteria stay
+7 pass / 41 partial / 11 fail of 59, denominators (59 / 109 / 69 / 15 /
+16) are never summed. Green CI alone is not merge-ready; QA verdict
+and manager order required, manager does not merge, merge by CEO Muse.
+
+### 14.1 UI/UX-owned fixes made here (exact replacement wording)
+
+1. **Checklist screenshot wording.** Where merged
+   `visual-review-delta-4.md` says screenshots "0/109" and criteria
+   3.6.1/4.6.1 fail because "0/109 screenshots exist", the binding
+   wording is now: *"Official screenshots: QA accepted 23/109
+   (TW-QA-151, run 52890204999: taken 91 = accepted 23 + rejected 68,
+   failed 7, blocked 11); dashboard 4/18, five sections 19/91; no
+   visual sign-off. Criteria 3.6.1 and 4.6.1 remain fail until the
+   §12.2 owners land and a full-109 rerun is QA-accepted."* The same
+   correction block is added at the top of the design index in PR
+   #190 (merges last), superseding its older taken=73 notes, which
+   remain as dated history below it.
+2. **SC9 state-copy wording.** Where delta-4 says `state.*` "0/69
+   wired", the binding wording is now: *"`state.*` denominator 69
+   (62 + 7 approved shared); exact FA/EN in merged
+   `state-copy-fa-en.md`; all 69 keys defined in code `STATE_COPY`,
+   every EN mapped to FA, single resolver `stateCopy()` (TW-UIUX-10,
+   dev `7196200`); per-surface wiring still requires QA verification
+   — no pass claimed."*
+3. **`badge.*` exact texts moved from comment to document.** Merged
+   `status-badge-standard.md` §9.3 names the 15 keys but gives exact
+   text only for `badge.stale_age`. The final UI/UX-owned exact
+   FA/EN for all 15 (first published in TW-UIUX-10) is now recorded
+   here as the document source Frontend wires against — one registry,
+   no parallel/synonym/hardcoded copy, dead keys removed only after
+   proof of no consumption plus tests:
+
+   | key | FA | EN |
+   |---|---|---|
+   | `badge.healthy` | سالم | Healthy |
+   | `badge.degraded` | کاهش‌کیفیت | Degraded |
+   | `badge.down` | قطع | Down |
+   | `badge.checking` | در حال بررسی | Checking |
+   | `badge.pending` | در انتظار | Pending |
+   | `badge.running` | در حال اجرا | Running |
+   | `badge.completed` | تکمیل‌شده | Completed |
+   | `badge.stopped` | متوقف | Stopped |
+   | `badge.unknown` | نامشخص | Unknown |
+   | `badge.unmeasured` | سنجش‌نشده | Unmeasured |
+   | `badge.not_installed` | نصب‌نشده | Not installed |
+   | `badge.outdated` | قدیمی | Outdated |
+   | `badge.stale_age` | کهنه · {age} | Stale · {age} |
+   | `badge.revoked` | باطل‌شده | Revoked |
+   | `badge.no_tunnels` | بدون تانل | No tunnels |
+
+   Stale/outdated split is binding: «کهنه» only for `badge.stale_age`,
+   «قدیمی» only for `badge.outdated`; neither word substitutes for
+   the other in any section.
+4. **`form.*` and `tuNoVitals` label source confirmed.** `form.*`
+   denominator 16, exact FA/EN already in merged
+   `form-validation-standard.md` (separate namespace, same single
+   registry, not counted in 69) — no text change needed, wiring is
+   Frontend-owned below. `tuNoVitals` exact approved text stands:
+   FA «دادهٔ کیفیت اتصال و مصرف موتور هنوز ثبت نشده است.» / EN "No
+   connection-quality or engine-usage data recorded yet."
+5. **Dashboard chart title label confirmed.** Q5 sole title
+   «نرخ ترافیک ایجنت‌ها» / Agent traffic rate; any other chart title
+   in a rerun shot is a label reject under criterion 3.1.5.
+
+### 14.2 Frontend-dependent items — owner and evidence (not fixed here)
+
+| # | Item | Owner | Evidence | Acceptance for TW-UIUX-09 |
+|---|---|---|---|---|
+| F-1 | Wire `badge.*` 15 in dashboard/tunnels/benchmark (criteria 3.2.2, 4.3.1, 4.5.3) | Frontend #1 | wiring 0/15 quoted keys (TW-UIUX-10); tunnels P10 all unknown + 11px, benchmark unmeasured absent (TW-QA-151) | rerun shots show exact §14.1.3 texts, ≥12px, QA per-shot accept |
+| F-2 | Wire `badge.*` in topologies/cores (4.2.1, 4.4.1) | Frontend #2 | cores P10 all unavailable/no-release; `badge.not_installed`/`badge.outdated` never shown | seeded catalog shots show exact texts incl. stale/outdated split |
+| F-3 | Wire `form.*` 16 validation labels, shared modal/form (4.1.3, 4.3.2) | Frontend #1 shared, Frontend #2 agents/tunnels adoption | wiring 0/16; `.mtb-modal` ships, `setFieldError` no call sites (delta-4); no validation-error shot (§13.3) | validation errors render registry texts; QA interaction evidence (no shot in 109) |
+| F-4 | Per-surface `state.*` wiring through `stateCopy()` (3.3.x, 4.1.4, 4.2.4, 4.3.4, 4.4.4, 4.5.4) | Frontend #1/#2 per section, QA verifies | 69 defined + resolver (TW-UIUX-10); dashboard P10 "No data yet"/N/A rejected (TW-QA-151) | empty/error/loading shots accepted with honest state text, no hardcoded synonyms |
+| F-5 | `tuNoVitals` dictionary entry + tunnels label | Frontend #2 | 1 call site, no dictionary entry (TW-UIUX-10) | exact §14.1.4 text from registry in tunnels surface, QA verify |
+| F-6 | Q5 chart title + stale label in dashboard (3.1.5, 3.2.2) | Frontend #1 | chart-empty/chart-error blocked G4; P10 rejected | seeded dashboard shot title «نرخ ترافیک ایجنت‌ها» / Agent traffic rate, stale only «کهنه · {age}» |
+| F-7 | Seed/fixture so labels can appear at all (S1–S6+S8) | Backend/QA seed, DevOps rerun | populated 60/60 rejected, loading 0 accepted (§12.2) | full-109 rerun, QA re-judges per shot against §13 map |
+
+Nothing in §14.2 is claimed done by this section; each row closes
+only with its owner's merged fix plus QA evidence. Tests for this
+section: document/count checks only (badge table 15 rows; F-1–F-7
+owners named; denominators unchanged); no panel, runner or local
+test suite was run for TW-UIUX-15.
