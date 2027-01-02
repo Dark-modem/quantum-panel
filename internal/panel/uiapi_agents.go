@@ -227,7 +227,11 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 	tunRows := []map[string]any{}
 	// serverID -> agent country (the servers table carries no country; the
 	// agent enrolled against it does) — feeds the destination flag cell.
-	tnCountry := h.uiAgentCountries()
+	tnCountry, cerr := h.uiAgentCountries()
+	if cerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent countries"}, cerr.Error())
+		return
+	}
 	if ag.ServerID != 0 {
 		if allTopos, err := h.ListTopologies(); err == nil {
 			verdicts := uiVerdictsFn()
@@ -353,7 +357,7 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 	now := timeNowUnix()
 	// serverID → agent country (the servers table carries no country; the
 	// agent enrolled against it does). Feeds the per-side diagram summary.
-	agentCountry := h.uiAgentCountries()
+	agentCountry, _ := h.uiAgentCountries()
 	for _, topoID := range members {
 		topo, err := h.GetTopology(topoID)
 		if err != nil {
@@ -423,7 +427,8 @@ func (h uiStoreHandle) uiAgentTopologies(s *store.Store, ag store.Agent, withTun
 					continue
 				}
 				tunnelCount++
-				rows = append(rows, h.uiTunnelRow(s, topo, t, verdicts, now, pcts, lat))
+				row, _ := h.uiTunnelRow(s, topo, t, verdicts, now, pcts, lat)
+				rows = append(rows, row)
 			}
 			entry["tunnel_count"] = tunnelCount
 			entry["tunnels"] = rows

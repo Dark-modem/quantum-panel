@@ -65,7 +65,11 @@ func handleUITopologyDetail(w http.ResponseWriter, r *http.Request) {
 			if t.LocalServerID != sid && t.RemoteServerID != sid {
 				continue
 			}
-			row := h.uiTunnelRow(h.Store, topo, t, verdicts, now, pcts, lat)
+			row, rerr := h.uiTunnelRow(h.Store, topo, t, verdicts, now, pcts, lat)
+			if rerr != nil {
+				uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel row"}, rerr.Error())
+				return
+			}
 			rows = append(rows, row)
 			// The flat `tunnels` list must hold each tunnel ONCE; a tunnel
 			// between two members matches both ends above (phase-11 UI
