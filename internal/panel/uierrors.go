@@ -243,10 +243,14 @@ func uiErrWrite(w http.ResponseWriter, r *http.Request, code string, details map
 		}
 	}
 	resp := map[string]any{
-		"error_code":  code,
-		"error":       e.title.en,
-		"hint":        e.todo.en,
-		"http_status": e.status,
+		// Same contract_version the mesh/legacy error envelope
+		// (writeAPIError) and the dashboard/cores/benchmark payloads
+		// carry, so one client can read it on every surface.
+		"contract_version": 1,
+		"error_code":       code,
+		"error":            e.title.en,
+		"hint":             e.todo.en,
+		"http_status":      e.status,
 		"ui": map[string]any{
 			"code":          code,
 			"title":         map[string]string{"en": e.title.en, "fa": e.title.fa},

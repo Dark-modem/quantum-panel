@@ -108,3 +108,28 @@ func TestClassifyAgentError(t *testing.T) {
 		}
 	}
 }
+
+// TestUIErrorEnvelopeContractVersion locks the UI error envelope to the
+// same contract_version the mesh/legacy writeAPIError envelope carries,
+// so agent/topology/tunnel UI errors are readable by the same client
+// code as every other surface. Regression: uiErrWrite omitted it.
+func TestUIErrorEnvelopeContractVersion(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/ui/agents", nil)
+	uiErrWrite(rec, req, "E-AGENT-OFFLINE", nil, "")
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp["contract_version"] != float64(1) {
+		t.Fatalf("contract_version = %v, want 1 (%s)", resp["contract_version"], rec.Body.String())
+	}
+	for _, field := range []string{"error_code", "error", "hint", "http_status", "ui"} {
+		if _, ok := resp[field]; !ok {
+			t.Fatalf("%s missing: %s", field, rec.Body.String())
+		}
+	}
+	if resp["error_code"] != "E-AGENT-OFFLINE" {
+		t.Fatalf("error_code = %v", resp["error_code"])
+	}
+}
