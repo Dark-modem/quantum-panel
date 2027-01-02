@@ -6,6 +6,7 @@ package panel
 // structured error naming the agent, the engine and the exact UI path.
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/Dark-modem/quantum-panel/internal/store"
@@ -18,10 +19,18 @@ func uiEngineReadiness(w http.ResponseWriter, r *http.Request, s *store.Store,
 	serverID int64, engine string, role string) string {
 	ag, err := s.AgentByServer(serverID)
 	if err != nil {
-		return "" // no agent linked yet: the existing link/push flow handles that
+		if errors.Is(err, store.ErrNotFound) {
+			return "" // no agent linked yet: the existing link/push flow handles that
+		}
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent by server", "server": serverID}, err.Error())
+		return "E-STORE"
 	}
 	enabled, err := s.AgentEngineDesired(ag.ID, engine)
-	if err != nil || enabled {
+	if err != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "engine desired", "agent": ag.ID, "engine": engine}, err.Error())
+		return "E-STORE"
+	}
+	if enabled {
 		// Legacy/default-enabled engines pass here; the artifact check
 		// below still applies to non-kernel engines.
 	} else {
@@ -35,7 +44,11 @@ func uiEngineReadiness(w http.ResponseWriter, r *http.Request, s *store.Store,
 		if arch == "" {
 			arch = "amd64"
 		}
-		artifacts, _ := s.ListEngineArtifacts()
+		artifacts, aerr := s.ListEngineArtifacts()
+		if aerr != nil {
+			uiErrWrite(w, r, "E-STORE", map[string]any{"op": "list engine artifacts"}, aerr.Error())
+			return "E-STORE"
+		}
 		found := false
 		for _, a := range artifacts {
 			if a.Engine == engine && a.Goarch == arch {
@@ -85,12 +98,20 @@ func uiTunnelNeedsReadiness(s *store.Store, t store.Tunnel) bool {
 // agent is about to receive must pass readiness on both ends.
 func uiValidateAgentTunnels(w http.ResponseWriter, r *http.Request, s *store.Store, agentID string) bool {
 	ag, err := s.GetAgent(agentID)
-	if err != nil || ag.ServerID == 0 {
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return true // nothing to check yet
+		}
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "get agent", "agent": agentID}, err.Error())
+		return false
+	}
+	if ag.ServerID == 0 {
 		return true // nothing to check yet
 	}
 	tunnels, err := s.TunnelsForServer(ag.ServerID)
 	if err != nil {
-		return true
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnels for server", "server": ag.ServerID}, err.Error())
+		return false
 	}
 	seen := map[string]bool{}
 	for _, t := range tunnels {
@@ -112,10 +133,16 @@ func uiValidateAgentTunnels(w http.ResponseWriter, r *http.Request, s *store.Sto
 func uiEngineReadinessCheck(s *store.Store, serverID int64, engine string) (string, string) {
 	ag, err := s.AgentByServer(serverID)
 	if err != nil {
-		return "", "" // no agent linked yet: the existing link/push flow handles that
+		if errors.Is(err, store.ErrNotFound) {
+			return "", "" // no agent linked yet: the existing link/push flow handles that
+		}
+		return "E-STORE", err.Error()
 	}
 	enabled, err := s.AgentEngineDesired(ag.ID, engine)
-	if err == nil && !enabled {
+	if err != nil {
+		return "E-STORE", err.Error()
+	}
+	if !enabled {
 		return "E-ENGINE-NOT-ENABLED",
 			"Engine " + engine + " is not enabled on agent " + ag.ID + ". Open Agents > " + ag.ID + " > Engines and enable it."
 	}
@@ -124,7 +151,10 @@ func uiEngineReadinessCheck(s *store.Store, serverID int64, engine string) (stri
 		if arch == "" {
 			arch = "amd64"
 		}
-		artifacts, _ := s.ListEngineArtifacts()
+		artifacts, aerr := s.ListEngineArtifacts()
+		if aerr != nil {
+			return "E-STORE", aerr.Error()
+		}
 		found := false
 		for _, a := range artifacts {
 			if a.Engine == engine && a.Goarch == arch {
