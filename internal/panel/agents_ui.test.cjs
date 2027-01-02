@@ -420,6 +420,7 @@ test('DD1 drawer criteria: named modal, focus handling, inline-end shell', () =>
   assert.ok(source.includes("if (e.key === 'Escape')"), 'Escape closes the drawer');
   assert.ok(source.includes('if (e.target === ov) closeAgtDrawer()'), 'overlay click closes the drawer');
   assert.ok(source.includes("if (e.key !== 'Tab') return;"), 'Tab is trapped in the drawer');
+  assert.ok(source.includes("[href]") && source.includes("textarea:not(:disabled)"), 'drawer Tab trap includes links and textareas (TW-QA-162)');
   // Focus moves to the close button on open and returns to the opener.
   assert.match(app, /function openDrawer\(el\) \{ _drawerReturn = document\.activeElement; el\.hidden = false; const f = el\.querySelector\('\[data-drawer-close\]'\) \|\| el; f\.focus\(\); \}/);
   assert.match(app, /function closeDrawer\(el\) \{ el\.hidden = true; if \(_drawerReturn\) _drawerReturn\.focus\(\); \}/);

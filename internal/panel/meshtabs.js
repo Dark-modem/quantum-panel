@@ -3068,7 +3068,7 @@
     ov.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeAgtDrawer(); return; }
       if (e.key !== 'Tab') return;
-      var items = Array.from(ov.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]'))
+      var items = Array.from(ov.querySelectorAll('button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'))
         .filter(function (el) { return el.getClientRects && el.getClientRects().length > 0; });
       if (!items.length) { e.preventDefault(); return; }
       var first = items[0], last = items[items.length - 1];
