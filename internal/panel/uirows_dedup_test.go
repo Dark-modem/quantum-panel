@@ -337,6 +337,12 @@ func TestUIRowsTunnelRowByteCompare(t *testing.T) {
 	verdicts := uiVerdictsFn()
 	for _, tun := range tunnels {
 		newRow := h.uiTunnelRow(s, topo, tun, verdicts, now, pcts, lat)
+		// TW-BACKEND1-113 additive status-contract fields are not part
+		// of the frozen pre-S2 shape; they are pinned by
+		// TestStatusContractTunnelRowFields instead.
+		for _, k := range []string{"status", "observed_at", "source", "stale_after_s", "stale", "failure_cause", "latency_ms_reason"} {
+			delete(newRow, k)
+		}
 		oldRow := s2OldTunnelRow(h, s, topo, tun, verdicts, now, pcts, lat)
 		s2CompareJSON(t, "tunnel row "+tun.TunnelKey, oldRow, newRow)
 	}
@@ -400,6 +406,29 @@ func TestUIRowsSideIdentityByteCompare(t *testing.T) {
 	s2CompareJSON(t, "side identity nil-view foreign", nilForeignOld, nilForeignNew)
 }
 
+// stripStatusContractFields removes the TW-BACKEND1-113 additive
+// status-contract keys (pinned by TestStatusContractTunnelRowFields)
+// from a payload tree before a frozen pre-S2 byte-compare.
+func stripStatusContractFields(v any) {
+	switch x := v.(type) {
+	case map[string]any:
+		for _, k := range []string{"status", "observed_at", "source", "stale_after_s", "stale", "failure_cause", "latency_ms_reason"} {
+			delete(x, k)
+		}
+		for _, child := range x {
+			stripStatusContractFields(child)
+		}
+	case []map[string]any:
+		for _, child := range x {
+			stripStatusContractFields(child)
+		}
+	case []any:
+		for _, child := range x {
+			stripStatusContractFields(child)
+		}
+	}
+}
+
 // TestUIRowsAgentTopologiesPayloadByteCompare: the whole §2.3 per-agent
 // topologies payload, old inline path vs the shared one, withTunnels BOTH
 // ways. The frozen copy pins the agentCountry map, the my_side/peer_side
@@ -424,6 +453,7 @@ func TestUIRowsAgentTopologiesPayloadByteCompare(t *testing.T) {
 	}
 	for _, withTunnels := range []bool{true, false} {
 		newRows := h.uiAgentTopologies(s, ag, withTunnels)
+		stripStatusContractFields(newRows)
 		oldRows := s2OldAgentTopologies(h, s, ag, withTunnels)
 		s2CompareJSON(t, "agent topologies payload (withTunnels)", oldRows, newRows)
 	}

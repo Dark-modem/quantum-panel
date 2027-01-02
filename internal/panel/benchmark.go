@@ -57,6 +57,19 @@ type benchmarkReport struct {
 
 	ReportAgeSeconds  *int64 `json:"report_age_seconds,omitempty"`
 	ReportGeneratedAt string `json:"report_generated_at_rfc3339,omitempty"`
+
+	// Status-contract fields (TW-BACKEND1-113, TW-NETWORK-170 rows
+	// #1/#2/#3/#5): shared benchmark status vocabulary, per-report
+	// observed_at/source, stale_after_s/stale, failure_cause and the
+	// not_executed reason. Pointers serialize explicit nulls.
+	Status            string  `json:"status"`
+	ObservedAt        *string `json:"observed_at"`
+	Source            *string `json:"source"`
+	StaleAfterS       int     `json:"stale_after_s"`
+	Stale             *bool   `json:"stale"`
+	FailureCause      *string `json:"failure_cause"`
+	FailureDetail     string  `json:"failure_detail,omitempty"`
+	NotExecutedReason *string `json:"not_executed_reason"`
 }
 
 type autoPilotStatus struct {
@@ -813,6 +826,11 @@ func stampBenchmarkReportAge(rep *benchmarkReport, now time.Time) {
 	rep.ReportGeneratedAt = ""
 	generated, err := time.ParseInLocation("2006-01-02 15:04:05", rep.Timestamp, time.Local)
 	if err != nil {
+		rep.ObservedAt = nil
+		rep.Source = nil
+		rep.StaleAfterS = staleAfterBenchmarkS
+		stale := true
+		rep.Stale = &stale
 		return
 	}
 	age := int64(now.Sub(generated) / time.Second)
@@ -821,6 +839,13 @@ func stampBenchmarkReportAge(rep *benchmarkReport, now time.Time) {
 	}
 	rep.ReportAgeSeconds = &age
 	rep.ReportGeneratedAt = generated.Format(time.RFC3339)
+	observed := formatObservedAt(generated)
+	rep.ObservedAt = &observed
+	source := "benchmark"
+	rep.Source = &source
+	rep.StaleAfterS = staleAfterBenchmarkS
+	stale := statusIsStale(&generated, now, staleAfterBenchmarkS)
+	rep.Stale = &stale
 }
 
 // stampBenchmarkReportContract stamps the shared payload contract on a
@@ -831,6 +856,8 @@ func stampBenchmarkReportAge(rep *benchmarkReport, now time.Time) {
 // saved partial report never reads back as fully ready.
 func stampBenchmarkReportContract(rep *benchmarkReport) {
 	rep.ContractVersion = 1
+	rep.StaleAfterS = staleAfterBenchmarkS
+	rep.NotExecutedReason = nil
 	failed := 0
 	for _, m := range rep.Metrics {
 		if m.ErrorDetail != "" {
@@ -838,12 +865,18 @@ func stampBenchmarkReportContract(rep *benchmarkReport) {
 		}
 	}
 	if failed == 0 {
+		rep.Status = "completed"
+		rep.FailureCause = nil
+		rep.FailureDetail = ""
 		rep.DataState = "ready"
 		rep.Error = ""
 		rep.ErrorCode = ""
 		rep.Hint = ""
 		return
 	}
+	rep.Status = "partial"
+	cause := "unknown"
+	rep.FailureCause = &cause
 	rep.DataState = "partial_error"
 	rep.Error = fmt.Sprintf("%d of %d carrier probes failed", failed, len(rep.Metrics))
 	rep.ErrorCode = "E-BENCH-01"
@@ -857,20 +890,34 @@ func handleBenchmarkGet(w http.ResponseWriter, r *http.Request) {
 	rep, loadErr := loadSavedBenchmarkReportState()
 	if loadErr != nil {
 		writeJSON(w, map[string]any{
-			"contract_version": 1,
-			"data_state":       "error",
-			"metrics":          []carrierMetric{},
-			"error":            loadErr.Error(),
-			"error_code":       "E-SYS-01",
-			"hint":             errCatalog["E-SYS-01"].Hint,
+			"contract_version":    1,
+			"data_state":          "error",
+			"status":              "failed",
+			"observed_at":         nil,
+			"source":              nil,
+			"stale_after_s":       staleAfterBenchmarkS,
+			"stale":               true,
+			"failure_cause":       "unknown",
+			"failure_detail":      scrubFailureDetail(loadErr.Error()),
+			"not_executed_reason": nil,
+			"metrics":             []carrierMetric{},
+			"error":               loadErr.Error(),
+			"error_code":          "E-SYS-01",
+			"hint":                errCatalog["E-SYS-01"].Hint,
 		})
 		return
 	}
 	if rep == nil {
+		reason := "no benchmark run has been executed yet"
+		stale := true
 		writeJSON(w, benchmarkReport{
-			ContractVersion: 1,
-			DataState:       "empty",
-			Metrics:         []carrierMetric{},
+			ContractVersion:   1,
+			DataState:         "empty",
+			Metrics:           []carrierMetric{},
+			Status:            "not_executed",
+			StaleAfterS:       staleAfterBenchmarkS,
+			Stale:             &stale,
+			NotExecutedReason: &reason,
 		})
 		return
 	}
