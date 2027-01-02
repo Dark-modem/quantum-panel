@@ -109,3 +109,60 @@ func TestStatusContractBenchmarkNotExecuted(t *testing.T) {
 		t.Errorf("unexecuted benchmark must never read ready/passed: %v", out)
 	}
 }
+
+// Boundary table from the TW-NETWORK-14 handover, pinned exactly.
+func TestStatusContractThresholdBoundaries(t *testing.T) {
+	cases := []struct {
+		prior string
+		m     statusMetrics
+		want  string
+	}{
+		{"up", statusMetrics{LossPct: 2.99, SustainedS: 60}, "up"},
+		{"up", statusMetrics{LossPct: 3, SustainedS: 29}, "up"},
+		{"up", statusMetrics{LossPct: 3, SustainedS: 30}, "degraded"},
+		{"up", statusMetrics{RTTRatio: 1.99, SustainedS: 60}, "up"},
+		{"up", statusMetrics{RTTRatio: 2, SustainedS: 30}, "degraded"},
+		{"up", statusMetrics{JitterMs: 29.9, SustainedS: 60}, "up"},
+		{"up", statusMetrics{JitterMs: 30, SustainedS: 30}, "degraded"},
+		{"degraded", statusMetrics{LossPct: 49.9, SustainedS: 60}, "degraded"},
+		{"degraded", statusMetrics{LossPct: 50, SustainedS: 29}, "degraded"},
+		{"degraded", statusMetrics{LossPct: 50, SustainedS: 30}, "down"},
+		{"up", statusMetrics{SilenceS: 29}, "up"},
+		{"up", statusMetrics{SilenceS: 30}, "down"},
+		{"down", statusMetrics{BelowDegradedS: 14}, "recovering"},
+		{"down", statusMetrics{BelowDegradedS: 15}, "up"},
+		{"bogus", statusMetrics{LossPct: 3, SustainedS: 29}, "up"},
+	}
+	for i, c := range cases {
+		if got := classifyTunnelStatus(c.prior, c.m); got != c.want {
+			t.Errorf("case %d classify(%q,%+v) = %q, want %q", i, c.prior, c.m, got, c.want)
+		}
+		if !tunnelStatusVocabulary[classifyTunnelStatus(c.prior, c.m)] {
+			t.Errorf("case %d emitted status outside shared vocabulary", i)
+		}
+	}
+	if normalizeTunnelStatus("something-else", true) != "unknown" {
+		t.Errorf("unknown verdict must map to unknown")
+	}
+	// Stale boundary: age == stale_after_s fresh, greater stale.
+	obs := time.Unix(1000, 0).UTC()
+	if statusIsStale(&obs, obs.Add(30*time.Second), staleAfterStatusS) {
+		t.Errorf("age == stale_after_s must still be fresh")
+	}
+	if !statusIsStale(&obs, obs.Add(31*time.Second), staleAfterStatusS) {
+		t.Errorf("age > stale_after_s must be stale")
+	}
+	if !statusIsStale(nil, obs, staleAfterStatusS) {
+		t.Errorf("no observation must be stale, never fresh")
+	}
+}
+
+// Scrubbing: no secret or unmasked IP in a browser-bound failure detail.
+func TestStatusContractScrubFailureDetail(t *testing.T) {
+	got := scrubFailureDetail("dial 203.0.113.9 failed token=abc123 password: hunter2 Bearer xyz789")
+	for _, bad := range []string{"203.0.113.9", "abc123", "hunter2", "xyz789"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("scrubbed detail %q still contains %q", got, bad)
+		}
+	}
+}
