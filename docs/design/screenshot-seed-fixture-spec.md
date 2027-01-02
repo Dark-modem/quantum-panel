@@ -2254,3 +2254,124 @@ clean / 1 file / base `dev`, checks on `ffbf556` success (above).
 explicitly, because this task is a register/evidence task and the
 panel evidence belongs to the DevOps rerun.** No Frontend,
 Backend or DevOps file was touched; no new PR was created.
+
+## 24. TW-UIUX-26 TW-UIUX-09 visual-acceptance checklist (59) — criterion, page/path, required evidence, fix owner on reject (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: the executable recount checklist for TW-UIUX-09, built from
+the §13.2 map (TW-UIUX-14) so that once TW-UIUX-09 prerequisites
+land — Backend/QA seed S1–S6 + S8, Frontend #1/#2 fixes, DevOps
+full-109 rerun, QA per-shot verdict — the 59-criterion recount runs
+with no delay and no new interpretation. Every one of the 59
+criteria (7 pass / 41 partial / 11 fail today, recount unchanged)
+has its acceptance criterion, page/path, required evidence
+(official screenshot where the matrix can judge it) and the fix
+owner if it is rejected. Recorded in place on existing PR #271 to
+`dev` (never `main`, no new PR under the stop/duplicate rule; head
+before this section `bbfaa46`, live `dev` rechecked `9d980da`, PR
+open, base `dev`, 1 file, mergeable_state unstable at read with CI
+in progress on `bbfaa46` — full green not claimed). **No visual
+sign-off**: accepted stays 23/109, criteria stay 7/41/11 until the
+recount itself runs on accepted evidence; denominators separate,
+never summed (59, 109, `state.*` 69, `badge.*` 15, `form.*` 16).
+Green CI alone is not merge-ready; QA verdict + manager order
+required, manager does not merge, merge by CEO Muse.
+
+### 24.1 How the recount runs (no-delay rule)
+
+1. **Entry gate**: TW-UIUX-09 starts only when §23.2 prerequisites
+   have landed and DevOps has rerun the full official 109 with QA
+   per-shot verdicts. Until then this checklist is preparation,
+   not a verdict, and no row moves.
+2. **Page/path**: the six panel sections — dashboard, agents,
+   topologies, tunnels, cores, benchmark (mobile 375 path:
+   `#menuBtn` → `#drawer.open` → `#drawerNav button[data-tab]`).
+   Shot shorthand is §13.1 (P10/E2/Err2/L2 + named specials).
+3. **Evidence rule**: a criterion passes only on QA-accepted
+   evidence named in its row — official screenshot for class A,
+   screenshot + DOM/code/AT for class B, code/document/AT/
+   interaction only for class C (10 rows no shot can judge; an
+   accepted shot never covers them). Exact registry texts only
+   (`state.*` 69 / `badge.*` 15 / `form.*` 16, §21); a synonym or
+   hardcoded label is a reject owned by the wiring owner.
+4. **On reject**: the row's fix owner owns the correction; UI/UX
+   re-judges only on new accepted evidence. No criterion is
+   relabelled a pass by this checklist, and the 23 accepted shots
+   must not regress on the rerun.
+
+### 24.2 The 59-row checklist
+
+| ID | Acceptance criterion | Page/path | Required evidence | Fix owner on reject |
+|---|---|---|---|---|
+| 3.1.1 | tokens, no h-scroll — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10+E2+Err2+L2 + DOM/code/AT evidence; accepted today: E2+Err2 only | Backend/QA seed, Frontend #1, DevOps rerun |
+| 3.1.2 | spacing tokens only — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 |
+| 3.1.3 | one H1, H4 titles, ≥12px — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10+E2+Err2 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #1 |
+| 3.1.4 | KPI row 4/2×2/1 — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | dashboard | dashboard P10 (1440/768/375) (official shot, QA-accepted); accepted today: none (P10 rejected) | Backend/QA seed S1/S3/S6 |
+| 3.1.5 | chart height/axis/series/legend — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | dashboard | dashboard P10, chart-empty, chart-error + DOM/code/AT evidence; accepted today: none | Frontend #1 (G4), Backend/QA seed S6 |
+| 3.2.1 | KPI anatomy, tabular, unit once — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 |
+| 3.2.2 | badge dot+text, colour discipline — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 |
+| 3.2.3 | chart empty range-aware — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | dashboard | chart-empty, dashboard E2 + DOM/code/AT evidence; accepted today: E2 only | Frontend #1 (G4) |
+| 3.2.4 | loading skeletons final height — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard L2 (official shot, QA-accepted); accepted today: none (L2 rejected) | Frontend #1, DevOps hold+rerun |
+| 3.3.1 | first-load skeleton, no shift — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard L2 + DOM/code/AT evidence; accepted today: none | Frontend #1, QA |
+| 3.3.2 | empty per-widget CTA — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard E2 (official shot, QA-accepted); accepted today: E2 | Frontend #1 |
+| 3.3.3 | API error per-widget + Retry — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard Err2 (official shot, QA-accepted); accepted today: Err2 | Frontend #1 |
+| 3.3.4 | zero vs empty vs pending distinct — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | dashboard | dashboard E2+Err2+L2+P10 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1, Backend/QA seed |
+| 3.3.5 | loading buttons §2.1 — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | none (no dashboard button-loading shot) (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 |
+| 3.4.1 | RTL logical properties — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard fa shots (P10/E2/Err2) + DOM/code/AT evidence; accepted today: E2+Err2 fa | Frontend #1 |
+| 3.4.2 | directional icons mirror — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard fa vs en P10, E2, Err2 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 |
+| 3.4.3 | numbers/IPs `<bdi>` tabular — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 |
+| 3.4.4 | icon-only named, name chain — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1, QA AT check |
+| 3.4.5 | ellipsis 375px — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10 375 variants, E2 375 (official shot, QA-accepted); accepted today: E2 375 only | Frontend #1, Backend/QA seed |
+| 3.5.1 | breakpoints + stacked data-label — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10 375/768/1024/1440 + DOM/code/AT evidence; accepted today: none | Frontend #1 |
+| 3.5.2 | touch ≥44 coarse / 32 fine — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | dashboard P10+E2+Err2 (scale only) + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 |
+| 3.5.3 | keyboard, focus, trap/Esc — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1, QA keyboard pass |
+| 3.5.4 | contrast ≥4.5 accent pairs — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | dashboard | dashboard dark/light P10, E2, Err2 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 |
+| 3.5.5 | reduced motion/transparency — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1, QA emulation |
+| 3.5.6 | no literals in new CSS/JS — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | dashboard | none (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 |
+| 3.6.1 | screenshot set dashboard — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | dashboard | dashboard 18 (official shot, QA-accepted); accepted today: 4/18 (E2+Err2) | owners per §12.2 |
+| 3.6.2 | non-passing listed — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | dashboard | none (document) (no shot; code/document/AT/interaction evidence); accepted today: n/a | UI/UX |
+| 4.1.1 | agents ent-tbl, no mtb — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | agents | agents P10 + DOM/code/AT evidence; accepted today: none | Frontend #2 adoption, Frontend #1 shell |
+| 4.1.2 | agents filter bar + pager — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | agents | agents P10 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA seed S1 |
+| 4.1.3 | agents single modal + validation — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | agents | agents wizard, delete-confirm, drawer 109 + DOM/code/AT evidence; accepted today: none | Frontend #1 shared modal, Frontend #2 adoption |
+| 4.1.4 | agents states distinct — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | agents | agents E2+Err2+L2+P10 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1/#2, DevOps rerun |
+| 4.1.5 | agents RTL/bdi/ellipsis — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | agents | agents P10 fa/en, 375 variants + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #2 |
+| 4.1.6 | agents stacked data-label — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | agents | agents P10 375 variants + DOM/code/AT evidence; accepted today: none | Frontend #2 |
+| 4.2.1 | topologies list/hero/H1/badge — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | topologies | topologies P10 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA seed S2 |
+| 4.2.2 | graph height/tokens/controls — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | topologies | topologies P10, graph-selected + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 |
+| 4.2.3 | topologies stepper/cards — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | topologies | topologies wizard, P10 + DOM/code/AT evidence; accepted today: wizard step 1 | Frontend #2 |
+| 4.2.4 | topologies empty/error/skeleton — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | topologies | topologies E2+Err2+L2 + DOM/code/AT evidence; accepted today: E2 only | Frontend #1 (T4), Frontend #2 skeleton |
+| 4.2.5 | topologies RTL/bdi — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | topologies | topologies P10 + DOM/code/AT evidence; accepted today: E2 only | Frontend #2 |
+| 4.2.6 | topologies responsive/graph 180 — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | topologies | topologies P10 375/768 + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 |
+| 4.3.1 | tunnels ent-tbl, badge ≥12px — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | tunnels | tunnels P10 + DOM/code/AT evidence; accepted today: none | Frontend #1 text, Backend/QA seed S3 |
+| 4.3.2 | tunnels single modal/form — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | tunnels | none (no tunnels modal shot; row-spinner only) (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1 shared modal, Frontend #2 adoption; UI/UX: add modal capture to next matrix revision only by manager order |
+| 4.3.3 | tunnels disabled with reason — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | tunnels | tunnels disabled-reason 375-dark-fa (official shot, QA-accepted); accepted today: none (blocked) | Frontend #1 |
+| 4.3.4 | tunnels states distinct — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | tunnels | tunnels E2+Err2+L2+row-spinner+disabled-reason + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 |
+| 4.3.5 | tunnels RTL/bdi/ellipsis — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | tunnels | tunnels P10 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #1/#2 |
+| 4.3.6 | tunnels stacked, single surface — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | tunnels | tunnels P10 375 variants + DOM/code/AT evidence; accepted today: none | Frontend #2 |
+| 4.4.1 | cores shell/badge/chips — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | cores | cores P10 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA fixture S4 |
+| 4.4.2 | cores actions/install guard — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | cores | cores P10, installing + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 |
+| 4.4.3 | cores artifact/checker rows — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | cores | cores P10, checker-fail + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 |
+| 4.4.4 | cores states/skeletons — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | cores | cores E2+Err2+L2+installing+checker-fail + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #2 skeleton, Frontend #1 C4 |
+| 4.4.5 | cores RTL/bdi/ellipsis — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | cores | cores P10 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #2 |
+| 4.4.6 | cores grid 3/2/1, stacked — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | cores | cores P10 375/768/1024/1440 + DOM/code/AT evidence; accepted today: none | Frontend #2, Backend/QA fixture S4 |
+| 4.5.1 | benchmark stepper/cards — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | benchmark | benchmark P10, results + DOM/code/AT evidence; accepted today: none | Frontend #1 |
+| 4.5.2 | benchmark progress/cancel/consent — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | benchmark | none (no running/cancel/consent shot) (no shot; code/document/AT/interaction evidence); accepted today: none | Frontend #1; UI/UX: matrix gap, add only by manager order |
+| 4.5.3 | benchmark four-state results — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | benchmark | benchmark results, summary, P10 + DOM/code/AT evidence; accepted today: none | Frontend #1, Backend semantics |
+| 4.5.4 | benchmark empty/error/skeleton — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | benchmark | benchmark E2+Err2+L2 + DOM/code/AT evidence; accepted today: E2+Err2 | Frontend #1 |
+| 4.5.5 | benchmark RTL/bdi/ellipsis — pass only when the §13.2 gap is closed on accepted evidence (today: partial) | benchmark | benchmark P10 + DOM/code/AT evidence; accepted today: E2+Err2 only | Frontend #1/#2 |
+| 4.5.6 | benchmark stacked ≤640 — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | benchmark | benchmark P10 375 variants + DOM/code/AT evidence; accepted today: none | Frontend #1/#2 |
+| 4.6.1 | screenshot set five sections — pass only when the §13.2 gap is closed on accepted evidence (today: fail) | agents+topologies+tunnels+cores+benchmark | agents+topologies+tunnels+cores+benchmark 91 (official shot, QA-accepted); accepted today: 19/91 | still fail per §12.2 owners; no section signs off |
+| 4.6.2 | non-passing listed — pass only when the §13.2 gap is closed on accepted evidence (today: pass) | agents+topologies+tunnels+cores+benchmark | none (document) (no shot; code/document/AT/interaction evidence); accepted today: n/a | UI/UX |
+
+### 24.3 Recount result rule and tests
+
+The recount reports pass/partial/fail of 59 from this table alone,
+each row citing its accepted evidence; sign-off requires the
+manager's phase-1 rule on top of the recount, not this checklist.
+Tests: document/count checks only, run before publish — 59 rows
+parsed from §24.2 (7 pass / 41 partial / 11 fail; classes A8/B41/
+C10 from §13.2), every row with page/path, evidence and owner,
+59 = 27 dashboard + 32 five-sections/sign-off. **No panel, runner
+or local test suite was run — stated explicitly, because this is
+a checklist-preparation task and the panel evidence belongs to
+the TW-UIUX-09 recount after the rerun.** No Frontend, Backend or
+DevOps file was touched; no new PR was created.
