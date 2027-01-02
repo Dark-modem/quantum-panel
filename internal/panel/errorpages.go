@@ -65,7 +65,18 @@ func errorPagesMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// WebSocket upgrades (agent hub) hijack the connection: never
 		// interpose a wrapper between them and the net/http machinery.
-		if isWebSocketUpgrade(r) || !errorPagesWanted(r) {
+		if isWebSocketUpgrade(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if strings.Contains(r.URL.Path, "/api/") {
+			// The mux answers a wrong method with plain text; API
+			// clients always get the JSON error envelope instead,
+			// keeping the Allow header the mux computed.
+			next.ServeHTTP(&apiMethodWriter{ResponseWriter: w, r: r}, r)
+			return
+		}
+		if !errorPagesWanted(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -267,4 +278,45 @@ func errorPageHTML(code int, ref string) string {
 </body>
 </html>
 `
+}
+
+// apiMethodWriter swaps a non-JSON 405 (the mux default) for the
+// structured E-METHOD envelope. JSON 405s from handlers pass through.
+type apiMethodWriter struct {
+	http.ResponseWriter
+	r      *http.Request
+	status int
+	swap   bool
+}
+
+func (mw *apiMethodWriter) WriteHeader(code int) {
+	if mw.status != 0 {
+		return
+	}
+	mw.status = code
+	if code == http.StatusMethodNotAllowed &&
+		!strings.Contains(mw.Header().Get("Content-Type"), "application/json") {
+		mw.swap = true
+		mw.Header().Del("Content-Length")
+		uiErrWrite(mw.ResponseWriter, mw.r, "E-METHOD",
+			map[string]any{"allow": mw.Header().Get("Allow")}, "")
+		return
+	}
+	mw.ResponseWriter.WriteHeader(code)
+}
+
+func (mw *apiMethodWriter) Write(p []byte) (int, error) {
+	if mw.status == 0 {
+		mw.WriteHeader(http.StatusOK)
+	}
+	if mw.swap {
+		return len(p), nil
+	}
+	return mw.ResponseWriter.Write(p)
+}
+
+func (mw *apiMethodWriter) Flush() {
+	if f, ok := mw.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
