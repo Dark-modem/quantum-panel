@@ -3215,3 +3215,115 @@ counts 8/7/9/9/10 read from code, `data-label` census: `app.js` 3,
 `meshtabs.js` 0, `index.html` 0). Not run, explicit: live panel,
 new screenshots, Iran test server, any code change — specification
 only, no new PR, this existing PR to `dev` only, never `main`.
+
+## 35. TW-UIUX-40 — unified status badges for agents/tunnels/cores: semantic colour, FA/EN, RTL/LTR (2027-01-02, UI/UX Lead, UI/UX)
+
+Basis: code read on live `dev` `9d980dab` (`base.css` `.badge`,
+`enterprise.css` `.ent-st`/`.topo-state-pill`, `tokens.css` status
+tokens) + the binding `badge.*` 15 exact texts (§14) + hue-202
+contrast audit (§32). No live panel/screenshot/Iran server run, no
+final visual sign-off (23/109, phase 1 53/56). Denominator:
+**15/15 `badge.*` states**, each assigned to exactly one semantic
+class and to the entities that may show it. Wiring is still 0/15 in
+code (labels are hardcoded, not registry-driven) — this section is
+the executable spec that closes that, not a claim it is done.
+
+### 35.1 One component, five semantic classes
+
+There is exactly one status-badge component: `.badge` (inline-flex,
+gap 6px, padding 3px 10px, radius 999px, 12px/600, line-height 1.6,
+1px border, nowrap) with a 6px `currentColor` dot. `.ent-st`
+(dot + text, no pill) and `.topo-state-pill` are the same semantics
+in other surfaces and must use the same class mapping below; no
+fourth badge dialect may be added. Semantic classes and tokens:
+
+| Class | Meaning | Dark text / tint | Light text / tint | Fill (white text) |
+|---|---|---|---|---|
+| `ok` | healthy, running, completed | `--ok #22c55e` on 12% tint | `--ok #166534` on 12% tint | `--ok-fill #047857` |
+| `warn` | degraded, stale, outdated, checking/pending attention | `--wr #eab308` on 12% tint | `--wr #854d0e` on 12% tint | `--wr-fill #a16207` |
+| `err` | down, revoked, failed | `--er #f87171` on 12% tint | `--er #b91c1c` on 12% tint | `--er-fill #b91c1c` |
+| `info` | neutral identity/info (engine, role, topology name) — never a health state | `--info #38bdf8` on 12% tint | `--info #075985` on 12% tint | `--info-fill #0369a1` |
+| `dim` | unknown, unmeasured, not installed, stopped, no tunnels | `--mu #a1a1aa` on `--sunk` | `--mu #52525b` on `--sunk` | none (never filled) |
+
+Contrast, computed WCAG 2.x for this task (text on its own 12%
+tint over card `--s1`; white on fill): dark ok 6.86, warn 7.91,
+err 5.78, info 7.20; light ok 5.93, warn 5.72, err 5.28, info
+6.25; white on ok-fill 5.48, wr-fill 4.92, er-fill 6.47, info-fill
+5.93 — **all ≥4.5:1**, consistent with §32 (hue-202 accent is not
+a status colour and must never be reused for ok/info states).
+Badge borders are the 30–35% mixes (`--ok-badge-b` etc.) and are
+decoration only (§32.2): the badge is identified by dot + text,
+never by border or colour alone. The ok dot glow
+(`box-shadow 0 0 6px 70%`) is dark-theme decoration; it must not
+pulse except `.ent-st.on`, which already stops under
+`prefers-reduced-motion`.
+
+### 35.2 The 15 states — text, class, where each may appear
+
+| Key | FA | EN | Class | agents | tunnels | cores |
+|---|---|---|---|---|---|---|
+| `badge.healthy` | سالم | Healthy | `ok` | ● online+fresh | ● up | ● running+current |
+| `badge.degraded` | کاهش‌کیفیت | Degraded | `warn` | ● partial/stale-ish | ● loss/latency degraded | ● running with warnings |
+| `badge.down` | قطع | Down | `err` | ● offline | ● down | ● failed to start |
+| `badge.checking` | در حال بررسی | Checking | `warn` | ● probe in flight | ● health check running | ● install/check running |
+| `badge.pending` | در انتظار | Pending | `warn` | ● enrol/apply queued | ● apply queued | ● install queued |
+| `badge.running` | در حال اجرا | Running | `ok` | — | — | ● process running |
+| `badge.completed` | تکمیل‌شده | Completed | `ok` | — | — | ● install/update finished |
+| `badge.stopped` | متوقف | Stopped | `dim` | — | ● administratively disabled | ● stopped by operator |
+| `badge.unknown` | نامشخص | Unknown | `dim` | ● no data yet | ● no probe result | ● state unreadable |
+| `badge.unmeasured` | سنجش‌نشده | Unmeasured | `dim` | — | ● never probed | — |
+| `badge.not_installed` | نصب‌نشده | Not installed | `dim` | — | — | ● core absent |
+| `badge.outdated` | قدیمی | Outdated | `warn` | ● agent version behind | — | ● core version behind |
+| `badge.stale_age` | کهنه · {age} | Stale · {age} | `warn` | ● last-seen too old | ● probe result too old | — |
+| `badge.revoked` | باطل‌شده | Revoked | `err` | ● credential revoked | — | — |
+| `badge.no_tunnels` | بدون تانل | No tunnels | `dim` | ● agent in no topology | — | — |
+
+Rules that bind Frontend #1/#2: (1) `stopped`/disabled is `dim`,
+never `err` — an operator action is not a failure; the disabled
+reason text (U4) sits beside the badge, not inside it. (2)
+`unknown`/`unmeasured` are `dim`, never `warn` — absence of data
+must not look like degradation, and a section full of `unknown`
+is a seed/data failure, not a badge pass. (3) `checking`/`pending`
+are `warn` with a static dot (spinner only in the row-action area,
+§33 loading rules); they must resolve to a terminal badge, never
+persist. (4) «کهنه» is only `badge.stale_age` with a real age;
+«قدیمی» is only version lag. (5) Engine/role/topology identity
+chips stay `info`/`dim` and never borrow ok/warn/err.
+
+### 35.3 RTL/LTR and layout behaviour
+
+- Dot is inline-start (flex order, no physical left/right); in RTL
+  the dot sits right of the text automatically — no transform, no
+  mirrored icon. Badge text is one registry string; `{age}` and any
+  number render in `<bdi>`/tabular numerals so FA text with Latin
+  digits never reorders (e.g. «کهنه · 5m»).
+- FA labels: no uppercase transform, letter-spacing 0; EN labels:
+  sentence case as tabled, no uppercase. Font 12px/600 both
+  languages — badge text below 12px is a reject (tunnels 11px
+  spans, §34, must rise to 12px).
+- Badges never wrap internally (`nowrap`) and never truncate; if
+  space is short the row stacks (§34) instead of shrinking the
+  badge. In stacked/card mode the badge aligns inline-start.
+- A badge is not a button: if it is clickable (topology name chip)
+  it is a real `<button>` with ≥44px touch height at ≤760px,
+  focus ring 2px `--ent-focus`; status badges themselves are
+  non-interactive text with the state also in the row's accessible
+  name, so screen readers never rely on colour.
+
+### 35.4 Implementation contract + acceptance
+
+Frontend #2 (agents/tunnels/cores lists) and Frontend #1 (shell,
+dashboard reuse): render every status through one helper that maps
+state → `badge.*` key + semantic class from §35.2; delete hardcoded
+status strings; a grep for status text outside the registry must
+return 0, and `badge.*` wiring goes 0/15 → 15/15. No new colour
+literals: only the tokens in §35.1. Acceptance per entity: populated
+375px FA dark + EN light and 1440px shots from the official 109
+runner showing at least ok + warn + err + dim badges with exact
+registry text (seed must produce the mix; all-unknown is a reject),
+plus DOM assert badge font-size ≥12px and class ∈
+{ok,warn,err,info,dim}. QA verdict separate; this section claims
+no visual pass. Tests run: contrast computation (13 pairs above,
+all ≥4.5:1) and code census only. Not run, explicit: live panel,
+screenshots, Iran test server, code change. No new PR; this
+existing PR to `dev` only, never `main`.
