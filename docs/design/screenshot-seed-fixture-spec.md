@@ -3103,3 +3103,115 @@ Common rules for all 18: copy only through the single `state.*` registry/resolve
 Runner/QA acceptance, all 18: shot pair 1440-dark-fa + 375-light-en taken against the seeded/fresh fixtures of §1–§3 (empty before seeding, error by intercepting only the exact data endpoint, loading by holding that endpoint); PNG hash must differ from the same section's other states; DOM assert for `aria-busy`/`role` and registry copy key before capture; QA verdict per shot, green CI alone is not acceptance. Owners: implementation per row, DevOps runner, QA verdict, UI/UX copy/acceptance.
 
 Not executed, explicit: no fresh GitHub read, no live panel, no new screenshot, no Iran test server, no copy wiring verification in code. States without accepted evidence today: loading ×6 sections (12 shots) and topologies error (2 shots) = **7 of 18 states, 14 shots**; empty ×6 and error ×5 are accepted as shots but per-widget/filtered/partial variants above remain unproven. This section is a specification, not a visual acceptance verdict.
+
+## 34. TW-UIUX-39 — narrow-width table density, spacing and typography audit, six sections (2027-01-02, UI/UX Lead, UI/UX)
+
+Method, stated honestly: fresh code read on live `dev`
+`9d980dabf4380bc05f26b86867f68f3df13a96a0` (`tokens.css`,
+`enterprise.css`, `meshtabs.js`, `app.js`, `index.html` under
+`internal/panel/`). No live panel, no new screenshot, no Iran test
+server was run for this task; every verdict below is a code verdict,
+not a visual one. QA-accepted screenshots stay 23/109, phase 1
+53/56, no final visual sign-off (that is TW-UIUX-09). Denominator
+of this audit: **6/6 sections**, each judged at narrow width
+(375px phone and the ≤640/≤760/≤799px breakpoints the code itself
+defines) on row density, spacing, font size/weight, text truncation
+and horizontal scroll. Sorting stays banned in all six sections
+(fixed order); nothing here reintroduces it.
+
+### 34.1 Shared baseline the six sections inherit
+
+- Tokens: `--ent-tbl-fs: var(--fs-body)` = 13px desktop, **15px at
+  ≤640px** (`--fs-body: 0.9375rem` phone bump); header
+  `--ent-tbl-head-fs: var(--fs-caption)` = 12px, weight 500;
+  cell padding `--ent-tbl-py: 8px` / `--ent-tbl-px: 12px`
+  (compact density: py 4px only); code/mono cells 12px;
+  project-wide minimum font 12px.
+- `table.ent-tbl` cells are `white-space: nowrap` by default and
+  `.ent-tbl-wrap` is `overflow: auto; max-height: min(60dvh, 520px)`,
+  so any table without a stacking rule scrolls horizontally inside
+  its wrap at 375px instead of reflowing. That is contained (the
+  page itself does not scroll sideways) but it is not acceptance:
+  primary identity/status/action columns must be visible without
+  horizontal scrolling at 375px.
+- The one shared stacking pattern is `.ent-tbl.ent-stack` at
+  ≤640px (thead hidden, rows become blocks, `td::before` shows
+  `attr(data-label)` at 12px/700 uppercase, cell padding 3px 0,
+  row padding 10px 12px). Today exactly **one** table uses it
+  (the error list in `app.js`, 3 `data-label` cells); agents,
+  topologies, tunnels and benchmark each rolled their own variant
+  or none, which is the root inconsistency this audit closes.
+- Truncation rule for every section: identity text (name, key, IP,
+  endpoint) truncates with ellipsis + `title`/accessible full value,
+  never pushes the row wider; numeric cells keep tabular numerals
+  and never truncate; status is dot + text, never colour alone;
+  no visible text below 12px anywhere in a table.
+
+### 34.2 Per-section verdicts (6/6)
+
+| # | Section | Narrow behaviour in code today | Verdict | Exact fix required (owner) |
+|---|---|---|---|---|
+| 1 | dashboard | No `ent-tbl` on the main surface; KPI cards + fleet cards. `.fleet-grid` is `minmax(min(250px,100%),1fr)`, 1 column ≤640px; `.fl-name`/`.fl-ip` ellipsis with `min-width:0` guards; `.fl-stats` fixed 3 columns, 12px labels / 12px values | **Pass in code** (shot still owed) | None for density/type. Keep: 1 column ≤640px, name/IP ellipsis, stats 3-up never wraps to 2+1. Frontend #1 only re-proves it in the 375 populated shot; do not add a table to dashboard |
+| 2 | agents | 8 columns (agent, state, last connection, role, version, arch, topologies, actions), plain `ent-tbl`, **no `ent-stack`, no `data-label`** (`meshtabs.js` has 0 `data-label`); nowrap cells in an auto-overflow wrap | **Fail** | Frontend #2: adopt the shared stack at ≤760px — add `ent-stack` (or the §34.3 unified rule) and a `data-label` on every cell from the same i18n keys as the headers (`agentCol`, `stateCol`, `agLastConn`, `agRoleH`, `versionCol`, `archCol`, `agToposH`, `agActs`); identity cell keeps name 15px/650 + secondary ID/IP line 12px ellipsis; actions row keeps ≥44px touch targets and never scrolls off. No column may be dropped at 375px, only stacked |
+| 3 | topologies | Custom grid table (`.topo-list-table`, 7 tracks: name, status 150px, tunnels 90px, foreign 1.45fr, iran 1.45fr, 28px, actions 136px; row min-height 76px; 12px base). ≤799px it already stacks: thead hidden, row 1 column, each cell `86px label + 1fr value` via `attr(data-label)`, padding 16px | **Pass in code, two defects** | Frontend #1/#2: (a) header weight 650/uppercase/letter-spacing .07em vs shared header 500 sentence-case — align to §34.3 (RTL already resets spacing/case, LTR does not); (b) 76px row min-height + 16px stacked padding makes a 3-topology list very tall at 375px — stacked row padding 12px, label column 76px, keep 44px action targets. Verify every rendered cell actually carries `data-label`; an unlabelled cell at ≤799px is a reject |
+| 4 | tunnels | 9 columns, tightened (`--ent-tbl-px: 8px`, cells wrap, key ellipsis `max-width: min(120px,22vw)` + title, path chip chain nowrap with ellipsis). Custom stack ≤760px: card rows, `td` flex space-between, label from `attr(data-l)` at 12px. But sub-12px text exists: `.mtb-tuside-tx .mtb-muted` 11px, `.mtb-topobadge` 11px (after an 11.5px rule), side name 12.5px | **Partial — fail on type floor** | Frontend #2: raise every table text to ≥12px (muted side line 12px, topology badge 12px, delete the dead 11.5px rule); rename `data-l` to the shared `data-label` so one stacking rule serves all sections (keep the flex card layout, it is better than block stack for 9 fields); stacked label must not shrink (`flex:none` already) and value must `min-width:0` + ellipsis so the path chain cannot overflow 375px; D7/D30 numeric cells keep tabular numerals, max-width 96px wrap rule stays |
+| 5 | cores | Card grid, not a table: `.eng-grid` 3 → 2 (≤1240px) → 1 (≤760px) columns, card name 14.5px, gap 12px, actions end-aligned. Detail sub-tables (`ctun-tbl`, `art-tbl`, `chk-tbl`) are plain `ent-tbl` with no stack rule | **Pass for the grid, fail for detail tables** | Frontend #2: grid unchanged except name 14.5px → `--fs-body` token (15px phone / 13px desktop) so cores match table type; detail tables get `ent-stack` + `data-label` on every cell at ≤640px exactly like agents, mono cells stay 12px and wrap (`overflow-wrap:anywhere`) instead of forcing horizontal scroll. Card actions keep ≥44px targets at 375px |
+| 6 | benchmark | Two result tables (core benchmarks 9 cols; method history 10 cols) with `.bench-results { min-width: 620px }` inside the scroll wrap — guaranteed horizontal scroll at 375px and at 768px portrait with sidebar; no stack, no `data-label`; note/error cell nowrap | **Fail** | Frontend #1: remove the blanket 620px floor at ≤760px and stack both tables (`ent-stack` + `data-label` per column: Method, Status, Source, Loss, Jitter, RTT, Goodput, Rank, Note / Layer, Transport, IP, Reachability, Latency, Throughput, PMTU, Score, Error); numeric results (loss/jitter/RTT/goodput/score) stay tabular, end-aligned in table mode, start-aligned stacked; Note/Error wraps, never truncates silently; method name is the stacked card title (15px/650). Above 760px the 620px floor may stay only if the wrap shows a visible scroll affordance and the first column stays pinned |
+
+Count: **6/6 sections audited; 1 pass (dashboard), 1 pass with
+defects (topologies), 1 partial (tunnels), 3 fail (agents, cores
+detail, benchmark)** — all code verdicts on `dev` `9d980dab`, none
+of them a screenshot pass.
+
+### 34.3 The one narrow-table standard Frontend #1/#2 implement
+
+1. Breakpoint: stacking at **≤760px** for every inventory table
+   (agents, tunnels, benchmark, cores detail); topologies keep
+   ≤799px only until their grid is migrated, then join 760px.
+   Between 761–1024px tables stay tabular with px padding 8px and
+   identity-column ellipsis; no horizontal page scroll at any width.
+2. Markup contract: every `td` carries `data-label` with the exact
+   header i18n string (same key, FA/EN); no `data-l`, no hardcoded
+   label, no unlabelled cell. Stacked label: 12px, weight 700,
+   `--dim`, sentence case in FA (uppercase transform LTR-only,
+   letter-spacing 0 in RTL).
+3. Type: body cell 15px phone / 13px desktop (`--fs-body`), header
+   12px/500, identity 15px/650 with 12px secondary line, mono/IP/key
+   12px, badge/status text 12px/600. **Nothing below 12px** — a
+   grep for `font-size:11` / `11.5px` in table CSS must return 0.
+4. Density/spacing: table mode py 8px / px 12px (tunnels px 8px
+   allowed), compact py 4px; stacked row padding 12px, field gap
+   6px, label-to-value gap 12px; row separators 1px `--ln`, last
+   row none; skeleton rows match final stacked height (no layout
+   shift between loading and populated at 375px).
+5. Truncation: identity/key/IP ellipsis + `title` + accessible
+   name with the full value; error/note text wraps; numbers never
+   truncate and keep `font-variant-numeric: tabular-nums`;
+   status dot + text always together.
+6. Touch/actions: every row action ≥44px tall at ≤760px, actions
+   visible without horizontal scroll, destructive action keeps its
+   danger styling and confirm dialog; focus outline 2px
+   `--ent-focus`, never clipped by the wrap.
+7. Scroll: horizontal scroll inside `.ent-tbl-wrap` is allowed
+   only above 760px for genuinely wide comparison tables, with
+   `tabindex="0"`, `role="region"` and a localised `aria-label`
+   (already present on agents/tunnels/benchmark wraps — keep it,
+   add it where missing); at ≤760px `scrollWidth == clientWidth`
+   for every table wrap is the acceptance test.
+
+### 34.4 Acceptance evidence (for QA, per section)
+
+For each of the 6 sections: populated 375px FA dark + EN light
+shots from the official 109 runner showing the stacked/card form
+with all fields labelled, plus a DOM assert per table
+(`data-label` count == cell count, no `font-size < 12px` in table
+subtree, wrap `scrollWidth == clientWidth` at 375px). A section is
+accepted only when its shot is QA-accepted; this section specifies
+the target and claims no pass. Owners: agents/tunnels/cores
+Frontend #2, dashboard/benchmark Frontend #1, topologies shared
+#1/#2, runner DevOps, verdict QA, copy/acceptance UI/UX. Tests run
+for this task: document/count checks only (6/6 sections, column
+counts 8/7/9/9/10 read from code, `data-label` census: `app.js` 3,
+`meshtabs.js` 0, `index.html` 0). Not run, explicit: live panel,
+new screenshots, Iran test server, any code change — specification
+only, no new PR, this existing PR to `dev` only, never `main`.
