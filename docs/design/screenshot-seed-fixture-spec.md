@@ -1174,3 +1174,280 @@ reported, not papered over.
 Phase 2 starts only on manager order after phase-1 backlog
 (visual sign-off 23/109, Iran test server) closes. This section
 passes nothing by itself; F01/F07/F09 remain entry points.
+
+## 18. TW-UIUX-19 topologies/tunnels error/empty/loading precision (2027-01-02, UI/UX Lead, UI/UX)
+
+Scope: complement to Backend phase-2 preparation — the exact
+trigger, owner, transition, disabled-reason, badge/form,
+keyboard/screen-reader and visual-acceptance contract for every
+topologies and tunnels state, refining §16 (topologies T1–T4)
+and merged `tunnels-design-spec.md` §3–§5 without repeating
+them. **Phase 2 execution is not started**; no implementation,
+wiring, screenshot or visual sign-off is claimed. Grounded in
+live `dev` `7196200` (rechecked 2027-01-02):
+`topologies-design-spec.md`, `tunnels-design-spec.md`,
+`state-copy-fa-en.md` (SC9 single registry, §14.1.2 wording),
+`status-badge-standard.md` §4/§7 + §14.1.3 exact `badge.*`
+texts, `form-validation-standard.md` (`form.*` 16), §16 above.
+Recorded in this existing PR to `dev` (never `main`, no new PR
+under the stop/duplicate rule). Denominators separate, never
+summed: criteria 59 (7/41/11), screenshots 109 (QA accepted
+23, no sign-off), `state.*` 69, `badge.*` 15, `form.*` 16.
+Green CI alone is not merge-ready; QA verdict + manager order
+required, manager does not merge, merge by CEO Muse. Owners:
+UI/UX text/acceptance, Frontend #2 topologies/tunnels
+implementation for this task, Backend state transitions, QA
+verification. TW-UIUX-09 and TW-UIUX-13 remain waiting on
+prerequisites; this section does not unblock them by itself.
+
+### 18.1 State ownership and transitions (no UI-invented state)
+
+Topologies — each card (list / detail header+stats / graph /
+members / related tunnels) owns its state independently; one
+card's failure never blanks another (§16.2):
+
+| State | Trigger (only this) | Owner | Exit |
+|---|---|---|---|
+| populated | card fetch succeeds with ≥1 item/node | Backend data, Frontend render | filter may yield filtered-empty; refresh failure → stale-error, data stays |
+| empty | fetch succeeds, total = 0, no filter/search active | Backend count | Add-agent success → populated; related-tunnels empty stays inside its card only |
+| filtered-empty | total > 0, filtered result = 0 | Frontend filter state | Clear filters → populated page 1; never flashes empty |
+| loading (first) | first fetch in flight, nothing shown yet | Frontend | success → populated/empty/filtered-empty; failure → error-initial |
+| loading (refresh) | refetch with data shown (filter, pager, Retry, poll) | Frontend | data stays, region `aria-busy`, no skeleton over data; failure → stale-error |
+| error (initial/stale) | first fetch fails / refresh fails with data shown | Backend/network, Frontend render | Retry refetches that card only; stale data stays marked `state.shared.partial.*` |
+| offline | panel unreachable (shared, not topologies-specific) | network | `state.shared.offline.*` + Retry; never rendered as topologies error copy |
+| pending (probing) | Backend reports links being probed | **Backend** transition (D2); UI sets no timeout/threshold | Backend reports Active/Degraded/Down/Unknown; UI only re-renders API state |
+| disabled (controls) | no node exists, or action unavailable for that topology (§18.3) | Backend state, Frontend render | first node / status change re-enables in place, reason updates with it |
+| not-found | stale deep-link / deleted topology opened | Backend | named state + route back to T1; no silent redirect (§16.2) |
+
+Tunnels — one list surface `#tab-mtun` only (legacy
+`#tunnelsListCard` deleted, not restyled); row state is
+per-tunnel, list state is per-card:
+
+| State | Trigger (only this) | Owner | Exit |
+|---|---|---|---|
+| populated | list fetch succeeds with ≥1 tunnel | Backend data, Frontend render | filters may yield filtered-empty; refresh failure → stale-error, rows stay |
+| empty | fetch succeeds, total = 0, no filter/search active | Backend count | Create-tunnel success → populated with Checking row |
+| filtered-empty | total > 0, search/topology/state filters match none | Frontend filter state | Clear filters resets all three → populated; topology deep-link chip removable in one action |
+| loading (first/refresh) | first fetch / refetch with rows shown | Frontend | as topologies: skeleton only first, rows stay on refresh, 0px shift |
+| error (initial/stale) | first fetch fails / refresh fails | Backend/network | Retry refetches list only, preserves search/filters/page; stale rows marked partial |
+| offline | panel unreachable (shared) | network | `state.shared.offline.*` + Retry; never tunnels error copy |
+| pending (connecting) | Backend reports tunnel being established/probed | **Backend** (D2); no UI threshold/timer | Backend reports Active/Degraded/Down/Stopped/Unknown; pending cells are skeleton bars, distinct from `0` and dim `—` |
+| disabled (action) | action unavailable for that tunnel's state (§18.3) | Backend state, Frontend render | state change re-enables in place; in-flight disables only the acting control |
+| not-found | view/edit/delete target already deleted | Backend | named message, dialog closes, list refreshes; nothing silently deleted |
+
+Rules both sections: exactly one list state at a time
+(populated, empty, filtered-empty, loading-first,
+error-initial mutually exclusive; stale/refresh are overlays
+on populated). A state never changes on a UI-invented timer.
+Poll/refresh never moves focus, scroll or page, and never
+re-announces an unchanged state. Fixed order, no sorting, no
+`aria-sort` (D4).
+
+### 18.2 Empty / error / loading / pending precision + exact copy
+
+- **Empty vs filtered-empty are different states, never
+  merged, decided by unfiltered total.** Topologies empty:
+  `state.topologies.empty.*` هنوز توپولوژی‌ای نیست / "No
+  topologies yet" + با افزودن ایجنت‌ها، نقشهٔ اتصال‌ها اینجا
+  ساخته می‌شود. / "The connection map will be built here once
+  agents are added." + CTA `state.shared.add_agent` افزودن
+  ایجنت / "Add agent" (built from agents; no Create-topology
+  CTA in empty). Tunnels empty: `state.tunnels.empty.*` هنوز
+  تانلی نیست / "No tunnels yet" + اولین تانل را بسازید تا
+  مسیر ترافیک مشخص شود. / "Create your first tunnel to route
+  traffic." + `state.tunnels.empty.action` ساخت تانل /
+  "Create tunnel" — the one create entry, same label as the
+  header CTA. Filtered-empty (both): `state.shared.no_results.*`
+  نتیجه‌ای پیدا نشد / "No results found" + جستجو یا فیلترها
+  را تغییر دهید تا موارد بیشتری ببینید. / "Try a different
+  search or clear the filters to see more." + Clear filters
+  `state.shared.clear_filters` پاک‌کردن فیلترها / "Clear
+  filters", and **no** Add-agent/Create CTA.
+- **Error:** per-card only; shell, header, filter bar and
+  sibling cards stay usable. Topologies verbatim
+  `state.topologies.error.*` بارگذاری توپولوژی ناموفق بود /
+  "Could not load the topology" + نقشهٔ اتصال‌ها دریافت نشد.
+  / "The connection map could not be loaded." Tunnels verbatim
+  `state.tunnels.error.*` بارگذاری تانل‌ها ناموفق بود /
+  "Could not load tunnels" + فهرست تانل‌ها دریافت نشد. /
+  "The tunnel list could not be loaded." Both + Retry
+  `state.shared.retry` تلاش دوباره / "Retry". Raw
+  backend/network text, HTTP codes and stack text are never
+  shown. Retry refetches that card/list only, preserves
+  filter/search/page (and graph selection/zoom), restores in
+  place without reload; repeated failure keeps the same
+  pattern — no stacked banners, no toast duplicate, no page
+  banner `#topologyError`.
+- **Loading:** first load = skeleton at final height (list
+  rows; graph 240/200/180px by width, §16.2), 0px shift on
+  swap, copy announced once: topologies
+  `state.topologies.loading.*` در حال بارگذاری توپولوژی… /
+  "Loading topology…" + در حال دریافت گره‌ها و لینک‌ها. /
+  "Fetching nodes and links."; tunnels
+  `state.tunnels.loading.*` در حال بارگذاری تانل‌ها… /
+  "Loading tunnels…" + در حال دریافت وضعیت تانل‌ها. /
+  "Fetching tunnel status." Refresh keeps data, no skeleton
+  flash; in-flight row/form action = 16px spinner + progress
+  text on that control only, double-submit impossible, other
+  rows/cards usable.
+- **Pending:** badge + text, never spinner alone. Topologies
+  probing: `state.topologies.pending.*` در حال بررسی لینک‌ها…
+  / "Probing links…" + وضعیت لینک‌ها در حال سنجش است؛ نتیجه
+  به‌زودی به‌روز می‌شود. / "Link status is being measured;
+  results will update shortly." — nodes/links render, values
+  update in place, no height change. Tunnels connecting:
+  `state.tunnels.pending.*` در حال اتصال تانل… / "Connecting
+  tunnel…" + تانل در حال برقراری است؛ این کار ممکن است چند
+  لحظه طول بکشد. / "The tunnel is being established; this
+  may take a moment." as the row's accessible description.
+- **Status words (one per section, dot + text, never colour
+  alone, raw backend string never rendered):** topology
+  Active/فعال `ok`, Degraded/افت‌کرده `warn`, Down/قطع `err`,
+  Unknown/نامشخص `dim` hollow, No tunnels/بدون تانل `dim`
+  (§16.2); tunnel Active/فعال `ok`, Degraded/کاهش‌کیفیت
+  `warn`, Down/قطع `err`, Checking/در حال بررسی `info`,
+  Stopped/متوقف `dim`, Unknown/نامشخص `dim` hollow.
+  `badge.*` wiring uses §14.1.3 exact texts only
+  (`badge.degraded` کاهش‌کیفیت, `badge.down` قطع,
+  `badge.checking` در حال بررسی, `badge.stopped` متوقف,
+  `badge.unknown` نامشخص, `badge.no_tunnels` بدون تانل,
+  `badge.stale_age` کهنه · {age} — «کهنه» never «قدیمی»);
+  سالم/`badge.healthy` is a health word and never substitutes
+  for the section word فعال/Active. Unmeasured quality shows
+  `badge.unmeasured` سنجش‌نشده / "Unmeasured" or the approved
+  `tuNoVitals` text (§14.1.4), never a fake zero.
+
+### 18.3 Disabled-reason taxonomy (visible reason, always)
+
+Every disabled control stays visible, is skipped by Tab, and
+carries visible reason text next to/under it (never
+tooltip-only, never title-only), wired with
+`aria-describedby`. Registered copy today: topologies
+`state.topologies.disabled.*` کنترل‌های نقشه غیرفعال‌اند /
+"Map controls disabled" + تا وقتی گره‌ای نباشد، بزرگ‌نمایی و
+جابه‌جایی در دسترس نیست. / "Zoom and pan are unavailable
+until there is a node."; tunnels title
+`state.shared.action_unavailable` این اقدام در دسترس نیست /
+"Action unavailable" + `state.tunnels.disabled.description`
+تانل متوقف است؛ ابتدا آن را شروع کنید. / "The tunnel is
+stopped; start it first."
+
+| Case | Affected | Reason shown |
+|---|---|---|
+| topology: no nodes | Zoom/Pan/Fit | registered topologies reason above |
+| topology: probing | weight/link-dependent edit actions | **gap:** proposed `state.topologies.disabled.probing` — FA/EN by UI/UX text, manager approval before it joins the 69; not counted, no synonym/hardcoded/borrowed copy until approved |
+| topology wizard: no agents / step invalid | Next | visible reason under footer (§16.2); members-step empty named, selection preserved |
+| tunnel: Stopped | connection-dependent row actions | registered tunnels reason above |
+| tunnel: Checking/connecting | start/stop/weight actions until Backend settles | **gap:** proposed `state.tunnels.disabled.pending`, same approval route |
+| tunnel: Down/Degraded | actions the Backend state forbids | **gap:** proposed `state.tunnels.disabled.down`, same route; Edit/Delete stay present |
+| tunnel: Unknown | connection-dependent actions | **gap:** proposed `state.tunnels.disabled.unknown`, same route |
+| in-flight (either) | the acting control only | progress text on the control; row height unchanged, others interactive |
+| pager ends | prev/next | visibly disabled + unfocusable, no reason line needed |
+
+Start/stop exists only if real Backend semantics exist —
+otherwise not shown at all, never a disabled placeholder
+(tunnels spec §4.3). A disabled action is never hidden and
+never rendered as enabled; until a proposed key is approved
+Frontend wires nothing for that row — the gap is reported,
+not papered over.
+
+### 18.4 Form contract (wizard + tunnel dialogs)
+
+Create/edit topology wizard (identity → members → links →
+review, §16.1) and tunnel create/edit-weight/delete dialogs
+are shared `.ent-modal` + §2.5 form; no `.mtb-modal`/
+`.mtb-cdd` dialect. Validation text only from `form.*` 16
+(§14.1.4): required/optional markers, `form.error.required`
+{field} اجباری است. / "{field} is required.",
+`form.error.choice` for member/topology/engine card groups,
+`form.error.range`/`min_value`/`max_value` for weight (never
+silent clamp; share-% preview updates live),
+`form.error.max_length` for the 120-char tunnel name,
+`form.summary.title` + `form.error.server` ذخیره‌سازی
+ناموفق بود. مقادیر شما حفظ شده است؛ دوباره تلاش کنید. /
+"Saving failed. Your values are kept; try again." on
+server/network failure with values preserved. Inline error
+under the field, `aria-invalid` + `aria-describedby`, focus
+to first error; toast only for server/network. Benchmark
+suggestion is a hint chip only — never pre-fills, overwrites
+or locks; stale chip carries `badge.stale_age` + run age, no
+data = no chip and no fake zero (tunnels spec §4.1). Submit
+= spinner + `form.pending.saving` در حال ذخیره‌سازی… /
+"Saving…", fields disabled in flight, double-submit creates
+exactly one tunnel/topology. Delete confirm names the
+entity + consequence counts; destructive button never
+default focus; failed delete restores the row with inline
+error.
+
+### 18.5 Keyboard + screen-reader contract per state
+
+- §16.3 graph contract stands (focusable region, arrows pan,
+  `+`/`-` zoom clamp 0.5×–2×, `0` fit, Tab nodes in DOM
+  order, Enter/Space select + polite announcement, Escape
+  returns focus; visually-hidden node/link/health summary;
+  members + tunnels tables carry the same entities as text).
+  Tunnels: one `<h1>`, table captioned/`aria-label` in active
+  language, `<th scope="col">`, row activation is a named
+  control, row actions named and never trigger navigation;
+  search keeps focus while results update and the count is
+  announced; state-filter options carry dot + text.
+- Announcements: loading-first and pending/probing via
+  `aria-live="polite"` with §18.2 titles, once per
+  transition; per-card error `role="alert"` once on entry,
+  not per Retry; probing/connecting completion announced,
+  not each link/row; refresh/stale/poll silent unless the
+  state changes; Retry success announced politely, focus
+  stays on the region heading/caption — never dropped to
+  `<body>`.
+- Empty CTA / Clear filters reachable by Tab in DOM order;
+  after clearing, focus moves to the search input with rows
+  restored. Wizard/modal focus trap + restore to invoker,
+  Escape closes (not mid-flight), selectable cards
+  `aria-pressed`/radio semantics. Disabled controls skipped
+  by Tab, reason in reading order. Names/IP/engine ids in
+  `<bdi dir="ltr">` tabular; FA mirrors chrome via logical
+  properties, canvas geometry unmirrored. Contrast ≥4.5:1,
+  min font 12px, touch ≥44px coarse, `prefers-reduced-motion`:
+  instant pan/zoom, no shimmer beyond a static progress label.
+
+### 18.6 Visual-acceptance criteria per state (pass only with real QA-accepted evidence)
+
+1. Populated 1440/1024/768/375 FA dark + 1440/375 EN, light
+   populated, both sections: fixed order, dot+word per status
+   incl. Unknown `dim` hollow and Stopped, no raw backend
+   string, no horizontal scroll, stacked cards `data-label`
+   every cell, 768 column drop loses no data, legend
+   dot+label in populated graph.
+2. Empty vs filtered-empty shots distinct in both sections:
+   empty has Add-agent (topologies) / Create tunnel
+   (tunnels) and no Clear filters; filtered-empty has Clear
+   filters and no create CTA; §18.2 copy verbatim FA + EN;
+   topology deep-link landing shows removable chip.
+3. Error: forced list/graph failure = per-card error +
+   Retry, shell/filters/sibling cards usable; stale variant
+   keeps data marked `state.shared.partial.*`; Retry recovers
+   without reload (recorded, not screenshot alone); offline
+   shot uses shared offline copy, not section error copy.
+4. Loading/pending: skeleton→data 0px shift measured;
+   refresh keeps data (no skeleton flash); probing =
+   Checking badge + §18.2 text with graph rendered;
+   connecting row = `info` badge + text, pending/zero/missing
+   cells distinct side by side; in-flight action disables
+   only itself, row height unchanged.
+5. Disabled: no-node graph controls and stopped-tunnel action
+   visible disabled + visible registered reason FA/EN; Tab
+   walk skips them while the reason is read; probing/pending/
+   down/unknown reasons pass only after their proposed keys
+   are approved and registered — until then recorded gaps,
+   not passes.
+6. Form/keyboard/SR recorded walk: wizard + create/edit/
+   delete keyboard-only with visible focus; invalid weight/
+   missing choice shows `form.*` inline error + focus to
+   first error; suggestion chip never pre-fills; double
+   submit = one entity; announcements once per transition;
+   zero critical axe-equivalent violations populated + empty
+   + error in both sections.
+
+Phase 2 starts only on manager order after phase-1 backlog
+(visual sign-off 23/109, Iran test server) closes. This
+section passes nothing by itself.
