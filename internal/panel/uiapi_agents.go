@@ -312,6 +312,11 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	engines, eerr := h.uiEngineList(ag, h.uiCatalogOf(ag.ID), h.uiCatalogSchemas(ag.ID))
+	if eerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent engines"}, eerr.Error())
+		return
+	}
 	writeJSON(w, map[string]any{
 		"agent": map[string]any{
 			"id": ag.ID, "name": ag.Name, "role": ag.Role, "country": ag.Country,
@@ -331,7 +336,7 @@ func handleUIAgentDetail(w http.ResponseWriter, r *http.Request) {
 		},
 		"topologies":    topos,
 		"tunnels":       tunRows,
-		"engines":       h.uiEngineList(ag, h.uiCatalogOf(ag.ID), h.uiCatalogSchemas(ag.ID)),
+		"engines":       engines,
 		"recent_errors": recent,
 		"traffic24":     traffic24,
 	})
@@ -468,7 +473,11 @@ func handleUIAgentEngines(w http.ResponseWriter, r *http.Request) {
 		uiDetailGetErr(w, r, err, map[string]any{"agent": r.PathValue("id")})
 		return
 	}
-	list := h.uiEngineList(ag, h.uiCatalogOf(ag.ID), h.uiCatalogSchemas(ag.ID))
+	list, lerr := h.uiEngineList(ag, h.uiCatalogOf(ag.ID), h.uiCatalogSchemas(ag.ID))
+	if lerr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent engines"}, lerr.Error())
+		return
+	}
 	// Enrich with artifact availability + can_enable/block_reason.
 	artifacts, _ := h.ListEngineArtifacts()
 	arch := ag.Arch
