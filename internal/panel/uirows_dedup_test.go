@@ -337,6 +337,12 @@ func TestUIRowsTunnelRowByteCompare(t *testing.T) {
 	verdicts := uiVerdictsFn()
 	for _, tun := range tunnels {
 		newRow := h.uiTunnelRow(s, topo, tun, verdicts, now, pcts, lat)
+		// TW-BACKEND1-113 additive status-contract fields are not part
+		// of the frozen pre-S2 shape; they are pinned by
+		// TestStatusContractTunnelRowFields instead.
+		for _, k := range []string{"status", "observed_at", "source", "stale_after_s", "stale", "failure_cause", "latency_ms_reason"} {
+			delete(newRow, k)
+		}
 		oldRow := s2OldTunnelRow(h, s, topo, tun, verdicts, now, pcts, lat)
 		s2CompareJSON(t, "tunnel row "+tun.TunnelKey, oldRow, newRow)
 	}
