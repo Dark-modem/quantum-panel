@@ -21,6 +21,7 @@ import (
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -113,56 +114,80 @@ func (h uiStoreHandle) serverDependencies(serverID int64) []dependencyItem {
 	return out
 }
 
-func (h uiStoreHandle) topologyDependencies(topoID int64) []dependencyItem {
+func (h uiStoreHandle) topologyDependencies(topoID int64) ([]dependencyItem, error) {
 	out := []dependencyItem{}
-	tuns, _ := h.ListTunnels(topoID)
+	tuns, err := h.ListTunnels(topoID)
+	if err != nil {
+		return nil, err
+	}
 	for _, t := range tuns {
 		out = append(out, dependencyItem{Kind: "tunnel", ID: fmt.Sprintf("%d", t.ID), Name: t.TunnelKey})
 	}
-	if ws, _ := h.ListWeights(topoID); len(ws) > 0 {
+	ws, err := h.ListWeights(topoID)
+	if err != nil {
+		return nil, err
+	}
+	if len(ws) > 0 {
 		out = append(out, dependencyItem{Kind: "weight", ID: fmt.Sprintf("topology:%d", topoID),
 			Name: fmt.Sprintf("%d weight policies", len(ws))})
 	}
-	if fr, _ := h.ListForwardRules(topoID); len(fr) > 0 {
+	fr, err := h.ListForwardRules(topoID)
+	if err != nil {
+		return nil, err
+	}
+	if len(fr) > 0 {
 		out = append(out, dependencyItem{Kind: "forward", ID: fmt.Sprintf("topology:%d", topoID),
 			Name: fmt.Sprintf("%d forward rules", len(fr))})
 	}
-	if members, _ := h.TopologyMembers(topoID); len(members) > 0 {
+	members, err := h.TopologyMembers(topoID)
+	if err != nil {
+		return nil, err
+	}
+	if len(members) > 0 {
 		out = append(out, dependencyItem{Kind: "membership", ID: fmt.Sprintf("topology:%d", topoID),
 			Name: fmt.Sprintf("%d member servers", len(members))})
 	}
-	return out
+	return out, nil
 }
 
-func (h uiStoreHandle) tunnelDependencies(tun store.Tunnel) []dependencyItem {
+func (h uiStoreHandle) tunnelDependencies(tun store.Tunnel) ([]dependencyItem, error) {
 	out := []dependencyItem{}
-	if ws, _ := h.ListWeights(tun.TopologyID); len(ws) > 0 {
-		for _, w := range ws {
-			if w.TunnelID != nil && *w.TunnelID == tun.ID {
-				out = append(out, dependencyItem{Kind: "weight", ID: fmt.Sprintf("%d", w.ID), Name: fmt.Sprintf("weight %d", w.Weight)})
-			}
+	ws, err := h.ListWeights(tun.TopologyID)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range ws {
+		if w.TunnelID != nil && *w.TunnelID == tun.ID {
+			out = append(out, dependencyItem{Kind: "weight", ID: fmt.Sprintf("%d", w.ID), Name: fmt.Sprintf("weight %d", w.Weight)})
 		}
 	}
-	return out
+	return out, nil
 }
 
-func (h uiStoreHandle) agentDependencies(agentID string) []dependencyItem {
+func (h uiStoreHandle) agentDependencies(agentID string) ([]dependencyItem, error) {
 	out := []dependencyItem{}
 	ag, err := h.GetAgent(agentID)
 	if err != nil {
-		return out
+		return nil, err
 	}
 	if ag.ServerID != 0 {
-		if sv, err := h.GetServer(ag.ServerID); err == nil {
+		sv, err := h.GetServer(ag.ServerID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
 			out = append(out, dependencyItem{Kind: "server-link", ID: fmt.Sprintf("%d", sv.ID), Name: sv.Name})
 		}
-		tuns, _ := h.TunnelsForServer(ag.ServerID)
+		tuns, err := h.TunnelsForServer(ag.ServerID)
+		if err != nil {
+			return nil, err
+		}
 		for _, t := range tuns {
 			out = append(out, dependencyItem{Kind: "tunnel", ID: fmt.Sprintf("%d", t.ID), Name: t.TunnelKey,
 				Note: "the agent runs one end of this tunnel"})
 		}
 	}
-	return out
+	return out, nil
 }
 
 // requireConfirm validates the confirm_token on a destructive call and
@@ -217,7 +242,11 @@ func handleTopologyDependencies(w http.ResponseWriter, r *http.Request) {
 		uiDetailGetErr(w, r, err, map[string]any{"topology": r.PathValue("id")})
 		return
 	}
-	dep := h.topologyDependencies(id)
+	dep, derr := h.topologyDependencies(id)
+	if derr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "topology dependencies"}, derr.Error())
+		return
+	}
 	writeJSON(w, dependencyReport{Resource: "topology", ID: r.PathValue("id"),
 		Depend: dep, HasBlock: len(dep) > 0,
 		Token: mintConfirmToken("topology", r.PathValue("id"))})
@@ -233,7 +262,11 @@ func handleTunnelDependencies(w http.ResponseWriter, r *http.Request) {
 		uiDetailGetErr(w, r, err, map[string]any{"tunnel": r.PathValue("key")})
 		return
 	}
-	dep := h.tunnelDependencies(tun)
+	dep, derr := h.tunnelDependencies(tun)
+	if derr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "tunnel dependencies"}, derr.Error())
+		return
+	}
 	writeJSON(w, dependencyReport{Resource: "tunnel", ID: r.PathValue("key"),
 		Depend: dep, HasBlock: len(dep) > 0,
 		Token: mintConfirmToken("tunnel", r.PathValue("key"))})
@@ -249,7 +282,11 @@ func handleAgentDependencies(w http.ResponseWriter, r *http.Request) {
 		uiDetailGetErr(w, r, err, map[string]any{"agent": id})
 		return
 	}
-	dep := h.agentDependencies(id)
+	dep, derr := h.agentDependencies(id)
+	if derr != nil {
+		uiErrWrite(w, r, "E-STORE", map[string]any{"op": "agent dependencies"}, derr.Error())
+		return
+	}
 	writeJSON(w, dependencyReport{Resource: "agent", ID: id,
 		Depend: dep, HasBlock: len(dep) > 0,
 		Token: mintConfirmToken("agent", id)})

@@ -968,7 +968,12 @@ func handleMeshTunnelDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if t, terr := s.GetTunnel(id); terr == nil {
 		h := uiStoreHandle{s}
-		if dep := h.tunnelDependencies(t); len(dep) > 0 {
+		dep, derr := h.tunnelDependencies(t)
+		if derr != nil {
+			meshErr(w, r, derr)
+			return
+		}
+		if len(dep) > 0 {
 			if !requireConfirm(w, r, "tunnel", t.TunnelKey,
 				dependencyReport{Resource: "tunnel", Depend: dep, HasBlock: true,
 					Token: mintConfirmToken("tunnel", t.TunnelKey)}) {
